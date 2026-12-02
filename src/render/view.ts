@@ -186,8 +186,12 @@ export class GameView {
     const h = this.container.clientHeight;
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
+    // 底部操作台蓋住的區域：把畫面中心往上移，英雄維持在可見區域正中央
+    if (this.bottomInset > 0) this.camera.setViewOffset(w, h, 0, this.bottomInset / 2, w, h);
+    else this.camera.clearViewOffset();
+    const visibleAspect = w / Math.max(1, h - this.bottomInset);
     // 直向畫面：拉遠鏡頭，讓左右能看到的範圍不會太窄
-    this.distance = BASE_DISTANCE * Math.max(1, Math.pow(1.25 / this.camera.aspect, 0.65));
+    this.distance = BASE_DISTANCE * Math.max(1, Math.pow(1.25 / visibleAspect, 0.65)) * (h / Math.max(1, h - this.bottomInset * 0.5));
     this.camera.updateProjectionMatrix();
     const ph = h * this.renderer.getPixelRatio();
     this.additive.setViewportHeight(ph, CAMERA_FOV);
@@ -495,6 +499,20 @@ export class GameView {
     ov.update(this.vt);
   }
 
+  private bottomInset = 0;
+
+  /** 設定底部被 UI 蓋住的高度（px） */
+  setBottomInset(px: number): void {
+    if (Math.abs(px - this.bottomInset) < 1) return;
+    this.bottomInset = px;
+    this.resize();
+  }
+
+  /** 給小地圖用：目前鏡頭看的地面中心 */
+  cameraFocus(): [number, number] {
+    return [this.camTarget.x, this.camTarget.z];
+  }
+
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private marker: THREE.Mesh | null = null;
@@ -506,6 +524,18 @@ export class GameView {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hit = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(this.groundPlane, hit) ? [hit.x, hit.z] : null;
+  }
+
+  /** 可見區域（扣掉底部 UI）四個角對應的地面座標，小地圖畫鏡頭框用 */
+  visibleGroundCorners(bottomPx: number): [number, number][] | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const pts = [
+      this.groundPoint(r.left, r.top),
+      this.groundPoint(r.right, r.top),
+      this.groundPoint(r.right, r.bottom - bottomPx),
+      this.groundPoint(r.left, r.bottom - bottomPx),
+    ];
+    return pts.every((p) => p !== null) ? (pts as [number, number][]) : null;
   }
 
   /** 本機英雄目前畫面上的位置 [x, z] */

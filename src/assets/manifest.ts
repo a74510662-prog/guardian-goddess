@@ -24,3 +24,14 @@ export const SPRITES = {
 } satisfies Record<string, SpriteAsset>;
 
 export type SpriteKey = keyof typeof SPRITES;
+
+/** 底部操作台的英雄頭像（正方形） */
+export const PORTRAITS = {
+  fireMage: `${base}assets/portraits/fire_mage.svg`,
+} as const;
+
+/** 技能圖示（正方形） */
+export const ICONS = {
+  fireball: `${base}assets/icons/fireball.svg`,
+  fireArrow: `${base}assets/icons/fire_arrow.svg`,
+} as const;

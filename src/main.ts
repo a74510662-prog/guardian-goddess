@@ -246,6 +246,8 @@ async function boot(): Promise<void> {
       }
       if (steps === MAX_STEPS_PER_FRAME) acc = 0;
     }
+    // 底部操作台蓋住的高度 → 鏡頭中心上移
+    view.setBottomInset(running ? hud.consoleHeight() : 0);
     view.frame(acc / DT, dt);
     if (running) hud.update(sim.state, view, localHeroId);
   }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 技能圖示：火球（原創） -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#5a1a08"/><stop offset="1" stop-color="#140404"/></radialGradient>
+    <radialGradient id="ball" cx="40%" cy="40%" r="60%"><stop offset="0" stop-color="#fff8d0"/><stop offset="0.45" stop-color="#ffb02e"/><stop offset="1" stop-color="#d83a08"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <path d="M20 108 Q40 70 70 52 Q50 80 46 100 Z" fill="#ff6a1a" opacity="0.7"/>
+  <path d="M34 112 Q56 82 84 70 Q66 92 62 108 Z" fill="#ffa030" opacity="0.6"/>
+  <circle cx="80" cy="50" r="30" fill="url(#ball)"/>
+  <circle cx="72" cy="42" r="9" fill="#fffbe8" opacity="0.8"/>
+</svg>

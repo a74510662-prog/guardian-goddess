@@ -1,7 +1,9 @@
-// HUD：神像血量、波數、英雄狀態、技能冷卻、連擊數、提示橫幅、結算畫面。
-import { SPRITES } from '../assets/manifest';
+// HUD：上方聖像血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
+// 以及連擊數、提示橫幅、受傷泛紅、聖像方向箭頭。
+import { ICONS, PORTRAITS } from '../assets/manifest';
 import { HEROES } from '../core/data/heroes';
-import type { GameEvent, GameState } from '../core/types';
+import { MAP_ROYAL_CITY } from '../core/data/map';
+import type { GameEvent, GameState, Hero } from '../core/types';
 import type { GameView } from '../render/view';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
@@ -12,19 +14,79 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: 
   return el;
 }
 
+// 介面用的小圖示（原創）
+const SVG = {
+  atk: '<svg viewBox="0 0 32 32"><path d="M26 3l3 3-15 15-3-3z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M8 17l7 7-3 3-2-2-4 4-2-2 4-4-2-2z" fill="#c9962e" stroke="#222" stroke-width="1.5"/></svg>',
+  speed: '<svg viewBox="0 0 32 32"><path d="M8 4h9l-1 12 9 5v6H6l2-6z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M6 27h19" stroke="#c9962e" stroke-width="3"/></svg>',
+  gold: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="22" rx="11" ry="5" fill="#b8860b" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="17" rx="11" ry="5" fill="#e0b030" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="12" rx="11" ry="5" fill="#ffd84a" stroke="#222" stroke-width="1.5"/></svg>',
+  exp: '<svg viewBox="0 0 32 32"><path d="M16 3l3.5 8.5L28 13l-6.5 6 2 9L16 23.5 8.5 28l2-9L4 13l8.5-1.5z" fill="#9ad8ff" stroke="#222" stroke-width="1.5"/></svg>',
+  kill: '<svg viewBox="0 0 32 32"><path d="M16 4c7 0 11 5 11 11 0 4-2 6-4 7v4h-4v-3h-2v3h-2v-3h-2v3H9v-4c-2-1-4-3-4-7C5 9 9 4 16 4z" fill="#e8e0d0" stroke="#222" stroke-width="1.5"/><circle cx="11.5" cy="15" r="3" fill="#222"/><circle cx="20.5" cy="15" r="3" fill="#222"/></svg>',
+  pause: '<svg viewBox="0 0 32 32"><rect x="9" y="7" width="5" height="18" rx="1" fill="#f2c25a"/><rect x="18" y="7" width="5" height="18" rx="1" fill="#f2c25a"/></svg>',
+  help: '<svg viewBox="0 0 32 32"><text x="16" y="24" text-anchor="middle" font-size="22" font-weight="900" fill="#f2c25a" font-family="serif">?</text></svg>',
+  cast: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff8a30" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ffd060"/></svg>',
+  down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
+};
+
+interface SkillDef {
+  key: string;
+  icon: string;
+  name: string;
+  tag: string;
+  desc: () => string;
+  cooldown: (hero: Hero, now: number) => [number, number]; // [剩餘, 總長]
+}
+
+function brickTexture(): string {
+  const c = document.createElement('canvas');
+  c.width = 192;
+  c.height = 96;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#2a2622';
+  g.fillRect(0, 0, c.width, c.height);
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const bh = 24;
+  for (let r = 0; r < 4; r++) {
+    const off = r % 2 ? -32 : 0;
+    for (let x = off; x < c.width; x += 64) {
+      const l = 30 + rnd() * 12;
+      g.fillStyle = `hsl(${25 + rnd() * 15}, ${8 + rnd() * 8}%, ${l}%)`;
+      g.fillRect(x + 2, r * bh + 2, 60, bh - 4);
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      g.fillRect(x + 2, r * bh + 2, 60, 3);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(x + 2, r * bh + bh - 6, 60, 4);
+      if (off && x + 64 > c.width) {
+        g.fillStyle = `hsl(28, 12%, ${l}%)`;
+        g.fillRect(x + 2 - c.width, r * bh + 2, 60, bh - 4);
+      }
+    }
+  }
+  return c.toDataURL();
+}
+
 export class Hud {
   readonly root: HTMLDivElement;
+  readonly console: HTMLDivElement;
   private readonly statueFill: HTMLDivElement;
   private readonly statueText: HTMLSpanElement;
   private readonly waveText: HTMLDivElement;
   private readonly waveSub: HTMLDivElement;
-  private readonly heroHpFill: HTMLDivElement;
-  private readonly heroHpText: HTMLSpanElement;
-  private readonly goldText: HTMLSpanElement;
-  private readonly expText: HTMLSpanElement;
-  private readonly killText: HTMLSpanElement;
-  private readonly skillCd: HTMLDivElement;
-  private readonly skillCdText: HTMLSpanElement;
+  private readonly minimap: HTMLCanvasElement;
+  private readonly mm: CanvasRenderingContext2D;
+  private readonly portrait: HTMLDivElement;
+  private readonly hpFill: HTMLDivElement;
+  private readonly hpText: HTMLSpanElement;
+  private readonly chargeFill: HTMLDivElement;
+  private readonly chargeText: HTMLSpanElement;
+  private readonly statAtk: HTMLSpanElement;
+  private readonly statSpeed: HTMLSpanElement;
+  private readonly statGold: HTMLSpanElement;
+  private readonly statExp: HTMLSpanElement;
+  private readonly statKill: HTMLSpanElement;
+  private readonly statusIcons: HTMLDivElement;
+  private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement }[] = [];
+  private readonly tooltip: HTMLDivElement;
   private readonly combo: HTMLDivElement;
   private readonly comboNum: HTMLSpanElement;
   private readonly banner: HTMLDivElement;
@@ -36,7 +98,10 @@ export class Hud {
   private lastComboShown = 0;
   private hurtAt = -99;
   private statueHitAt = -99;
-  /** 按下暫停按鈕 */
+  private lastMinimap = -1;
+  private lastStatusKey = '';
+  private tipOwner: HTMLElement | null = null;
+  /** 按下暫停／說明按鈕 */
   onPause: () => void = () => {};
 
   constructor(parent: HTMLElement) {
@@ -44,6 +109,7 @@ export class Hud {
     this.vignette = h('div', 'vignette', this.root);
     this.statueAlarm = h('div', 'statue-alarm', this.root);
 
+    // ---- 上方：聖像血量＋波數 ----
     const top = h('div', 'hud-top', this.root);
     const sb = h('div', 'statue-bar', top);
     h('div', 'statue-label', sb, '光輝之神聖像');
@@ -53,38 +119,154 @@ export class Hud {
     this.waveText = h('div', 'wave-text', top);
     this.waveSub = h('div', 'wave-sub', top);
 
-    const card = h('div', 'hero-card', this.root);
-    const portrait = h('div', 'portrait', card);
-    portrait.style.backgroundImage = `url(${SPRITES.fireMage.url})`;
-    const info = h('div', 'hero-info', card);
-    h('div', 'hero-name', info, HEROES.fireMage.name);
-    const htrack = h('div', 'bar-track small', info);
-    this.heroHpFill = h('div', 'bar-fill hero-fill', htrack);
-    this.heroHpText = h('span', 'bar-text', htrack);
-    const stats = h('div', 'hero-stats', info);
-    this.goldText = h('span', 'stat gold', stats);
-    this.expText = h('span', 'stat exp', stats);
-    this.killText = h('span', 'stat kill', stats);
+    // ---- 底部操作台 ----
+    this.console = h('div', 'console', this.root);
+    this.console.style.setProperty('--brick', `url(${brickTexture()})`);
+    h('div', 'c-merlons', this.console);
+    const body = h('div', 'c-body', this.console);
 
-    const skill = h('div', 'skill', this.root);
-    h('div', 'skill-icon', skill, '<svg viewBox="0 0 64 64"><path d="M32 4c6 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-19 0 7 3 11 7 12-3-9 0-19 2-27z" fill="#ffb02e"/><path d="M32 30c3 6 8 9 8 16a8 8 0 0 1-16 0c0-5 4-8 8-16z" fill="#fff2b0"/></svg>');
-    this.skillCd = h('div', 'skill-cd', skill);
-    this.skillCdText = h('span', 'skill-cd-text', skill);
-    h('div', 'skill-name', skill, '火焰箭');
+    // 小地圖＋側邊按鈕
+    const mapWrap = h('div', 'c-map c-recess', body);
+    this.minimap = h('canvas', 'minimap', mapWrap);
+    this.minimap.width = 240;
+    this.minimap.height = 240;
+    this.mm = this.minimap.getContext('2d')!;
+    const side = h('div', 'c-side', body);
+    const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
+    pauseBtn.type = 'button';
+    pauseBtn.setAttribute('aria-label', '暫停');
+    pauseBtn.addEventListener('click', () => this.onPause());
+    this.bindTip(pauseBtn, () => '<b>暫停</b><div class="tip-desc">快捷鍵：Esc 或 P</div>');
+    const helpBtn = h('button', 'c-sidebtn', side, SVG.help);
+    helpBtn.type = 'button';
+    helpBtn.setAttribute('aria-label', '操作說明');
+    helpBtn.addEventListener('click', () => this.onPause());
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">WASD／方向鍵，或按住滑鼠左鍵朝游標移動。<br>攻擊與技能都會自動施放。</div>');
 
+    // 頭像
+    const pWrap = h('div', 'c-portrait', body);
+    const frame = h('div', 'portrait-frame', pWrap);
+    this.portrait = h('div', 'portrait-img', frame);
+    this.portrait.style.backgroundImage = `url(${PORTRAITS.fireMage})`;
+    const hpTrack = h('div', 'c-bar hp', pWrap);
+    this.hpFill = h('div', 'c-bar-fill', hpTrack);
+    this.hpText = h('span', 'c-bar-text', hpTrack);
+    const chTrack = h('div', 'c-bar charge', pWrap);
+    this.chargeFill = h('div', 'c-bar-fill', chTrack);
+    this.chargeText = h('span', 'c-bar-text', chTrack);
+
+    // 角色資訊
+    const info = h('div', 'c-info c-recess', body);
+    h('div', 'info-name', info, HEROES.fireMage.name);
+    h('div', 'info-title', info, '<span>人類・光輝之神的守護者</span>');
+    const grid = h('div', 'info-grid', info);
+    const stat = (icon: string, label: string, tip: string) => {
+      const row = h('div', 'info-stat', grid);
+      h('div', 'info-icon', row, icon);
+      const txt = h('div', 'info-txt', row);
+      h('div', 'info-label', txt, label);
+      const val = h('span', 'info-val', txt);
+      this.bindTip(row, () => tip);
+      return val;
+    };
+    this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1<br>暴擊率 20%，暴擊傷害 ×1.5</div>');
+    this.statGold = stat(SVG.gold, '金錢', '<b>金錢</b><div class="tip-desc">擊敗敵人獲得。M2 開放商店後可購買裝備、修復聖像。</div>');
+    this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
+    this.statExp = stat(SVG.exp, '經驗', '<b>經驗</b><div class="tip-desc">擊敗敵人獲得。M2 開放升級與學習技能。</div>');
+    this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
+    const status = h('div', 'info-status', info);
+    h('span', 'info-label', status, '狀態：');
+    this.statusIcons = h('div', 'status-icons', status);
+
+    h('div', 'c-break', body);
+
+    // 物品欄（M2 商店開放）
+    const inv = h('div', 'c-inv c-recess', body);
+    h('div', 'c-title', inv, '物品');
+    const invGrid = h('div', 'inv-grid', inv);
+    for (let i = 0; i < 6; i++) {
+      const slot = h('div', 'slot empty', invGrid);
+      this.bindTip(slot, () => '<b>空的物品欄</b><div class="tip-desc">兩波之間的商店（M2 開放）可購買裝備</div>');
+    }
+
+    // 技能格 4×3
+    const cmd = h('div', 'c-cmd c-recess', body);
+    const cmdGrid = h('div', 'cmd-grid', cmd);
+    const fm = HEROES.fireMage;
+    const skills: SkillDef[] = [
+      {
+        key: 'fireball', icon: ICONS.fireball, name: fm.basic.name, tag: '普攻・自動',
+        desc: () => `自動向 ${fm.basic.range} 公尺內最近的敵人發射火球，命中後爆炸，周圍 ${fm.basic.splash} 公尺的敵人受到 60% 濺射傷害。<br>傷害：攻擊力 × ${fm.basic.damageMult}　間隔 ${fm.basic.interval} 秒`,
+        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), fm.basic.interval],
+      },
+      {
+        key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技・自動',
+        desc: () => `詠唱 ${fm.fireArrow.castTime} 秒，在 ${fm.fireArrow.range} 公尺內血量最多的敵人上空展開法陣，降下 ${fm.fireArrow.count} 發火焰箭。每發獨立計算傷害，並造成擊退與 ${fm.fireArrow.stun} 秒僵直。<br>每發傷害：攻擊力 × ${fm.fireArrow.damageMult}　冷卻 ${fm.fireArrow.cooldown} 秒`,
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown],
+      },
+    ];
+    for (let i = 0; i < 12; i++) {
+      const def = skills[i];
+      const btn = h('div', def ? 'slot skill' : 'slot empty', cmdGrid);
+      if (!def) continue;
+      btn.style.backgroundImage = `url(${def.icon})`;
+      const cd = h('div', 'slot-cd', btn);
+      const text = h('span', 'slot-cd-text', btn);
+      h('span', 'slot-tag', btn, '自動');
+      this.bindTip(btn, () => `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>`);
+      this.skillEls.push({ def, cd, text, btn });
+    }
+
+    this.tooltip = h('div', 'c-tooltip', this.root);
+
+    // ---- 其他提示 ----
     this.combo = h('div', 'combo', this.root);
     this.comboNum = h('span', 'combo-num', this.combo);
     h('span', 'combo-hit', this.combo, 'HIT');
-
-    const pause = h('button', 'pause-btn', this.root, '<span></span><span></span>');
-    pause.type = 'button';
-    pause.title = '暫停（Esc / P）';
-    pause.setAttribute('aria-label', '暫停');
-    pause.addEventListener('click', () => this.onPause());
-
     this.banner = h('div', 'banner', this.root);
     this.respawn = h('div', 'respawn', this.root);
     this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"></div><div class="arrow-label">聖像</div>');
+
+    document.addEventListener('pointerdown', (e) => {
+      if (this.tipOwner && !this.tipOwner.contains(e.target as Node)) this.hideTip();
+    });
+  }
+
+  /** 滑鼠移上去顯示說明；觸控則點一下顯示 */
+  private bindTip(el: HTMLElement, html: () => string): void {
+    el.addEventListener('pointerenter', (e) => {
+      // 只有真的能懸停的裝置（滑鼠）才用移上去顯示；觸控裝置改用點一下
+      if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(el, html());
+    });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') this.hideTip();
+    });
+    el.addEventListener('click', () => {
+      if (this.tipOwner === el) this.hideTip();
+      else this.showTip(el, html());
+    });
+  }
+
+  private showTip(el: HTMLElement, html: string): void {
+    this.tipOwner = el;
+    this.tooltip.innerHTML = html;
+    this.tooltip.style.display = 'block';
+    const r = el.getBoundingClientRect();
+    const tw = this.tooltip.offsetWidth;
+    const consoleTop = this.console.getBoundingClientRect().top;
+    const x = Math.max(6, Math.min(window.innerWidth - tw - 6, r.left + r.width / 2 - tw / 2));
+    this.tooltip.style.left = `${x}px`;
+    this.tooltip.style.bottom = `${window.innerHeight - Math.min(r.top, consoleTop) + 8}px`;
+  }
+
+  private hideTip(): void {
+    this.tipOwner = null;
+    this.tooltip.style.display = 'none';
+  }
+
+  /** 底部操作台高度（px），畫面層用來把鏡頭中心往上移 */
+  consoleHeight(): number {
+    return this.root.style.display === 'none' ? 0 : this.console.offsetHeight;
   }
 
   showBanner(html: string, now: number, seconds = 2.2): void {
@@ -131,33 +313,16 @@ export class Hud {
       const left = Math.max(0, Math.ceil(w.phaseEndsAt - s.time));
       this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : '休息'}中，${left} 秒後敵軍來襲`;
     } else if (w.phase === 'spawning' || w.phase === 'clearing') {
-      const remain = s.enemies.length + w.queue.length;
-      this.waveSub.textContent = `剩餘敵人 ${remain}`;
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
     } else {
       this.waveSub.textContent = '';
     }
 
     const hero = s.heroes.find((x) => x.id === localHeroId);
-    if (hero) {
-      this.heroHpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
-      this.heroHpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
-      this.goldText.textContent = `金 ${hero.gold}`;
-      this.expText.textContent = `經驗 ${hero.exp}`;
-      this.killText.textContent = `擊殺 ${hero.kills}`;
-      const cdTotal = HEROES.fireMage.fireArrow.cooldown;
-      const cdLeft = Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - view.displayTime);
-      const k = cdLeft / cdTotal;
-      this.skillCd.style.background = cdLeft > 0
-        ? `conic-gradient(rgba(10,6,20,0.72) ${k * 360}deg, transparent 0deg)`
-        : 'transparent';
-      this.skillCdText.textContent = cdLeft > 0 ? cdLeft.toFixed(1) : '';
-      this.skillCd.parentElement!.classList.toggle('ready', cdLeft <= 0 && hero.alive);
-      if (!hero.alive) {
-        this.respawn.style.display = 'block';
-        this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - s.time).toFixed(1)}</div><span>秒後於聖像旁復活</span>`;
-      } else {
-        this.respawn.style.display = 'none';
-      }
+    if (hero) this.updateConsole(hero, view);
+    if (now - this.lastMinimap > 0.08) {
+      this.lastMinimap = now;
+      this.drawMinimap(s, view, localHeroId);
     }
 
     // 連擊數
@@ -178,17 +343,18 @@ export class Hud {
 
     if (now > this.bannerUntil) this.banner.classList.remove('show');
 
-    // 受傷時畫面邊緣泛紅；神像被打時上方閃紅
     this.vignette.style.opacity = String(Math.max(0, 0.7 - (now - this.hurtAt) * 2));
     this.statueAlarm.style.opacity = String(Math.max(0, 0.6 - (now - this.statueHitAt) * 1.5));
 
-    // 神像不在畫面內時，邊緣顯示指示箭頭
-    const [sx, sy, onScreen] = view.statueScreen();
+    // 神像不在可見區域內時，邊緣顯示指示箭頭（避開底部操作台）
+    const ch = this.consoleHeight();
+    const W = this.root.clientWidth;
+    const H = this.root.clientHeight - ch;
+    const [sx, sy] = view.statueScreen();
+    const onScreen = sx > 0 && sx < W && sy > 0 && sy < H;
     if (onScreen || !hero) {
       this.arrow.style.display = 'none';
     } else {
-      const W = this.root.clientWidth;
-      const H = this.root.clientHeight;
       const cx = W / 2;
       const cy = H / 2;
       const ang = Math.atan2(sy - cy, sx - cx);
@@ -200,5 +366,164 @@ export class Hud {
       this.arrow.style.transform = `translate(${cx + tx * scale}px, ${cy + ty * scale}px)`;
       (this.arrow.firstElementChild as HTMLElement).style.transform = `translate(-50%, -50%) rotate(${ang}rad)`;
     }
+    this.respawn.style.top = `${H * 0.55}px`;
   }
+
+  private updateConsole(hero: Hero, view: GameView): void {
+    const t = view.displayTime;
+    this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+    this.hpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+    const fa = HEROES.fireMage.fireArrow;
+    const cdLeft = Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - t);
+    this.chargeFill.style.width = `${(1 - cdLeft / fa.cooldown) * 100}%`;
+    this.chargeText.textContent = cdLeft > 0 ? `火焰箭 ${cdLeft.toFixed(1)} 秒` : '火焰箭 就緒';
+    this.portrait.classList.toggle('dead', !hero.alive);
+
+    this.statAtk.textContent = String(hero.atk);
+    this.statSpeed.textContent = String(hero.speed);
+    this.statGold.textContent = String(hero.gold);
+    this.statExp.textContent = String(hero.exp);
+    this.statKill.textContent = String(hero.kills);
+
+    for (const s of this.skillEls) {
+      const [left, total] = s.def.cooldown(hero, t);
+      const k = total > 0 ? left / total : 0;
+      s.cd.style.background = left > 0 ? `conic-gradient(rgba(0,0,0,0.7) ${k * 360}deg, transparent 0deg)` : 'transparent';
+      s.text.textContent = left > 0.15 && total >= 2 ? left.toFixed(1) : '';
+      s.btn.classList.toggle('ready', left <= 0 && hero.alive);
+      s.btn.classList.toggle('disabled', !hero.alive);
+    }
+
+    // 狀態圖示
+    const status: string[] = [];
+    if (!hero.alive) status.push('down');
+    else if (hero.casting) status.push('cast');
+    const key = status.join(',');
+    if (key !== this.lastStatusKey) {
+      this.lastStatusKey = key;
+      this.statusIcons.innerHTML = status.length === 0
+        ? '<span class="status-none">正常</span>'
+        : status.map((st) => `<span class="status-icon" title="${st === 'cast' ? '詠唱中' : '倒地'}">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : `倒地`}</em></span>`).join('');
+    }
+
+    if (!hero.alive) {
+      this.respawn.style.display = 'block';
+      this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - t).toFixed(1)}</div><span>秒後於聖像旁復活</span>`;
+    } else {
+      this.respawn.style.display = 'none';
+    }
+  }
+
+  // ------------------------------------------------------------
+  private drawMinimap(s: GameState, view: GameView, localHeroId: number): void {
+    const g = this.mm;
+    const size = this.minimap.width;
+    const map = MAP_ROYAL_CITY;
+    const R = map.spawnRadius + 2;
+    const k = size / 2 / R;
+    const X = (x: number) => size / 2 + x * k;
+    const Y = (y: number) => size / 2 + y * k;
+
+    g.clearRect(0, 0, size, size);
+    // 城外草地
+    g.fillStyle = '#34482a';
+    g.fillRect(0, 0, size, size);
+    // 廣場
+    g.fillStyle = '#7a705e';
+    g.beginPath();
+    g.arc(X(0), Y(0), (map.arenaRadius + 1) * k, 0, Math.PI * 2);
+    g.fill();
+    // 大道
+    g.strokeStyle = '#a09276';
+    g.lineWidth = 4.2 * k;
+    for (const a of map.gateAngles) {
+      g.beginPath();
+      g.moveTo(X(0), Y(0));
+      g.lineTo(X(Math.cos(a) * R), Y(Math.sin(a) * R));
+      g.stroke();
+    }
+    // 城牆（城門留空）
+    g.strokeStyle = '#d8d0c0';
+    g.lineWidth = 3;
+    const wr = (map.arenaRadius + 0.9) * k;
+    const gates = [...map.gateAngles].sort((a, b) => a - b);
+    for (let i = 0; i < gates.length; i++) {
+      const a0 = gates[i] + map.gateHalfWidth;
+      const a1 = (gates[(i + 1) % gates.length] + (i === gates.length - 1 ? Math.PI * 2 : 0)) - map.gateHalfWidth;
+      g.beginPath();
+      g.arc(X(0), Y(0), wr, a0, a1);
+      g.stroke();
+    }
+    // 出怪中的城門閃紅
+    if (s.wave.phase === 'spawning') {
+      const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;
+      g.fillStyle = `rgba(255,60,40,${0.4 + pulse * 0.5})`;
+      const active = new Set(s.wave.queue.map((q) => q.gate));
+      for (const gi of active) {
+        const a = map.gateAngles[gi];
+        g.beginPath();
+        g.arc(X(Math.cos(a) * wr / k), Y(Math.sin(a) * wr / k), 6, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // 柱子
+    g.fillStyle = '#c8c0b0';
+    for (const o of map.obstacles) {
+      g.beginPath();
+      g.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, Math.PI * 2);
+      g.fill();
+    }
+    // 聖像
+    const st = s.statue;
+    const sr = st.hp / st.maxHp;
+    g.fillStyle = sr > 0.3 ? '#ffd860' : '#ff6a40';
+    g.strokeStyle = '#3a2a00';
+    g.lineWidth = 2;
+    star(g, X(st.x), Y(st.y), 9, 4.5);
+    // 敵人
+    for (const e of s.enemies) {
+      const big = e.kind === 'earthElemental';
+      g.fillStyle = big ? '#ff8a3a' : '#ff3a2a';
+      g.strokeStyle = '#000';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(X(e.x), Y(e.y), big ? 4.5 : 3, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    // 英雄
+    for (const hh of s.heroes) {
+      const me = hh.id === localHeroId;
+      g.fillStyle = hh.alive ? (me ? '#5cff5a' : '#5ab0ff') : '#888';
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(X(hh.x), Y(hh.y), 5, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    // 鏡頭可見範圍
+    const corners = view.visibleGroundCorners(this.consoleHeight());
+    if (corners) {
+      g.strokeStyle = 'rgba(255,255,255,0.85)';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      corners.forEach(([x, y], i) => (i === 0 ? g.moveTo(X(x), Y(y)) : g.lineTo(X(x), Y(y))));
+      g.closePath();
+      g.stroke();
+    }
+  }
+}
+
+function star(g: CanvasRenderingContext2D, x: number, y: number, r1: number, r2: number): void {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? r1 : r2;
+    if (i === 0) g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    else g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fill();
+  g.stroke();
 }
