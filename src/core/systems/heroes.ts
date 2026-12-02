@@ -215,12 +215,17 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   h.swingCount += 1;
   const heavy = h.swingCount % sl.heavyEvery === 0;
   const cosHalf = Math.cos((sl.halfArc * Math.PI) / 180);
+  // 扇形內（貼身的一律算）的敵人，取離騎士最近的 maxTargets 隻
+  const hits: { e: (typeof ctx.s.enemies)[number]; ex: number; ey: number; d: number }[] = [];
   for (const e of enemiesInRange(ctx, h.x, h.y, sl.range + h.radius)) {
     const ex = e.x - h.x;
     const ey = e.y - h.y;
     const el = Math.hypot(ex, ey);
-    // 貼身的敵人一律算命中；其餘要在扇形內
     if (el > e.radius + h.radius && (ex * ux + ey * uy) / (el || 1) < cosHalf) continue;
+    hits.push({ e, ex, ey, d: el - e.radius });
+  }
+  hits.sort((a, b) => a.d - b.d);
+  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets)) {
     const { amount, crit } = rollDamage(ctx, h.atk, sl.damageMult * (heavy ? sl.heavyMult : 1));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'slash',

@@ -6,7 +6,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, LEVELING, expForLevel, skillLevelMult } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, expForLevel, skillLevelMult } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -139,8 +139,6 @@ export class Hud {
   private readonly portrait: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
-  private readonly chargeFill: HTMLDivElement;
-  private readonly chargeText: HTMLSpanElement;
   private readonly statAtk: HTMLSpanElement;
   private readonly statSpeed: HTMLSpanElement;
   private readonly statGold: HTMLSpanElement;
@@ -150,8 +148,10 @@ export class Hud {
   private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement; tag: HTMLSpanElement; leveled: boolean }[] = [];
   private cmdGrid!: HTMLDivElement;
   private infoName!: HTMLDivElement;
-  private infoTitle!: HTMLDivElement;
-  private signature: SkillDef | null = null;
+  private readonly expBar: HTMLDivElement;
+  private readonly expFill: HTMLDivElement;
+  private readonly expText: HTMLSpanElement;
+  private expFlashLevel = 0;
   private heroKind: HeroKind | null = null;
   private readonly tooltip: HTMLDivElement;
   private readonly combo: HTMLDivElement;
@@ -256,14 +256,15 @@ export class Hud {
     const hpTrack = h('div', 'c-bar hp', pWrap);
     this.hpFill = h('div', 'c-bar-fill', hpTrack);
     this.hpText = h('span', 'c-bar-text', hpTrack);
-    const chTrack = h('div', 'c-bar charge', pWrap);
-    this.chargeFill = h('div', 'c-bar-fill', chTrack);
-    this.chargeText = h('span', 'c-bar-text', chTrack);
 
     // 角色資訊
     const info = h('div', 'c-info c-recess', body);
     this.infoName = h('div', 'info-name', info);
-    this.infoTitle = h('div', 'info-title', info);
+    // 角色名下面：經驗條（升級時閃一下）
+    this.expBar = h('div', 'info-exp', info);
+    this.expFill = h('div', 'info-exp-fill', this.expBar);
+    this.expText = h('span', 'info-exp-text', this.expBar);
+    this.bindTip(this.expBar, () => '<b>等級／經驗</b><div class="tip-desc">擊敗敵人獲得經驗，升級時攻擊力、生命上限提高，並得到 1 技能點。每一關從 1 級開始，等級沒有上限。</div>');
     const grid = h('div', 'info-grid', info);
     const stat = (icon: string, label: string, tip: string) => {
       const row = h('div', 'info-stat', grid);
@@ -277,7 +278,7 @@ export class Hud {
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1<br>暴擊率 20%，暴擊傷害 ×1.5</div>');
     this.statGold = stat(SVG.gold, '金錢', '<b>金錢</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神休憩回復。每場結算後保留。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
-    this.statExp = stat(SVG.exp, '經驗', '<b>等級／經驗</b><div class="tip-desc">擊敗敵人獲得經驗，升級時攻擊力、生命上限提高，並得到 1 技能點。每一關從 1 級開始，最高 15 級。</div>');
+    this.statExp = stat(SVG.exp, '技能點', '<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能等級沒有上限。</div>');
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
     const status = h('div', 'info-status', info);
@@ -380,11 +381,9 @@ export class Hud {
     if (this.heroKind === kind) return;
     this.heroKind = kind;
     this.infoName.textContent = HEROES[kind].name;
-    this.infoTitle.innerHTML = `<span>${HEROES[kind].title}</span>`;
     this.cmdGrid.innerHTML = '';
     this.skillEls.length = 0;
     const skills = skillDefs(kind);
-    this.signature = skills.find((s) => s.signature) ?? null;
     for (let i = 0; i < 12; i++) {
       const def = skills[i];
       if (i === ALLOCATE_SLOT) {
@@ -543,15 +542,6 @@ export class Hud {
     this.hpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
     this.curHero = hero;
     this.setHero(hero.kind);
-    const sig = this.signature;
-    if (sig && (hero.skillLevels[sig.key] ?? 0) === 0) {
-      this.chargeFill.style.width = '0%';
-      this.chargeText.textContent = `${sig.name} 未學`;
-    } else if (sig) {
-      const [cdLeft, total] = sig.cooldown(hero, t);
-      this.chargeFill.style.width = `${(1 - cdLeft / (total || 1)) * 100}%`;
-      this.chargeText.textContent = cdLeft > 0 ? `${sig.name} ${cdLeft.toFixed(1)} 秒` : `${sig.name} 就緒`;
-    }
     this.portrait.classList.toggle('dead', !hero.alive);
 
     const base = HEROES[hero.kind];
@@ -562,7 +552,19 @@ export class Hud {
     this.updateInventory(hero);
     this.statGold.textContent = String(hero.gold);
     const expCur = expForLevel(hero.level);
-    this.statExp.textContent = hero.level >= LEVELING.maxLevel ? `Lv${hero.level} 最高` : `Lv${hero.level} ${hero.exp - expCur}/${expForLevel(hero.level + 1) - expCur}`;
+    const expNext = expForLevel(hero.level + 1);
+    this.expFill.style.width = `${Math.min(1, (hero.exp - expCur) / (expNext - expCur)) * 100}%`;
+    this.expText.textContent = `Lv${hero.level}　${hero.exp - expCur} / ${expNext - expCur}`;
+    if (this.expFlashLevel !== hero.level) {
+      // 升級（或換關重來）時閃一下；第一次顯示不閃
+      if (this.expFlashLevel > 0 && hero.level > this.expFlashLevel) {
+        this.expBar.classList.remove('flash');
+        void this.expBar.offsetWidth;
+        this.expBar.classList.add('flash');
+      }
+      this.expFlashLevel = hero.level;
+    }
+    this.statExp.innerHTML = hero.skillPoints > 0 ? `<b class="sp-has">${hero.skillPoints}</b> 點未配` : '0';
     this.statKill.textContent = String(hero.kills);
 
     for (const s of this.skillEls) {

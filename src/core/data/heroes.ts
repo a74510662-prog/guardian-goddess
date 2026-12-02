@@ -15,8 +15,8 @@ export interface HeroBase {
 
 /** 等級規則 */
 export const LEVELING = {
-  maxLevel: 15,
-  /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍） */
+  /** 關卡內等級沒有上限；技能等級也沒有上限 */
+  /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍、10 級＝2.35 倍） */
   dmgPerSkillLevel: 0.15,
 };
 
@@ -41,7 +41,8 @@ export interface SkillSlotDef {
   key: string;
   /** 開場的等級（0＝還沒學，升級後花技能點學） */
   startLevel: number;
-  maxLevel: number;
+  /** 技能等級上限（不填＝沒有上限） */
+  maxLevel?: number;
   /** 角色要幾級才能學（絕招用） */
   unlockLevel?: number;
 }
@@ -49,12 +50,12 @@ export interface SkillSlotDef {
 /** 可以配點的技能（普攻不算）。順序＝配點面板的順序 */
 export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   fireMage: [
-    { key: 'fireArrow', startLevel: 0, maxLevel: 5 },
-    { key: 'fireStorm', startLevel: 0, maxLevel: 5 },
-    { key: 'fireBomb', startLevel: 0, maxLevel: 5 },
+    { key: 'fireArrow', startLevel: 0 },
+    { key: 'fireStorm', startLevel: 0 },
+    { key: 'fireBomb', startLevel: 0 },
   ],
   knightLeon: [
-    { key: 'taunt', startLevel: 0, maxLevel: 5 },
+    { key: 'taunt', startLevel: 0 },
   ],
 };
 
@@ -101,8 +102,8 @@ export const FIRE_MAGE = {
     range: 9,
     duration: 6,
     radius: 1.7,
-    /** 龍捲風移動速度（比大部分敵人快） */
-    speed: 4.5,
+    /** 龍捲風移動速度（比法師走路 6 還快，換目標時很快就撲過去） */
+    speed: 8,
     /** 龍捲風每次換目標時，找自己周圍多遠內的敵人 */
     seekRange: 9,
     tickInterval: 0.3,
@@ -143,6 +144,8 @@ export const KNIGHT_LEON = {
     range: 3.0,
     /** 扇形半角（度） */
     halfArc: 80,
+    /** 一次最多砍幾隻（離騎士最近的優先） */
+    maxTargets: 3,
     damageMult: 1.2,
     /** 每第 N 下是重擊：傷害較高並擊退＋僵直 */
     heavyEvery: 3,

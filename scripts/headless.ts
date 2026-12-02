@@ -108,7 +108,7 @@ while (tick < 20 * 60 * 30) {
   }
   // 有技能點就點給目前等級最低的技能
   if (h.skillPoints > 0) {
-    const opts = HERO_SKILLS[h.kind].filter((k) => (h.skillLevels[k.key] ?? 0) < k.maxLevel);
+    const opts = HERO_SKILLS[h.kind].filter((k) => (k.maxLevel === undefined || (h.skillLevels[k.key] ?? 0) < k.maxLevel));
     opts.sort((a, b) => (h.skillLevels[a.key] ?? 0) - (h.skillLevels[b.key] ?? 0));
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }

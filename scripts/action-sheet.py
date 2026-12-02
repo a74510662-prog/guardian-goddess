@@ -2,6 +2,7 @@
 # 背景可以是白底、洋紅底，或 GPT 假裝透明畫出來的灰白格子
 # 用法：python scripts/action-sheet.py 原圖.png 輸出.webp "x0,y0,x1,y1" "x0,y0,x1,y1" ...
 #   每個框是一格（依播放順序），座標是原圖像素；框只要大致包住角色即可
+#   一格一張圖時：格子寫成「圖檔路徑」或「圖檔路徑@x0,y0,x1,y1」（原圖那個參數可以填 -）
 # 輸出最後的 height_frac＝角色佔每格高度的比例，用來換算 manifest.ts 的 height
 import sys
 from collections import deque
@@ -45,20 +46,37 @@ def background_mask(im):
     return bg
 
 
-def main():
-    src, dst = sys.argv[1], sys.argv[2]
-    boxes = [tuple(int(v) for v in b.split(',')) for b in sys.argv[3:]]
-    img = Image.open(src).convert('RGB')
-    im = np.asarray(img).astype(np.float32)
+def cut_image(path):
+    im = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
     bg = background_mask(im)
-    # 邊緣：往內收 1 像素去掉白邊，再稍微柔化
+    if im[2, 2, 0] > 200 and im[2, 2, 1] < 80 and im[2, 2, 2] > 200:
+        # 洋紅底：混到洋紅的半透明殘影、霧氣、邊緣（紅和藍都明顯比綠高）一起去掉
+        r, g, b = im[..., 0], im[..., 1], im[..., 2]
+        bg |= (np.minimum(r, b) - g > 45) & (np.abs(r - b) < 70)
+    # 邊緣：往內收 1 像素去掉色邊，再稍微柔化
     a = (~bg).astype(np.uint8) * 255
     a = Image.fromarray(a).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
-    rgba = np.dstack([im.astype(np.uint8), np.asarray(a)])
-    full = Image.fromarray(rgba, 'RGBA')
+    return Image.fromarray(np.dstack([im.astype(np.uint8), np.asarray(a)]), 'RGBA')
+
+
+def main():
+    src, dst = sys.argv[1], sys.argv[2]
+    cache = {}
+
+    def get(path):
+        if path not in cache:
+            cache[path] = cut_image(path)
+        return cache[path]
 
     cells = []
-    for (x0, y0, x1, y1) in boxes:
+    for spec in sys.argv[3:]:
+        if '@' in spec or not spec[0].isdigit():
+            path, _, box = spec.partition('@')
+            full = get(path)
+            x0, y0, x1, y1 = (int(v) for v in box.split(',')) if box else (0, 0, full.width, full.height)
+        else:
+            full = get(src)
+            x0, y0, x1, y1 = (int(v) for v in spec.split(','))
         c = full.crop((x0, y0, x1, y1))
         A = np.asarray(c.getchannel('A')) > 25
         # 只留這格裡最大的幾塊（去掉鄰格跨進來的碎片）

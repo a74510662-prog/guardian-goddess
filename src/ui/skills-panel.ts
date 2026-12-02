@@ -1,5 +1,5 @@
 // 技能配點面板（點操作台的配點按鈕或按 K 開關）：升級得到的技能點在這裡分配，遊戲不暫停。
-import { HERO_SKILLS, LEVELING, expForLevel, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { HERO_SKILLS, expForLevel, skillLevelMult, tauntAt } from '../core/data/heroes';
 import type { Hero } from '../core/types';
 import { skillDefs } from './hud';
 
@@ -28,7 +28,7 @@ export class SkillPanel {
     this.el.innerHTML = `
       <div class="sp-head"></div>
       <button type="button" class="trade-close sp-close" aria-label="關閉">×</button>
-      <div class="sp-tip">每升 1 級得到 1 技能點。技能每升 1 級，效果增強；不能全部點滿，選擇你的流派。</div>
+      <div class="sp-tip">每升 1 級得到 1 技能點。技能每升 1 級，效果增強，等級沒有上限；點數要投在哪個技能，決定你的流派。</div>
       <div class="sp-body"></div>`;
     parent.appendChild(this.el);
     this.head = this.el.querySelector('.sp-head')!;
@@ -60,23 +60,23 @@ export class SkillPanel {
   }
 
   private render(h: Hero): void {
-    const max = h.level >= LEVELING.maxLevel;
     const cur = expForLevel(h.level);
     const next = expForLevel(h.level + 1);
-    const ratio = max ? 1 : (h.exp - cur) / (next - cur);
+    const ratio = (h.exp - cur) / (next - cur);
     this.head.innerHTML = `
       <span class="sp-title">技能配點</span>
       <span class="sp-level">Lv ${h.level}</span>
       <span class="sp-points ${h.skillPoints > 0 ? 'has' : ''}">剩餘 <b>${h.skillPoints}</b> 點</span>
-      <div class="sp-exp"><div style="width:${Math.round(ratio * 100)}%"></div><span>${max ? '最高等級' : `經驗 ${h.exp - cur} / ${next - cur}`}</span></div>`;
+      <div class="sp-exp"><div style="width:${Math.round(ratio * 100)}%"></div><span>經驗 ${h.exp - cur} / ${next - cur}</span></div>`;
     const defs = skillDefs(h.kind);
     this.body.innerHTML = HERO_SKILLS[h.kind].map((sk) => {
       const d = defs.find((x) => x.key === sk.key);
       const lv = h.skillLevels[sk.key] ?? 0;
       const locked = sk.unlockLevel !== undefined && h.level < sk.unlockLevel;
-      const canLearn = h.skillPoints > 0 && lv < sk.maxLevel && !locked;
-      const pips = Array.from({ length: sk.maxLevel }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
-      const nextText = lv >= sk.maxLevel ? '已達最高等級' : locked ? `${sk.unlockLevel} 級才能學` : `下一級：${levelEffect(sk.key, lv + 1)}`;
+      const capped = sk.maxLevel !== undefined && lv >= sk.maxLevel;
+      const canLearn = h.skillPoints > 0 && !capped && !locked;
+      const pips = `<b class="sp-lvnum">${lv > 0 ? `Lv ${lv}` : '未學'}</b>`;
+      const nextText = capped ? '已達最高等級' : locked ? `${sk.unlockLevel} 級才能學` : `下一級：${levelEffect(sk.key, lv + 1)}`;
       return `
         <div class="sp-row ${lv === 0 ? 'unlearned' : ''}">
           <div class="sp-icon" style="background-image:url(${d?.icon ?? ''})"></div>

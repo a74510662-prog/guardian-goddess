@@ -30,8 +30,8 @@ export const SPRITES = {
   knightLeonWalk: { url: packUrl('human', 'heroes', 'knight_leon_walk.webp'), height: 3.22, footY: 0.04, shadow: 0.75, frames: 4 },
   // 攻擊／施法（AI 畫圖，scripts/action-sheet.py 切格對齊）；height 以「和待機圖同一個人一樣大」換算
   knightLeonAttack: { url: packUrl('human', 'heroes', 'knight_leon_attack.webp'), height: 2.75, footY: 0.04, shadow: 0.75, frames: 4 },
-  knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 2.7, footY: 0.04, shadow: 0.75, frames: 3 },
-  fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.81, footY: 0.04, shadow: 0.6, frames: 4 },
+  knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
+  fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
