@@ -67,12 +67,12 @@ export class CharacterScreen {
   private mutate(fn: (g: Gear, save: SaveData) => string | null): void {
     const save = loadSave();
     const lo = getLoadout(save, this.hero);
-    const g: Gear = { kind: this.hero, weapon: lo.weapon, items: lo.items, bag: save.storage };
+    const g: Gear = { kind: this.hero, items: lo.items, bag: save.storage };
     const err = fn(g, save);
     if (err) {
       this.msg = err;
     } else {
-      save.loadouts[this.hero] = { weapon: g.weapon, items: g.items };
+      save.loadouts[this.hero] = { items: g.items };
       save.storage = g.bag;
       writeSave(save);
       this.msg = '';
@@ -92,9 +92,6 @@ export class CharacterScreen {
         if (sel.from === 'bag') {
           stack = g.bag[sel.index] ?? null;
           if (stack) g.bag.splice(sel.index, 1);
-        } else if (sel.index === -1) {
-          stack = g.weapon ? { id: g.weapon, charges: 1 } : null;
-          g.weapon = null;
         } else {
           stack = g.items[sel.index];
           g.items[sel.index] = null;
@@ -115,7 +112,7 @@ export class CharacterScreen {
     const save = loadSave();
     const lo = getLoadout(save, this.hero);
     const base = HEROES[this.hero];
-    const st = computeStats(this.hero, lo.weapon, lo.items);
+    const st = computeStats(this.hero, lo.items);
     const row = (label: string, v: number, b: number, fmt: (n: number) => string = (n) => String(n)) =>
       `<div class="cs-row"><span>${label}</span><b>${fmt(v)}</b>${v > b + 1e-6 ? `<em class="bonus">+${fmt(v - b)}</em>` : ''}</div>`;
 
@@ -132,8 +129,7 @@ export class CharacterScreen {
     let detail = '<div class="cs-detail-empty">點選物品查看說明；拖曳可在倉庫與裝備欄之間移動，裝備欄的東西也可以按右鍵卸下</div>';
     const sel = this.sel;
     if (sel) {
-      const stack = sel.from === 'bag' ? save.storage[sel.index]
-        : sel.index === -1 ? (lo.weapon ? { id: lo.weapon, charges: 1 } : null) : lo.items[sel.index];
+      const stack = sel.from === 'bag' ? save.storage[sel.index] : lo.items[sel.index];
       if (stack) {
         const def = ITEMS[stack.id];
         const wrong = def.heroes && !def.heroes.includes(this.hero);
@@ -168,10 +164,9 @@ export class CharacterScreen {
             ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
           </div>
           <div class="cs-mid">
-            <div class="cs-head">裝備欄 <small>擺上去才會生效</small></div>
+            <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（武器限一把），擺上去才會生效</small></div>
             <div class="cs-equip">
-              <div class="cs-weapon-wrap"><div class="cs-mini">武器</div>${cell('slot', -1, lo.weapon ? { id: lo.weapon, charges: 1 } : null, '武器')}</div>
-              <div><div class="cs-mini">物品（6 格）</div><div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div></div>
+              <div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div>
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
             <div class="cs-head">技能</div>

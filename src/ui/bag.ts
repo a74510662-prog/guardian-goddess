@@ -22,7 +22,7 @@ export class BagPanel {
     this.el.innerHTML = `
       <div class="bag-head"><span class="bag-title">倉庫</span><span class="bag-count"></span>
         <button type="button" class="trade-close bag-close" aria-label="關閉">×</button></div>
-      <div class="bag-tip">放在倉庫不會生效。點一下或拖到物品欄／武器欄才會裝上；裝備欄的東西按右鍵或拖回這裡卸下。</div>
+      <div class="bag-tip">放在倉庫不會生效。點一下或拖到裝備欄（6 格，道具、防具、武器共用，武器限一把）才會裝上；裝備欄的東西按右鍵或拖回這裡卸下。</div>
       <div class="bag-grid"></div>`;
     parent.appendChild(this.el);
     this.grid = this.el.querySelector('.bag-grid')!;

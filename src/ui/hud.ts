@@ -2,7 +2,7 @@
 // 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
-import { ITEMS, describeStats } from '../core/data/items';
+import { ITEMS, describeStats, weaponSlot } from '../core/data/items';
 import { HEROES } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero } from '../core/types';
@@ -204,25 +204,19 @@ export class Hud {
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
     this.weaponEl = h('div', 'info-weapon', status);
-    this.weaponEl.draggable = true;
-    makeDraggable(this.weaponEl, () => (this.curHero?.weapon ? { from: 'slot', index: -1 } : null));
-    makeDropTarget(this.weaponEl, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined
-      && ITEMS[this.curHero.bag[s.index].id]?.slot === 'weapon', (s) => this.onEquip(s.index, -1));
-    this.weaponEl.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (this.curHero?.weapon) this.onUnequip(-1);
-    });
     this.bindTip(this.weaponEl, () => {
-      const w = this.curHero?.weapon ? ITEMS[this.curHero.weapon] : null;
+      const h = this.curHero;
+      const ws = h ? weaponSlot(h.items) : -1;
+      const w = h && ws >= 0 ? ITEMS[h.items[ws]!.id] : null;
       return w ? `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`
-        : '<b>武器欄</b><div class="tip-desc">到武器鍛造師購買武器，或從倉庫拖過來</div>';
+        : '<b>目前沒有武器</b><div class="tip-desc">武器和道具、防具共用 6 格裝備欄，同時只能裝一把</div>';
     });
 
     h('div', 'c-break', body);
 
     // 物品欄（M2 商店開放）
     const inv = h('div', 'c-inv c-recess', body);
-    h('div', 'c-title', inv, '物品');
+    h('div', 'c-title', inv, '裝備');
     const invGrid = h('div', 'inv-grid', inv);
     for (let i = 0; i < 6; i++) {
       const slot = h('div', 'slot inv empty', invGrid);
@@ -242,7 +236,7 @@ export class Hud {
       slot.draggable = true;
       makeDraggable(slot, () => (this.curHero?.items[i] ? { from: 'slot', index: i } : null));
       makeDropTarget(slot, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined
-        && ITEMS[this.curHero.bag[s.index].id]?.slot === 'item', (s) => this.onEquip(s.index, i));
+, (s) => this.onEquip(s.index, i));
       this.invSlots.push({ el: slot, charges });
     }
 
@@ -483,7 +477,7 @@ export class Hud {
   }
 
   private updateInventory(hero: Hero): void {
-    const key = `${hero.weapon}|${hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(',')}`;
+    const key = hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(',');
     if (key === this.lastInvKey) return;
     this.lastInvKey = key;
     hero.items.forEach((it, i) => {
@@ -494,7 +488,8 @@ export class Hud {
       s.el.style.backgroundImage = it ? `url(${itemIcon(it.id)})` : '';
       s.charges.textContent = it && it.charges > 1 ? String(it.charges) : '';
     });
-    const w = hero.weapon ? ITEMS[hero.weapon] : null;
+    const ws = weaponSlot(hero.items);
+    const w = ws >= 0 ? ITEMS[hero.items[ws]!.id] : null;
     this.weaponEl.innerHTML = w
       ? `<span class="weapon-icon" style="background-image:url(${itemIcon(w.id)})"></span><span>${w.name}</span>`
       : '<span class="weapon-none">未裝備武器</span>';
@@ -506,7 +501,7 @@ export class Hud {
 
   private itemTip(i: number): string {
     const it = this.curHero?.items[i];
-    if (!it) return '<b>空的物品欄</b><div class="tip-desc">到商人處購買，或從倉庫（B）拖過來。擺在這裡才會生效</div>';
+    if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格（武器限一把）。到商人處購買，或從倉庫（B）拖過來，擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
     const eff = def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats);
     const use = (def.heal ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')

@@ -13,14 +13,13 @@ import { processScheduled, updateHeroes } from './systems/heroes';
 import { updateProjectiles } from './systems/projectiles';
 import { applyTradeCommand, recomputeStats } from './systems/trade';
 import { updateWaves } from './systems/waves';
-import type { Command, GameEvent, GameState, Hero, HeroKind, ItemId, ItemStack } from './types';
+import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
 
 export interface PlayerSetup {
   id: number;
   hero: HeroKind;
   /** 上一場結算保留下來的金錢與裝備 */
   gold?: number;
-  weapon?: ItemId | null;
   items?: (ItemStack | null)[];
   /** 倉庫（放著不生效） */
   bag?: ItemStack[];
@@ -110,7 +109,6 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       facing: 1, moving: false, hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
       radius: def.radius, alive: true, respawnAt: 0, attackReadyAt: 0, skillReadyAt: { fireArrow: 0 },
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
-      weapon: ps.weapon ?? null,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
       bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
       regen: 0, cdr: 0, armor: 0, blessUntil: 0,

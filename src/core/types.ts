@@ -25,7 +25,7 @@ export interface BuyCommand {
   shop: ShopId;
   itemId: ItemId;
 }
-/** 賣出物品：裝備欄（slot，-1 代表武器欄）或倉庫（bagIndex） */
+/** 賣出物品：裝備欄（slot）或倉庫（bagIndex） */
 export interface SellCommand {
   type: 'sell';
   tick: number;
@@ -33,7 +33,7 @@ export interface SellCommand {
   slot?: number;
   bagIndex?: number;
 }
-/** 把倉庫裡的東西裝上（slot 不填＝自動找位置；-1 代表武器欄） */
+/** 把倉庫裡的東西裝上（slot 不填＝自動找位置） */
 export interface EquipCommand {
   type: 'equip';
   tick: number;
@@ -41,7 +41,7 @@ export interface EquipCommand {
   bagIndex: number;
   slot?: number;
 }
-/** 把裝備欄的東西卸下放回倉庫（-1 代表武器欄） */
+/** 把裝備欄的東西卸下放回倉庫 */
 export interface UnequipCommand {
   type: 'unequip';
   tick: number;
@@ -106,9 +106,7 @@ export interface Hero extends Positioned {
   gold: number;
   exp: number;
   kills: number;
-  /** 武器欄 */
-  weapon: ItemId | null;
-  /** 物品欄（固定 6 格，空格為 null）：擺在這裡才會生效 */
+  /** 裝備欄（固定 6 格，道具、防具、武器共用，空格為 null）：擺在這裡才會生效；武器同時只能裝一把 */
   items: (ItemStack | null)[];
   /** 倉庫：放著不生效，可以隨時裝上 */
   bag: ItemStack[];

@@ -1,4 +1,5 @@
 // 交易與裝備規則測試：npx tsx scripts/trade-test.ts
+// 裝備欄 6 格（道具、防具、武器共用，武器同時只能裝一把），倉庫放著不生效。
 import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
 
@@ -13,7 +14,7 @@ function check(name: string, cond: boolean, extra = ''): void {
 const sim = new Simulation({
   seed: 1,
   players: [{
-    id: 1, hero: 'fireMage', gold: 1000, weapon: null,
+    id: 1, hero: 'fireMage', gold: 1000,
     items: [{ id: 'potionHeal', charges: 2 }],
     bag: [{ id: 'ringPower', charges: 1 }],
   }],
@@ -23,56 +24,72 @@ let tick = 0;
 const run = (cmds: Omit<Command, 'tick'>[]): GameEvent[] => sim.step(cmds.map((c) => ({ ...c, tick: ++tick }) as Command));
 const msgs = (ev: GameEvent[]) => ev.filter((e) => e.type === 'trade').map((e) => (e as { message: string }).message).join(' / ');
 const bagIds = () => h.bag.map((b) => `${b.id}x${b.charges}`).join(',');
-
-check('開局帶入金錢、物品欄、倉庫', h.gold === 1000 && h.items[0]?.charges === 2 && h.bag.length === 1);
-check('倉庫裡的戒指不生效', h.atk === 42, `攻擊=${h.atk}`);
-
-let ev = run([{ type: 'equip', playerId: 1, bagIndex: 0 }]);
-check('從倉庫裝上戒指 → 生效', h.atk === 52 && h.items[1]?.id === 'ringPower' && h.bag.length === 0, `攻擊=${h.atk}`);
-ev = run([{ type: 'unequip', playerId: 1, slot: 1 }]);
-check('卸下戒指 → 回倉庫、失效', h.atk === 42 && h.items[1] === null && h.bag[0]?.id === 'ringPower', `攻擊=${h.atk}`);
-
-ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
-check('距離太遠不能買', h.weapon === null, msgs(ev));
-
+const slots = () => h.items.map((i) => i?.id ?? '-').join(',');
 const goTo = (shop: string) => {
   const n = sim.map.npcs.find((x) => x.shop === shop)!;
   h.x = h.px = n.x;
   h.y = h.py = n.y + 1.5;
 };
+
+check('開局帶入金錢、裝備欄、倉庫', h.gold === 1000 && h.items[0]?.charges === 2 && h.bag.length === 1);
+check('倉庫裡的戒指不生效', h.atk === 42, `攻擊=${h.atk}`);
+run([{ type: 'equip', playerId: 1, bagIndex: 0 }]);
+check('從倉庫裝上戒指 → 生效', h.atk === 52 && h.items[1]?.id === 'ringPower' && h.bag.length === 0, `攻擊=${h.atk}`);
+run([{ type: 'unequip', playerId: 1, slot: 1 }]);
+check('卸下戒指 → 回倉庫、失效', h.atk === 42 && h.items[1] === null && h.bag[0]?.id === 'ringPower');
+
+let ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
+check('距離太遠不能買', !h.items.some((i) => i?.id === 'staffRuby'), msgs(ev));
+
 goTo('weapon');
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
-check('武器欄空著 → 直接裝上', h.weapon === 'staffRuby' && h.gold === 680 && h.atk === 60, msgs(ev));
+check('武器放進裝備欄空格並生效', h.items[1]?.id === 'staffRuby' && h.gold === 680 && h.atk === 60, `${msgs(ev)} 裝備=${slots()}`);
 
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffApprentice' }]);
-check('已有武器 → 新武器進倉庫、不生效', h.weapon === 'staffRuby' && h.bag.some((b) => b.id === 'staffApprentice') && h.atk === 60, `${msgs(ev)} 倉庫=${bagIds()}`);
+check('已有武器 → 第二把進倉庫（武器限一把）', h.bag.some((b) => b.id === 'staffApprentice') && h.atk === 60, `${msgs(ev)} 倉庫=${bagIds()}`);
 
-const idx = h.bag.findIndex((b) => b.id === 'staffApprentice');
-run([{ type: 'equip', playerId: 1, bagIndex: idx }]);
-check('從倉庫換武器 → 舊武器回倉庫', h.weapon === 'staffApprentice' && h.bag.some((b) => b.id === 'staffRuby') && h.atk === 50, `倉庫=${bagIds()}`);
+run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffApprentice') }]);
+check('從倉庫換武器 → 換到舊武器那一格、舊的回倉庫', h.items[1]?.id === 'staffApprentice' && h.bag.some((b) => b.id === 'staffRuby') && h.atk === 50, `裝備=${slots()} 倉庫=${bagIds()}`);
 
-ev = run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'ringPower'), slot: -1 }]);
-check('戒指不能放武器欄', h.weapon === 'staffApprentice', msgs(ev));
+ev = run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffRuby'), slot: 4 }]);
+check('武器拖到別格 → 拒絕（武器限一把）', h.items[4] === null, msgs(ev));
 
-// 把物品欄塞滿，再買東西 → 進倉庫
 h.gold = 5000;
-for (let i = 1; i < 6; i++) h.items[i] = { id: 'bootsWind', charges: 1 };
 ev = run([{ type: 'sell', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffRuby') }]);
 check('賣出倉庫裡的武器', !h.bag.some((b) => b.id === 'staffRuby') && h.gold === 5160, `${msgs(ev)} 金=${h.gold}`);
 
-// 走到道具商人旁
-goTo('item');
-ev = run([{ type: 'buy', playerId: 1, shop: 'item', itemId: 'amuletGuard' }]);
-check('物品欄滿了 → 買的東西進倉庫', h.bag.some((b) => b.id === 'amuletGuard') && h.maxHp === 320, `${msgs(ev)} 生命上限=${h.maxHp}`);
-ev = run([{ type: 'buy', playerId: 1, shop: 'item', itemId: 'potionHeal' }]);
-check('藥水疊到物品欄同種格子', h.items[0]?.charges === 3, msgs(ev));
+// 裝備欄塞滿：藥水、學徒法杖、4 雙靴子
+for (let i = 2; i < 6; i++) h.items[i] = { id: 'bootsWind', charges: 1 };
+goTo('armor');
+ev = run([{ type: 'buy', playerId: 1, shop: 'armor', itemId: 'armorChain' }]);
+check('裝備欄滿了 → 防具進倉庫、不生效', h.bag.some((b) => b.id === 'armorChain') && h.armor === 0, `${msgs(ev)} 護甲=${h.armor}`);
 
-ev = run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'amuletGuard'), slot: 2 }]);
-check('拖到指定格 → 與原本的靴子互換', h.items[2]?.id === 'amuletGuard' && h.bag.some((b) => b.id === 'bootsWind') && h.maxHp === 440, `生命上限=${h.maxHp}`);
+run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'armorChain'), slot: 2 }]);
+check('拖到指定格 → 與靴子互換、護甲生效', h.items[2]?.id === 'armorChain' && h.bag.some((b) => b.id === 'bootsWind') && h.armor === 24, `護甲=${h.armor}`);
+
+goTo('item');
+ev = run([{ type: 'buy', playerId: 1, shop: 'item', itemId: 'potionHeal' }]);
+check('藥水疊到裝備欄同種格子', h.items[0]?.charges === 3, msgs(ev));
 
 h.hp = 100;
 run([{ type: 'useItem', playerId: 1, slot: 0 }]);
-check('喝物品欄的藥水', h.hp === 250 && h.items[0]?.charges === 2, `HP=${h.hp}`);
+check('喝裝備欄的藥水', h.hp === 250 && h.items[0]?.charges === 2, `HP=${h.hp}`);
+
+// 護甲減傷：24 護甲 → 受到 60/(60+24) ≈ 71%
+const before = h.hp;
+sim.state.statue.hp = sim.state.statue.maxHp;
+h.alive = true;
+const evs: GameEvent[] = [];
+const orig = h.hp;
+// 直接呼叫戰鬥：用投斧打英雄
+sim.state.projectiles.push({
+  id: 9999, kind: 'axe', team: 'enemy', ownerId: 0, targetId: h.id, x: h.x, y: h.y, px: h.x, py: h.y,
+  speed: 10, vx: 0, vy: 0, damageMult: 1, baseAtk: 100, splash: 0, expireAt: sim.state.time + 2,
+});
+evs.push(...run([]));
+const dmg = evs.find((e) => e.type === 'damage' && e.targetKind === 'hero') as { amount: number } | undefined;
+check('護甲減傷（100×0.9～1.1 傷害 → 64～79）', !!dmg && dmg.amount >= 64 && dmg.amount <= 79, `受到 ${dmg?.amount}（HP ${orig} → ${h.hp}）`);
+void before;
 
 console.log(`\n${pass} 通過，${failCount} 失敗`);
 process.exit(failCount ? 1 : 0);

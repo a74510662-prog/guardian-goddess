@@ -27,7 +27,13 @@ export interface ItemDef {
   heroes?: HeroKind[];
 }
 
+/** 裝備欄格數：道具、防具、武器共用 */
 export const INVENTORY_SIZE = 6;
+
+/** 裝備欄裡已經擺了武器的格子（沒有回傳 -1）；武器同時只能裝一把 */
+export function weaponSlot(items: (ItemStack | null)[]): number {
+  return items.findIndex((it) => it !== null && ITEMS[it.id]?.slot === 'weapon');
+}
 /** 倉庫格數（帳號共用） */
 export const BAG_SIZE = 30;
 /** 賣回價格比例 */
@@ -138,10 +144,10 @@ export interface HeroStats {
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
-export function computeStats(kind: HeroKind, weapon: ItemId | null, items: (ItemStack | null)[], atkMult = 1): HeroStats {
+export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMult = 1): HeroStats {
   const def = HEROES[kind];
   const out: HeroStats = { atk: def.atk, armor: 0, maxHp: def.maxHp, speed: def.speed, regen: 0, cdr: 0 };
-  const ids = [weapon, ...items.map((i) => i?.id ?? null)];
+  const ids = items.map((i) => i?.id ?? null);
   for (const id of ids) {
     if (!id) continue;
     const st = ITEMS[id]?.stats;

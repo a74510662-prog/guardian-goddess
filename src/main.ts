@@ -110,7 +110,7 @@ async function boot(): Promise<void> {
     const lo = getLoadout(save, 'fireMage');
     sim = new Simulation({
       seed, startWave,
-      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, weapon: lo.weapon, items: lo.items, bag: save.storage }],
+      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     if (!dialog) {
@@ -151,7 +151,7 @@ async function boot(): Promise<void> {
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
     // 結算：保留這場結束時的金錢、武器與物品
-    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { weapon: hero.weapon, items: hero.items }, hero.bag);
+    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { items: hero.items }, hero.bag);
     dialog?.close();
     bag.toggle(false);
     const min = Math.floor(s.time / 60);
@@ -166,7 +166,7 @@ async function boot(): Promise<void> {
           <div><span>女神剩餘生命</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
           <div><span>金錢</span><b>${hero.gold}</b></div>
         </div>
-        <div class="end-keep">已保留：金錢 ${hero.gold}・${hero.weapon ? '武器 1 把・' : ''}物品欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
+        <div class="end-keep">已保留：金錢 ${hero.gold}・裝備欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
         <div class="end-record">最佳紀錄：第 ${save.bestWave[CHAPTER] ?? reached} 波${save.clearedChapters.includes(CHAPTER) ? '（已通關）' : ''}</div>
         <div class="end-buttons">
           <button type="button" class="btn-again">再玩一次</button>

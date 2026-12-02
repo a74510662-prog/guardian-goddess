@@ -1,7 +1,7 @@
 // 交易框：道具商人、武器鍛造師、光輝女神。按鈕只送出指令，結果由規則層決定。
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
-  BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, describeStats, sellPrice,
+  BAG_SIZE, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, describeStats, sellPrice,
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
@@ -116,7 +116,7 @@ export class TradeDialog {
     const near = hero.alive && this.inRange(hero, this.kind);
     const blessLeft = Math.max(0, hero.blessUntil - s.time);
     const key = [
-      this.kind, this.tab, this.lineIndex, hero.gold, near, hero.weapon, hero.alive,
+      this.kind, this.tab, this.lineIndex, hero.gold, near, hero.alive,
       hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(','),
       hero.bag.map((i) => `${i.id}:${i.charges}`).join(','),
       s.statue.hp, Math.ceil(blessLeft),
@@ -166,7 +166,7 @@ export class TradeDialog {
       for (const id of SHOP_STOCK[kind]) {
         const def = ITEMS[id];
         const stackable = def.maxCharges && h.items.some((i) => i && i.id === id && i.charges < def.maxCharges!);
-        const toBag = def.slot === 'weapon' ? !!h.weapon : full && !stackable;
+        const toBag = (def.slot === 'weapon' && weaponSlot(h.items) >= 0) || (full && !stackable);
         const noRoom = toBag && bagFull;
         const wrongHero = !!def.heroes && !def.heroes.includes(h.kind);
         html += card({
@@ -180,14 +180,6 @@ export class TradeDialog {
       }
     } else {
       let any = false;
-      if (h.weapon) {
-        any = true;
-        const def = ITEMS[h.weapon];
-        html += card({
-          act: 'sell', slot: -1, icon: itemIcon(h.weapon), name: `${def.name}（武器）`, price: sellPrice({ id: h.weapon, charges: 1 }),
-          desc: describeStats(def.stats), disabled: !near, sell: true,
-        });
-      }
       h.items.forEach((it, i) => {
         if (!it) return;
         any = true;
