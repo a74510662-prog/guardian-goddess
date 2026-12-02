@@ -12,7 +12,21 @@ export class InputManager {
   private readonly base: HTMLDivElement;
   private readonly knob: HTMLDivElement;
   private readonly radius = 56;
+  private mouseHeld = false;
+  private mouseX = 0;
+  private mouseY = 0;
   enabled = true;
+
+  /** 滑鼠左鍵按住時的螢幕座標；沒按住回傳 null */
+  mouseScreen(): [number, number] | null {
+    return this.enabled && this.mouseHeld ? [this.mouseX, this.mouseY] : null;
+  }
+
+  /** 停止所有輸入（暫停、結束時用） */
+  release(): void {
+    this.keys.clear();
+    this.mouseHeld = false;
+  }
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -31,6 +45,31 @@ export class InputManager {
     this.knob.className = 'joy-knob';
     this.base.appendChild(this.knob);
     surface.appendChild(this.base);
+
+    // 滑鼠：按住左鍵，英雄朝游標方向移動
+    surface.addEventListener('contextmenu', (e) => e.preventDefault());
+    surface.addEventListener('pointerdown', (e) => {
+      if (!this.enabled || e.pointerType !== 'mouse' || e.button !== 0) return;
+      this.mouseHeld = true;
+      this.mouseX = e.clientX;
+      this.mouseY = e.clientY;
+      try {
+        surface.setPointerCapture(e.pointerId);
+      } catch {
+        // 忽略
+      }
+    });
+    surface.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.mouseX = e.clientX;
+      this.mouseY = e.clientY;
+    });
+    const mouseUp = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') this.mouseHeld = false;
+    };
+    surface.addEventListener('pointerup', mouseUp);
+    surface.addEventListener('pointercancel', mouseUp);
+    window.addEventListener('blur', () => (this.mouseHeld = false));
 
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled || e.pointerType === 'mouse' || this.joyActive) return;
@@ -76,7 +115,7 @@ export class InputManager {
     surface.addEventListener('pointercancel', end);
   }
 
-  /** 目前的移動方向（未正規化，規則層會修正斜走速度） */
+  /** 搖桿或鍵盤的移動方向（未正規化，規則層會修正斜走速度）；滑鼠方向由主程式換算 */
   direction(): [number, number] {
     if (!this.enabled) return [0, 0];
     if (this.joyActive && (this.joyX !== 0 || this.joyY !== 0)) return [this.joyX, this.joyY];

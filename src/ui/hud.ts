@@ -36,6 +36,8 @@ export class Hud {
   private lastComboShown = 0;
   private hurtAt = -99;
   private statueHitAt = -99;
+  /** 按下暫停按鈕 */
+  onPause: () => void = () => {};
 
   constructor(parent: HTMLElement) {
     this.root = h('div', 'hud', parent);
@@ -73,6 +75,12 @@ export class Hud {
     this.combo = h('div', 'combo', this.root);
     this.comboNum = h('span', 'combo-num', this.combo);
     h('span', 'combo-hit', this.combo, 'HIT');
+
+    const pause = h('button', 'pause-btn', this.root, '<span></span><span></span>');
+    pause.type = 'button';
+    pause.title = '暫停（Esc / P）';
+    pause.setAttribute('aria-label', '暫停');
+    pause.addEventListener('click', () => this.onPause());
 
     this.banner = h('div', 'banner', this.root);
     this.respawn = h('div', 'respawn', this.root);

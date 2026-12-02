@@ -495,6 +495,49 @@ export class GameView {
     ov.update(this.vt);
   }
 
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private marker: THREE.Mesh | null = null;
+
+  /** 螢幕座標 → 地面上的世界座標 [x, z]（滑鼠移動用） */
+  groundPoint(sx: number, sy: number): [number, number] | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((sx - rect.left) / rect.width) * 2 - 1, -((sy - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(this.groundPlane, hit) ? [hit.x, hit.z] : null;
+  }
+
+  /** 本機英雄目前畫面上的位置 [x, z] */
+  localHeroPos(): [number, number] | null {
+    const v = this.heroVis.get(this.localHeroId);
+    return v ? [v.pos.x, v.pos.z] : null;
+  }
+
+  /** 滑鼠移動的目標標記；傳 null 隱藏 */
+  setMoveMarker(p: [number, number] | null): void {
+    if (!this.marker) {
+      this.marker = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.5, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.8, depthWrite: false }),
+      );
+      this.marker.rotation.x = -Math.PI / 2;
+      this.marker.renderOrder = 4;
+      this.scene.add(this.marker);
+    }
+    this.marker.visible = p !== null;
+    if (p) {
+      this.marker.position.set(p[0], 0.05, p[1]);
+      const s = 1 + Math.sin(this.vt * 10) * 0.12;
+      this.marker.scale.set(s, s, s);
+    }
+  }
+
+  /** 暫停時：畫面靜止，只重畫一次（例如視窗大小改變） */
+  renderStatic(): void {
+    this.renderer.render(this.scene, this.camera);
+  }
+
   /** 神像在螢幕上的位置（HUD 畫畫面外的指示箭頭用） */
   statueScreen(): [number, number, boolean] {
     const [x, y] = this.toScreen(0, 2.5, 0);

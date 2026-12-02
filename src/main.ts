@@ -73,7 +73,7 @@ async function boot(): Promise<void> {
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">弩手</div><div class="pick-desc">M2 開放</div></div>
         </div>
         <button class="btn-start" type="button">開始守護</button>
-        <div class="controls">電腦：WASD／方向鍵移動　手機：按住畫面左側拖曳搖桿<br>攻擊和技能都會自動施放</div>
+        <div class="controls">電腦：WASD／方向鍵，或按住滑鼠左鍵朝游標移動<br>手機：按住畫面左側拖曳搖桿　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -146,22 +146,98 @@ async function boot(): Promise<void> {
     }
   };
 
-  // 切到背景時暫停，避免回來時一次補跑太多
+  // ---- 暫停 ----
+  let paused = false;
+  const pauseScreen = document.createElement('div');
+  pauseScreen.className = 'screen pause';
+  pauseScreen.style.display = 'none';
+  pauseScreen.innerHTML = `
+    <div class="end-card pause-card">
+      <div class="end-title">暫停</div>
+      <div class="end-sub">電腦：WASD／方向鍵，或按住滑鼠左鍵<br>手機：按住畫面左側拖曳搖桿</div>
+      <div class="end-buttons vertical">
+        <button type="button" class="btn-resume">繼續遊戲</button>
+        <button type="button" class="btn-restart btn-sub">重新開始</button>
+        <button type="button" class="btn-quit btn-sub">回到標題</button>
+      </div>
+      <div class="pause-hint">按 Esc 或 P 也可以繼續</div>
+    </div>`;
+  app.appendChild(pauseScreen);
+
+  function canPause(): boolean {
+    return running && !ended;
+  }
+
+  function setPaused(p: boolean): void {
+    if (p && !canPause()) return;
+    paused = p;
+    pauseScreen.style.display = p ? '' : 'none';
+    input.release();
+    view.setMoveMarker(null);
+    acc = 0;
+    last = performance.now();
+  }
+
+  hud.onPause = () => setPaused(true);
+  pauseScreen.querySelector('.btn-resume')!.addEventListener('click', () => setPaused(false));
+  pauseScreen.querySelector('.btn-restart')!.addEventListener('click', () => {
+    setPaused(false);
+    startGame();
+  });
+  pauseScreen.querySelector('.btn-quit')!.addEventListener('click', () => {
+    setPaused(false);
+    running = false;
+    hud.root.style.display = 'none';
+    renderStart();
+    startScreen.style.display = '';
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (paused) setPaused(false);
+    else if (canPause()) setPaused(true);
+  });
+
+  // 切到背景（換分頁、手機回桌面）時自動暫停
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden && canPause()) setPaused(true);
     last = performance.now();
     acc = 0;
   });
+
+  /** 滑鼠按住時：英雄朝游標在地面上的位置移動；游標靠近英雄時放慢、太近就停 */
+  function mouseDirection(): [number, number] | null {
+    const ms = input.mouseScreen();
+    if (!ms) return null;
+    const g = view.groundPoint(ms[0], ms[1]);
+    const hp = view.localHeroPos();
+    if (!g || !hp) return null;
+    view.setMoveMarker(g);
+    const dx = g[0] - hp[0];
+    const dy = g[1] - hp[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 0.3) return [0, 0];
+    const mag = Math.min(1, (len - 0.3) / 0.9);
+    return [(dx / len) * mag, (dy / len) * mag];
+  }
 
   function frame(now: number): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!sim) return;
+    if (paused) {
+      view.renderStatic();
+      return;
+    }
     if (running) {
+      const mouseDir = mouseDirection();
+      if (!mouseDir) view.setMoveMarker(null);
       acc += dt;
       let steps = 0;
       while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
-        const [dx, dy] = input.direction();
+        let [dx, dy] = input.direction();
+        // 鍵盤／搖桿沒有輸入時，才用滑鼠方向
+        if (dx === 0 && dy === 0 && mouseDir) [dx, dy] = mouseDir;
         // 玩家輸入 → 指令 → 規則層
         const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }];
         view.pushEvents(sim.step(cmds));
