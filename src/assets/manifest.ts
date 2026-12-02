@@ -20,6 +20,9 @@ const base = import.meta.env.BASE_URL;
 export const SPRITES = {
   // 人類模組包
   fireMage: { url: packUrl('human', 'heroes', 'fire_mage.svg'), height: 2.0, footY: 0.06, shadow: 0.55 },
+  // AI 畫圖（GPT）去背版：目前的預設外觀
+  fireMagePainted: { url: packUrl('human', 'heroes', 'fire_mage_painted.webp'), height: 2.4, footY: 0.04, shadow: 0.6 },
+  knightLeon: { url: packUrl('human', 'heroes', 'knight_leon.webp'), height: 2.6, footY: 0.04, shadow: 0.75 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
@@ -41,6 +44,7 @@ export type SpriteKey = keyof typeof SPRITES;
 /** 英雄頭像（正方形） */
 export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),
+  knightLeon: packUrl('human', 'portraits', 'knight_leon.webp'),
 } as const;
 
 /** 英雄外觀：同一位英雄可以換不同的圖（純外觀，不影響數值） */
@@ -53,9 +57,13 @@ export interface HeroSkin {
 
 export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   fireMage: [
+    { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
     { id: 'flame', name: '火焰（3D）', sprite: 'fireMageFlame', portrait: packUrl('human', 'portraits', 'fire_mage_flame.webp') },
     { id: 'arcane', name: '秘法（3D）', sprite: 'fireMageArcane', portrait: packUrl('human', 'portraits', 'fire_mage_arcane.webp') },
-    { id: 'classic', name: '手繪替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
+    { id: 'classic', name: '簡易替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
+  ],
+  knightLeon: [
+    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
 };
 
@@ -69,6 +77,8 @@ export function heroSkin(kind: HeroKind, id: string | undefined): HeroSkin {
 export const ICONS = {
   fireball: packUrl('human', 'skills', 'fireball.svg'),
   fireArrow: packUrl('human', 'skills', 'fire_arrow.svg'),
+  holySlash: packUrl('human', 'skills', 'holy_slash.svg'),
+  shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
 } as const;
 
 /** 物品與女神服務圖示（各族共用，檔名＝物品 ID） */

@@ -61,6 +61,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'staffEternal', name: '不滅之焰', shop: 'weapon', slot: 'weapon', price: 1300,
     desc: '傳說中永不熄滅的聖火之杖。', stats: { atk: 48, cdr: 0.2, maxHp: 60 }, heroes: ['fireMage'],
   },
+  swordIron: {
+    id: 'swordIron', name: '騎士長劍', shop: 'weapon', slot: 'weapon', price: 120,
+    desc: '騎士團制式配劍，耐用好揮。', stats: { atk: 7, armor: 4 }, heroes: ['knightLeon'],
+  },
+  swordOak: {
+    id: 'swordOak', name: '橡葉闊劍', shop: 'weapon', slot: 'weapon', price: 320,
+    desc: '護手刻著橡葉，是守護派騎士的象徵。', stats: { atk: 15, armor: 8, maxHp: 40 }, heroes: ['knightLeon'],
+  },
+  swordOath: {
+    id: 'swordOath', name: '誓約之劍', shop: 'weapon', slot: 'weapon', price: 680,
+    desc: '受封時向大地立誓所用的劍。', stats: { atk: 24, armor: 12, maxHp: 80, cdr: 0.1 }, heroes: ['knightLeon'],
+  },
+  swordHarvest: {
+    id: 'swordHarvest', name: '豐穰聖劍', shop: 'weapon', slot: 'weapon', price: 1300,
+    desc: '劍身浮現麥穗紋路，據說是大地親手鍛造。', stats: { atk: 38, armor: 18, maxHp: 140, cdr: 0.2 }, heroes: ['knightLeon'],
+  },
   // ---- 防具（防具商人）----
   armorLeather: {
     id: 'armorLeather', name: '皮革護甲', shop: 'armor', slot: 'item', price: 110,
@@ -110,7 +126,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 export const SHOP_STOCK: Record<ShopId, ItemId[]> = {
-  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal'],
+  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest'],
   item: ['potionHeal', 'bootsWind', 'amuletGuard', 'ringPower', 'necklaceRegen', 'hourglass'],
   armor: ['armorLeather', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
 };

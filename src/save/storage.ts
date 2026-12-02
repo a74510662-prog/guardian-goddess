@@ -1,6 +1,7 @@
 // 進度存檔（localStorage）。所有讀寫都包 try/catch：
 // 無痕模式、儲存空間滿、資料損毀時都不會讓遊戲當掉。
 import { BAG_SIZE, INVENTORY_SIZE, ITEMS } from '../core/data/items';
+import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
 
 const KEY = 'guardian-goddess-save';
@@ -26,10 +27,12 @@ export interface SaveData {
   storage: ItemStack[];
   /** 各英雄選擇的外觀（純外觀） */
   skins: Partial<Record<HeroKind, string>>;
+  /** 上次選擇的英雄 */
+  hero: HeroKind;
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {}, hero: 'fireMage' };
 }
 
 export function emptyLoadout(): Loadout {
@@ -96,6 +99,7 @@ export function loadSave(): SaveData {
       loadouts,
       storage,
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
+      hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
     };
   } catch (err) {

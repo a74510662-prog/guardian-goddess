@@ -3,9 +3,9 @@
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import { ITEMS, describeStats, weaponSlot } from '../core/data/items';
-import { HEROES } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
-import type { GameEvent, GameState, Hero } from '../core/types';
+import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
@@ -39,6 +39,42 @@ interface SkillDef {
   tag: string;
   desc: () => string;
   cooldown: (hero: Hero, now: number) => [number, number]; // [剩餘, 總長]
+  /** 招牌技：頭像下方的充能條顯示它的冷卻 */
+  signature?: boolean;
+}
+
+/** 各英雄在操作台顯示的技能 */
+function skillDefs(kind: HeroKind): SkillDef[] {
+  if (kind === 'knightLeon') {
+    const sl = KNIGHT_LEON.slash;
+    const tt = KNIGHT_LEON.taunt;
+    return [
+      {
+        key: 'slash', icon: ICONS.holySlash, name: sl.name, tag: '普攻・自動',
+        desc: () => `自動朝身邊最近的敵人揮出扇形斬擊，${sl.range} 公尺內、前方扇形範圍的敵人都會被砍中。每第 ${sl.heavyEvery} 下是重擊：傷害 ×${sl.heavyMult}，並擊退＋${sl.stun} 秒僵直。<br>傷害：攻擊力 × ${sl.damageMult}　間隔 ${sl.interval} 秒`,
+        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), sl.interval],
+      },
+      {
+        key: 'taunt', icon: ICONS.shieldTaunt, name: tt.name, tag: '招牌技・自動', signature: true,
+        desc: () => `${tt.radius} 公尺內有敵人時自動舉盾：嘲諷範圍內所有敵人 ${tt.duration} 秒（只會追打你），期間自己受到的傷害減少 ${tt.reduce * 100}%。<br>用來把敵人從女神身邊拉開。冷卻 ${tt.cooldown} 秒`,
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.taunt ?? 0) - now), tt.cooldown * (1 - hero.cdr)],
+      },
+    ];
+  }
+  const fm = FIRE_MAGE;
+  return [
+    {
+      key: 'fireball', icon: ICONS.fireball, name: fm.basic.name, tag: '普攻・自動',
+      desc: () => `自動向 ${fm.basic.range} 公尺內最近的敵人發射火球，命中後爆炸，周圍 ${fm.basic.splash} 公尺的敵人受到 60% 濺射傷害。<br>傷害：攻擊力 × ${fm.basic.damageMult}　間隔 ${fm.basic.interval} 秒`,
+      cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), fm.basic.interval],
+    },
+    {
+      key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技・自動',
+      desc: () => `詠唱 ${fm.fireArrow.castTime} 秒，在 ${fm.fireArrow.range} 公尺內血量最多的敵人上空展開法陣，降下 ${fm.fireArrow.count} 發火焰箭。每發獨立計算傷害，並造成擊退與 ${fm.fireArrow.stun} 秒僵直。<br>每發傷害：攻擊力 × ${fm.fireArrow.damageMult}　冷卻 ${fm.fireArrow.cooldown} 秒`,
+      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown * (1 - hero.cdr)],
+      signature: true,
+    },
+  ];
 }
 
 function brickTexture(): string {
@@ -91,6 +127,11 @@ export class Hud {
   private readonly statKill: HTMLSpanElement;
   private readonly statusIcons: HTMLDivElement;
   private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement }[] = [];
+  private cmdGrid!: HTMLDivElement;
+  private infoName!: HTMLDivElement;
+  private infoTitle!: HTMLDivElement;
+  private signature: SkillDef | null = null;
+  private heroKind: HeroKind | null = null;
   private readonly tooltip: HTMLDivElement;
   private readonly combo: HTMLDivElement;
   private readonly comboNum: HTMLSpanElement;
@@ -182,8 +223,8 @@ export class Hud {
 
     // 角色資訊
     const info = h('div', 'c-info c-recess', body);
-    h('div', 'info-name', info, HEROES.fireMage.name);
-    h('div', 'info-title', info, '<span>人類・光輝之神的守護者</span>');
+    this.infoName = h('div', 'info-name', info);
+    this.infoTitle = h('div', 'info-title', info);
     const grid = h('div', 'info-grid', info);
     const stat = (icon: string, label: string, tip: string) => {
       const row = h('div', 'info-stat', grid);
@@ -243,30 +284,8 @@ export class Hud {
     // 技能格 4×3
     const cmd = h('div', 'c-cmd c-recess', body);
     const cmdGrid = h('div', 'cmd-grid', cmd);
-    const fm = HEROES.fireMage;
-    const skills: SkillDef[] = [
-      {
-        key: 'fireball', icon: ICONS.fireball, name: fm.basic.name, tag: '普攻・自動',
-        desc: () => `自動向 ${fm.basic.range} 公尺內最近的敵人發射火球，命中後爆炸，周圍 ${fm.basic.splash} 公尺的敵人受到 60% 濺射傷害。<br>傷害：攻擊力 × ${fm.basic.damageMult}　間隔 ${fm.basic.interval} 秒`,
-        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), fm.basic.interval],
-      },
-      {
-        key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技・自動',
-        desc: () => `詠唱 ${fm.fireArrow.castTime} 秒，在 ${fm.fireArrow.range} 公尺內血量最多的敵人上空展開法陣，降下 ${fm.fireArrow.count} 發火焰箭。每發獨立計算傷害，並造成擊退與 ${fm.fireArrow.stun} 秒僵直。<br>每發傷害：攻擊力 × ${fm.fireArrow.damageMult}　冷卻 ${fm.fireArrow.cooldown} 秒`,
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown * (1 - hero.cdr)],
-      },
-    ];
-    for (let i = 0; i < 12; i++) {
-      const def = skills[i];
-      const btn = h('div', def ? 'slot skill' : 'slot empty', cmdGrid);
-      if (!def) continue;
-      btn.style.backgroundImage = `url(${def.icon})`;
-      const cd = h('div', 'slot-cd', btn);
-      const text = h('span', 'slot-cd-text', btn);
-      h('span', 'slot-tag', btn, '自動');
-      this.bindTip(btn, () => `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>`);
-      this.skillEls.push({ def, cd, text, btn });
-    }
+    this.cmdGrid = cmdGrid;
+    this.setHero('fireMage');
 
     this.tooltip = h('div', 'c-tooltip', this.root);
     this.toastEl = h('div', 'toast', this.root);
@@ -317,6 +336,29 @@ export class Hud {
   }
 
   /** 換頭像（外觀） */
+  /** 切換操作台顯示的英雄（名稱、稱號、技能格） */
+  setHero(kind: HeroKind): void {
+    if (this.heroKind === kind) return;
+    this.heroKind = kind;
+    this.infoName.textContent = HEROES[kind].name;
+    this.infoTitle.innerHTML = `<span>${HEROES[kind].title}</span>`;
+    this.cmdGrid.innerHTML = '';
+    this.skillEls.length = 0;
+    const skills = skillDefs(kind);
+    this.signature = skills.find((s) => s.signature) ?? null;
+    for (let i = 0; i < 12; i++) {
+      const def = skills[i];
+      const btn = h('div', def ? 'slot skill' : 'slot empty', this.cmdGrid);
+      if (!def) continue;
+      btn.style.backgroundImage = `url(${def.icon})`;
+      const cd = h('div', 'slot-cd', btn);
+      const text = h('span', 'slot-cd-text', btn);
+      h('span', 'slot-tag', btn, '自動');
+      this.bindTip(btn, () => `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>`);
+      this.skillEls.push({ def, cd, text, btn });
+    }
+  }
+
   setPortrait(url: string): void {
     this.portrait.style.backgroundImage = `url(${url})`;
   }
@@ -431,10 +473,13 @@ export class Hud {
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.hpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
     this.curHero = hero;
-    const fa = HEROES.fireMage.fireArrow;
-    const cdLeft = Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - t);
-    this.chargeFill.style.width = `${(1 - cdLeft / (fa.cooldown * (1 - hero.cdr))) * 100}%`;
-    this.chargeText.textContent = cdLeft > 0 ? `火焰箭 ${cdLeft.toFixed(1)} 秒` : '火焰箭 就緒';
+    this.setHero(hero.kind);
+    const sig = this.signature;
+    if (sig) {
+      const [cdLeft, total] = sig.cooldown(hero, t);
+      this.chargeFill.style.width = `${(1 - cdLeft / (total || 1)) * 100}%`;
+      this.chargeText.textContent = cdLeft > 0 ? `${sig.name} ${cdLeft.toFixed(1)} 秒` : `${sig.name} 就緒`;
+    }
     this.portrait.classList.toggle('dead', !hero.alive);
 
     const base = HEROES[hero.kind];
@@ -460,6 +505,8 @@ export class Hud {
     const status: string[] = [];
     if (!hero.alive) status.push('down');
     else if (hero.casting) status.push('cast');
+    const guardLeft = Math.ceil(Math.max(0, hero.guardUntil - t));
+    if (hero.alive && guardLeft > 0) status.push(`guard:${guardLeft}`);
     const blessLeft = Math.ceil(Math.max(0, hero.blessUntil - t));
     if (blessLeft > 0) status.push(`bless:${blessLeft}`);
     const key = status.join(',');
@@ -468,6 +515,7 @@ export class Hud {
       this.statusIcons.innerHTML = status.length === 0
         ? '<span class="status-none">正常</span>'
         : status.map((st) => {
+          if (st.startsWith('guard')) return `<span class="status-icon">${SVG.armor}<em class="gold">減傷 ${st.split(':')[1]}s</em></span>`;
           if (st.startsWith('bless')) return `<span class="status-icon">${SVG.bless}<em class="gold">祝福 ${st.split(':')[1]}s</em></span>`;
           return `<span class="status-icon">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : '倒地'}</em></span>`;
         }).join('');

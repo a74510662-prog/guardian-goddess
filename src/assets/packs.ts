@@ -38,9 +38,10 @@ export const RACE_PACKS: RacePack[] = [
   {
     id: 'human', name: '人類', chapter: 1,
     heroes: [
-      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；技能未實作' },
+      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；可玩：聖劍橫斬＋挑釁之盾，衝鋒與大招 M2 補' },
       { file: 'priest_mira.svg', name: '祭司・米拉', role: '補', status: 'planned' },
       { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
+      { file: 'fire_mage_painted.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊' },
       { file: 'fire_mage_flame.webp', name: '火焰法師・艾琳（3D 火焰外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
       { file: 'fire_mage_arcane.webp', name: '火焰法師・艾琳（3D 秘法外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
       { file: 'crossbow_carter.svg', name: '弩手・卡特', role: '打', status: 'planned' },

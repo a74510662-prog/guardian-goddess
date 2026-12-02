@@ -1,7 +1,7 @@
 // 規則層的資料型別。這裡只描述「遊戲狀態」，不含任何畫面資訊。
 
 export type EntityId = number;
-export type HeroKind = 'fireMage';
+export type HeroKind = 'fireMage' | 'knightLeon';
 export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental';
 export type Team = 'hero' | 'enemy';
 
@@ -118,6 +118,12 @@ export interface Hero extends Positioned {
   armor: number;
   /** 女神祝福結束時間 */
   blessUntil: number;
+  /** 普攻計數（騎士：每第 3 下擊退） */
+  swingCount: number;
+  /** 減傷狀態結束時間（騎士：挑釁之盾） */
+  guardUntil: number;
+  /** 減傷比例 0..1 */
+  guardReduce: number;
 }
 
 export interface ItemStack {
@@ -145,6 +151,9 @@ export interface Enemy extends Positioned {
   targetHeroId: EntityId | null;
   inside: boolean; // 進入城牆後就不能再出去
   attackAnimUntil: number;
+  /** 被嘲諷：這段時間內只會追打 tauntBy 這位英雄 */
+  tauntUntil: number;
+  tauntBy: EntityId;
 }
 
 export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt';
@@ -222,6 +231,8 @@ export type GameEvent =
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
   | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
   | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
+  | { type: 'heroSlash'; time: number; heroId: EntityId; x: number; y: number; dirX: number; dirY: number; range: number; heavy: boolean }
+  | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
   | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }

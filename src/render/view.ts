@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { SpriteKey } from '../assets/manifest';
 import { DT } from '../core/constants';
-import { HEROES } from '../core/data/heroes';
+import { FIRE_MAGE } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
@@ -22,7 +22,7 @@ const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
 const BASE_DISTANCE = 24;
 
-const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage' };
+const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
@@ -325,6 +325,14 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 挑釁之盾減傷中：腳下金色護盾光點
+      if (h.alive && s.time < h.guardUntil && Math.random() < 0.5) {
+        const ang = Math.random() * Math.PI * 2;
+        this.additive.emit({
+          x: v.pos.x + Math.cos(ang) * 0.75, y: 0.15 + Math.random() * 0.3, z: v.pos.z + Math.sin(ang) * 0.75,
+          vy: 1.6, life: 0.5, size: 0.3, sizeEnd: 0.05, color: 0xfff0a0, colorEnd: 0x60c060,
+        });
+      }
       // 女神祝福中：身上飄金光
       if (h.alive && s.time < h.blessUntil && Math.random() < 0.35) {
         this.additive.emit({
@@ -695,7 +703,7 @@ export class GameView {
         break;
       }
       case 'castStart': {
-        const fa = HEROES.fireMage.fireArrow;
+        const fa = FIRE_MAGE.fireArrow;
         const total = ev.castTime + (fa.count - 1) * fa.interval + fa.flightTime;
         const hv = this.heroVis.get(ev.heroId);
         const heroPos = () => (hv ? hv.pos : null);
@@ -728,7 +736,7 @@ export class GameView {
         break;
       }
       case 'fireArrowLaunch': {
-        const fa = HEROES.fireMage.fireArrow;
+        const fa = FIRE_MAGE.fireArrow;
         const from = new THREE.Vector3(ev.fromX, fa.skyHeight - 0.1, ev.fromY);
         const last = new THREE.Vector3(ev.fromX, 0.6, ev.fromY);
         const tp = this.enemyVis.get(ev.targetId);
@@ -785,6 +793,47 @@ export class GameView {
         } else {
           this.burst(p, 6, 3, 0xd8d0c0, 0x605040, 0.3, false);
         }
+        break;
+      }
+      case 'heroSlash': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) {
+          hv.lungeX = ev.dirX;
+          hv.lungeZ = ev.dirY;
+          hv.lungeUntil = vt + 0.18;
+        }
+        // 扇形劍光：沿著弧線噴出光點
+        const base = Math.atan2(ev.dirY, ev.dirX);
+        const n = ev.heavy ? 22 : 14;
+        const r = ev.range * 0.8;
+        const ox = hv ? hv.pos.x : ev.x;
+        const oz = hv ? hv.pos.z : ev.y;
+        for (let i = 0; i < n; i++) {
+          const ang = base - 1.05 + (2.1 * i) / (n - 1);
+          const rr = r * (0.75 + Math.random() * 0.3);
+          this.additive.emit({
+            x: ox + Math.cos(ang) * rr, y: 0.9 + Math.random() * 0.4, z: oz + Math.sin(ang) * rr,
+            vx: -Math.sin(ang) * 3, vz: Math.cos(ang) * 3, life: 0.22, size: ev.heavy ? 0.55 : 0.4, sizeEnd: 0.05,
+            color: 0xffffff, colorEnd: ev.heavy ? 0xffc040 : 0xa0c8ff,
+          });
+        }
+        if (ev.heavy) {
+          const p = new THREE.Vector3(ox + ev.dirX * r * 0.7, 1, oz + ev.dirY * r * 0.7);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2.6, vt, 0.16));
+          this.shake(0.12);
+        }
+        break;
+      }
+      case 'shieldTaunt': {
+        const hv = this.heroVis.get(ev.heroId);
+        const follow = () => (hv ? hv.pos : null);
+        const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
+        // 擴散的嘲諷圈＋持續的護盾法陣
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffc040, at.clone(), ev.radius, vt, 0.45, 0.15));
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x7ad070, at.clone(), 1.4, vt, ev.duration, 0.2, follow));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(at.x, 1.3, at.z), 3.2, vt, 0.3));
+        this.lights.flash(at.x, 1.5, at.z, 0xffd070, 14, vt, 0.3);
+        this.shake(0.15);
         break;
       }
       case 'meleeSwing': {

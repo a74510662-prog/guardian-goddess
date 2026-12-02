@@ -11,7 +11,9 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, type PickTarget } from './render/view';
-import { getLoadout, loadSave, recordResult } from './save/storage';
+import { getLoadout, loadSave, recordResult, writeSave } from './save/storage';
+import { HEROES, PLAYABLE_HEROES } from './core/data/heroes';
+import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
 import { CharacterScreen } from './ui/character';
 import { TradeDialog } from './ui/dialog';
@@ -72,14 +74,26 @@ async function boot(): Promise<void> {
 
   /** 依存檔套用英雄外觀（遊戲中的角色圖與操作台頭像） */
   function applySkin(): string {
-    const skin = heroSkin('fireMage', loadSave().skins.fireMage);
-    heroSpriteOverride.fireMage = skin.sprite;
+    const save = loadSave();
+    for (const k of PLAYABLE_HEROES) heroSpriteOverride[k] = heroSkin(k, save.skins[k]).sprite;
+    const skin = heroSkin(save.hero, save.skins[save.hero]);
+    hud.setHero(save.hero);
     hud.setPortrait(skin.portrait);
     return skin.sprite;
   }
-  function SPRITES_URL(): string {
-    const skin = heroSkin('fireMage', loadSave().skins.fireMage);
-    return SPRITE_URLS[skin.sprite];
+  /** 開始畫面的英雄卡片 */
+  const PICK_INFO: Record<HeroKind, { desc: string }> = {
+    fireMage: { desc: '遠程法術輸出<br>普攻：火球（範圍爆炸）<br>招牌：火焰箭（五連發、僵直）' },
+    knightLeon: { desc: '近戰坦克<br>普攻：聖劍橫斬（扇形、第 3 下擊退）<br>招牌：挑釁之盾（嘲諷＋減傷）' },
+  };
+  function pickCards(sel: HeroKind): string {
+    const save = loadSave();
+    return PLAYABLE_HEROES.map((k) => `
+          <div class="pick-card${k === sel ? ' selected' : ''}" data-hero="${k}">
+            <div class="pick-img" style="background-image:url(${SPRITE_URLS[heroSkin(k, save.skins[k]).sprite]})"></div>
+            <div class="pick-name">${HEROES[k].name}</div>
+            <div class="pick-desc">${PICK_INFO[k].desc}</div>
+          </div>`).join('');
   }
   character.onSkinChange = () => {
     applySkin();
@@ -97,12 +111,7 @@ async function boot(): Promise<void> {
         <div class="chapter">第一章・人類　王都城鎮</div>
         <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 6 波攻勢。</p>
         <div class="hero-pick">
-          <div class="pick-card selected">
-            <div class="pick-img" style="background-image:url(${SPRITES_URL()})"></div>
-            <div class="pick-name">火焰法師</div>
-            <div class="pick-desc">普攻：火球（範圍爆炸）<br>招牌：火焰箭（五連發、僵直）</div>
-          </div>
-          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">騎士團長</div><div class="pick-desc">M2 開放</div></div>
+${pickCards(save.hero)}
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">弩手</div><div class="pick-desc">M2 開放</div></div>
         </div>
         <div class="start-buttons">
@@ -115,7 +124,19 @@ async function boot(): Promise<void> {
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
     startScreen.querySelector('.btn-start')!.addEventListener('click', startGame);
-    startScreen.querySelector('.btn-char')!.addEventListener('click', () => character.open('fireMage'));
+    startScreen.querySelector('.btn-char')!.addEventListener('click', () => character.open(loadSave().hero));
+    startScreen.querySelectorAll<HTMLElement>('.pick-card[data-hero]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const s2 = loadSave();
+        s2.hero = card.dataset.hero as HeroKind;
+        writeSave(s2);
+        applySkin();
+        renderStart();
+        // 標題背景的角色也換掉
+        sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: s2.hero }] });
+        view.reset(sim, LOCAL_PLAYER);
+      });
+    });
   }
 
   function startGame(): void {
@@ -125,10 +146,11 @@ async function boot(): Promise<void> {
     applySkin();
     // 帶入上一場結算保留的金錢與裝備
     const save = loadSave();
-    const lo = getLoadout(save, 'fireMage');
+    const heroKind = save.hero;
+    const lo = getLoadout(save, heroKind);
     sim = new Simulation({
       seed, startWave,
-      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, items: lo.items, bag: save.storage }],
+      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: save.gold, items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     if (!dialog) {
@@ -408,7 +430,7 @@ async function boot(): Promise<void> {
   applySkin();
   renderStart();
   // 標題畫面背後先放一個沒有敵人的場景當背景
-  sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: 'fireMage' }] });
+  sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: loadSave().hero }] });
   view.reset(sim, LOCAL_PLAYER);
   requestAnimationFrame(frame);
 

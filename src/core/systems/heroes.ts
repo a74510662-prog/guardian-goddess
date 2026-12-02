@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { HEROES } from '../data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -28,7 +28,8 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     resolveObstacles(s, map, h, h.radius);
     clampArena(map, h, h.radius);
 
-    updateFireMage(ctx, h);
+    if (h.kind === 'knightLeon') updateKnight(ctx, h);
+    else updateFireMage(ctx, h);
   }
 }
 
@@ -62,7 +63,7 @@ function nearestEnemy(ctx: Ctx, x: number, y: number, range: number): Enemy | un
 function updateFireMage(ctx: Ctx, h: Hero): void {
   const s = ctx.s;
   const now = s.time;
-  const def = HEROES.fireMage;
+  const def = FIRE_MAGE;
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
@@ -114,6 +115,62 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   }
 }
 
+function updateKnight(ctx: Ctx, h: Hero): void {
+  const s = ctx.s;
+  const now = s.time;
+  const def = KNIGHT_LEON;
+
+  // 挑釁之盾：附近有敵人就自動施放，嘲諷範圍內所有敵人並減傷
+  const tt = def.taunt;
+  if (now >= (h.skillReadyAt.taunt ?? 0)) {
+    const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
+    if (near.length > 0) {
+      for (const e of near) {
+        e.tauntUntil = now + tt.duration;
+        e.tauntBy = h.id;
+        e.targetHeroId = h.id;
+      }
+      h.guardUntil = now + tt.duration;
+      h.guardReduce = tt.reduce;
+      h.skillReadyAt.taunt = now + tt.cooldown * (1 - h.cdr);
+      ctx.events.push({
+        type: 'shieldTaunt', time: now, heroId: h.id, x: h.x, y: h.y,
+        radius: tt.radius, duration: tt.duration, count: near.length,
+      });
+    }
+  }
+
+  // 普攻：聖劍橫斬（朝最近的敵人揮出扇形，每第 3 下重擊）
+  const sl = def.slash;
+  if (now < h.attackReadyAt) return;
+  const target = nearestEnemy(ctx, h.x, h.y, sl.range + h.radius);
+  if (!target) return;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  h.swingCount += 1;
+  const heavy = h.swingCount % sl.heavyEvery === 0;
+  const cosHalf = Math.cos((sl.halfArc * Math.PI) / 180);
+  for (const e of enemiesInRange(ctx, h.x, h.y, sl.range + h.radius)) {
+    const ex = e.x - h.x;
+    const ey = e.y - h.y;
+    const el = Math.hypot(ex, ey);
+    // 貼身的敵人一律算命中；其餘要在扇形內
+    if (el > e.radius + h.radius && (ex * ux + ey * uy) / (el || 1) < cosHalf) continue;
+    const { amount, crit } = rollDamage(ctx, h.atk, sl.damageMult * (heavy ? sl.heavyMult : 1));
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: h.id, skill: 'slash',
+      knock: heavy ? { dx: ex, dy: ey, speed: sl.knockback } : undefined,
+      stun: heavy ? sl.stun : undefined,
+    });
+  }
+  h.attackReadyAt = now + sl.interval;
+  h.facing = ux >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'heroSlash', time: now, heroId: h.id, x: h.x, y: h.y, dirX: ux, dirY: uy, range: sl.range + h.radius, heavy });
+}
+
 function schedule(ctx: Ctx, a: Scheduled): void {
   ctx.s.scheduled.push(a);
 }
@@ -126,7 +183,7 @@ export function processScheduled(ctx: Ctx): void {
   s.scheduled = s.scheduled.filter((a) => a.at > s.time + 1e-9);
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
-    const fa = HEROES.fireMage.fireArrow;
+    const fa = FIRE_MAGE.fireArrow;
     if (a.type === 'fireArrowLaunch') {
       // 原目標死了 → 改打法師射程內、離原目標最近的敵人
       let target = findEnemy(s, a.targetId);

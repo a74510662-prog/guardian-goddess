@@ -1,14 +1,13 @@
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { HERO_SKINS, SPRITES, heroSkin, itemIcon } from '../assets/manifest';
-import { HEROES } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON } from '../core/data/heroes';
 import { BAG_SIZE, ITEMS, computeStats, describeStats, sellPrice } from '../core/data/items';
 import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
 import { getLoadout, loadSave, writeSave, type SaveData } from '../save/storage';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 
-const TITLES: Record<HeroKind, string> = { fireMage: '人類・光輝女神的守護者' };
 
 type Sel = { from: 'slot' | 'bag'; index: number } | null;
 
@@ -164,7 +163,7 @@ export class CharacterScreen {
           <div class="cs-left">
             <div class="cs-portrait" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div>
             <div class="cs-name">${base.name}</div>
-            <div class="cs-sub">${TITLES[this.hero]}</div>
+            <div class="cs-sub">${base.title}</div>
             <div class="cs-head" style="margin-top:12px">外觀 <small>純外觀，不影響數值</small></div>
             <div class="cs-skins">${HERO_SKINS[this.hero].map((sk) => `
               <div class="cs-skin${heroSkin(this.hero, save.skins[this.hero]).id === sk.id ? ' on' : ''}" data-skin="${sk.id}" title="${sk.name}">
@@ -185,8 +184,11 @@ export class CharacterScreen {
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
             <div class="cs-head">技能</div>
-            <div class="cs-skill"><b>火球</b>（普攻・自動）攻擊力 × ${base.basic.damageMult}，範圍爆炸</div>
-            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${base.fireArrow.damageMult}，冷卻 ${+(base.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            ${this.hero === 'knightLeon' ? `
+            <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
+            <div class="cs-skill"><b>火球</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
+            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${BAG_SIZE}・放著不生效</small></div>

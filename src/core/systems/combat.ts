@@ -72,7 +72,8 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
 
 export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string): void {
   if (!h.alive) return;
-  const amount = Math.max(1, Math.round((raw * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
+  const guard = time < h.guardUntil ? 1 - h.guardReduce : 1;
+  const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
   h.hp -= amount;
   ctx.events.push({
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,

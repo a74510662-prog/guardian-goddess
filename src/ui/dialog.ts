@@ -165,6 +165,8 @@ export class TradeDialog {
       const bagFull = h.bag.length >= BAG_SIZE;
       for (const id of SHOP_STOCK[kind]) {
         const def = ITEMS[id];
+        // 其他英雄專用的武器不列出來
+        if (def.heroes && !def.heroes.includes(h.kind)) continue;
         const stackable = def.maxCharges && h.items.some((i) => i && i.id === id && i.charges < def.maxCharges!);
         const toBag = (def.slot === 'weapon' && weaponSlot(h.items) >= 0) || (full && !stackable);
         const noRoom = toBag && bagFull;

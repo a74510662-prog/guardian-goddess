@@ -21,6 +21,23 @@ ICONS = {
                      '<circle cx="86" cy="34" r="16" fill="none" stroke="#ffd860" stroke-width="5"/>'
                      '<path d="M86 6 Q100 24 94 36 Q86 48 78 36 Q72 24 86 6Z" fill="#ffb02e"/>'
                      '<path d="M86 18 Q92 28 88 36 Q84 40 80 34 Q80 26 86 18Z" fill="#fff6c0"/>'),
+    # 騎士用劍（劍尖朝右上）
+    'swordIron': ('#2a3040', '<path d="M40 88 L96 32 L100 28 L98 36 L44 92 Z" fill="#d8dee8" stroke="#1a1c24" stroke-width="4" stroke-linejoin="round"/>'
+                  '<path d="M30 78 L50 98" stroke="#8a94a4" stroke-width="9" stroke-linecap="round"/>'
+                  '<path d="M40 88 L22 106" stroke="#6a4424" stroke-width="9" stroke-linecap="round"/><circle cx="20" cy="108" r="6" fill="#8a94a4"/>'),
+    'swordOak': ('#1e3a24', '<path d="M40 86 L94 30 L104 24 L100 36 L46 92 Z" fill="#e2e6ee" stroke="#1a1c24" stroke-width="4" stroke-linejoin="round"/>'
+                 '<path d="M28 76 L52 100" stroke="#b08a3a" stroke-width="10" stroke-linecap="round"/>'
+                 '<path d="M24 74 q-10 -8 -4 -16 q8 2 8 12z M54 104 q8 10 16 4 q-2 -8 -12 -8z" fill="#4a9a4a" stroke="#14301a" stroke-width="2"/>'
+                 '<path d="M40 88 L22 106" stroke="#5a3a1c" stroke-width="9" stroke-linecap="round"/><circle cx="20" cy="108" r="6" fill="#b08a3a"/>'),
+    'swordOath': ('#3a3010', '<path d="M38 86 L92 28 L106 20 L100 36 L46 94 Z" fill="#eef0f4" stroke="#1a1c24" stroke-width="4" stroke-linejoin="round"/>'
+                  '<path d="M48 80 L92 32" stroke="#9aa4b4" stroke-width="3"/>'
+                  '<path d="M24 72 L56 104" stroke="#e0b030" stroke-width="11" stroke-linecap="round"/><circle cx="40" cy="88" r="7" fill="#3ab0e0" stroke="#10303a" stroke-width="2"/>'
+                  '<path d="M38 90 L20 108" stroke="#5a2a1c" stroke-width="9" stroke-linecap="round"/><circle cx="18" cy="110" r="7" fill="#e0b030"/>'),
+    'swordHarvest': ('#5a4410', '<circle cx="72" cy="56" r="40" fill="#ffd860" opacity="0.18"/>'
+                     '<path d="M36 86 L92 26 L110 16 L102 36 L46 96 Z" fill="#fff6dc" stroke="#3a2a08" stroke-width="4" stroke-linejoin="round"/>'
+                     '<path d="M60 66 l6 -12 m4 4 l-10 4 M74 52 l6 -12 m4 4 l-10 4 M88 38 l6 -10 m3 3 l-9 4" stroke="#c89a20" stroke-width="3" fill="none"/>'
+                     '<path d="M22 70 L58 106" stroke="#e0b030" stroke-width="12" stroke-linecap="round"/>'
+                     '<path d="M36 92 L18 110" stroke="#3a6a2a" stroke-width="9" stroke-linecap="round"/><circle cx="16" cy="112" r="7" fill="#e0b030"/>'),
     'potionHeal': ('#4a0c18', '<path d="M54 20 h20 v18 q22 10 22 36 a32 32 0 0 1 -64 0 q0 -26 22 -36z" fill="#eaf4ff" stroke="#1a0808" stroke-width="4"/>'
                    '<path d="M34 76 a30 30 0 0 0 60 0 z" fill="#e0304a"/>'
                    '<rect x="50" y="12" width="28" height="12" rx="3" fill="#8a5a2e" stroke="#1a0808" stroke-width="3"/>'

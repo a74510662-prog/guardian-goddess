@@ -21,7 +21,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, kind: EnemyKind, gate: number)
     radius: def.radius, range: def.range, attackCd: def.attackCd,
     attackReadyAt: s.time + randRange(s, 0, 0.5),
     knockResist: def.knockResist, stunResist: def.stunResist, stunUntil: 0, kvx: 0, kvy: 0,
-    targetHeroId: null, inside: false, attackAnimUntil: 0,
+    targetHeroId: null, inside: false, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
   };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
@@ -63,8 +63,10 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     }
 
     // 選目標：英雄靠近就轉打英雄，追太遠就放棄回頭打神像
-    let hero: Hero | undefined = e.targetHeroId !== null ? findHero(s, e.targetHeroId) : undefined;
-    if (hero && (!hero.alive || dist(e.x, e.y, hero.x, hero.y) > ENEMY_LEASH_RANGE)) hero = undefined;
+    // 被嘲諷時只追打嘲諷者（不受放棄距離限制）
+    const taunter = now < e.tauntUntil ? findHero(s, e.tauntBy) : undefined;
+    let hero: Hero | undefined = taunter?.alive ? taunter : e.targetHeroId !== null ? findHero(s, e.targetHeroId) : undefined;
+    if (hero && hero !== taunter && (!hero.alive || dist(e.x, e.y, hero.x, hero.y) > ENEMY_LEASH_RANGE)) hero = undefined;
     if (!hero && e.inside) hero = nearestAliveHero(s.heroes, e.x, e.y, ENEMY_AGGRO_RANGE);
     e.targetHeroId = hero ? hero.id : null;
 
