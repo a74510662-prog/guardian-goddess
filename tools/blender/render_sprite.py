@@ -22,6 +22,7 @@ ELEVATION_DEG = 36       # 與遊戲鏡頭俯角相同
 FACING_DEG = 35          # 模型正面朝 -Y，轉 35° 變成朝右前方（大半面向鏡頭）
 FOOT_MARGIN = 0.04       # 腳底離圖片下緣的比例
 SIDE_MARGIN = 1.06       # 四周留白
+PORTRAIT_PAD = 1.25      # 頭像在 head_size 外再留白，連頭盔頂飾和肩膀一起拍進去
 
 
 def parse_args():
@@ -51,7 +52,11 @@ def setup_render(size):
     sc.render.resolution_y = size
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = True
-    sc.view_settings.view_transform = 'Standard'   # 保留鮮豔的遊戲配色
+    sc.view_settings.view_transform = 'AgX'        # 柔和色調：亮部不過曝（Standard 會讓發光和金屬變死白）
+    try:
+        sc.view_settings.look = 'AgX - Punchy'        # 顏色飽和一點，接近遊戲的鮮明配色
+    except TypeError:
+        pass
     sc.render.image_settings.file_format = 'WEBP'
     sc.render.image_settings.color_mode = 'RGBA'
     sc.render.image_settings.quality = 90
@@ -62,14 +67,14 @@ def setup_render(size):
     sc.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get('Background')
-    bg.inputs['Color'].default_value = (0.55, 0.55, 0.6, 1)
-    bg.inputs['Strength'].default_value = 0.9
+    bg.inputs['Color'].default_value = (0.22, 0.23, 0.27, 1)   # 太亮會讓金屬盔甲反射成一片白
+    bg.inputs['Strength'].default_value = 1.0
 
 
 def add_lights():
     # 主光：與遊戲太陽同方向（左上前方）
     sun = bpy.data.lights.new('Key', 'SUN')
-    sun.energy = 3.2
+    sun.energy = 4.5
     key = bpy.data.objects.new('Key', sun)
     key.rotation_euler = (math.radians(50), math.radians(-25), math.radians(-40))
     bpy.context.collection.objects.link(key)
@@ -79,6 +84,12 @@ def add_lights():
     rim = bpy.data.objects.new('Rim', rim_l)
     rim.rotation_euler = (math.radians(-60), 0, math.radians(20))
     bpy.context.collection.objects.link(rim)
+    # 補光：從右前方打亮陰影面
+    fill_l = bpy.data.lights.new('Fill', 'SUN')
+    fill_l.energy = 1.2
+    fill = bpy.data.objects.new('Fill', fill_l)
+    fill.rotation_euler = (math.radians(60), 0, math.radians(35))
+    bpy.context.collection.objects.link(fill)
 
 
 def model_objects():
@@ -177,7 +188,7 @@ def main():
         cam = make_camera(8)
         bpy.context.scene.render.resolution_x = args.portrait_size
         bpy.context.scene.render.resolution_y = args.portrait_size
-        frame(cam, world_points(), center=tuple(head), scale=info.get('head_size', 1.0))
+        frame(cam, world_points(), center=tuple(head), scale=info.get('head_size', 1.0) * PORTRAIT_PAD)
         render_to(args.portrait)
 
 

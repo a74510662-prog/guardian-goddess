@@ -38,7 +38,7 @@ export const RACE_PACKS: RacePack[] = [
   {
     id: 'human', name: '人類', chapter: 1,
     heroes: [
-      { file: 'knight_leon.svg', name: '騎士團長・雷歐恩', role: '坦', status: 'planned' },
+      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；技能未實作' },
       { file: 'priest_mira.svg', name: '祭司・米拉', role: '補', status: 'planned' },
       { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
       { file: 'fire_mage_flame.webp', name: '火焰法師・艾琳（3D 火焰外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
