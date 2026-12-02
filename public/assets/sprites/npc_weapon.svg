@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 武器鍛造師（替代圖，原創）：壯碩的鐵匠，圍裙、大鬍子、鐵鎚 -->
+  <g stroke="#1c1410" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <line x1="196" y1="60" x2="182" y2="170" stroke="#6a4420" stroke-width="10"/>
+    <rect x="170" y="36" width="52" height="30" rx="5" fill="#7a808a"/>
+    <path d="M176 44 H216" stroke="#b8c0ca" stroke-width="4"/>
+    <rect x="96" y="200" width="30" height="36" rx="8" fill="#3a2a1c"/>
+    <rect x="140" y="200" width="30" height="36" rx="8" fill="#3a2a1c"/>
+    <path d="M70 150 Q66 208 96 212 L170 212 Q200 208 194 150 Q182 116 132 114 Q84 116 70 150 Z" fill="#c8805a"/>
+    <path d="M94 140 H170 L176 214 H88 Z" fill="#6a4a2e"/>
+    <path d="M100 176 H164" stroke="#4a301c" stroke-width="4"/>
+    <path d="M186 150 Q200 140 190 118" fill="none" stroke="#c8805a" stroke-width="22"/>
+    <circle cx="188" cy="116" r="14" fill="#d89070"/>
+    <path d="M76 150 Q60 176 74 196" fill="none" stroke="#c8805a" stroke-width="22"/>
+    <ellipse cx="132" cy="86" rx="40" ry="38" fill="#e8b090"/>
+    <path d="M96 92 Q100 150 132 154 Q164 150 168 92 Q150 112 132 110 Q114 112 96 92 Z" fill="#8a3a1a"/>
+    <path d="M118 104 Q132 98 146 104" fill="none" stroke-width="4"/>
+    <ellipse cx="118" cy="82" rx="5" ry="6" fill="#1c1410" stroke="none"/>
+    <ellipse cx="148" cy="82" rx="5" ry="6" fill="#1c1410" stroke="none"/>
+    <path d="M108 70 L126 74 M140 74 L158 70" stroke-width="6"/>
+    <path d="M92 70 Q96 40 132 40 Q168 40 172 70 Q132 58 92 70 Z" fill="#3a5a8a"/>
+  </g>
+</svg>

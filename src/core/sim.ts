@@ -3,18 +3,24 @@
 
 import { DT } from './constants';
 import { HEROES } from './data/heroes';
+import { INVENTORY_SIZE } from './data/items';
 import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
 import type { Ctx } from './systems/combat';
 import { updateEnemies } from './systems/enemies';
 import { processScheduled, updateHeroes } from './systems/heroes';
 import { updateProjectiles } from './systems/projectiles';
+import { applyTradeCommand, recomputeStats } from './systems/trade';
 import { updateWaves } from './systems/waves';
-import type { Command, GameEvent, GameState, Hero, HeroKind } from './types';
+import type { Command, GameEvent, GameState, Hero, HeroKind, ItemId, ItemStack } from './types';
 
 export interface PlayerSetup {
   id: number;
   hero: HeroKind;
+  /** 上一場結算保留下來的金錢與裝備 */
+  gold?: number;
+  weapon?: ItemId | null;
+  items?: (ItemStack | null)[];
 }
 
 export interface GameConfig {
@@ -44,10 +50,14 @@ export class Simulation {
     const events: GameEvent[] = [];
     if (s.wave.phase === 'victory' || s.wave.phase === 'defeat') return events;
 
-    for (const c of commands) applyCommand(s, c);
-
     s.tick += 1;
     s.time = s.tick * DT;
+    const ctx: Ctx = { s, events };
+    for (const c of commands) {
+      if (c.type === 'move') applyMove(s, c);
+      else applyTradeCommand(ctx, this.map, c);
+    }
+
     for (const h of s.heroes) {
       h.px = h.x;
       h.py = h.y;
@@ -61,7 +71,6 @@ export class Simulation {
       p.py = p.y;
     }
 
-    const ctx: Ctx = { s, events };
     updateWaves(ctx, this.map, this.waves);
     processScheduled(ctx);
     updateHeroes(ctx, this.map);
@@ -72,13 +81,11 @@ export class Simulation {
   }
 }
 
-function applyCommand(s: GameState, c: Command): void {
+function applyMove(s: GameState, c: Extract<Command, { type: 'move' }>): void {
   const p = s.players.find((pl) => pl.id === c.playerId);
   if (!p) return;
-  if (c.type === 'move') {
-    p.moveX = Math.max(-1, Math.min(1, c.dx));
-    p.moveY = Math.max(-1, Math.min(1, c.dy));
-  }
+  p.moveX = Math.max(-1, Math.min(1, c.dx));
+  p.moveY = Math.max(-1, Math.min(1, c.dy));
 }
 
 function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState {
@@ -95,12 +102,15 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       id: nextId++, kind: ps.hero, playerId: ps.id, x, y, px: x, py: y,
       facing: 1, moving: false, hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
       radius: def.radius, alive: true, respawnAt: 0, attackReadyAt: 0, skillReadyAt: { fireArrow: 0 },
-      casting: null, gold: 0, exp: 0, kills: 0,
+      casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
+      weapon: ps.weapon ?? null,
+      items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
+      regen: 0, cdr: 0, blessUntil: 0,
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };
   });
-  return {
+  const state: GameState = {
     tick: 0, time: 0, seed: cfg.seed, rng: cfg.seed | 0, nextId,
     players, heroes, enemies: [], projectiles: [], scheduled: [], statue,
     wave: {
@@ -108,4 +118,11 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       waveStartTime: 0, queue: [],
     },
   };
+  // 套用裝備數值，並以滿血開場
+  const ctx: Ctx = { s: state, events: [] };
+  for (const h of state.heroes) {
+    recomputeStats(ctx, h);
+    h.hp = h.maxHp;
+  }
+  return state;
 }

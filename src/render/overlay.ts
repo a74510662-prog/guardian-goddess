@@ -1,7 +1,7 @@
 // 疊在 3D 畫面上的 DOM 文字：傷害數字、血條、「僵直」標籤。
 // 傷害數字用「格位」排列：同一個目標的數字由下往上一格一格放，保證不重疊。
 
-export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue';
+export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue' | 'heal';
 
 interface NumEl {
   el: HTMLDivElement;
@@ -59,7 +59,7 @@ export class Overlay {
     }
     const el = this.pool.pop() ?? document.createElement('div');
     el.className = `dmg dmg-${style}`;
-    el.innerHTML = style === 'crit' ? `<span class="crit-tag">暴擊</span>${amount}` : `${amount}`;
+    el.innerHTML = style === 'crit' ? `<span class="crit-tag">暴擊</span>${amount}` : style === 'heal' ? `+${amount}` : `${amount}`;
     this.el.appendChild(el);
     g.slots[slot] = { el, born: now, life: style === 'crit' ? 1.05 : 0.85 };
   }
@@ -92,6 +92,23 @@ export class Overlay {
     b.fill.style.width = `${Math.max(0, ratio) * 100}%`;
     b.fill.style.background = ratio > 0.5 ? '#5fd35a' : ratio > 0.25 ? '#f0c22e' : '#f0482e';
     b.stun.style.display = stunned ? 'block' : 'none';
+  }
+
+  private readonly labels = new Map<string, HTMLDivElement>();
+
+  /** NPC 名牌（hover 時發亮） */
+  setLabel(key: string, text: string, sx: number, sy: number, visible: boolean, highlight: boolean): void {
+    let el = this.labels.get(key);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'npc-label';
+      el.textContent = text;
+      this.el.appendChild(el);
+      this.labels.set(key, el);
+    }
+    el.style.display = visible ? 'block' : 'none';
+    el.classList.toggle('hl', highlight);
+    el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
   }
 
   removeBar(id: number): void {

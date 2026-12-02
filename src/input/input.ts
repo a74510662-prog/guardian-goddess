@@ -16,6 +16,8 @@ export class InputManager {
   private mouseX = 0;
   private mouseY = 0;
   enabled = true;
+  /** 滑鼠左鍵按下時先問：是否點到可互動物件（回傳 true 就不移動） */
+  pickHandler: (x: number, y: number) => boolean = () => false;
 
   /** 滑鼠左鍵按住時的螢幕座標；沒按住回傳 null */
   mouseScreen(): [number, number] | null {
@@ -50,6 +52,8 @@ export class InputManager {
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled || e.pointerType !== 'mouse' || e.button !== 0) return;
+      // 點到商人、女神等可互動物件時，不當作移動
+      if (this.pickHandler(e.clientX, e.clientY)) return;
       this.mouseHeld = true;
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;

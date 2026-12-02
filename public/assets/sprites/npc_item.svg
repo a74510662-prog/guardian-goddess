@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 道具商人（替代圖，原創）：圓胖的旅行商人，背著大背包 -->
+  <g stroke="#2a1a0c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="40" y="96" width="64" height="96" rx="14" fill="#8a5a2e"/>
+    <rect x="46" y="84" width="52" height="22" rx="8" fill="#a8743a"/>
+    <path d="M52 130 H96" stroke="#5a3a1c" stroke-width="6"/>
+    <circle cx="60" cy="72" r="12" fill="#e04a4a"/>
+    <circle cx="84" cy="70" r="10" fill="#4aa0e0"/>
+    <rect x="102" y="200" width="26" height="36" rx="8" fill="#4a3424"/>
+    <rect x="140" y="200" width="26" height="36" rx="8" fill="#4a3424"/>
+    <ellipse cx="134" cy="166" rx="54" ry="48" fill="#3f8a5a"/>
+    <path d="M90 160 Q134 178 178 160" fill="none" stroke="#d8b25a" stroke-width="7"/>
+    <circle cx="134" cy="170" r="8" fill="#ffd84a"/>
+    <path d="M178 150 Q196 140 196 124" fill="none" stroke="#3f8a5a" stroke-width="16"/>
+    <path d="M188 92 h16 v12 q14 8 14 24 a22 22 0 0 1 -44 0 q0 -16 14 -24 z" fill="#e8f4ff"/>
+    <path d="M178 128 a18 18 0 0 0 36 0 z" fill="#e0304a" stroke-width="3"/>
+    <rect x="186" y="84" width="20" height="10" rx="3" fill="#8a5a2e"/>
+    <ellipse cx="136" cy="94" rx="40" ry="38" fill="#f2c8a0"/>
+    <ellipse cx="150" cy="96" rx="5" ry="7" fill="#2a1a0c" stroke="none"/>
+    <ellipse cx="166" cy="96" rx="4" ry="6" fill="#2a1a0c" stroke="none"/>
+    <path d="M140 116 Q156 126 170 114" fill="none" stroke-width="4"/>
+    <path d="M118 108 Q120 126 140 124" fill="#8a5a3a" stroke-width="3"/>
+    <path d="M92 76 Q136 54 180 76 Q136 70 92 76 Z" fill="#6a3a1a"/>
+    <path d="M104 72 Q110 40 136 38 Q164 40 168 72 Z" fill="#8a4a24"/>
+    <path d="M106 66 H166" stroke="#d8b25a" stroke-width="6"/>
+  </g>
+</svg>

@@ -21,6 +21,8 @@ export const SPRITES = {
   earthElemental: { url: `${base}assets/sprites/earth_elemental.svg`, height: 3.0, footY: 0.05, shadow: 1.1 },
   statueRadiance: { url: `${base}assets/sprites/statue_radiance.svg`, height: 5.6, footY: 0.03, shadow: 0 },
   throwAxe: { url: `${base}assets/sprites/throw_axe.svg`, height: 0.7, footY: 0.5, shadow: 0.2 },
+  npcItem: { url: `${base}assets/sprites/npc_item.svg`, height: 2.0, footY: 0.06, shadow: 0.6 },
+  npcWeapon: { url: `${base}assets/sprites/npc_weapon.svg`, height: 2.1, footY: 0.06, shadow: 0.6 },
 } satisfies Record<string, SpriteAsset>;
 
 export type SpriteKey = keyof typeof SPRITES;
@@ -35,3 +37,8 @@ export const ICONS = {
   fireball: `${base}assets/icons/fireball.svg`,
   fireArrow: `${base}assets/icons/fire_arrow.svg`,
 } as const;
+
+/** 物品與女神服務圖示（檔名＝物品 ID） */
+export function itemIcon(id: string): string {
+  return `${base}assets/icons/items/${id}.svg`;
+}

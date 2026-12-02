@@ -1,6 +1,7 @@
 // HUD：上方聖像血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
 // 以及連擊數、提示橫幅、受傷泛紅、聖像方向箭頭。
-import { ICONS, PORTRAITS } from '../assets/manifest';
+import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
+import { ITEMS, describeStats } from '../core/data/items';
 import { HEROES } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero } from '../core/types';
@@ -24,6 +25,7 @@ const SVG = {
   pause: '<svg viewBox="0 0 32 32"><rect x="9" y="7" width="5" height="18" rx="1" fill="#f2c25a"/><rect x="18" y="7" width="5" height="18" rx="1" fill="#f2c25a"/></svg>',
   help: '<svg viewBox="0 0 32 32"><text x="16" y="24" text-anchor="middle" font-size="22" font-weight="900" fill="#f2c25a" font-family="serif">?</text></svg>',
   cast: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff8a30" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ffd060"/></svg>',
+  bless: '<svg viewBox="0 0 32 32"><path d="M16 2l3 10 10 4-10 4-3 10-3-10-10-4 10-4z" fill="#ffe680" stroke="#a07010" stroke-width="1.5"/></svg>',
   down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
 };
 
@@ -103,6 +105,14 @@ export class Hud {
   private tipOwner: HTMLElement | null = null;
   /** 按下暫停／說明按鈕 */
   onPause: () => void = () => {};
+  /** 點物品欄（或按 1～6）使用物品 */
+  onUseItem: (slot: number) => void = () => {};
+  private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
+  private curHero: Hero | null = null;
+  private lastInvKey = '';
+  private weaponEl!: HTMLDivElement;
+  private toastEl!: HTMLDivElement;
+  private toastTimer = 0;
 
   constructor(parent: HTMLElement) {
     this.root = h('div', 'hud', parent);
@@ -177,6 +187,12 @@ export class Hud {
     const status = h('div', 'info-status', info);
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
+    this.weaponEl = h('div', 'info-weapon', status);
+    this.bindTip(this.weaponEl, () => {
+      const w = this.curHero?.weapon ? ITEMS[this.curHero.weapon] : null;
+      return w ? `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`
+        : '<b>武器欄</b><div class="tip-desc">到聖像旁的武器鍛造師購買武器</div>';
+    });
 
     h('div', 'c-break', body);
 
@@ -185,8 +201,17 @@ export class Hud {
     h('div', 'c-title', inv, '物品');
     const invGrid = h('div', 'inv-grid', inv);
     for (let i = 0; i < 6; i++) {
-      const slot = h('div', 'slot empty', invGrid);
-      this.bindTip(slot, () => '<b>空的物品欄</b><div class="tip-desc">兩波之間的商店（M2 開放）可購買裝備</div>');
+      const slot = h('div', 'slot inv empty', invGrid);
+      h('span', 'slot-key', slot, String(i + 1));
+      const charges = h('span', 'slot-charges', slot);
+      slot.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(slot, this.itemTip(i));
+      });
+      slot.addEventListener('pointerleave', () => this.hideTip());
+      slot.addEventListener('click', () => {
+        if (this.curHero?.items[i]) this.onUseItem(i);
+      });
+      this.invSlots.push({ el: slot, charges });
     }
 
     // 技能格 4×3
@@ -202,7 +227,7 @@ export class Hud {
       {
         key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技・自動',
         desc: () => `詠唱 ${fm.fireArrow.castTime} 秒，在 ${fm.fireArrow.range} 公尺內血量最多的敵人上空展開法陣，降下 ${fm.fireArrow.count} 發火焰箭。每發獨立計算傷害，並造成擊退與 ${fm.fireArrow.stun} 秒僵直。<br>每發傷害：攻擊力 × ${fm.fireArrow.damageMult}　冷卻 ${fm.fireArrow.cooldown} 秒`,
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown],
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown * (1 - hero.cdr)],
       },
     ];
     for (let i = 0; i < 12; i++) {
@@ -218,6 +243,7 @@ export class Hud {
     }
 
     this.tooltip = h('div', 'c-tooltip', this.root);
+    this.toastEl = h('div', 'toast', this.root);
 
     // ---- 其他提示 ----
     this.combo = h('div', 'combo', this.root);
@@ -373,14 +399,18 @@ export class Hud {
     const t = view.displayTime;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.hpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+    this.curHero = hero;
     const fa = HEROES.fireMage.fireArrow;
     const cdLeft = Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - t);
-    this.chargeFill.style.width = `${(1 - cdLeft / fa.cooldown) * 100}%`;
+    this.chargeFill.style.width = `${(1 - cdLeft / (fa.cooldown * (1 - hero.cdr))) * 100}%`;
     this.chargeText.textContent = cdLeft > 0 ? `火焰箭 ${cdLeft.toFixed(1)} 秒` : '火焰箭 就緒';
     this.portrait.classList.toggle('dead', !hero.alive);
 
-    this.statAtk.textContent = String(hero.atk);
-    this.statSpeed.textContent = String(hero.speed);
+    const base = HEROES[hero.kind];
+    const bonus = (v: number, b: number, digits = 0) => (v > b + 1e-6 ? ` <em class="bonus">+${(v - b).toFixed(digits)}</em>` : '');
+    this.statAtk.innerHTML = `${hero.atk}${bonus(hero.atk, base.atk)}`;
+    this.statSpeed.innerHTML = `${+hero.speed.toFixed(1)}${bonus(hero.speed, base.speed, 1)}`;
+    this.updateInventory(hero);
     this.statGold.textContent = String(hero.gold);
     this.statExp.textContent = String(hero.exp);
     this.statKill.textContent = String(hero.kills);
@@ -398,12 +428,17 @@ export class Hud {
     const status: string[] = [];
     if (!hero.alive) status.push('down');
     else if (hero.casting) status.push('cast');
+    const blessLeft = Math.ceil(Math.max(0, hero.blessUntil - t));
+    if (blessLeft > 0) status.push(`bless:${blessLeft}`);
     const key = status.join(',');
     if (key !== this.lastStatusKey) {
       this.lastStatusKey = key;
       this.statusIcons.innerHTML = status.length === 0
         ? '<span class="status-none">正常</span>'
-        : status.map((st) => `<span class="status-icon" title="${st === 'cast' ? '詠唱中' : '倒地'}">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : `倒地`}</em></span>`).join('');
+        : status.map((st) => {
+          if (st.startsWith('bless')) return `<span class="status-icon">${SVG.bless}<em class="gold">祝福 ${st.split(':')[1]}s</em></span>`;
+          return `<span class="status-icon">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : '倒地'}</em></span>`;
+        }).join('');
     }
 
     if (!hero.alive) {
@@ -412,6 +447,45 @@ export class Hud {
     } else {
       this.respawn.style.display = 'none';
     }
+  }
+
+  private updateInventory(hero: Hero): void {
+    const key = `${hero.weapon}|${hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(',')}`;
+    if (key === this.lastInvKey) return;
+    this.lastInvKey = key;
+    hero.items.forEach((it, i) => {
+      const s = this.invSlots[i];
+      if (!s) return;
+      s.el.classList.toggle('empty', !it);
+      s.el.classList.toggle('usable', !!it && !!ITEMS[it.id]?.heal);
+      s.el.style.backgroundImage = it ? `url(${itemIcon(it.id)})` : '';
+      s.charges.textContent = it && it.charges > 1 ? String(it.charges) : '';
+    });
+    const w = hero.weapon ? ITEMS[hero.weapon] : null;
+    this.weaponEl.innerHTML = w
+      ? `<span class="weapon-icon" style="background-image:url(${itemIcon(w.id)})"></span><span>${w.name}</span>`
+      : '<span class="weapon-none">未裝備武器</span>';
+    if (this.tipOwner && this.invSlots.some((s) => s.el === this.tipOwner)) {
+      const i = this.invSlots.findIndex((s) => s.el === this.tipOwner);
+      this.showTip(this.tipOwner, this.itemTip(i));
+    }
+  }
+
+  private itemTip(i: number): string {
+    const it = this.curHero?.items[i];
+    if (!it) return '<b>空的物品欄</b><div class="tip-desc">到聖像旁的道具商人購買物品</div>';
+    const def = ITEMS[it.id];
+    const eff = def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats);
+    const use = def.heal ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，帶在身上即生效</div>';
+    return `<b>${def.name}</b><div class="tip-desc">${eff}<br><span class="tip-flavor">${def.desc}</span></div>${use}`;
+  }
+
+  /** 交易結果等短訊息 */
+  toast(msg: string, ok: boolean): void {
+    this.toastEl.textContent = msg;
+    this.toastEl.className = `toast show ${ok ? 'ok' : 'bad'}`;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2200);
   }
 
   // ------------------------------------------------------------
@@ -473,6 +547,14 @@ export class Hud {
       g.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, Math.PI * 2);
       g.fill();
     }
+    // 商人
+    g.fillStyle = '#5ac8ff';
+    g.strokeStyle = '#002a40';
+    g.lineWidth = 1.5;
+    for (const n of map.npcs) {
+      g.fillRect(X(n.x) - 3.5, Y(n.y) - 3.5, 7, 7);
+      g.strokeRect(X(n.x) - 3.5, Y(n.y) - 3.5, 7, 7);
+    }
     // 聖像
     const st = s.statue;
     const sr = st.hp / st.maxHp;
@@ -500,16 +582,6 @@ export class Hud {
       g.beginPath();
       g.arc(X(hh.x), Y(hh.y), 5, 0, Math.PI * 2);
       g.fill();
-      g.stroke();
-    }
-    // 鏡頭可見範圍
-    const corners = view.visibleGroundCorners(this.consoleHeight());
-    if (corners) {
-      g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      corners.forEach(([x, y], i) => (i === 0 ? g.moveTo(X(x), Y(y)) : g.lineTo(X(x), Y(y))));
-      g.closePath();
       g.stroke();
     }
   }

@@ -17,6 +17,9 @@ export function resolveObstacles(s: GameState, map: MapDef, b: Body, radius: num
   for (const o of map.obstacles) {
     hit = pushOut(b, o.x, o.y, o.r + radius, slide) || hit;
   }
+  for (const n of map.npcs) {
+    hit = pushOut(b, n.x, n.y, n.r + radius, slide) || hit;
+  }
   return hit;
 }
 

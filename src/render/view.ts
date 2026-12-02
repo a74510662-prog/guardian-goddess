@@ -13,6 +13,8 @@ import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
 import { buildWorld, type WorldRefs } from './world';
 
+export type PickTarget = 'goddess' | 'item' | 'weapon' | null;
+
 const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
 const BASE_DISTANCE = 24;
@@ -82,6 +84,11 @@ export class GameView {
   private sim: Simulation | null = null;
   private localHeroId = 0;
   private distance = BASE_DISTANCE;
+  /** 滑鼠滾輪縮放：目標值與目前值（平滑過渡） */
+  private zoomTarget = 1;
+  private zoom = 1;
+  private npcUnits: { shop: 'item' | 'weapon'; unit: BillboardUnit; facing: number }[] = [];
+  private hover: PickTarget = null;
   private camTarget = new THREE.Vector3();
   private trauma = 0;
   /** 畫面用時鐘（秒），遊戲結束後仍會走，讓動畫能播完 */
@@ -166,6 +173,13 @@ export class GameView {
       const statueLight = new THREE.PointLight(0xffe0a0, 30, 14, 1.5);
       statueLight.position.set(0, this.world.pedestalTop + 4, 1);
       this.scene.add(statueLight);
+      // 聖像旁的商人
+      for (const n of sim.map.npcs) {
+        const unit = new BillboardUnit(n.shop === 'item' ? 'npcItem' : 'npcWeapon', this.tex.shadow);
+        unit.root.position.set(n.x, 0, n.y);
+        this.scene.add(unit.root);
+        this.npcUnits.push({ shop: n.shop, unit, facing: n.x < 0 ? 1 : -1 });
+      }
       this.renderer.shadowMap.needsUpdate = true;
     }
 
@@ -217,6 +231,7 @@ export class GameView {
     this.syncEnemies(s, a, dt);
     this.syncProjectiles(s, a, dt);
     this.updateStatue(dt);
+    this.updateNpcs();
 
     // 3. 鏡頭
     this.updateCamera(dt);
@@ -303,6 +318,13 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 女神祝福中：身上飄金光
+      if (h.alive && s.time < h.blessUntil && Math.random() < 0.35) {
+        this.additive.emit({
+          x: v.pos.x + (Math.random() - 0.5) * 0.9, y: 0.2 + Math.random() * 1.6, z: v.pos.z + (Math.random() - 0.5) * 0.4,
+          vy: 1.2, life: 0.7, size: 0.28, sizeEnd: 0.05, color: 0xfff6c0, colorEnd: 0xffb020,
+        });
+      }
       if (h.casting && h.alive) {
         // 詠唱中法杖發光
         if (Math.random() < 0.6) {
@@ -441,7 +463,8 @@ export class GameView {
       this.camTarget.x += (hv.pos.x - this.camTarget.x) * k;
       this.camTarget.z += (hv.pos.z - this.camTarget.z) * k;
     }
-    const d = this.distance;
+    this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 12);
+    const d = this.distance * this.zoom;
     this.camera.position.set(
       this.camTarget.x,
       Math.sin(CAMERA_PITCH) * d,
@@ -496,6 +519,13 @@ export class GameView {
     const [sx, sy, vis] = this.toScreen(st.x, this.world.pedestalTop + 3.2, st.y);
     ov.setAnchor(st.id, sx, sy, vis);
     ov.markLive(st.id);
+    for (const n of this.npcUnits) {
+      const p = n.unit.root.position;
+      const [lx, ly, lv] = this.toScreen(p.x, n.unit.height + 0.35, p.z);
+      ov.setLabel(`npc-${n.shop}`, n.shop === 'item' ? '道具商人' : '武器鍛造師', lx, ly, lv, this.hover === n.shop);
+    }
+    const [gx, gy, gv] = this.toScreen(0, this.world.pedestalTop + 6, 0);
+    ov.setLabel('goddess', '光輝女神', gx, gy, gv && this.hover === 'goddess', true);
     ov.update(this.vt);
   }
 
@@ -526,18 +556,6 @@ export class GameView {
     return this.raycaster.ray.intersectPlane(this.groundPlane, hit) ? [hit.x, hit.z] : null;
   }
 
-  /** 可見區域（扣掉底部 UI）四個角對應的地面座標，小地圖畫鏡頭框用 */
-  visibleGroundCorners(bottomPx: number): [number, number][] | null {
-    const r = this.renderer.domElement.getBoundingClientRect();
-    const pts = [
-      this.groundPoint(r.left, r.top),
-      this.groundPoint(r.right, r.top),
-      this.groundPoint(r.right, r.bottom - bottomPx),
-      this.groundPoint(r.left, r.bottom - bottomPx),
-    ];
-    return pts.every((p) => p !== null) ? (pts as [number, number][]) : null;
-  }
-
   /** 本機英雄目前畫面上的位置 [x, z] */
   localHeroPos(): [number, number] | null {
     const v = this.heroVis.get(this.localHeroId);
@@ -566,6 +584,50 @@ export class GameView {
   /** 暫停時：畫面靜止，只重畫一次（例如視窗大小改變） */
   renderStatic(): void {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** 滑鼠滾輪縮放視角；delta > 0 拉遠 */
+  zoomBy(delta: number): void {
+    this.zoomTarget = Math.max(0.55, Math.min(1.6, this.zoomTarget * Math.exp(delta * 0.0012)));
+  }
+
+  /** 點選判定：游標下是女神、道具商人、武器鍛造師，或什麼都沒有 */
+  pick(sx: number, sy: number): PickTarget {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((sx - rect.left) / rect.width) * 2 - 1, -((sy - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const targets: [THREE.Object3D, PickTarget][] = this.npcUnits.map((n) => [n.unit.body, n.shop]);
+    if (this.statueUnit) targets.push([this.statueUnit.body, 'goddess']);
+    const hits = this.raycaster.intersectObjects(targets.map((t) => t[0]), false);
+    if (hits.length === 0) return null;
+    return targets.find((t) => t[0] === hits[0].object)?.[1] ?? null;
+  }
+
+  setHover(t: PickTarget): void {
+    this.hover = t;
+  }
+
+  /** 商人或女神的地面位置（英雄自動走過去用） */
+  targetPosition(t: Exclude<PickTarget, null>): [number, number] {
+    if (t === 'goddess') return [0, 0];
+    const n = this.npcUnits.find((u) => u.shop === t)!;
+    return [n.unit.root.position.x, n.unit.root.position.z];
+  }
+
+  private updateNpcs(): void {
+    for (const n of this.npcUnits) {
+      n.unit.face(this.camera);
+      const m = n.unit.material.uniforms;
+      m.flip.value = n.facing < 0 ? 1 : 0;
+      const hl = this.hover === n.shop ? 1.25 : 1;
+      m.tint.value.setRGB(hl, hl, hl);
+      // 待機時輕輕上下晃
+      n.unit.body.position.y = Math.abs(Math.sin(this.vt * 1.6 + (n.facing > 0 ? 0 : 1.3))) * 0.06;
+    }
+    if (this.hover === 'goddess') {
+      const m = this.statueUnit.material.uniforms;
+      m.flash.value = Math.max(m.flash.value as number, 0.12 + Math.sin(this.vt * 6) * 0.06);
+    }
   }
 
   /** 神像在螢幕上的位置（HUD 畫畫面外的指示箭頭用） */
@@ -743,6 +805,46 @@ export class GameView {
         this.onUiEvent(ev);
         break;
       }
+      case 'heal': {
+        const v = this.heroVis.get(ev.heroId);
+        if (v) {
+          this.overlay.spawnNumber(ev.heroId, ev.amount, 'heal', this.vt);
+          for (let i = 0; i < 24; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.additive.emit({
+              x: v.pos.x + Math.cos(ang) * 0.6, y: 0.2 + Math.random(), z: v.pos.z + Math.sin(ang) * 0.6,
+              vy: 1.5 + Math.random() * 1.5, life: 0.8, size: 0.35, sizeEnd: 0.05, color: 0x9affa0, colorEnd: 0x20c040,
+            });
+          }
+        }
+        break;
+      }
+      case 'statueRepair': {
+        const st = this.sim?.state.statue;
+        if (st) this.overlay.spawnNumber(st.id, ev.amount, 'heal', this.vt);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0ffb0, new THREE.Vector3(0, this.world.pedestalTop + 2.5, 0), 9, this.vt, 0.8));
+        this.onUiEvent(ev);
+        break;
+      }
+      case 'bless': {
+        const v = this.heroVis.get(ev.heroId);
+        if (v) {
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(v.pos.x, 1.2, v.pos.z), 5, this.vt, 0.6));
+          for (let i = 0; i < 50; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.additive.emit({
+              x: v.pos.x + Math.cos(ang) * 1.2, y: 4 + Math.random() * 2, z: v.pos.z + Math.sin(ang) * 1.2,
+              vx: -Math.cos(ang) * 1.5, vy: -4, vz: -Math.sin(ang) * 1.5,
+              life: 0.9, size: 0.4, sizeEnd: 0.1, color: 0xffffff, colorEnd: 0xffc030,
+            });
+          }
+        }
+        this.onUiEvent(ev);
+        break;
+      }
+      case 'trade':
+        this.onUiEvent(ev);
+        break;
       case 'waveStart':
       case 'waveClear':
       case 'victory':

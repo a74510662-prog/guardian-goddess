@@ -1,8 +1,15 @@
 // 進度存檔（localStorage）。所有讀寫都包 try/catch：
 // 無痕模式、儲存空間滿、資料損毀時都不會讓遊戲當掉。
+import { INVENTORY_SIZE, ITEMS } from '../core/data/items';
+import type { HeroKind, ItemId, ItemStack } from '../core/types';
 
 const KEY = 'guardian-goddess-save';
-const VERSION = 1;
+const VERSION = 2;
+
+export interface Loadout {
+  weapon: ItemId | null;
+  items: (ItemStack | null)[];
+}
 
 export interface SaveData {
   version: number;
@@ -11,10 +18,36 @@ export interface SaveData {
   /** 各章最高撐到第幾波 */
   bestWave: Record<number, number>;
   plays: number;
+  /** 帳號共用的金錢（每次結算後保留） */
+  gold: number;
+  /** 各英雄的武器與物品（每次結算後保留） */
+  loadouts: Partial<Record<HeroKind, Loadout>>;
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0 };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {} };
+}
+
+export function emptyLoadout(): Loadout {
+  return { weapon: null, items: Array.from({ length: INVENTORY_SIZE }, () => null) };
+}
+
+/** 清掉不存在的物品 ID、補齊格數，避免舊存檔或手動改壞的資料造成錯誤 */
+function sanitizeLoadout(raw: unknown): Loadout {
+  const out = emptyLoadout();
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Partial<Loadout>;
+  if (typeof r.weapon === 'string' && ITEMS[r.weapon]?.slot === 'weapon') out.weapon = r.weapon;
+  if (Array.isArray(r.items)) {
+    for (let i = 0; i < INVENTORY_SIZE; i++) {
+      const it = r.items[i];
+      if (it && typeof it.id === 'string' && ITEMS[it.id]?.slot === 'item') {
+        const max = ITEMS[it.id].maxCharges ?? 1;
+        out.items[i] = { id: it.id, charges: Math.max(1, Math.min(max, Math.floor(Number(it.charges) || 1))) };
+      }
+    }
+  }
+  return out;
 }
 
 export function loadSave(): SaveData {
@@ -23,11 +56,17 @@ export function loadSave(): SaveData {
     if (!raw) return defaults();
     const data = JSON.parse(raw) as Partial<SaveData>;
     if (typeof data !== 'object' || data === null) return defaults();
+    const loadouts: SaveData['loadouts'] = {};
+    if (data.loadouts && typeof data.loadouts === 'object') {
+      for (const [k, v] of Object.entries(data.loadouts)) loadouts[k as HeroKind] = sanitizeLoadout(v);
+    }
     return {
       ...defaults(),
       ...data,
       clearedChapters: Array.isArray(data.clearedChapters) ? data.clearedChapters : [],
       bestWave: typeof data.bestWave === 'object' && data.bestWave ? data.bestWave : {},
+      gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
+      loadouts,
       version: VERSION,
     };
   } catch (err) {
@@ -46,12 +85,21 @@ export function writeSave(data: SaveData): boolean {
   }
 }
 
-/** 記錄一場結果 */
-export function recordResult(chapter: number, reachedWave: number, cleared: boolean): SaveData {
+export function getLoadout(data: SaveData, hero: HeroKind): Loadout {
+  return data.loadouts[hero] ?? emptyLoadout();
+}
+
+/** 記錄一場結算：波數、通關，以及這場結束時的金錢與裝備 */
+export function recordResult(
+  chapter: number, reachedWave: number, cleared: boolean,
+  hero: HeroKind, gold: number, loadout: Loadout,
+): SaveData {
   const data = loadSave();
   data.plays += 1;
   data.bestWave[chapter] = Math.max(data.bestWave[chapter] ?? 0, reachedWave);
   if (cleared && !data.clearedChapters.includes(chapter)) data.clearedChapters.push(chapter);
+  data.gold = Math.max(0, Math.floor(gold));
+  data.loadouts[hero] = sanitizeLoadout(loadout);
   writeSave(data);
   return data;
 }

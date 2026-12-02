@@ -1,12 +1,16 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
 import './style.css';
+import './trade.css';
 import { DT } from './core/constants';
 import { Simulation } from './core/sim';
+import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
-import { GameView } from './render/view';
-import { loadSave, recordResult } from './save/storage';
+import { GameView, type PickTarget } from './render/view';
+import { getLoadout, loadSave, recordResult } from './save/storage';
+import { CharacterScreen } from './ui/character';
+import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
 
 const LOCAL_PLAYER = 1;
@@ -36,6 +40,14 @@ async function boot(): Promise<void> {
   const input = new InputManager(stage);
   const hud = new Hud(app);
   hud.root.style.display = 'none';
+  const character = new CharacterScreen(app);
+  let dialog: TradeDialog | null = null;
+  /** 下一個 tick 要送出的交易指令 */
+  let pendingCmds: Command[] = [];
+  /** 點了遠處的商人／女神：自動走過去 */
+  let autoTarget: { x: number; y: number; range: number } | null = null;
+  let mouseX = -1;
+  let mouseY = -1;
 
   let sim: Simulation | null = null;
   let running = false;
@@ -72,20 +84,47 @@ async function boot(): Promise<void> {
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">騎士團長</div><div class="pick-desc">M2 開放</div></div>
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">弩手</div><div class="pick-desc">M2 開放</div></div>
         </div>
-        <button class="btn-start" type="button">開始守護</button>
-        <div class="controls">電腦：WASD／方向鍵，或按住滑鼠左鍵朝游標移動<br>手機：按住畫面左側拖曳搖桿　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
+        <div class="start-buttons">
+          <button class="btn-start" type="button">開始守護</button>
+          <button class="btn-char" type="button">角色</button>
+        </div>
+        <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
+        <div class="controls">WASD／方向鍵，或按住滑鼠左鍵朝游標移動　滾輪：縮放視角<br>點女神或商人：對話與交易　1～6：使用物品　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
     startScreen.querySelector('.btn-start')!.addEventListener('click', startGame);
+    startScreen.querySelector('.btn-char')!.addEventListener('click', () => character.open('fireMage'));
   }
 
   function startGame(): void {
     const seed = Math.floor(Math.random() * 2 ** 31);
     // 測試用：網址加 ?wave=4 可直接從第 4 波開始
     const startWave = Number(new URLSearchParams(location.search).get('wave')) || 1;
-    sim = new Simulation({ seed, startWave, players: [{ id: LOCAL_PLAYER, hero: 'fireMage' }] });
+    // 帶入上一場結算保留的金錢與裝備
+    const save = loadSave();
+    const lo = getLoadout(save, 'fireMage');
+    sim = new Simulation({
+      seed, startWave,
+      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, weapon: lo.weapon, items: lo.items }],
+    });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
+    if (!dialog) {
+      dialog = new TradeDialog(app, sim.map);
+      dialog.onRequest = (r) => {
+        if (!sim) return;
+        const tick = sim.state.tick + 1;
+        if (r.type === 'buy') pendingCmds.push({ type: 'buy', tick, playerId: LOCAL_PLAYER, shop: r.shop, itemId: r.itemId });
+        else if (r.type === 'sell') pendingCmds.push({ type: 'sell', tick, playerId: LOCAL_PLAYER, slot: r.slot });
+        else pendingCmds.push({ type: 'goddess', tick, playerId: LOCAL_PLAYER, service: r.service });
+      };
+      dialog.onClose = () => {
+        autoTarget = null;
+      };
+    }
+    dialog.close();
+    pendingCmds = [];
+    autoTarget = null;
     view.reset(sim, LOCAL_PLAYER);
     startScreen.style.display = 'none';
     endScreen.style.display = 'none';
@@ -106,7 +145,9 @@ async function boot(): Promise<void> {
     const s = sim.state;
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
-    const save = recordResult(CHAPTER, reached, victory);
+    // 結算：保留這場結束時的金錢、武器與物品
+    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { weapon: hero.weapon, items: hero.items });
+    dialog?.close();
     const min = Math.floor(s.time / 60);
     const sec = Math.floor(s.time % 60);
     endScreen.innerHTML = `
@@ -119,6 +160,7 @@ async function boot(): Promise<void> {
           <div><span>聖像剩餘</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
           <div><span>金錢</span><b>${hero.gold}</b></div>
         </div>
+        <div class="end-keep">已保留：金錢 ${hero.gold}・${hero.weapon ? '武器 1 把・' : ''}物品 ${hero.items.filter((i) => i).length} 格</div>
         <div class="end-record">最佳紀錄：第 ${save.bestWave[CHAPTER] ?? reached} 波${save.clearedChapters.includes(CHAPTER) ? '（已通關）' : ''}</div>
         <div class="end-buttons">
           <button type="button" class="btn-again">再玩一次</button>
@@ -138,6 +180,7 @@ async function boot(): Promise<void> {
 
   view.onUiEvent = (ev: GameEvent) => {
     hud.handleEvent(ev, view, localHeroId);
+    if (ev.type === 'trade' && ev.heroId === localHeroId) hud.toast(ev.message, ev.ok);
     if ((ev.type === 'victory' || ev.type === 'defeat') && !ended) {
       ended = true;
       input.enabled = false;
@@ -186,16 +229,56 @@ async function boot(): Promise<void> {
   });
   pauseScreen.querySelector('.btn-quit')!.addEventListener('click', () => {
     setPaused(false);
+    dialog?.close();
     running = false;
     hud.root.style.display = 'none';
     renderStart();
     startScreen.style.display = '';
   });
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && character.isOpen) return character.close();
+    // 1～6：使用物品欄
+    const m = /^(Digit|Numpad)([1-6])$/.exec(e.code);
+    if (m && canPause() && !paused && sim) {
+      pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot: Number(m[2]) - 1 });
+      return;
+    }
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    // Esc 先關交易框，再處理暫停
+    if (e.code === 'Escape' && dialog?.isOpen && !paused) return dialog.close();
     if (paused) setPaused(false);
     else if (canPause()) setPaused(true);
   });
+  hud.onUseItem = (slot) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
+  };
+
+  // ---- 點選商人、女神 ----
+  function openTarget(t: Exclude<PickTarget, null>): void {
+    if (!dialog || !sim) return;
+    dialog.open(t);
+    const hero = sim.state.heroes.find((x) => x.id === localHeroId);
+    const [tx, ty] = view.targetPosition(t);
+    const range = t === 'goddess' ? GODDESS_RANGE : SHOP_RANGE;
+    autoTarget = hero && !dialog.inRange(hero, t) ? { x: tx, y: ty, range: range - 0.8 } : null;
+  }
+  input.pickHandler = (x, y) => {
+    if (!canPause() || paused) return false;
+    const t = view.pick(x, y);
+    if (!t) return false;
+    openTarget(t);
+    return true;
+  };
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  });
+  // 滑鼠滾輪縮放視角
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    view.zoomBy(e.deltaY);
+  }, { passive: false });
 
   // 切到背景（換分頁、手機回桌面）時自動暫停
   document.addEventListener('visibilitychange', () => {
@@ -220,6 +303,20 @@ async function boot(): Promise<void> {
     return [(dx / len) * mag, (dy / len) * mag];
   }
 
+  /** 自動走向目標；到達交易距離就停 */
+  function autoDirection(t: { x: number; y: number; range: number }): [number, number] {
+    const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
+    if (!hero || !hero.alive) return [0, 0];
+    const dx = t.x - hero.x;
+    const dy = t.y - hero.y;
+    const len = Math.hypot(dx, dy);
+    if (len <= t.range) {
+      autoTarget = null;
+      return [0, 0];
+    }
+    return [dx / len, dy / len];
+  }
+
   function frame(now: number): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -238,8 +335,12 @@ async function boot(): Promise<void> {
         let [dx, dy] = input.direction();
         // 鍵盤／搖桿沒有輸入時，才用滑鼠方向
         if (dx === 0 && dy === 0 && mouseDir) [dx, dy] = mouseDir;
+        // 有手動操作就取消自動走向商人；沒有的話往目標走
+        if (dx !== 0 || dy !== 0) autoTarget = null;
+        else if (autoTarget) [dx, dy] = autoDirection(autoTarget);
         // 玩家輸入 → 指令 → 規則層
-        const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }];
+        const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
+        pendingCmds = [];
         view.pushEvents(sim.step(cmds));
         acc -= DT;
         steps++;
@@ -248,8 +349,21 @@ async function boot(): Promise<void> {
     }
     // 底部操作台蓋住的高度 → 鏡頭中心上移
     view.setBottomInset(running ? hud.consoleHeight() : 0);
+    // 游標移到商人／女神上：發亮＋手指游標
+    const hoverT = running && !ended && mouseX >= 0 ? view.pick(mouseX, mouseY) : null;
+    view.setHover(hoverT);
+    stage.style.cursor = hoverT ? 'pointer' : '';
     view.frame(acc / DT, dt);
-    if (running) hud.update(sim.state, view, localHeroId);
+    if (running) {
+      hud.update(sim.state, view, localHeroId);
+      const hero = sim.state.heroes.find((x) => x.id === localHeroId);
+      if (dialog?.isOpen && dialog.kind && hero) {
+        // 自己走遠了就自動關閉交易框
+        const [tx, ty] = view.targetPosition(dialog.kind);
+        if (!autoTarget && Math.hypot(hero.x - tx, hero.y - ty) > 14) dialog.close();
+        else dialog.update(sim.state, hero, hud.consoleHeight());
+      }
+    }
   }
 
   renderStart();

@@ -7,8 +7,17 @@ export interface CircleObstacle {
   kind: 'pillar' | 'fountain';
 }
 
+export interface NpcDef {
+  shop: 'item' | 'weapon';
+  x: number;
+  y: number;
+  r: number;
+}
+
 export interface MapDef {
   name: string;
+  /** 聖像旁的商人（不會被攻擊，當作障礙物） */
+  npcs: NpcDef[];
   /** 城牆內可活動半徑 */
   arenaRadius: number;
   /** 城門角度（弧度），敵人從這裡進來；y 軸朝畫面下方 */
@@ -30,6 +39,10 @@ function ring(count: number, radius: number, offset: number, r: number): CircleO
 
 export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂廣場',
+  npcs: [
+    { shop: 'item', x: -4.6, y: 2.4, r: 0.6 },
+    { shop: 'weapon', x: 4.6, y: 2.4, r: 0.6 },
+  ],
   arenaRadius: 29,
   gateAngles: [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2],
   gateHalfWidth: 0.11,

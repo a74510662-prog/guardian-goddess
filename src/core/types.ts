@@ -13,7 +13,40 @@ export interface MoveCommand {
   dx: number; // -1..1
   dy: number; // -1..1
 }
-export type Command = MoveCommand;
+export type ItemId = string;
+export type ShopId = 'item' | 'weapon';
+export type GoddessService = 'repair' | 'bless';
+
+/** 向商人購買 */
+export interface BuyCommand {
+  type: 'buy';
+  tick: number;
+  playerId: number;
+  shop: ShopId;
+  itemId: ItemId;
+}
+/** 賣出物品（slot = -1 代表武器欄） */
+export interface SellCommand {
+  type: 'sell';
+  tick: number;
+  playerId: number;
+  slot: number;
+}
+/** 使用物品欄的消耗品 */
+export interface UseItemCommand {
+  type: 'useItem';
+  tick: number;
+  playerId: number;
+  slot: number;
+}
+/** 向女神祈求服務（修復聖像、祝福） */
+export interface GoddessCommand {
+  type: 'goddess';
+  tick: number;
+  playerId: number;
+  service: GoddessService;
+}
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand;
 
 // ---- 狀態 ----
 export interface Player {
@@ -57,6 +90,21 @@ export interface Hero extends Positioned {
   gold: number;
   exp: number;
   kills: number;
+  /** 武器欄 */
+  weapon: ItemId | null;
+  /** 物品欄（固定 6 格，空格為 null） */
+  items: (ItemStack | null)[];
+  /** 每秒回血 */
+  regen: number;
+  /** 冷卻縮減 0..0.5 */
+  cdr: number;
+  /** 女神祝福結束時間 */
+  blessUntil: number;
+}
+
+export interface ItemStack {
+  id: ItemId;
+  charges: number;
 }
 
 export interface Enemy extends Positioned {
@@ -159,4 +207,8 @@ export type GameEvent =
   | { type: 'waveStart'; time: number; index: number; total: number }
   | { type: 'waveClear'; time: number; index: number }
   | { type: 'victory'; time: number }
-  | { type: 'defeat'; time: number };
+  | { type: 'defeat'; time: number }
+  | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
+  | { type: 'heal'; time: number; heroId: EntityId; amount: number }
+  | { type: 'statueRepair'; time: number; amount: number }
+  | { type: 'bless'; time: number; heroId: EntityId; until: number };

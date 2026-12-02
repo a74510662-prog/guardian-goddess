@@ -6,6 +6,7 @@ import { randRange } from '../rng';
 import type { Enemy, Hero, Scheduled } from '../types';
 import { damageEnemy, findEnemy, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
+import { recomputeStats } from './trade';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -15,6 +16,9 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
       if (now >= h.respawnAt) respawn(ctx, h);
       continue;
     }
+    // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
+    recomputeStats(ctx, h);
+    if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
     const p = s.players.find((pl) => pl.id === h.playerId);
     const [mx, my] = normalizeInput(p?.moveX ?? 0, p?.moveY ?? 0);
     h.x += mx * h.speed * DT;
@@ -71,7 +75,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
       let target = candidates[0];
       for (const e of candidates) if (e.hp > target.hp) target = e;
       h.casting = { startTime: now, targetId: target.id, tx: target.x, ty: target.y };
-      h.skillReadyAt.fireArrow = now + fa.cooldown;
+      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - h.cdr);
       h.facing = target.x >= h.x ? 1 : -1;
       ctx.events.push({
         type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
