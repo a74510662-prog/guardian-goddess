@@ -156,7 +156,24 @@ export interface Enemy extends Positioned {
   tauntBy: EntityId;
 }
 
-export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt';
+export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb';
+
+/** 持續性的範圍效果：火焰龍捲風（會移動追怪）、燃燒地面（不動） */
+export type ZoneKind = 'fireStorm' | 'burnGround';
+export interface Zone extends Positioned {
+  kind: ZoneKind;
+  ownerId: EntityId;
+  radius: number;
+  endAt: number;
+  nextTickAt: number;
+  tickInterval: number;
+  damageMult: number;
+  baseAtk: number;
+  /** 移動速度（0＝不動） */
+  speed: number;
+  /** 正在追的敵人（0＝沒有） */
+  targetId: EntityId;
+}
 export interface Projectile extends Positioned {
   kind: ProjectileKind;
   team: Team;
@@ -218,6 +235,7 @@ export interface GameState {
   heroes: Hero[];
   enemies: Enemy[];
   projectiles: Projectile[];
+  zones: Zone[];
   scheduled: Scheduled[];
   statue: Statue;
   wave: WaveState;
@@ -231,6 +249,8 @@ export type GameEvent =
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
   | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
   | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
+  | { type: 'fireStormCast'; time: number; heroId: EntityId; zoneId: EntityId; x: number; y: number }
+  | { type: 'fireBombLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
   | { type: 'heroSlash'; time: number; heroId: EntityId; x: number; y: number; dirX: number; dirY: number; range: number; heavy: boolean }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }

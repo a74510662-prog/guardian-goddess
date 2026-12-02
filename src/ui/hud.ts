@@ -74,6 +74,16 @@ function skillDefs(kind: HeroKind): SkillDef[] {
       cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown * (1 - hero.cdr)],
       signature: true,
     },
+    {
+      key: 'fireStorm', icon: ICONS.fireStorm, name: fm.fireStorm.name, tag: '技能・自動',
+      desc: () => `${fm.fireStorm.range} 公尺內有敵人時，在身前捲起火焰龍捲風，持續 ${fm.fireStorm.duration} 秒。龍捲風會自己追向附近的敵人，把周圍的敵人往中心吸，每 ${fm.fireStorm.tickInterval} 秒燒傷範圍內所有敵人。<br>每次傷害：攻擊力 × ${fm.fireStorm.damageMult}　冷卻 ${fm.fireStorm.cooldown} 秒`,
+      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireStorm ?? 0) - now), fm.fireStorm.cooldown * (1 - hero.cdr)],
+    },
+    {
+      key: 'fireBomb', icon: ICONS.fireBomb, name: fm.fireBomb.name, tag: '技能・自動',
+      desc: () => `向 ${fm.fireBomb.range} 公尺內血量最多的敵人丟出燃燒彈，命中時爆炸造成重擊，並在落點留下半徑 ${fm.fireBomb.burnRadius} 公尺的火海，持續 ${fm.fireBomb.burnDuration} 秒，範圍內的敵人每 ${fm.fireBomb.burnTick} 秒受到燃燒傷害。<br>爆炸：攻擊力 × ${fm.fireBomb.damageMult}　燃燒：攻擊力 × ${fm.fireBomb.burnMult}　冷卻 ${fm.fireBomb.cooldown} 秒`,
+      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireBomb ?? 0) - now), fm.fireBomb.cooldown * (1 - hero.cdr)],
+    },
   ];
 }
 

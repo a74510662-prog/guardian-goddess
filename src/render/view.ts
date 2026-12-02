@@ -51,7 +51,14 @@ interface UnitVis {
 
 interface ProjVis {
   obj: THREE.Object3D;
-  kind: 'fireball' | 'axe' | 'holyBolt';
+  kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb';
+}
+
+/** 持續範圍效果的畫面：地面光圈＋每幀噴的粒子 */
+interface ZoneVis {
+  ground: THREE.Mesh;
+  born: number;
+  spin: number;
 }
 
 /** 一次性的程式特效（例如詠唱時的聚氣粒子） */
@@ -86,6 +93,7 @@ export class GameView {
   private heroVis = new Map<number, UnitVis>();
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
+  private zoneVis = new Map<number, ZoneVis>();
   private statueUnit!: BillboardUnit;
   private statueGlow!: THREE.Sprite;
   private statueFlash = 0;
@@ -239,6 +247,7 @@ export class GameView {
     this.syncHeroes(s, a, dt);
     this.syncEnemies(s, a, dt);
     this.syncProjectiles(s, a, dt);
+    this.syncZones(s, a, dt);
     this.updateStatue(dt);
     this.updateNpcs();
 
@@ -415,9 +424,10 @@ export class GameView {
       alive.add(p.id);
       let v = this.projVis.get(p.id);
       if (!v) {
-        if (p.kind === 'fireball' || p.kind === 'holyBolt') {
+        if (p.kind === 'fireball' || p.kind === 'holyBolt' || p.kind === 'fireBomb') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+            map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : p.kind === 'fireBomb' ? 0xff5a18 : 0xffa040,
+            transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
           }));
           spr.scale.set(1.1, 1.1, 1);
           spr.renderOrder = 6;
@@ -440,6 +450,24 @@ export class GameView {
         this.additive.emit({
           x, y: v.obj.position.y, z, vy: 0.4, life: 0.35, size: 0.45, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffc040,
         });
+      } else if (v.kind === 'fireBomb') {
+        // 燃燒彈：拋物線飛行，拖著火焰與黑煙
+        const hv = this.heroVis.get(p.ownerId);
+        const d0 = hv ? Math.hypot(x - hv.pos.x, z - hv.pos.z) : 0;
+        const tgt = this.enemyVis.get(p.targetId);
+        const d1 = tgt ? Math.hypot(tgt.pos.x - x, tgt.pos.z - z) : 0;
+        const k = d0 + d1 > 0.01 ? d0 / (d0 + d1) : 1;
+        const y = 1.2 + Math.sin(k * Math.PI) * Math.min(3, (d0 + d1) * 0.35);
+        v.obj.position.set(x, y, z);
+        const sc = 1.5 + Math.sin(this.vt * 30) * 0.2;
+        v.obj.scale.set(sc, sc, 1);
+        for (let i = 0; i < 2; i++) {
+          this.additive.emit({
+            x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: z + (Math.random() - 0.5) * 0.3,
+            vy: 0.8, life: 0.35, size: 0.6, sizeEnd: 0.1, color: 0xff9a30, colorEnd: 0xa01800,
+          });
+        }
+        this.smoke.emit({ x, y, z, vy: 0.6, life: 0.6, size: 0.4, sizeEnd: 0.9, color: 0x302826, colorEnd: 0x181414, alpha: 0.5 });
       } else if (v.kind === 'fireball') {
         v.obj.position.set(x, 1.3, z);
         for (let i = 0; i < 2; i++) {
@@ -466,6 +494,83 @@ export class GameView {
       this.projVis.delete(id);
     }
     void dt;
+  }
+
+  private syncZones(s: GameState, a: number, dt: number): void {
+    const alive = new Set<number>();
+    for (const zn of s.zones) {
+      alive.add(zn.id);
+      let v = this.zoneVis.get(zn.id);
+      if (!v) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: this.tex.glow, color: zn.kind === 'fireStorm' ? 0xff6a20 : 0xd83a10, transparent: true,
+          blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+        });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(zn.radius * 2.6, zn.radius * 2.6), mat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.renderOrder = 2;
+        this.scene.add(ground);
+        v = { ground, born: this.vt, spin: 0 };
+        this.zoneVis.set(zn.id, v);
+        if (zn.kind === 'burnGround') {
+          this.effects.push(new Decal(this.scene, this.tex.scorch, zn.x, zn.y, zn.radius * 2.4, this.vt, zn.endAt - s.time + 1.5));
+        }
+      }
+      const x = zn.px + (zn.x - zn.px) * a;
+      const z = zn.py + (zn.y - zn.py) * a;
+      const left = zn.endAt - this.displayTime;
+      const fade = Math.max(0, Math.min(1, (this.vt - v.born) / 0.25, left / 0.4));
+      const mat = v.ground.material as THREE.MeshBasicMaterial;
+      v.ground.position.set(x, 0.04, z);
+      v.spin += dt;
+      const rate = dt * 60;
+      if (zn.kind === 'fireStorm') {
+        // 火焰龍捲風：螺旋上升的火焰柱，越往上越寬
+        mat.opacity = fade * (0.45 + Math.sin(this.vt * 12) * 0.1);
+        // 三條螺旋火帶：底部窄、上方寬，看得出旋轉的龍捲風輪廓
+        const n = Math.ceil(rate * 4 * fade);
+        for (let i = 0; i < n; i++) {
+          const hh = Math.random();
+          const arm = (i % 3) * ((Math.PI * 2) / 3);
+          const ang = v.spin * 8 + arm + hh * 5;
+          const r = zn.radius * (0.15 + hh * hh * 0.85);
+          this.additive.emit({
+            x: x + Math.cos(ang) * r, y: 0.15 + hh * 3.8, z: z + Math.sin(ang) * r,
+            vx: -Math.sin(ang) * 3.5, vy: 1.2, vz: Math.cos(ang) * 3.5,
+            life: 0.45 + Math.random() * 0.15, size: 0.32 + hh * 0.3, sizeEnd: 0.05,
+            color: hh < 0.2 ? 0xffc060 : 0xff6a18, colorEnd: 0x701000, drag: 1.5, alpha: 0.75,
+          });
+        }
+        if (Math.random() < rate * 0.4 * fade) {
+          const ang = Math.random() * Math.PI * 2;
+          this.smoke.emit({
+            x: x + Math.cos(ang) * zn.radius, y: 2.5 + Math.random(), z: z + Math.sin(ang) * zn.radius,
+            vy: 1.2, life: 0.8, size: 0.6, sizeEnd: 1.4, color: 0x3a2a22, colorEnd: 0x161210, alpha: 0.4,
+          });
+        }
+      } else {
+        // 燃燒地面：紅光脈動＋地上冒小火苗
+        mat.opacity = fade * (0.4 + Math.sin(this.vt * 7 + zn.id) * 0.1);
+        const want = rate * 0.9 * fade;
+        const n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * zn.radius;
+          this.additive.emit({
+            x: x + Math.cos(ang) * r, y: 0.1, z: z + Math.sin(ang) * r,
+            vy: 1.4 + Math.random(), life: 0.4 + Math.random() * 0.25, size: 0.42, sizeEnd: 0.05,
+            color: 0xff8a20, colorEnd: 0x801000, alpha: 0.8,
+          });
+        }
+      }
+    }
+    for (const [id, v] of this.zoneVis) {
+      if (alive.has(id)) continue;
+      v.ground.removeFromParent();
+      v.ground.geometry.dispose();
+      (v.ground.material as THREE.Material).dispose();
+      this.zoneVis.delete(id);
+    }
   }
 
   private updateStatue(dt: number): void {
@@ -780,6 +885,24 @@ export class GameView {
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(0, this.world.pedestalTop + 3.6, 0.3), 2.4, vt, 0.25));
         break;
       }
+      case 'fireStormCast': {
+        const p = new THREE.Vector3(ev.x, 1, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8030, p, 3.2, vt, 0.3));
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff5018, new THREE.Vector3(ev.x, 0.05, ev.y), 2, vt, 0.5, 0.15));
+        this.burst(p, 16, 5, 0xfff0a0, 0xff3000, 0.5);
+        this.lights.flash(ev.x, 1.6, ev.y, 0xff7020, 20, vt, 0.3);
+        this.shake(0.1);
+        break;
+      }
+      case 'fireBombLaunch': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) {
+          const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020,
+            new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.8, vt, 0.18));
+        }
+        break;
+      }
       case 'fireballLaunch': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) {
@@ -794,6 +917,14 @@ export class GameView {
         if (ev.kind === 'holyBolt') {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2, vt, 0.2));
           this.burst(p, 10, 4, 0xffffff, 0xffc040, 0.45);
+        } else if (ev.kind === 'fireBomb') {
+          // 燃燒彈爆炸：大火球＋黑煙＋光＋震動
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6018, p, 3.8, vt, 0.3));
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffd080, p, 1.4, vt, 0.1));
+          this.burst(p, 16, 7, 0xffc050, 0xc01800, 0.55);
+          this.burst(new THREE.Vector3(ev.x, 0.6, ev.y), 8, 2, 0x3a3030, 0x181414, 1.1, false, -0.8);
+          this.lights.flash(p.x, 1.6, p.z, 0xff6a20, 38, vt, 0.3);
+          this.shake(0.3);
         } else if (ev.kind === 'fireball') {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8a30, p, 2.2, vt, 0.18));
           this.burst(p, 10, 5, 0xffd070, 0xff3000, 0.45);

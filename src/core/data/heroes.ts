@@ -39,6 +39,37 @@ export const FIRE_MAGE = {
     stun: 0.45, // 僵直秒數
     skyHeight: 5.5,
   },
+  fireStorm: {
+    name: '火風暴',
+    cooldown: 15,
+    /** 附近要有敵人才會施放 */
+    range: 9,
+    duration: 6,
+    radius: 1.7,
+    /** 龍捲風移動速度（比大部分敵人快） */
+    speed: 4.5,
+    /** 龍捲風每次換目標時，找自己周圍多遠內的敵人 */
+    seekRange: 9,
+    tickInterval: 0.3,
+    damageMult: 0.4,
+    /** 把周圍敵人往中心吸的力道 */
+    pull: 1.6,
+  },
+  fireBomb: {
+    name: '火焰燃燒彈',
+    cooldown: 10,
+    range: 10,
+    projectileSpeed: 11,
+    /** 命中單一目標的爆炸傷害 */
+    damageMult: 1.8,
+    /** 落地後的燃燒範圍 */
+    burnRadius: 2.3,
+    burnDuration: 4,
+    burnTick: 0.5,
+    burnMult: 0.3,
+  },
+  /** 法術之間的最短間隔，避免同一瞬間全部放出 */
+  spellGap: 0.35,
 };
 
 /** 騎士團長・雷歐恩（坦）：近戰扇形斬擊＋嘲諷減傷，把敵人從女神身邊拉開 */

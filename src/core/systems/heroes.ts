@@ -92,6 +92,13 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
     }
   }
 
+  // 火風暴、火焰燃燒彈：瞬發，兩個法術之間至少隔 spellGap 秒
+  if (!h.casting && now >= (h.skillReadyAt.spell ?? 0)) {
+    if (castFireStorm(ctx, h) || castFireBomb(ctx, h)) {
+      h.skillReadyAt.spell = now + def.spellGap;
+    }
+  }
+
   // 普攻：火球（詠唱中不普攻）
   if (!h.casting && now >= h.attackReadyAt) {
     const target = nearestEnemy(ctx, h.x, h.y, def.basic.range);
@@ -113,6 +120,57 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
       ctx.events.push({ type: 'fireballLaunch', time: now, projectileId: id, heroId: h.id });
     }
   }
+}
+
+/** 火風暴：在法師身旁捲起火焰龍捲風，自己追附近的敵人 */
+function castFireStorm(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const fs = FIRE_MAGE.fireStorm;
+  if (now < (h.skillReadyAt.fireStorm ?? 0)) return false;
+  const target = nearestEnemy(ctx, h.x, h.y, fs.range);
+  if (!target) return false;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // 從法師身前 1 公尺處生成，朝目標出發
+  const x = h.x + (dx / len) * 1;
+  const y = h.y + (dy / len) * 1;
+  const id = ctx.s.nextId++;
+  ctx.s.zones.push({
+    id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
+    radius: fs.radius, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
+    damageMult: fs.damageMult, baseAtk: h.atk, speed: fs.speed, targetId: target.id,
+  });
+  h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr);
+  h.facing = dx >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
+  return true;
+}
+
+/** 火焰燃燒彈：丟向範圍內血最多的敵人，命中爆炸後留下燃燒地面 */
+function castFireBomb(ctx: Ctx, h: Hero): boolean {
+  const s = ctx.s;
+  const now = s.time;
+  const fb = FIRE_MAGE.fireBomb;
+  if (now < (h.skillReadyAt.fireBomb ?? 0)) return false;
+  const candidates = enemiesInRange(ctx, h.x, h.y, fb.range);
+  if (candidates.length === 0) return false;
+  let target = candidates[0];
+  for (const e of candidates) if (e.hp > target.hp) target = e;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const id = s.nextId++;
+  s.projectiles.push({
+    id, kind: 'fireBomb', team: 'hero', ownerId: h.id, targetId: target.id,
+    x: h.x, y: h.y, px: h.x, py: h.y, speed: fb.projectileSpeed,
+    vx: (dx / len) * fb.projectileSpeed, vy: (dy / len) * fb.projectileSpeed,
+    damageMult: fb.damageMult, baseAtk: h.atk, splash: 0, expireAt: now + 2.5,
+  });
+  h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - h.cdr);
+  h.facing = dx >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'fireBombLaunch', time: now, projectileId: id, heroId: h.id });
+  return true;
 }
 
 function updateKnight(ctx: Ctx, h: Hero): void {

@@ -10,6 +10,7 @@ const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind }] });
 
 let tick = 0;
 const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
+const bySkill: Record<string, number> = {};
 const waveLog: string[] = [];
 let fireArrowChecked = false;
 
@@ -54,6 +55,7 @@ while (tick < 20 * 60 * 15) {
   for (const ev of events) {
     if (ev.type === 'damage' && ev.targetKind === 'enemy') {
       stats.dmg += ev.amount;
+      bySkill[ev.skill] = (bySkill[ev.skill] ?? 0) + ev.amount;
       stats.hits++;
       if (ev.crit) stats.crit++;
     }
@@ -75,3 +77,4 @@ const s = sim.state;
 console.log(waveLog.join('\n'));
 console.log(`結果=${s.wave.phase} 時間=${s.time.toFixed(1)}s 神像=${s.statue.hp}/${s.statue.maxHp}`);
 console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit / stats.hits * 100).toFixed(1)}% 英雄倒地=${stats.heroDowns} 金錢=${s.heroes[0].gold} 經驗=${s.heroes[0].exp}`);
+console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));

@@ -1,4 +1,5 @@
 import { DT } from '../constants';
+import { FIRE_MAGE } from '../data/heroes';
 import { dist } from '../math';
 import type { Projectile } from '../types';
 import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
@@ -47,7 +48,7 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     if (now >= p.expireAt) {
-      if (p.kind === 'fireball') impact(ctx, p);
+      if (p.kind === 'fireball' || p.kind === 'fireBomb') impact(ctx, p);
       continue;
     }
     keep.push(p);
@@ -59,6 +60,24 @@ function impact(ctx: Ctx, p: Projectile): void {
   const s = ctx.s;
   const now = s.time;
   ctx.events.push({ type: 'explode', time: now, x: p.x, y: p.y, kind: p.kind });
+  if (p.kind === 'fireBomb') {
+    // 燃燒彈：只炸主目標，落點留下燃燒地面
+    const main = findEnemy(s, p.targetId);
+    if (main) {
+      const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
+      damageEnemy(ctx, main, amount, crit, {
+        time: now, sourceHeroId: p.ownerId, skill: 'fireBomb',
+        knock: { dx: p.vx, dy: p.vy, speed: 2.5 },
+      });
+    }
+    const fb = FIRE_MAGE.fireBomb;
+    s.zones.push({
+      id: s.nextId++, kind: 'burnGround', ownerId: p.ownerId, x: p.x, y: p.y, px: p.x, py: p.y,
+      radius: fb.burnRadius, endAt: now + fb.burnDuration, nextTickAt: now + fb.burnTick, tickInterval: fb.burnTick,
+      damageMult: fb.burnMult, baseAtk: p.baseAtk, speed: 0, targetId: 0,
+    });
+    return;
+  }
   if (p.team === 'hero') {
     // 火球：主目標全傷，周圍濺射 60%
     for (const e of s.enemies) {

@@ -13,6 +13,7 @@ import { processScheduled, updateHeroes } from './systems/heroes';
 import { updateProjectiles } from './systems/projectiles';
 import { applyTradeCommand, recomputeStats } from './systems/trade';
 import { updateWaves } from './systems/waves';
+import { updateZones } from './systems/zones';
 import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
 
 export interface PlayerSetup {
@@ -72,6 +73,10 @@ export class Simulation {
       p.px = p.x;
       p.py = p.y;
     }
+    for (const z of s.zones) {
+      z.px = z.x;
+      z.py = z.y;
+    }
 
     updateWaves(ctx, this.map, this.waves);
     processScheduled(ctx);
@@ -79,6 +84,7 @@ export class Simulation {
     updateGuardian(ctx);
     updateEnemies(ctx, this.map);
     updateProjectiles(ctx);
+    updateZones(ctx);
     s.enemies = s.enemies.filter((e) => e.hp > 0);
     return events;
   }
@@ -118,7 +124,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
   });
   const state: GameState = {
     tick: 0, time: 0, seed: cfg.seed, rng: cfg.seed | 0, nextId,
-    players, heroes, enemies: [], projectiles: [], scheduled: [], statue,
+    players, heroes, enemies: [], projectiles: [], zones: [], scheduled: [], statue,
     wave: {
       index: Math.max(0, Math.min(waves.length, cfg.startWave ?? 1) - 1), total: waves.length, phase: 'prepare', phaseEndsAt: PREPARE_SECONDS,
       waveStartTime: 0, queue: [],

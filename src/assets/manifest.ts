@@ -86,6 +86,8 @@ export const ICONS = {
   fireArrow: packUrl('human', 'skills', 'fire_arrow.svg'),
   holySlash: packUrl('human', 'skills', 'holy_slash.svg'),
   shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
+  fireStorm: packUrl('human', 'skills', 'fire_storm.svg'),
+  fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
 } as const;
 
 /** 物品與女神服務圖示（各族共用，檔名＝物品 ID） */

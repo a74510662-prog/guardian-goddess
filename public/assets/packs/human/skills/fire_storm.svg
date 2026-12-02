@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 技能圖示：火風暴（原創） -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="85%" r="90%"><stop offset="0" stop-color="#7a2a08"/><stop offset="1" stop-color="#120404"/></radialGradient>
+    <linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c0"/><stop offset="0.45" stop-color="#ffa030"/><stop offset="1" stop-color="#d02a08"/></linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <ellipse cx="64" cy="110" rx="34" ry="8" fill="#ff7a2a" opacity="0.6"/>
+  <g fill="none" stroke="url(#fl)" stroke-linecap="round">
+    <path d="M16 22 Q64 6 112 22 Q64 38 18 24" stroke-width="9"/>
+    <path d="M26 44 Q64 30 102 44 Q64 58 28 46" stroke-width="8"/>
+    <path d="M36 64 Q64 52 92 64 Q64 76 38 66" stroke-width="7"/>
+    <path d="M44 82 Q64 72 84 82 Q64 92 46 84" stroke-width="6"/>
+    <path d="M52 98 Q64 90 76 98 Q64 106 54 100" stroke-width="5"/>
+  </g>
+  <circle cx="64" cy="106" r="5" fill="#fff6c0"/>
+</svg>

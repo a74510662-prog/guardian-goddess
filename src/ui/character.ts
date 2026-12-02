@@ -188,7 +188,9 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
             <div class="cs-skill"><b>火球</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
-            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
+            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.fireBomb.name}</b>（自動）爆炸攻擊力 × ${FIRE_MAGE.fireBomb.damageMult}＋地面燃燒 ${FIRE_MAGE.fireBomb.burnDuration} 秒，冷卻 ${+(FIRE_MAGE.fireBomb.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${BAG_SIZE}・放著不生效</small></div>
