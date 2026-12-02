@@ -7,7 +7,7 @@ import { FIRE_MAGE } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
-import { BillboardUnit } from './billboard';
+import { BillboardUnit, type UnitAnim } from './billboard';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, SheetFx, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
@@ -26,8 +26,11 @@ const BASE_DISTANCE = 24;
 const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
-/** 英雄外觀的走路動畫圖 */
-export const heroWalkOverride: Partial<Record<HeroKind, SpriteKey | undefined>> = {};
+/** 英雄外觀的動作圖（走路、攻擊、施法） */
+export const heroAnimOverride: Partial<Record<HeroKind, Partial<Record<UnitAnim, SpriteKey | undefined>>>> = {};
+
+/** 動作長度（秒） */
+const ACT_DUR = { attack: 0.32, cast: 0.42 };
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
@@ -40,9 +43,13 @@ interface UnitVis {
   unit: BillboardUnit;
   pos: THREE.Vector3;
   flashUntil: number;
-  lungeUntil: number;
-  lungeX: number;
-  lungeZ: number;
+  /** 正在做的動作（攻擊／施法）；null＝沒有 */
+  act: 'attack' | 'cast' | null;
+  actStart: number;
+  actDur: number;
+  /** 攻擊方向（地面座標，已正規化） */
+  actX: number;
+  actZ: number;
   bob: number;
   stunUntil: number;
   deadAt: number; // -1 = 活著
@@ -296,10 +303,19 @@ export class GameView {
     const unit = new BillboardUnit(key, this.tex.shadow);
     this.scene.add(unit.root);
     return {
-      unit, pos: new THREE.Vector3(), missingSince: -1, flashUntil: 0, lungeUntil: 0, lungeX: 0, lungeZ: 0,
+      unit, pos: new THREE.Vector3(), missingSince: -1, flashUntil: 0, act: null, actStart: 0, actDur: 0, actX: 0, actZ: 0,
       bob: Math.random() * 10, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
       baseTint: new THREE.Color(1, 1, 1), scale: 1,
     };
+  }
+
+  /** 開始一個攻擊／施法動作（正在做的會被打斷重來） */
+  private playAct(v: UnitVis, act: 'attack' | 'cast', dur: number, dx = 0, dz = 0): void {
+    v.act = act;
+    v.actStart = this.vt;
+    v.actDur = dur;
+    v.actX = dx;
+    v.actZ = dz;
   }
 
   private disposeUnit(v: UnitVis): void {
@@ -319,26 +335,88 @@ export class GameView {
     if (walking) {
       v.bob += dt * 13;
       // 有走路動畫的只輕微起伏，沒有的整張圖彈跳
-      hop = Math.abs(Math.sin(v.bob)) * (u.hasWalk ? 0.05 : 0.2);
+      hop = Math.abs(Math.sin(v.bob)) * (u.hasSheet('walk') ? 0.05 : 0.2);
     } else {
       v.bob = 0;
     }
-    // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
-    u.setWalkFrame(walking, Math.floor(v.bob / 1.7));
-    // 攻擊：往目標方向衝一下
+    // 攻擊／施法動作
     let lx = 0;
     let lz = 0;
-    if (this.vt < v.lungeUntil) {
-      const k = (v.lungeUntil - this.vt) / 0.18;
-      const amt = Math.sin(k * Math.PI) * 0.35;
-      lx = v.lungeX * amt;
-      lz = v.lungeZ * amt;
+    let lean = 0; // 正＝往面向的方向前傾（弧度）
+    let sx = 1;
+    let sy = 1;
+    let anim: UnitAnim = walking ? 'walk' : 'idle';
+    // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
+    let frame = Math.floor(v.bob / 1.7);
+    if (v.act && lie === 0 && this.vt < v.actStart + v.actDur) {
+      const t = (this.vt - v.actStart) / v.actDur;
+      const frames = u.sheetFrames(v.act);
+      // 有畫好的動作圖時，程式動作只留一點點輔助
+      const k = frames > 0 ? 0.35 : 1;
+      if (frames > 0) {
+        anim = v.act;
+        frame = Math.min(frames - 1, Math.floor(t * frames));
+        hop = 0;
+      }
+      if (v.act === 'attack') {
+        // 0～35% 蓄力往後仰；35～55% 揮出前傾＋前衝＋壓扁；之後收回
+        let push: number;
+        let hit = 0;
+        if (t < 0.35) {
+          const p = t / 0.35;
+          lean = -0.14 * p;
+          push = -0.1 * p;
+        } else if (t < 0.55) {
+          const p = (t - 0.35) / 0.2;
+          lean = -0.14 + 0.4 * p;
+          push = -0.1 + 0.5 * p;
+          hit = p;
+        } else {
+          const p = (t - 0.55) / 0.45;
+          lean = 0.26 * (1 - p);
+          push = 0.4 * (1 - p);
+          hit = 1 - p;
+        }
+        lx = v.actX * push;
+        lz = v.actZ * push;
+        lean *= k;
+        sx = 1 + 0.09 * hit * k;
+        sy = 1 - 0.07 * hit * k;
+      } else {
+        // 施法：0～40% 舉起（拉長、後仰）；40～60% 往前推；之後收回
+        let up: number;
+        if (t < 0.4) {
+          const p = t / 0.4;
+          lean = -0.1 * p;
+          up = p;
+        } else if (t < 0.6) {
+          const p = (t - 0.4) / 0.2;
+          lean = -0.1 + 0.22 * p;
+          up = 1 - 1.6 * p;
+        } else {
+          const p = (t - 0.6) / 0.4;
+          lean = 0.12 * (1 - p);
+          up = -0.6 * (1 - p);
+        }
+        lean *= k;
+        sy = 1 + 0.07 * up * k;
+        sx = 1 - 0.035 * up * k;
+        hop = Math.max(hop, Math.max(0, up) * 0.08 * k);
+      }
+    } else if (v.act) {
+      v.act = null;
     }
+    u.show(anim, frame);
     u.body.position.set(lx, hop, lz);
+    u.body.scale.set(sx, sy, 1);
     u.setShadowScale(1 - hop * 0.9);
     u.face(this.camera);
     if (lie !== 0) {
       this.tmpQ.setFromAxisAngle(this.zAxis, lie);
+      u.body.quaternion.multiply(this.tmpQ);
+    } else if (lean !== 0) {
+      // 前傾：朝右時順時針（頭往右）
+      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (facing < 0 ? -1 : 1));
       u.body.quaternion.multiply(this.tmpQ);
     }
     const m = u.material.uniforms;
@@ -352,8 +430,8 @@ export class GameView {
       let v = this.heroVis.get(h.id);
       if (!v) {
         v = this.makeUnit(heroSpriteOverride[h.kind] ?? SPRITE_OF_HERO[h.kind], true);
-        const walk = heroWalkOverride[h.kind];
-        if (walk) v.unit.setWalk(walk);
+        const anims = heroAnimOverride[h.kind];
+        if (anims) v.unit.setSheets(anims);
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);
@@ -908,6 +986,7 @@ export class GameView {
         const fa = FIRE_MAGE.fireArrow;
         const total = ev.castTime + (fa.count - 1) * fa.interval + fa.flightTime;
         const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', Math.max(ACT_DUR.cast, ev.castTime + 0.15));
         const heroPos = () => (hv ? hv.pos : null);
         // 腳下法陣（跟著法師移動）
         this.effects.push(new MagicCircle(
@@ -975,6 +1054,8 @@ export class GameView {
         break;
       }
       case 'fireStormCast': {
+        const sv = this.heroVis.get(ev.heroId);
+        if (sv) this.playAct(sv, 'cast', ACT_DUR.cast);
         const p = new THREE.Vector3(ev.x, 1, ev.y);
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8030, p, 3.2, vt, 0.3));
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff5018, new THREE.Vector3(ev.x, 0.05, ev.y), 2, vt, 0.5, 0.15));
@@ -986,6 +1067,7 @@ export class GameView {
       case 'fireBombLaunch': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) {
+          this.playAct(hv, 'cast', ACT_DUR.cast);
           const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020,
             new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.8, vt, 0.18));
@@ -995,6 +1077,7 @@ export class GameView {
       case 'fireballLaunch': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) {
+          this.playAct(hv, 'cast', ACT_DUR.cast * 0.8);
           const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffb050,
             new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.2, vt, 0.12));
@@ -1028,11 +1111,7 @@ export class GameView {
       }
       case 'heroSlash': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) {
-          hv.lungeX = ev.dirX;
-          hv.lungeZ = ev.dirY;
-          hv.lungeUntil = vt + 0.18;
-        }
+        if (hv) this.playAct(hv, 'attack', ACT_DUR.attack, ev.dirX, ev.dirY);
         // 扇形劍光：沿著弧線噴出光點
         const base = Math.atan2(ev.dirY, ev.dirX);
         const n = ev.heavy ? 22 : 14;
@@ -1057,6 +1136,7 @@ export class GameView {
       }
       case 'shieldTaunt': {
         const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
         const follow = () => (hv ? hv.pos : null);
         const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
         // 擴散的嘲諷圈＋持續的護盾法陣
@@ -1088,9 +1168,7 @@ export class GameView {
           const dx = ev.tx - v.pos.x;
           const dz = ev.ty - v.pos.z;
           const l = Math.hypot(dx, dz) || 1;
-          v.lungeX = dx / l;
-          v.lungeZ = dz / l;
-          v.lungeUntil = vt + 0.18;
+          this.playAct(v, 'attack', ACT_DUR.attack * 0.9, dx / l, dz / l);
         }
         break;
       }

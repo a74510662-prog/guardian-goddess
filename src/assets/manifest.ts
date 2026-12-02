@@ -60,6 +60,10 @@ export interface HeroSkin {
   sprite: SpriteKey;
   /** 走路動畫（橫向多格）；沒有就用程式讓待機圖彈跳 */
   walk?: SpriteKey;
+  /** 攻擊動畫（橫向多格，播一次）；沒有就用程式做蓄力＋前衝 */
+  attack?: SpriteKey;
+  /** 施法動畫（橫向多格，播一次）；沒有就用程式做舉手＋前推 */
+  cast?: SpriteKey;
   portrait: string;
 }
 

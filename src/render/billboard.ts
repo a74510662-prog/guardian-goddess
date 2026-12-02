@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { SPRITES, type SpriteAsset, type SpriteKey } from '../assets/manifest';
 
+/** 角色動作：待機、走路、攻擊、施法（之後可再加受擊、死亡……） */
+export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast';
+
 export interface LoadedSprite {
   asset: SpriteAsset;
   texture: THREE.Texture;
@@ -98,9 +101,9 @@ export class BillboardUnit {
   readonly shadow: THREE.Mesh;
   readonly material: THREE.ShaderMaterial;
   readonly sprite: LoadedSprite;
-  /** 走路動畫圖（橫向多格） */
-  private walk: LoadedSprite | null = null;
-  private walking = false;
+  /** 動作圖（橫向多格）：走路、攻擊、施法…… */
+  private readonly sheets: Partial<Record<UnitAnim, LoadedSprite>> = {};
+  private showing: UnitAnim = 'idle';
 
   constructor(key: SpriteKey, shadowTex: THREE.Texture) {
     this.sprite = getSprite(key);
@@ -129,27 +132,33 @@ export class BillboardUnit {
     return this.sprite.asset.height;
   }
 
-  get hasWalk(): boolean {
-    return this.walk !== null;
+  hasSheet(anim: UnitAnim): boolean {
+    return this.sheets[anim] !== undefined;
   }
 
-  setWalk(key: SpriteKey): void {
-    this.walk = getSprite(key);
+  /** 該動作圖的格數（沒有圖＝0） */
+  sheetFrames(anim: UnitAnim): number {
+    return this.sheets[anim]?.asset.frames ?? 0;
   }
 
-  /** 走路時換成走路圖的第 frame 格；停下來換回待機圖 */
-  setWalkFrame(walking: boolean, frame: number): void {
-    const w = this.walk;
-    if (!w) return;
+  setSheets(keys: Partial<Record<UnitAnim, SpriteKey | undefined>>): void {
+    for (const [anim, key] of Object.entries(keys) as [UnitAnim, SpriteKey | undefined][]) {
+      if (key) this.sheets[anim] = getSprite(key);
+    }
+  }
+
+  /** 換成某個動作圖的第 frame 格；沒有那張圖就顯示待機圖 */
+  show(anim: UnitAnim, frame: number): void {
+    const want = anim !== 'idle' && this.sheets[anim] ? anim : 'idle';
+    const s = want === 'idle' ? this.sprite : this.sheets[want]!;
     const m = this.material.uniforms;
-    if (walking !== this.walking) {
-      this.walking = walking;
-      const s = walking ? w : this.sprite;
+    if (want !== this.showing) {
+      this.showing = want;
       this.body.geometry = s.geometry;
       m.map.value = s.texture;
       m.frames.value = s.asset.frames ?? 1;
     }
-    m.frame.value = walking ? frame % (w.asset.frames ?? 1) : 0;
+    m.frame.value = want === 'idle' ? 0 : frame % (s.asset.frames ?? 1);
   }
 
   /** 讓身體面向鏡頭（只轉身體，影子保持貼地） */

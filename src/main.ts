@@ -10,7 +10,7 @@ import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
-import { GameView, heroSpriteOverride, heroWalkOverride, type PickTarget } from './render/view';
+import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { getLoadout, loadSave, recordResult, writeSave } from './save/storage';
 import { HEROES, PLAYABLE_HEROES } from './core/data/heroes';
 import type { HeroKind } from './core/types';
@@ -80,7 +80,7 @@ async function boot(): Promise<void> {
     for (const k of PLAYABLE_HEROES) {
       const sk = heroSkin(k, save.skins[k]);
       heroSpriteOverride[k] = sk.sprite;
-      heroWalkOverride[k] = sk.walk;
+      heroAnimOverride[k] = { walk: sk.walk, attack: sk.attack, cast: sk.cast };
     }
     const skin = heroSkin(save.hero, save.skins[save.hero]);
     hud.setHero(save.hero);

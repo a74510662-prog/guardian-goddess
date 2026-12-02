@@ -1,5 +1,6 @@
 # 把 GPT 畫的 2x2 走路圖（白底或洋紅底）去背、切成 4 格、統一大小並對齊腳底，輸出橫向 4 格長條圖
 # 用法：python scripts/walk-sheet.py 原圖.jpg public/assets/packs/<種族>/heroes/xxx_walk.webp
+#       攻擊／施法圖加 --action：不逐格統一高度（舉劍、舉杖時外框會變高，硬拉齊角色會忽大忽小）
 # 輸出最後的 height_frac＝角色佔圖片高度的比例，用來換算 manifest.ts 裡走路圖的 height
 import sys
 import numpy as np
@@ -41,7 +42,9 @@ def cutout(path):
         out[bg] = np.clip(col[bg], 0, 255)
     return Image.fromarray(np.dstack([out, a * 255]).astype(np.uint8), 'RGBA')
 
-src, dst, size = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 512
+action = '--action' in sys.argv
+args = [a for a in sys.argv[1:] if a != '--action']
+src, dst, size = args[0], args[1], int(args[2]) if len(args) > 2 else 512
 img = cutout(src)
 W, H = img.size
 hw, hh = W // 2, H // 2
@@ -67,7 +70,8 @@ for m in cell_masks:
 print('sizes', [c.size for c in cells])
 # 四格的角色高度統一（AI 每格大小會差幾 %，播放時會忽大忽小）
 target = float(np.median([b[3] - b[1] for b in boxes]))
-cells = [c.resize((max(1, round(c.width * target / c.height)), round(target)), Image.LANCZOS) for c in cells]
+if not action:
+  cells = [c.resize((max(1, round(c.width * target / c.height)), round(target)), Image.LANCZOS) for c in cells]
 boxes = [(0, 0, c.width, c.height) for c in cells]
 # 水平對齊：以每格「腳的範圍」（最下面 15% 的中心）對齊，避免武器長短影響
 feet = []
