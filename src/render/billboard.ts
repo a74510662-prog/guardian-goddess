@@ -83,7 +83,10 @@ export function createBillboardMaterial(texture: THREE.Texture): THREE.ShaderMat
 }
 
 /** 一個角色的畫面物件：影子＋身體 */
+let sharedShadow: { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial } | null = null;
+
 export class BillboardUnit {
+  private readonly shadowSize: number;
   readonly root = new THREE.Group();
   readonly body: THREE.Mesh;
   readonly shadow: THREE.Mesh;
@@ -96,10 +99,16 @@ export class BillboardUnit {
     this.body = new THREE.Mesh(this.sprite.geometry, this.material);
     this.body.renderOrder = 2;
     const r = this.sprite.asset.shadow;
-    this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(r * 2, r * 2),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
-    );
+    // 影子的幾何與材質全部單位共用，只用縮放調大小（怪物很多時省記憶體）
+    if (!sharedShadow) {
+      sharedShadow = {
+        geo: new THREE.PlaneGeometry(1, 1),
+        mat: new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      };
+    }
+    this.shadowSize = r * 2;
+    this.shadow = new THREE.Mesh(sharedShadow.geo, sharedShadow.mat);
+    this.setShadowScale(1);
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.02;
     this.shadow.renderOrder = 1;
@@ -116,9 +125,14 @@ export class BillboardUnit {
     this.body.quaternion.copy(camera.quaternion);
   }
 
+  /** 影子大小（1 = 原本大小） */
+  setShadowScale(k: number): void {
+    const s = Math.max(0.001, this.shadowSize * k);
+    this.shadow.scale.set(s, s, 1);
+  }
+
   dispose(): void {
+    // 圖片、身體幾何、影子都是共用的，只釋放自己的材質
     this.material.dispose();
-    (this.shadow.material as THREE.Material).dispose();
-    this.shadow.geometry.dispose();
   }
 }

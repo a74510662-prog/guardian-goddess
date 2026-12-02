@@ -39,6 +39,8 @@ interface UnitVis {
   bob: number;
   stunUntil: number;
   deadAt: number; // -1 = 活著
+  /** 從規則層消失、但還沒收到死亡事件的時間（-1 = 沒有消失） */
+  missingSince: number;
   isHero: boolean;
   tint: THREE.Color;
 }
@@ -263,7 +265,7 @@ export class GameView {
     const unit = new BillboardUnit(key, this.tex.shadow);
     this.scene.add(unit.root);
     return {
-      unit, pos: new THREE.Vector3(), flashUntil: 0, lungeUntil: 0, lungeX: 0, lungeZ: 0,
+      unit, pos: new THREE.Vector3(), missingSince: -1, flashUntil: 0, lungeUntil: 0, lungeX: 0, lungeZ: 0,
       bob: Math.random() * 10, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
     };
   }
@@ -297,7 +299,7 @@ export class GameView {
       lz = v.lungeZ * amt;
     }
     u.body.position.set(lx, hop, lz);
-    u.shadow.scale.setScalar(1 - hop * 0.9);
+    u.setShadowScale(1 - hop * 0.9);
     u.face(this.camera);
     if (lie !== 0) {
       this.tmpQ.setFromAxisAngle(this.zAxis, lie);
@@ -361,8 +363,13 @@ export class GameView {
     for (const [id, v] of this.enemyVis) {
       if (alive.has(id) && v.deadAt < 0) continue;
       if (v.deadAt < 0) {
-        v.unit.face(this.camera);
-        continue;
+        // 保險：消失超過 0.5 秒還沒收到死亡事件（例如之後連線時被伺服器移除），也照死亡處理，避免殘留
+        if (v.missingSince < 0) v.missingSince = this.vt;
+        if (this.vt - v.missingSince < 0.5) {
+          v.unit.face(this.camera);
+          continue;
+        }
+        v.deadAt = this.vt;
       }
       const t = this.vt - v.deadAt;
       const k = Math.min(1, t / 0.6);
@@ -372,7 +379,7 @@ export class GameView {
       v.tint.setRGB(1 - k * 0.6, 1 - k * 0.7, 1 - k * 0.7);
       m.tint.value.copy(v.tint);
       v.unit.root.position.y = -k * 0.4;
-      v.unit.shadow.scale.setScalar(1 - k);
+      v.unit.setShadowScale(1 - k);
       v.unit.face(this.camera);
       this.tmpQ.setFromAxisAngle(this.zAxis, -Math.sign(m.flip.value - 0.5) * k * 0.9);
       v.unit.body.quaternion.multiply(this.tmpQ);
