@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE } from '../data/heroes';
+import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
 import type { Projectile } from '../types';
 import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
@@ -74,7 +74,7 @@ function impact(ctx: Ctx, p: Projectile): void {
     s.zones.push({
       id: s.nextId++, kind: 'burnGround', ownerId: p.ownerId, x: p.x, y: p.y, px: p.x, py: p.y,
       radius: fb.burnRadius, endAt: now + fb.burnDuration, nextTickAt: now + fb.burnTick, tickInterval: fb.burnTick,
-      damageMult: fb.burnMult, baseAtk: p.baseAtk, speed: 0, targetId: 0,
+      damageMult: fb.burnMult * skillLevelMult(findHero(s, p.ownerId)?.skillLevels.fireBomb ?? 1), baseAtk: p.baseAtk, speed: 0, targetId: 0,
     });
     return;
   }

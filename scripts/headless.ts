@@ -1,3 +1,4 @@
+import { HERO_SKILLS } from '../src/core/data/heroes';
 // 無畫面跑規則層：驗證規則層完全不依賴畫面，並用簡單 AI 測試數值平衡。
 // 用法：npx tsx scripts/headless.ts [bot|idle] [seed]
 import { Simulation } from '../src/core/sim';
@@ -50,6 +51,12 @@ while (tick < 20 * 60 * 15) {
     }
   }
   const cmds: Command[] = [{ type: 'move', tick, playerId: 1, dx, dy }];
+  // 有技能點就點給目前等級最低的技能
+  if (h.skillPoints > 0) {
+    const opts = HERO_SKILLS[h.kind].filter((k) => (h.skillLevels[k.key] ?? 0) < k.maxLevel);
+    opts.sort((a, b) => (h.skillLevels[a.key] ?? 0) - (h.skillLevels[b.key] ?? 0));
+    if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
+  }
   const events: GameEvent[] = sim.step(cmds);
   tick++;
   for (const ev of events) {
@@ -77,4 +84,5 @@ const s = sim.state;
 console.log(waveLog.join('\n'));
 console.log(`結果=${s.wave.phase} 時間=${s.time.toFixed(1)}s 神像=${s.statue.hp}/${s.statue.maxHp}`);
 console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit / stats.hits * 100).toFixed(1)}% 英雄倒地=${stats.heroDowns} 金錢=${s.heroes[0].gold} 經驗=${s.heroes[0].exp}`);
+console.log(`等級=${s.heroes[0].level} 技能=${JSON.stringify(s.heroes[0].skillLevels)} 剩餘點數=${s.heroes[0].skillPoints} 攻擊=${s.heroes[0].atk} 生命=${s.heroes[0].maxHp}`);
 console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));

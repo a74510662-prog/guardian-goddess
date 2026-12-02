@@ -1097,6 +1097,22 @@ export class GameView {
         }
         break;
       }
+      case 'levelUp': {
+        const v = this.heroVis.get(ev.heroId);
+        if (v) {
+          const p = new THREE.Vector3(v.pos.x, 1.2, v.pos.z);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffe080, p, 5, this.vt, 0.6));
+          this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd040, new THREE.Vector3(v.pos.x, 0.05, v.pos.z), 1.8, this.vt, 0.8, 0.15, () => v.pos));
+          for (let i = 0; i < 24; i++) {
+            const ang = (i / 24) * Math.PI * 2;
+            this.additive.emit({
+              x: v.pos.x + Math.cos(ang) * 0.8, y: 0.2, z: v.pos.z + Math.sin(ang) * 0.8,
+              vy: 3 + Math.random() * 2, life: 0.8, size: 0.4, sizeEnd: 0.05, color: 0xfff6c0, colorEnd: 0xffb020,
+            });
+          }
+        }
+        break;
+      }
       case 'buff': {
         const v = this.heroVis.get(ev.heroId);
         if (v) {

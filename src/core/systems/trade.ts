@@ -9,12 +9,13 @@ import type {
   BuyCommand, Command, EquipCommand, ShopId, GoddessCommand, Hero, ItemStack, SellCommand, UnequipCommand, UseItemCommand,
 } from '../types';
 import type { Ctx } from './combat';
+import { learnSkill } from './leveling';
 
 /** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
 export function recomputeStats(ctx: Ctx, h: Hero): void {
   const now = ctx.s.time;
   const mult = (now < h.blessUntil ? GODDESS.bless.atkMult : 1) * (now < h.furyUntil ? BUFFS.fury.atkMult! : 1);
-  const st = computeStats(h.kind, h.items, mult);
+  const st = computeStats(h.kind, h.items, mult, h.level);
   if (now < h.hasteUntil) st.speed += BUFFS.haste.speed!;
   if (st.maxHp > h.maxHp && h.alive) h.hp += st.maxHp - h.maxHp;
   h.maxHp = st.maxHp;
@@ -39,6 +40,12 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
   const ok: Say = (message) => {
     ctx.events.push({ type: 'trade', time: s.time, heroId: h.id, ok: true, message });
   };
+  // 配點：倒地時也可以點
+  if (c.type === 'learnSkill') {
+    const err = learnSkill(h, c);
+    if (err) fail(err);
+    return;
+  }
   if (!h.alive) return fail('倒地時無法操作');
 
   switch (c.type) {

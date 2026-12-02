@@ -15,6 +15,7 @@ import { getLoadout, loadSave, recordResult, writeSave } from './save/storage';
 import { HEROES, PLAYABLE_HEROES } from './core/data/heroes';
 import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
+import { SkillPanel } from './ui/skills-panel';
 import { CharacterScreen } from './ui/character';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
@@ -48,6 +49,7 @@ async function boot(): Promise<void> {
   hud.root.style.display = 'none';
   const character = new CharacterScreen(app);
   const bag = new BagPanel(app);
+  const skillPanel = new SkillPanel(app);
   let dialog: TradeDialog | null = null;
   /** 下一個 tick 要送出的交易指令 */
   let pendingCmds: Command[] = [];
@@ -281,6 +283,7 @@ ${pickCards(save.hero)}
     setPaused(false);
     dialog?.close();
     bag.toggle(false);
+    skillPanel.toggle(false);
     running = false;
     hud.root.style.display = 'none';
     renderStart();
@@ -295,6 +298,8 @@ ${pickCards(save.hero)}
       return;
     }
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
+    if (e.code === 'KeyK' && canPause() && !paused) return skillPanel.toggle();
+    if (e.code === 'Escape' && skillPanel.isOpen && !paused) return skillPanel.toggle(false);
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
     if (e.code === 'Escape' && bag.isOpen && !paused) return bag.toggle(false);
     // Esc 先關交易框，再處理暫停
@@ -307,6 +312,12 @@ ${pickCards(save.hero)}
   };
   hud.onUnequip = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
+  };
+  hud.onAllocate = () => {
+    if (canPause()) skillPanel.toggle();
+  };
+  skillPanel.onLearn = (skill) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
   };
   hud.onToggleBag = () => {
     if (canPause()) bag.toggle();
@@ -428,6 +439,7 @@ ${pickCards(save.hero)}
         else dialog.update(sim.state, hero, hud.consoleHeight());
       }
       bag.update(hero, hud.consoleHeight());
+      skillPanel.update(hero, hud.consoleHeight());
     }
   }
 

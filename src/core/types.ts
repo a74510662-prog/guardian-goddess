@@ -64,7 +64,14 @@ export interface GoddessCommand {
   playerId: number;
   service: GoddessService;
 }
-export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand;
+/** 花 1 技能點升級技能 */
+export interface LearnSkillCommand {
+  type: 'learnSkill';
+  tick: number;
+  playerId: number;
+  skill: string;
+}
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand;
 
 // ---- 狀態 ----
 export interface Player {
@@ -130,6 +137,12 @@ export interface Hero extends Positioned {
   hasteUntil: number;
   /** 狂怒藥劑效果結束時間 */
   furyUntil: number;
+  /** 角色等級（每一關從 1 開始） */
+  level: number;
+  /** 還沒分配的技能點 */
+  skillPoints: number;
+  /** 各技能等級（0＝還沒學） */
+  skillLevels: Record<string, number>;
 }
 
 export interface ItemStack {
@@ -272,6 +285,7 @@ export type GameEvent =
   | { type: 'defeat'; time: number }
   | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
   | { type: 'heal'; time: number; heroId: EntityId; amount: number }
+  | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }
   | { type: 'bless'; time: number; heroId: EntityId; until: number };

@@ -191,9 +191,13 @@ export interface HeroStats {
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
-export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMult = 1): HeroStats {
+export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMult = 1, level = 1): HeroStats {
   const def = HEROES[kind];
-  const out: HeroStats = { atk: def.atk, armor: 0, maxHp: def.maxHp, speed: def.speed, regen: 0, cdr: 0 };
+  const lv = Math.max(0, level - 1);
+  const out: HeroStats = {
+    atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
+    speed: def.speed, regen: 0, cdr: 0,
+  };
   const ids = items.map((i) => i?.id ?? null);
   for (const id of ids) {
     if (!id) continue;

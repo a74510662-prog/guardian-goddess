@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, KNIGHT_LEON } from '../data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -70,7 +70,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   if (h.casting && now >= h.casting.startTime + fa.castTime + (fa.count - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
-  if (!h.casting && now >= (h.skillReadyAt.fireArrow ?? 0)) {
+  if (!h.casting && (h.skillLevels.fireArrow ?? 0) > 0 && now >= (h.skillReadyAt.fireArrow ?? 0)) {
     const candidates = enemiesInRange(ctx, h.x, h.y, fa.range);
     if (candidates.length > 0) {
       let target = candidates[0];
@@ -126,7 +126,8 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
 function castFireStorm(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const fs = FIRE_MAGE.fireStorm;
-  if (now < (h.skillReadyAt.fireStorm ?? 0)) return false;
+  const lv = h.skillLevels.fireStorm ?? 0;
+  if (lv <= 0 || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
   const dx = target.x - h.x;
@@ -139,7 +140,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   ctx.s.zones.push({
     id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
     radius: fs.radius, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
-    damageMult: fs.damageMult, baseAtk: h.atk, speed: fs.speed, targetId: target.id,
+    damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: target.id,
   });
   h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr);
   h.facing = dx >= 0 ? 1 : -1;
@@ -152,7 +153,8 @@ function castFireBomb(ctx: Ctx, h: Hero): boolean {
   const s = ctx.s;
   const now = s.time;
   const fb = FIRE_MAGE.fireBomb;
-  if (now < (h.skillReadyAt.fireBomb ?? 0)) return false;
+  const lv = h.skillLevels.fireBomb ?? 0;
+  if (lv <= 0 || now < (h.skillReadyAt.fireBomb ?? 0)) return false;
   const candidates = enemiesInRange(ctx, h.x, h.y, fb.range);
   if (candidates.length === 0) return false;
   let target = candidates[0];
@@ -165,7 +167,7 @@ function castFireBomb(ctx: Ctx, h: Hero): boolean {
     id, kind: 'fireBomb', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: fb.projectileSpeed,
     vx: (dx / len) * fb.projectileSpeed, vy: (dy / len) * fb.projectileSpeed,
-    damageMult: fb.damageMult, baseAtk: h.atk, splash: 0, expireAt: now + 2.5,
+    damageMult: fb.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 2.5,
   });
   h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - h.cdr);
   h.facing = dx >= 0 ? 1 : -1;
@@ -180,20 +182,22 @@ function updateKnight(ctx: Ctx, h: Hero): void {
 
   // 挑釁之盾：附近有敵人就自動施放，嘲諷範圍內所有敵人並減傷
   const tt = def.taunt;
-  if (now >= (h.skillReadyAt.taunt ?? 0)) {
+  const tlv = h.skillLevels.taunt ?? 0;
+  const ta = tauntAt(tlv);
+  if (tlv > 0 && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
       for (const e of near) {
-        e.tauntUntil = now + tt.duration;
+        e.tauntUntil = now + ta.duration;
         e.tauntBy = h.id;
         e.targetHeroId = h.id;
       }
-      h.guardUntil = now + tt.duration;
-      h.guardReduce = tt.reduce;
+      h.guardUntil = now + ta.duration;
+      h.guardReduce = ta.reduce;
       h.skillReadyAt.taunt = now + tt.cooldown * (1 - h.cdr);
       ctx.events.push({
         type: 'shieldTaunt', time: now, heroId: h.id, x: h.x, y: h.y,
-        radius: tt.radius, duration: tt.duration, count: near.length,
+        radius: tt.radius, duration: ta.duration, count: near.length,
       });
     }
   }
@@ -272,7 +276,7 @@ export function processScheduled(ctx: Ctx): void {
     } else if (a.type === 'fireArrowHit') {
       const target = findEnemy(s, a.targetId);
       if (target && h) {
-        const { amount, crit } = rollDamage(ctx, h.atk, fa.damageMult);
+        const { amount, crit } = rollDamage(ctx, h.atk, fa.damageMult * skillLevelMult(h.skillLevels.fireArrow ?? 1));
         ctx.events.push({ type: 'fireArrowImpact', time: a.at, x: target.x, y: target.y, hit: true });
         damageEnemy(ctx, target, amount, crit, {
           time: a.at, sourceHeroId: h.id, skill: 'fireArrow',

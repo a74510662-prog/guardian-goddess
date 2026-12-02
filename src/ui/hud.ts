@@ -5,7 +5,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, LEVELING, expForLevel, skillLevelMult } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -34,7 +34,7 @@ const SVG = {
   down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
 };
 
-interface SkillDef {
+export interface SkillDef {
   key: string;
   icon: string;
   name: string;
@@ -46,7 +46,11 @@ interface SkillDef {
 }
 
 /** 各英雄在操作台顯示的技能 */
-function skillDefs(kind: HeroKind): SkillDef[] {
+/** 配點按鈕在技能格的位置（4 欄：第二列最後一格） */
+const ALLOCATE_SLOT = 7;
+const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
+
+export function skillDefs(kind: HeroKind): SkillDef[] {
   if (kind === 'knightLeon') {
     const sl = KNIGHT_LEON.slash;
     const tt = KNIGHT_LEON.taunt;
@@ -138,7 +142,7 @@ export class Hud {
   private readonly statExp: HTMLSpanElement;
   private readonly statKill: HTMLSpanElement;
   private readonly statusIcons: HTMLDivElement;
-  private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement }[] = [];
+  private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement; tag: HTMLSpanElement; leveled: boolean }[] = [];
   private cmdGrid!: HTMLDivElement;
   private infoName!: HTMLDivElement;
   private infoTitle!: HTMLDivElement;
@@ -169,6 +173,17 @@ export class Hud {
   onUnequip: (slot: number) => void = () => {};
   /** 開關倉庫面板 */
   onToggleBag: () => void = () => {};
+  /** 點配點按鈕 */
+  onAllocate: () => void = () => {};
+  private allocBadge: HTMLElement | null = null;
+
+  /** 配點按鈕右上角的未分配點數（0 就隱藏） */
+  setUnspentPoints(n: number): void {
+    if (!this.allocBadge) return;
+    this.allocBadge.textContent = n > 0 ? `${n}` : '';
+    this.allocBadge.style.display = n > 0 ? 'flex' : 'none';
+    this.allocBadge.parentElement?.classList.toggle('ready', n > 0);
+  }
   private statArmor!: HTMLSpanElement;
   private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
   private curHero: Hero | null = null;
@@ -250,7 +265,7 @@ export class Hud {
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1<br>暴擊率 20%，暴擊傷害 ×1.5</div>');
     this.statGold = stat(SVG.gold, '金錢', '<b>金錢</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神休憩回復。每場結算後保留。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
-    this.statExp = stat(SVG.exp, '經驗', '<b>經驗</b><div class="tip-desc">擊敗敵人獲得。M2 開放升級與學習技能。</div>');
+    this.statExp = stat(SVG.exp, '經驗', '<b>等級／經驗</b><div class="tip-desc">擊敗敵人獲得經驗，升級時攻擊力、生命上限提高，並得到 1 技能點。每一關從 1 級開始，最高 15 級。</div>');
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
     const status = h('div', 'info-status', info);
@@ -360,14 +375,28 @@ export class Hud {
     this.signature = skills.find((s) => s.signature) ?? null;
     for (let i = 0; i < 12; i++) {
       const def = skills[i];
+      if (i === ALLOCATE_SLOT) {
+        // 配點：第二列最後一格
+        const btn = h('div', 'slot skill alloc', this.cmdGrid);
+        btn.style.backgroundImage = `url(${ALLOCATE_ICON})`;
+        this.allocBadge = h('span', 'alloc-badge', btn);
+        btn.addEventListener('click', () => this.onAllocate());
+        this.bindTip(btn, () => `<b>技能配點</b><span class="tip-tag">按 K</span><div class="tip-desc">每升 1 級得到 1 技能點，點這裡分配。有點數時按鈕會發光並顯示剩餘點數。</div>`);
+        continue;
+      }
       const btn = h('div', def ? 'slot skill' : 'slot empty', this.cmdGrid);
       if (!def) continue;
       btn.style.backgroundImage = `url(${def.icon})`;
       const cd = h('div', 'slot-cd', btn);
       const text = h('span', 'slot-cd-text', btn);
-      h('span', 'slot-tag', btn, '自動');
-      this.bindTip(btn, () => `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>`);
-      this.skillEls.push({ def, cd, text, btn });
+      const tag = h('span', 'slot-tag', btn, '自動');
+      const leveled = HERO_SKILLS[kind].some((sk) => sk.key === def.key);
+      this.bindTip(btn, () => {
+        const lv = this.curHero?.skillLevels[def.key] ?? 0;
+        const lvLine = leveled ? `<div class="tip-key">${lv > 0 ? `技能等級 ${lv} / 5（傷害等效果 ×${skillLevelMult(lv).toFixed(2)}）` : '還沒學：用配點按鈕學習'}</div>` : '';
+        return `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>${lvLine}`;
+      });
+      this.skillEls.push({ def, cd, text, btn, tag, leveled });
     }
   }
 
@@ -403,6 +432,9 @@ export class Hud {
         break;
       case 'heroDown':
         if (ev.heroId === localHeroId) this.showBanner('<div class="b-big down">你倒下了</div>', now, 1.6);
+        break;
+      case 'levelUp':
+        if (ev.heroId === localHeroId) this.showBanner(`<div class="b-big levelup">升級！Lv ${ev.level}</div><div class="b-small">獲得 1 技能點，按 K 或點配點按鈕分配</div>`, now, 1.6);
         break;
       default:
         break;
@@ -501,7 +533,8 @@ export class Hud {
     this.statArmor.innerHTML = hero.armor > 0 ? `${hero.armor} <em class="bonus">-${Math.round((1 - 60 / (60 + hero.armor)) * 100)}%</em>` : '0';
     this.updateInventory(hero);
     this.statGold.textContent = String(hero.gold);
-    this.statExp.textContent = String(hero.exp);
+    const expCur = expForLevel(hero.level);
+    this.statExp.textContent = hero.level >= LEVELING.maxLevel ? `Lv${hero.level} 最高` : `Lv${hero.level} ${hero.exp - expCur}/${expForLevel(hero.level + 1) - expCur}`;
     this.statKill.textContent = String(hero.kills);
 
     for (const s of this.skillEls) {
@@ -509,9 +542,13 @@ export class Hud {
       const k = total > 0 ? left / total : 0;
       s.cd.style.background = left > 0 ? `conic-gradient(rgba(0,0,0,0.7) ${k * 360}deg, transparent 0deg)` : 'transparent';
       s.text.textContent = left > 0.15 && total >= 2 ? left.toFixed(1) : '';
-      s.btn.classList.toggle('ready', left <= 0 && hero.alive);
-      s.btn.classList.toggle('disabled', !hero.alive);
+      const lv = s.leveled ? hero.skillLevels[s.def.key] ?? 0 : -1;
+      s.btn.classList.toggle('ready', left <= 0 && hero.alive && lv !== 0);
+      s.btn.classList.toggle('disabled', !hero.alive || lv === 0);
+      const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `Lv${lv}`;
+      if (s.tag.textContent !== tagText) s.tag.textContent = tagText;
     }
+    this.setUnspentPoints(hero.skillPoints);
 
     // 狀態圖示
     const status: string[] = [];

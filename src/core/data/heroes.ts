@@ -9,6 +9,60 @@ export interface HeroBase {
   atk: number;
   speed: number;
   radius: number;
+  /** 每升 1 級增加的數值 */
+  growth: { atk: number; maxHp: number; armor: number };
+}
+
+/** 等級規則 */
+export const LEVELING = {
+  maxLevel: 15,
+  /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍） */
+  dmgPerSkillLevel: 0.15,
+};
+
+/** 從 level 升到下一級需要的經驗：10 + 10 × level */
+export function expToNext(level: number): number {
+  return 10 + 10 * level;
+}
+
+/** 到達某個等級需要的累積經驗 */
+export function expForLevel(level: number): number {
+  let total = 0;
+  for (let l = 1; l < level; l++) total += expToNext(l);
+  return total;
+}
+
+/** 技能等級帶來的傷害倍率 */
+export function skillLevelMult(level: number): number {
+  return 1 + LEVELING.dmgPerSkillLevel * Math.max(0, level - 1);
+}
+
+export interface SkillSlotDef {
+  key: string;
+  /** 開場的等級（招牌技 1 級送，其他 0＝要花點數學） */
+  startLevel: number;
+  maxLevel: number;
+  /** 角色要幾級才能學（絕招用） */
+  unlockLevel?: number;
+}
+
+/** 可以配點的技能（普攻不算）。順序＝配點面板的順序 */
+export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
+  fireMage: [
+    { key: 'fireArrow', startLevel: 1, maxLevel: 5 },
+    { key: 'fireStorm', startLevel: 0, maxLevel: 5 },
+    { key: 'fireBomb', startLevel: 0, maxLevel: 5 },
+  ],
+  knightLeon: [
+    { key: 'taunt', startLevel: 1, maxLevel: 5 },
+  ],
+};
+
+/** 挑釁之盾各等級：持續時間與減傷 */
+export function tauntAt(level: number): { duration: number; reduce: number } {
+  const t = KNIGHT_LEON.taunt;
+  const k = Math.max(0, level - 1);
+  return { duration: t.duration + 0.25 * k, reduce: Math.min(0.6, t.reduce + 0.05 * k) };
 }
 
 export const FIRE_MAGE = {
@@ -18,6 +72,7 @@ export const FIRE_MAGE = {
   atk: 42,
   speed: 6,
   radius: 0.45,
+  growth: { atk: 3, maxHp: 22, armor: 0 },
   basic: {
     name: '火球',
     interval: 0.6,
@@ -80,6 +135,7 @@ export const KNIGHT_LEON = {
   atk: 44,
   speed: 5.4,
   radius: 0.55,
+  growth: { atk: 2.5, maxHp: 45, armor: 1 },
   slash: {
     name: '聖劍橫斬',
     interval: 0.65,

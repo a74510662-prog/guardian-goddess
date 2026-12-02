@@ -2,7 +2,7 @@
 // 這個資料夾不 import 任何畫面程式（three.js / DOM），之後連線時可以原封不動搬到伺服器。
 
 import { DT, GUARDIAN } from './constants';
-import { HEROES } from './data/heroes';
+import { HERO_SKILLS, HEROES } from './data/heroes';
 import { BAG_SIZE, INVENTORY_SIZE } from './data/items';
 import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
@@ -118,6 +118,8 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
       bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
       regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
+      level: 1, skillPoints: 0,
+      skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };

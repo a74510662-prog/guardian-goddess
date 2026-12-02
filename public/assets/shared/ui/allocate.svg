@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 配點按鈕圖示（原創）：金色光芒背景＋紅色十字 -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#7a4a08"/><stop offset="1" stop-color="#1a0c02"/></radialGradient>
+    <radialGradient id="ray" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6c0"/><stop offset="0.5" stop-color="#ffd24a"/><stop offset="1" stop-color="#c88a10" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff8d0" stop-opacity="0.95"/><stop offset="1" stop-color="#ffd24a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cross" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4a"/><stop offset="0.55" stop-color="#d81a14"/><stop offset="1" stop-color="#8a0808"/></linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <path d="M64 64 L133.4 54.9 L133.4 73.1 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L119.0 82.4 L115.9 89.9 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L119.5 106.7 L106.7 119.5 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L89.9 115.9 L82.4 119.0 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L73.1 133.4 L54.9 133.4 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L45.6 119.0 L38.1 115.9 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L21.3 119.5 L8.5 106.7 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L12.1 89.9 L9.0 82.4 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L-5.4 73.1 L-5.4 54.9 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L9.0 45.6 L12.1 38.1 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L8.5 21.3 L21.3 8.5 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L38.1 12.1 L45.6 9.0 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L54.9 -5.4 L73.1 -5.4 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L82.4 9.0 L89.9 12.1 Z" fill="url(#ray)" opacity="0.7"/><path d="M64 64 L106.7 8.5 L119.5 21.3 Z" fill="url(#ray)" opacity="0.95"/><path d="M64 64 L115.9 38.1 L119.0 45.6 Z" fill="url(#ray)" opacity="0.7"/>
+  <circle cx="64" cy="64" r="34" fill="url(#halo)"/>
+  <path d="M52 22 H76 V52 H106 V76 H76 V106 H52 V76 H22 V52 H52 Z" fill="url(#cross)" stroke="#3a0400" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M57 27 H71 V57 H101 V62 H71 M57 27 V57 H27" fill="none" stroke="#ffb0a0" stroke-width="3" stroke-linejoin="round" opacity="0.7"/>
+</svg>
