@@ -2,6 +2,7 @@
 // 圖片依種族放在 public/assets/packs/<種族>/ 的模組包裡（說明見 packs.ts 與各資料夾的 README）。
 // 換美術時只要把新圖放進對應資料夾、檔名相同就會直接替換；尺寸不同時調整這裡的 height / footY。
 // 角色圖一律畫「朝右」，朝左時程式自動翻轉。
+import type { HeroKind } from '../core/types';
 import { packUrl } from './packs';
 
 export interface SpriteAsset {
@@ -19,6 +20,9 @@ const base = import.meta.env.BASE_URL;
 export const SPRITES = {
   // 人類模組包
   fireMage: { url: packUrl('human', 'heroes', 'fire_mage.svg'), height: 2.0, footY: 0.06, shadow: 0.55 },
+  // Blender 渲染的 3D 版本（tools/blender/）
+  fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
+  fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   /** 守護對象：光輝女神的化身（活體） */
   statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess.svg'), height: 4.4, footY: 0.02, shadow: 0 },
   npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
@@ -38,6 +42,28 @@ export type SpriteKey = keyof typeof SPRITES;
 export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),
 } as const;
+
+/** 英雄外觀：同一位英雄可以換不同的圖（純外觀，不影響數值） */
+export interface HeroSkin {
+  id: string;
+  name: string;
+  sprite: SpriteKey;
+  portrait: string;
+}
+
+export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
+  fireMage: [
+    { id: 'flame', name: '火焰（3D）', sprite: 'fireMageFlame', portrait: packUrl('human', 'portraits', 'fire_mage_flame.webp') },
+    { id: 'arcane', name: '秘法（3D）', sprite: 'fireMageArcane', portrait: packUrl('human', 'portraits', 'fire_mage_arcane.webp') },
+    { id: 'classic', name: '手繪替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
+  ],
+};
+
+/** 依存檔的選擇取得外觀；找不到就用第一個 */
+export function heroSkin(kind: HeroKind, id: string | undefined): HeroSkin {
+  const list = HERO_SKINS[kind];
+  return list.find((s) => s.id === id) ?? list[0];
+}
 
 /** 技能圖示（正方形） */
 export const ICONS = {

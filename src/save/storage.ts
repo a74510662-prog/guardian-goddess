@@ -24,10 +24,12 @@ export interface SaveData {
   loadouts: Partial<Record<HeroKind, Loadout>>;
   /** 倉庫：帳號共用，放著不生效（每次結算後保留） */
   storage: ItemStack[];
+  /** 各英雄選擇的外觀（純外觀） */
+  skins: Partial<Record<HeroKind, string>>;
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [] };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -93,6 +95,7 @@ export function loadSave(): SaveData {
       gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
       loadouts,
       storage,
+      skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       version: VERSION,
     };
   } catch (err) {

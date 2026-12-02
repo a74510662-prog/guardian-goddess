@@ -1,6 +1,6 @@
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
-import { PORTRAITS, itemIcon } from '../assets/manifest';
+import { HERO_SKINS, SPRITES, heroSkin, itemIcon } from '../assets/manifest';
 import { HEROES } from '../core/data/heroes';
 import { BAG_SIZE, ITEMS, computeStats, describeStats, sellPrice } from '../core/data/items';
 import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
@@ -18,6 +18,8 @@ export class CharacterScreen {
   private sel: Sel = null;
   private msg = '';
   onClose: () => void = () => {};
+  /** 外觀改變（標題畫面要更新角色圖） */
+  onSkinChange: () => void = () => {};
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
@@ -27,6 +29,14 @@ export class CharacterScreen {
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('.char-close') || t === this.el) return this.close();
+      const skinBtn = t.closest<HTMLElement>('[data-skin]');
+      if (skinBtn) {
+        const save = loadSave();
+        save.skins[this.hero] = skinBtn.dataset.skin!;
+        writeSave(save);
+        this.onSkinChange();
+        return this.render();
+      }
       const btn = t.closest<HTMLElement>('[data-do]');
       if (btn) return this.act(btn.dataset.do!);
       const cell = t.closest<HTMLElement>('[data-from]');
@@ -152,9 +162,14 @@ export class CharacterScreen {
         <div class="char-title">角色</div>
         <div class="char-main">
           <div class="cs-left">
-            <div class="cs-portrait" style="background-image:url(${PORTRAITS[this.hero]})"></div>
+            <div class="cs-portrait" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div>
             <div class="cs-name">${base.name}</div>
             <div class="cs-sub">${TITLES[this.hero]}</div>
+            <div class="cs-head" style="margin-top:12px">外觀 <small>純外觀，不影響數值</small></div>
+            <div class="cs-skins">${HERO_SKINS[this.hero].map((sk) => `
+              <div class="cs-skin${heroSkin(this.hero, save.skins[this.hero]).id === sk.id ? ' on' : ''}" data-skin="${sk.id}" title="${sk.name}">
+                <div class="cs-skin-img" style="background-image:url(${SPRITES[sk.sprite].url})"></div><span>${sk.name}</span></div>`).join('')}
+            </div>
             <div class="cs-head" style="margin-top:12px">能力值（只算裝備欄）</div>
             ${row('攻擊力', st.atk, base.atk)}
             ${row('護甲', st.armor, 0)}

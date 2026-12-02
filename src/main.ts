@@ -2,14 +2,15 @@
 import './style.css';
 import './trade.css';
 import './bag.css';
-import { SPRITES } from './assets/manifest';
+import { SPRITES, heroSkin } from './assets/manifest';
+const SPRITE_URLS = Object.fromEntries(Object.entries(SPRITES).map(([k, v]) => [k, v.url])) as Record<string, string>;
 import { DT } from './core/constants';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
-import { GameView, type PickTarget } from './render/view';
+import { GameView, heroSpriteOverride, type PickTarget } from './render/view';
 import { getLoadout, loadSave, recordResult } from './save/storage';
 import { BagPanel } from './ui/bag';
 import { CharacterScreen } from './ui/character';
@@ -69,6 +70,22 @@ async function boot(): Promise<void> {
   endScreen.style.display = 'none';
   app.appendChild(endScreen);
 
+  /** 依存檔套用英雄外觀（遊戲中的角色圖與操作台頭像） */
+  function applySkin(): string {
+    const skin = heroSkin('fireMage', loadSave().skins.fireMage);
+    heroSpriteOverride.fireMage = skin.sprite;
+    hud.setPortrait(skin.portrait);
+    return skin.sprite;
+  }
+  function SPRITES_URL(): string {
+    const skin = heroSkin('fireMage', loadSave().skins.fireMage);
+    return SPRITE_URLS[skin.sprite];
+  }
+  character.onSkinChange = () => {
+    applySkin();
+    renderStart();
+  };
+
   function renderStart(): void {
     const save = loadSave();
     const best = save.bestWave[CHAPTER] ?? 0;
@@ -81,7 +98,7 @@ async function boot(): Promise<void> {
         <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 6 波攻勢。</p>
         <div class="hero-pick">
           <div class="pick-card selected">
-            <div class="pick-img" style="background-image:url(${SPRITES.fireMage.url})"></div>
+            <div class="pick-img" style="background-image:url(${SPRITES_URL()})"></div>
             <div class="pick-name">火焰法師</div>
             <div class="pick-desc">普攻：火球（範圍爆炸）<br>招牌：火焰箭（五連發、僵直）</div>
           </div>
@@ -105,6 +122,7 @@ async function boot(): Promise<void> {
     const seed = Math.floor(Math.random() * 2 ** 31);
     // 測試用：網址加 ?wave=4 可直接從第 4 波開始
     const startWave = Number(new URLSearchParams(location.search).get('wave')) || 1;
+    applySkin();
     // 帶入上一場結算保留的金錢與裝備
     const save = loadSave();
     const lo = getLoadout(save, 'fireMage');
@@ -387,6 +405,7 @@ async function boot(): Promise<void> {
     }
   }
 
+  applySkin();
   renderStart();
   // 標題畫面背後先放一個沒有敵人的場景當背景
   sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: 'fireMage' }] });

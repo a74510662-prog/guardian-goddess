@@ -5,10 +5,14 @@
 | heroes/knight_leon.svg | 騎士團長・雷歐恩（坦） | ⬜ 待製作 |  |
 | heroes/priest_mira.svg | 祭司・米拉（補） | ⬜ 待製作 |  |
 | heroes/fire_mage.svg | 火焰法師・艾琳（打） | ✅ 已有替代圖 |  |
+| heroes/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
+| heroes/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | heroes/crossbow_carter.svg | 弩手・卡特（打） | ⬜ 待製作 |  |
 | portraits/knight_leon.svg | 騎士團長・雷歐恩頭像 | ⬜ 待製作 |  |
 | portraits/priest_mira.svg | 祭司・米拉頭像 | ⬜ 待製作 |  |
 | portraits/fire_mage.svg | 火焰法師・艾琳頭像 | ✅ 已有替代圖 |  |
+| portraits/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
+| portraits/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | portraits/crossbow_carter.svg | 弩手・卡特頭像 | ⬜ 待製作 |  |
 | guardian/radiance_goddess.svg | 光輝女神的化身（守護神，活體） | ✅ 已有替代圖 |  |
 | monsters/lumberjack.svg | 人類伐木軍 | ⬜ 待製作 | 第 2 章敵人 |

@@ -316,6 +316,11 @@ export class Hud {
     this.tooltip.style.display = 'none';
   }
 
+  /** 換頭像（外觀） */
+  setPortrait(url: string): void {
+    this.portrait.style.backgroundImage = `url(${url})`;
+  }
+
   /** 底部操作台高度（px），畫面層用來把鏡頭中心往上移 */
   consoleHeight(): number {
     return this.root.style.display === 'none' ? 0 : this.console.offsetHeight;

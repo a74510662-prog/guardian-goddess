@@ -23,6 +23,8 @@ const CAMERA_FOV = 40;
 const BASE_DISTANCE = 24;
 
 const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage' };
+/** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
+export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
@@ -315,7 +317,7 @@ export class GameView {
     for (const h of s.heroes) {
       let v = this.heroVis.get(h.id);
       if (!v) {
-        v = this.makeUnit(SPRITE_OF_HERO[h.kind], true);
+        v = this.makeUnit(heroSpriteOverride[h.kind] ?? SPRITE_OF_HERO[h.kind], true);
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);

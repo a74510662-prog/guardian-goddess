@@ -57,3 +57,14 @@
 }
 .hud-top .wave-text, .hud-top .wave-sub { margin-left: 0; }
 .hud-top .wave-sub { margin: 2px 0 0; }
+
+/* 角色介面：外觀選擇 */
+.cs-skins { display: flex; gap: 6px; justify-content: center; }
+.cs-skin {
+  width: 64px; padding: 3px; border-radius: 8px; cursor: pointer; text-align: center;
+  border: 2px solid #3e3448; background: rgba(0, 0, 0, 0.3);
+}
+.cs-skin.on { border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 200, 80, 0.6); }
+.cs-skin:hover { border-color: #c8a050; }
+.cs-skin-img { height: 54px; background: center / contain no-repeat; }
+.cs-skin span { display: block; font-size: 10px; color: #d8ccb0; line-height: 1.3; }
