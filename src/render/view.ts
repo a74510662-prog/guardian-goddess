@@ -5,7 +5,8 @@ import type { SpriteKey } from '../assets/manifest';
 import { DT } from '../core/constants';
 import { HEROES } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
-import type { EnemyKind, GameEvent, GameState, HeroKind } from '../core/types';
+import { SHOP_NAMES } from '../core/data/items';
+import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit } from './billboard';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, type Effect } from './fx';
 import { Overlay } from './overlay';
@@ -13,7 +14,9 @@ import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
 import { buildWorld, type WorldRefs } from './world';
 
-export type PickTarget = 'goddess' | 'item' | 'weapon' | null;
+export type PickTarget = 'goddess' | ShopId | null;
+
+const NPC_SPRITE: Record<ShopId, SpriteKey> = { item: 'npcItem', weapon: 'npcWeapon', armor: 'npcArmor' };
 
 const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
@@ -42,7 +45,7 @@ interface UnitVis {
 
 interface ProjVis {
   obj: THREE.Object3D;
-  kind: 'fireball' | 'axe';
+  kind: 'fireball' | 'axe' | 'holyBolt';
 }
 
 /** 一次性的程式特效（例如詠唱時的聚氣粒子） */
@@ -87,7 +90,7 @@ export class GameView {
   /** 滑鼠滾輪縮放：目標值與目前值（平滑過渡） */
   private zoomTarget = 1;
   private zoom = 1;
-  private npcUnits: { shop: 'item' | 'weapon'; unit: BillboardUnit; facing: number }[] = [];
+  private npcUnits: { shop: ShopId; unit: BillboardUnit; facing: number }[] = [];
   private hover: PickTarget = null;
   private camTarget = new THREE.Vector3();
   private trauma = 0;
@@ -175,7 +178,7 @@ export class GameView {
       this.scene.add(statueLight);
       // 聖像旁的商人
       for (const n of sim.map.npcs) {
-        const unit = new BillboardUnit(n.shop === 'item' ? 'npcItem' : 'npcWeapon', this.tex.shadow);
+        const unit = new BillboardUnit(NPC_SPRITE[n.shop], this.tex.shadow);
         unit.root.position.set(n.x, 0, n.y);
         this.scene.add(unit.root);
         this.npcUnits.push({ shop: n.shop, unit, facing: n.x < 0 ? 1 : -1 });
@@ -387,13 +390,13 @@ export class GameView {
       alive.add(p.id);
       let v = this.projVis.get(p.id);
       if (!v) {
-        if (p.kind === 'fireball') {
+        if (p.kind === 'fireball' || p.kind === 'holyBolt') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: this.tex.glow, color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+            map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
           }));
           spr.scale.set(1.1, 1.1, 1);
           spr.renderOrder = 6;
-          v = { obj: spr, kind: 'fireball' };
+          v = { obj: spr, kind: p.kind };
         } else {
           const unit = new BillboardUnit('throwAxe', this.tex.shadow);
           unit.body.renderOrder = 3;
@@ -405,7 +408,14 @@ export class GameView {
       }
       const x = p.px + (p.x - p.px) * a;
       const z = p.py + (p.y - p.py) * a;
-      if (v.kind === 'fireball') {
+      if (v.kind === 'holyBolt') {
+        // 女神的聖光彈：從手上的高度往下飛
+        const d = Math.hypot(x - s.statue.x, z - s.statue.y);
+        v.obj.position.set(x, Math.max(1.1, 3.9 - d * 0.45), z);
+        this.additive.emit({
+          x, y: v.obj.position.y, z, vy: 0.4, life: 0.35, size: 0.45, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffc040,
+        });
+      } else if (v.kind === 'fireball') {
         v.obj.position.set(x, 1.3, z);
         for (let i = 0; i < 2; i++) {
           this.additive.emit({
@@ -435,6 +445,8 @@ export class GameView {
 
   private updateStatue(dt: number): void {
     this.statueUnit.face(this.camera);
+    // 活體女神：緩緩漂浮
+    this.statueUnit.body.position.y = 0.15 + Math.sin(this.vt * 1.4) * 0.12;
     this.statueFlash = Math.max(0, this.statueFlash - dt * 5);
     const m = this.statueUnit.material.uniforms;
     m.flash.value = this.statueFlash * 0.6;
@@ -522,7 +534,7 @@ export class GameView {
     for (const n of this.npcUnits) {
       const p = n.unit.root.position;
       const [lx, ly, lv] = this.toScreen(p.x, n.unit.height + 0.35, p.z);
-      ov.setLabel(`npc-${n.shop}`, n.shop === 'item' ? '道具商人' : '武器鍛造師', lx, ly, lv, this.hover === n.shop);
+      ov.setLabel(`npc-${n.shop}`, SHOP_NAMES[n.shop], lx, ly, lv, this.hover === n.shop);
     }
     const [gx, gy, gv] = this.toScreen(0, this.world.pedestalTop + 6, 0);
     ov.setLabel('goddess', '光輝女神', gx, gy, gv && this.hover === 'goddess', true);
@@ -738,6 +750,11 @@ export class GameView {
   private playOtherEvent(ev: GameEvent): void {
     const vt = this.vt;
     switch (ev.type) {
+      case 'guardianAttack': {
+        // 女神雙手聚光
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(0, this.world.pedestalTop + 3.6, 0.3), 2.4, vt, 0.25));
+        break;
+      }
       case 'fireballLaunch': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) {
@@ -748,8 +765,11 @@ export class GameView {
         break;
       }
       case 'explode': {
-        const p = new THREE.Vector3(ev.x, ev.kind === 'fireball' ? 1.1 : 0.8, ev.y);
-        if (ev.kind === 'fireball') {
+        const p = new THREE.Vector3(ev.x, ev.kind === 'axe' ? 0.8 : 1.1, ev.y);
+        if (ev.kind === 'holyBolt') {
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2, vt, 0.2));
+          this.burst(p, 10, 4, 0xffffff, 0xffc040, 0.45);
+        } else if (ev.kind === 'fireball') {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8a30, p, 2.2, vt, 0.18));
           this.burst(p, 10, 5, 0xffd070, 0xff3000, 0.45);
           this.lights.flash(p.x, 1.5, p.z, 0xff7020, 12, vt, 0.18);

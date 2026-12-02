@@ -1,7 +1,7 @@
 // 交易框：道具商人、武器鍛造師、光輝女神。按鈕只送出指令，結果由規則層決定。
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
-  GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, describeStats, sellPrice,
+  BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, describeStats, sellPrice,
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
@@ -9,12 +9,13 @@ import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
 export type DialogKind = ShopId | 'goddess';
 export type TradeRequest =
   | { type: 'buy'; shop: ShopId; itemId: string }
-  | { type: 'sell'; slot: number }
+  | { type: 'sell'; slot?: number; bagIndex?: number }
   | { type: 'goddess'; service: GoddessService };
 
 const GREETING: Record<ShopId, string> = {
   item: '歡迎光臨！藥水、護符、靴子，守城需要的應有盡有。',
   weapon: '想要更順手的傢伙？我這裡的法杖，每一把都是親手打的。',
+  armor: '我在城牆上守了二十年，哪件甲擋得住獸人的斧頭，我最清楚。',
 };
 
 const GODDESS_LINES = [
@@ -67,7 +68,10 @@ export class TradeDialog {
       if (!card || card.classList.contains('disabled')) return;
       const act = card.dataset.act!;
       if (act === 'buy' && this.kind && this.kind !== 'goddess') this.onRequest({ type: 'buy', shop: this.kind, itemId: card.dataset.id! });
-      else if (act === 'sell') this.onRequest({ type: 'sell', slot: Number(card.dataset.slot) });
+      else if (act === 'sell') {
+        if (card.dataset.bag !== undefined) this.onRequest({ type: 'sell', bagIndex: Number(card.dataset.bag) });
+        else this.onRequest({ type: 'sell', slot: Number(card.dataset.slot) });
+      }
       else if (act === 'repair' || act === 'bless') this.onRequest({ type: 'goddess', service: act });
       else if (act === 'talk') {
         this.lineIndex = (this.lineIndex + 1) % GODDESS_LINES.length;
@@ -114,6 +118,7 @@ export class TradeDialog {
     const key = [
       this.kind, this.tab, this.lineIndex, hero.gold, near, hero.weapon, hero.alive,
       hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(','),
+      hero.bag.map((i) => `${i.id}:${i.charges}`).join(','),
       s.statue.hp, Math.ceil(blessLeft),
     ].join('|');
     if (key === this.lastKey) return;
@@ -124,7 +129,7 @@ export class TradeDialog {
   private render(s: GameState, h: Hero, near: boolean, blessLeft: number): void {
     const kind = this.kind!;
     const isShop = kind !== 'goddess';
-    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url : kind === 'item' ? SPRITES.npcItem.url : SPRITES.npcWeapon.url;
+    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url : { item: SPRITES.npcItem.url, weapon: SPRITES.npcWeapon.url, armor: SPRITES.npcArmor.url }[kind];
     const name = kind === 'goddess' ? '光輝女神・大地意志' : SHOP_NAMES[kind];
     const line = kind === 'goddess' ? GODDESS_LINES[this.lineIndex] : GREETING[kind];
     this.head.innerHTML = `
@@ -144,8 +149,8 @@ export class TradeDialog {
       const full = st.hp >= st.maxHp;
       html += card({
         act: 'repair', icon: itemIcon('svcRepair'), name: rp.name, price: rp.price,
-        desc: `聖像恢復 ${rp.amount} 點耐久（目前 ${Math.ceil(st.hp)} / ${st.maxHp}）`,
-        disabled: !near || full || h.gold < rp.price, note: full ? '完好無缺' : '',
+        desc: `女神恢復 ${rp.amount} 點生命（目前 ${Math.ceil(st.hp)} / ${st.maxHp}）`,
+        disabled: !near || full || h.gold < rp.price, note: full ? '沒有受傷' : '',
         poor: h.gold < rp.price,
       });
       html += card({
@@ -157,18 +162,19 @@ export class TradeDialog {
       html += `<div class="t-card talk" data-act="talk"><div class="t-talk">💬 聆聽女神的話</div></div>`;
     } else if (this.tab === 'buy') {
       const full = h.items.every((i) => i !== null);
+      const bagFull = h.bag.length >= BAG_SIZE;
       for (const id of SHOP_STOCK[kind]) {
         const def = ITEMS[id];
-        const equipped = def.slot === 'weapon' && h.weapon === id;
         const stackable = def.maxCharges && h.items.some((i) => i && i.id === id && i.charges < def.maxCharges!);
-        const noRoom = def.slot === 'item' && full && !stackable;
+        const toBag = def.slot === 'weapon' ? !!h.weapon : full && !stackable;
+        const noRoom = toBag && bagFull;
         const wrongHero = !!def.heroes && !def.heroes.includes(h.kind);
         html += card({
           act: 'buy', id, icon: itemIcon(id), name: def.name, price: def.price,
           desc: def.heal ? `回復 ${def.heal} 生命（消耗品）` : describeStats(def.stats),
           flavor: def.desc,
-          disabled: !near || equipped || noRoom || wrongHero || h.gold < def.price,
-          note: equipped ? '已裝備' : noRoom ? '物品欄已滿' : wrongHero ? '無法使用' : def.slot === 'weapon' && h.weapon ? '替換現有武器' : '',
+          disabled: !near || noRoom || wrongHero || h.gold < def.price,
+          note: noRoom ? '倉庫已滿' : wrongHero ? '無法使用' : toBag ? '會放進倉庫' : '',
           poor: h.gold < def.price,
         });
       }
@@ -191,7 +197,15 @@ export class TradeDialog {
           price: sellPrice(it), desc: def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats), disabled: !near, sell: true,
         });
       });
-      if (!any) html = '<div class="t-empty">身上沒有可以出售的東西</div>';
+      h.bag.forEach((it, i) => {
+        any = true;
+        const def = ITEMS[it.id];
+        html += card({
+          act: 'sell', bag: i, icon: itemIcon(it.id), name: `${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">倉庫</span>`,
+          price: sellPrice(it), desc: def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats), disabled: !near, sell: true,
+        });
+      });
+      if (!any) html = '<div class="t-empty">裝備欄和倉庫都沒有可以出售的東西</div>';
     }
     this.body.innerHTML = html;
 
@@ -203,10 +217,10 @@ export class TradeDialog {
 }
 
 function card(o: {
-  act: string; id?: string; slot?: number; icon: string; name: string; price: number; desc: string;
+  act: string; id?: string; slot?: number; bag?: number; icon: string; name: string; price: number; desc: string;
   flavor?: string; disabled: boolean; note?: string; poor?: boolean; sell?: boolean;
 }): string {
-  const data = `data-act="${o.act}"${o.id ? ` data-id="${o.id}"` : ''}${o.slot !== undefined ? ` data-slot="${o.slot}"` : ''}`;
+  const data = `data-act="${o.act}"${o.id ? ` data-id="${o.id}"` : ''}${o.slot !== undefined ? ` data-slot="${o.slot}"` : ''}${o.bag !== undefined ? ` data-bag="${o.bag}"` : ''}`;
   return `<div class="t-card${o.disabled ? ' disabled' : ''}" ${data}${o.flavor ? ` title="${o.flavor}"` : ''}>
     <div class="t-icon" style="background-image:url(${o.icon})"></div>
     <div class="t-info">

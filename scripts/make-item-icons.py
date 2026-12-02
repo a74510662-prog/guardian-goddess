@@ -1,7 +1,7 @@
 # 產生物品圖示（原創替代圖）：python scripts/make-item-icons.py
 import os
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'assets', 'icons', 'items')
+OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'assets', 'shared', 'items')
 os.makedirs(OUT, exist_ok=True)
 
 BG = ('<defs><radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="{c}"/>'
@@ -41,6 +41,22 @@ ICONS = {
     'hourglass': ('#3a2a4a', '<path d="M36 16 H92 M36 112 H92" stroke="#d8b25a" stroke-width="8" stroke-linecap="round"/>'
                   '<path d="M42 20 Q42 52 64 64 Q42 76 42 108 H86 Q86 76 64 64 Q86 52 86 20 Z" fill="#dfe8f8" stroke="#1a1418" stroke-width="4"/>'
                   '<path d="M50 36 H78 Q72 52 64 58 Q56 52 50 36Z M50 104 Q54 88 64 82 Q74 88 78 104Z" fill="#f2c25a"/>'),
+    # 防具
+    'armorLeather': ('#3a2a18', '<path d="M34 24 L50 16 Q64 28 78 16 L94 24 L106 52 L92 58 L90 110 H38 L36 58 L22 52 Z" fill="#8a5a2e" stroke="#1a1008" stroke-width="4" stroke-linejoin="round"/>'
+                     '<path d="M50 40 H78 M48 64 H80 M48 86 H80" stroke="#5a3a1c" stroke-width="4"/>'),
+    'armorChain': ('#2a3440', '<path d="M34 24 L50 16 Q64 28 78 16 L94 24 L106 52 L92 58 L90 110 H38 L36 58 L22 52 Z" fill="#9aa4b0" stroke="#1a1c20" stroke-width="4" stroke-linejoin="round"/>'
+                   '<g fill="none" stroke="#5a6470" stroke-width="2"><circle cx="54" cy="46" r="5"/><circle cx="66" cy="46" r="5"/><circle cx="78" cy="46" r="5"/>'
+                   '<circle cx="48" cy="62" r="5"/><circle cx="60" cy="62" r="5"/><circle cx="72" cy="62" r="5"/><circle cx="84" cy="62" r="5"/>'
+                   '<circle cx="54" cy="78" r="5"/><circle cx="66" cy="78" r="5"/><circle cx="78" cy="78" r="5"/><circle cx="60" cy="94" r="5"/><circle cx="72" cy="94" r="5"/></g>'),
+    'armorPlate': ('#3a3a4a', '<path d="M30 30 Q44 14 64 22 Q84 14 98 30 L102 60 Q96 100 64 114 Q32 100 26 60 Z" fill="#c8d0dc" stroke="#1a1c24" stroke-width="4"/>'
+                   '<path d="M64 26 V110" stroke="#8a94a4" stroke-width="4"/><path d="M40 52 H88" stroke="#e0b030" stroke-width="6"/>'
+                   '<path d="M64 40 l6 12 -6 12 -6 -12z" fill="#e0b030"/>'),
+    'cloakGuardian': ('#1a3a2a', '<path d="M44 18 H84 L104 112 Q64 100 24 112 Z" fill="#2a6a4a" stroke="#0a1a10" stroke-width="4" stroke-linejoin="round"/>'
+                      '<path d="M44 18 Q64 36 84 18" fill="none" stroke="#e0b030" stroke-width="5"/><circle cx="64" cy="30" r="7" fill="#ffd860" stroke="#6a4a10" stroke-width="3"/>'
+                      '<path d="M40 70 Q64 82 88 70" stroke="#5aaa7a" stroke-width="3" fill="none"/>'),
+    'shieldBuckler': ('#2a2a4a', '<circle cx="64" cy="64" r="44" fill="#8a5a2e" stroke="#1a1008" stroke-width="5"/>'
+                      '<circle cx="64" cy="64" r="36" fill="none" stroke="#c8ccd8" stroke-width="6"/>'
+                      '<circle cx="64" cy="64" r="12" fill="#c8ccd8" stroke="#1a1418" stroke-width="3"/>'),
     # 女神服務
     'svcRepair': ('#4a3a10', '<path d="M64 14 l34 14 v30 q0 34 -34 52 q-34 -18 -34 -52 v-30z" fill="#f2efe8" stroke="#6e6a80" stroke-width="4"/>'
                   '<path d="M64 40 v44 M42 62 h44" stroke="#3ad870" stroke-width="10" stroke-linecap="round"/>'),

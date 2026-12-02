@@ -1,11 +1,16 @@
-// 交易：向商人買賣、使用消耗品、向女神祈求服務。全部經由指令進入規則層。
-import { GODDESS, GODDESS_RANGE, INVENTORY_SIZE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice } from '../data/items';
+// 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
+// 全部經由指令進入規則層。只有「裝備欄」（6 格物品＋1 格武器）裡的東西會生效。
+import {
+  BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
+} from '../data/items';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
-import type { BuyCommand, Command, GoddessCommand, Hero, SellCommand, UseItemCommand } from '../types';
+import type {
+  BuyCommand, Command, EquipCommand, ShopId, GoddessCommand, Hero, ItemStack, SellCommand, UnequipCommand, UseItemCommand,
+} from '../types';
 import type { Ctx } from './combat';
 
-/** 依裝備與祝福重新計算英雄數值；生命上限提高時，多出來的部分直接補血 */
+/** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
 export function recomputeStats(ctx: Ctx, h: Hero): void {
   const mult = ctx.s.time < h.blessUntil ? GODDESS.bless.atkMult : 1;
   const st = computeStats(h.kind, h.weapon, h.items, mult);
@@ -16,24 +21,27 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.speed = st.speed;
   h.regen = st.regen;
   h.cdr = st.cdr;
+  h.armor = st.armor;
 }
+
+type Say = (m: string) => void;
 
 export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
   const s = ctx.s;
   const p = s.players.find((pl) => pl.id === c.playerId);
   const h = p ? s.heroes.find((x) => x.id === p.heroId) : undefined;
   if (!h) return;
-  const fail = (message: string): void => {
+  const fail: Say = (message) => {
     ctx.events.push({ type: 'trade', time: s.time, heroId: h.id, ok: false, message });
   };
-  const ok = (message: string): void => {
+  const ok: Say = (message) => {
     ctx.events.push({ type: 'trade', time: s.time, heroId: h.id, ok: true, message });
   };
-  if (!h.alive) return fail('倒地時無法交易');
+  if (!h.alive) return fail('倒地時無法操作');
 
   switch (c.type) {
     case 'buy':
-      buy(ctx, map, h, c, ok, fail);
+      buy(map, h, c, ok, fail);
       break;
     case 'sell':
       sell(map, h, c, ok, fail);
@@ -44,54 +52,86 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
     case 'goddess':
       goddess(ctx, h, c, ok, fail);
       break;
+    case 'equip':
+      equip(h, c, fail);
+      break;
+    case 'unequip':
+      unequip(h, c, fail);
+      break;
     default:
       return;
   }
   recomputeStats(ctx, h);
 }
 
-type Say = (m: string) => void;
-
-function nearShop(map: MapDef, h: Hero, shop?: 'item' | 'weapon'): boolean {
+function nearShop(map: MapDef, h: Hero, shop?: ShopId): boolean {
   return map.npcs.some((n) => (!shop || n.shop === shop) && dist(h.x, h.y, n.x, n.y) <= SHOP_RANGE);
 }
 
-function buy(ctx: Ctx, map: MapDef, h: Hero, c: BuyCommand, ok: Say, fail: Say): void {
+/** 放進倉庫；消耗品會先疊到同種的格子。回傳是否成功 */
+export function addToBag(bag: ItemStack[], id: string, charges = 1): boolean {
+  const max = ITEMS[id]?.maxCharges;
+  if (max) {
+    const stack = bag.find((b) => b.id === id && b.charges < max);
+    if (stack) {
+      const add = Math.min(charges, max - stack.charges);
+      stack.charges += add;
+      charges -= add;
+      if (charges <= 0) return true;
+    }
+  }
+  if (bag.length >= BAG_SIZE) return false;
+  bag.push({ id, charges });
+  return true;
+}
+
+function buy(map: MapDef, h: Hero, c: BuyCommand, ok: Say, fail: Say): void {
   const def = ITEMS[c.itemId];
   if (!def || def.shop !== c.shop || !SHOP_STOCK[c.shop].includes(c.itemId)) return fail('這裡沒有賣這個');
   if (!nearShop(map, h, c.shop)) return fail(`離${SHOP_NAMES[c.shop]}太遠了`);
   if (def.heroes && !def.heroes.includes(h.kind)) return fail('這個英雄無法使用');
   if (h.gold < def.price) return fail('金錢不足');
 
-  if (def.slot === 'weapon') {
-    let refund = 0;
-    if (h.weapon) refund = sellPrice({ id: h.weapon, charges: 1 });
-    h.gold -= def.price;
-    h.gold += refund;
-    const old = h.weapon ? ITEMS[h.weapon]?.name : null;
+  // 1. 武器欄空著 → 直接裝上
+  if (def.slot === 'weapon' && !h.weapon) {
     h.weapon = def.id;
-    return ok(old ? `裝備了${def.name}（${old}以 ${refund} 金賣回）` : `裝備了${def.name}`);
+    h.gold -= def.price;
+    return ok(`裝備了${def.name}`);
   }
-
-  // 消耗品先疊到同種的格子
-  if (def.maxCharges) {
-    const stack = h.items.find((it) => it && it.id === def.id && it.charges < def.maxCharges!);
-    if (stack) {
-      stack.charges += 1;
+  if (def.slot === 'item') {
+    // 2. 消耗品先疊到裝備欄裡同種的格子
+    if (def.maxCharges) {
+      const stack = h.items.find((it) => it && it.id === def.id && it.charges < def.maxCharges!);
+      if (stack) {
+        stack.charges += 1;
+        h.gold -= def.price;
+        return ok(`買了${def.name}（${stack.charges} 個）`);
+      }
+    }
+    // 3. 裝備欄有空格 → 直接擺上
+    const slot = h.items.findIndex((it) => it === null);
+    if (slot >= 0) {
+      h.items[slot] = { id: def.id, charges: 1 };
       h.gold -= def.price;
-      return ok(`買了${def.name}（${stack.charges} 個）`);
+      return ok(`買了${def.name}，已放進物品欄`);
     }
   }
-  const slot = h.items.findIndex((it) => it === null);
-  if (slot < 0 || slot >= INVENTORY_SIZE) return fail('物品欄已滿');
-  h.items[slot] = { id: def.id, charges: 1 };
+  // 4. 沒有位置 → 放進倉庫（不生效，要自己裝上）
+  if (!addToBag(h.bag, def.id)) return fail('裝備欄和倉庫都滿了');
   h.gold -= def.price;
-  ok(`買了${def.name}`);
-  void ctx;
+  ok(`買了${def.name}，已放進倉庫（裝上才會生效）`);
 }
 
 function sell(map: MapDef, h: Hero, c: SellCommand, ok: Say, fail: Say): void {
   if (!nearShop(map, h)) return fail('要在商人旁邊才能賣東西');
+  if (c.bagIndex !== undefined) {
+    const stack = h.bag[c.bagIndex];
+    if (!stack) return fail('倉庫這格是空的');
+    const gold = sellPrice(stack);
+    h.bag.splice(c.bagIndex, 1);
+    h.gold += gold;
+    return ok(`賣出${ITEMS[stack.id]?.name ?? '物品'}，得到 ${gold} 金`);
+  }
   if (c.slot === -1) {
     if (!h.weapon) return fail('沒有裝備武器');
     const gold = sellPrice({ id: h.weapon, charges: 1 });
@@ -100,19 +140,78 @@ function sell(map: MapDef, h: Hero, c: SellCommand, ok: Say, fail: Say): void {
     h.gold += gold;
     return ok(`賣出${name}，得到 ${gold} 金`);
   }
-  const stack = h.items[c.slot];
-  if (!stack) return fail('這格是空的');
+  const stack = c.slot !== undefined ? h.items[c.slot] : null;
+  if (!stack || c.slot === undefined) return fail('這格是空的');
   const gold = sellPrice(stack);
   h.items[c.slot] = null;
   h.gold += gold;
   ok(`賣出${ITEMS[stack.id]?.name ?? '物品'}，得到 ${gold} 金`);
 }
 
+/** 有裝備欄與倉庫的對象（遊戲中的英雄，或角色介面裡的存檔） */
+export interface Gear {
+  kind: Hero['kind'];
+  weapon: string | null;
+  items: (ItemStack | null)[];
+  bag: ItemStack[];
+}
+
+/** 倉庫 → 裝備欄。目標格有東西時互換。成功回傳 null，失敗回傳原因 */
+export function equipGear(g: Gear, bagIndex: number, slot?: number): string | null {
+  const stack = g.bag[bagIndex];
+  if (!stack) return '倉庫這格是空的';
+  const def = ITEMS[stack.id];
+  if (!def) return '未知的物品';
+  if (def.heroes && !def.heroes.includes(g.kind)) return `${def.name}這個英雄無法使用`;
+  if (def.slot === 'weapon') {
+    if (slot !== undefined && slot !== -1) return '武器只能放在武器欄';
+    const old = g.weapon;
+    g.weapon = def.id;
+    if (old) g.bag[bagIndex] = { id: old, charges: 1 };
+    else g.bag.splice(bagIndex, 1);
+    return null;
+  }
+  if (slot === -1) return '武器欄只能放武器';
+  const target = slot ?? g.items.findIndex((it) => it === null);
+  if (target < 0 || target >= g.items.length) return '物品欄已滿，先卸下一樣東西';
+  const old = g.items[target];
+  g.items[target] = stack;
+  if (old) g.bag[bagIndex] = old;
+  else g.bag.splice(bagIndex, 1);
+  return null;
+}
+
+/** 裝備欄 → 倉庫。成功回傳 null，失敗回傳原因 */
+export function unequipGear(g: Gear, slot: number): string | null {
+  if (g.bag.length >= BAG_SIZE) return '倉庫滿了';
+  if (slot === -1) {
+    if (!g.weapon) return null;
+    g.bag.push({ id: g.weapon, charges: 1 });
+    g.weapon = null;
+    return null;
+  }
+  const stack = g.items[slot];
+  if (!stack) return null;
+  g.bag.push(stack);
+  g.items[slot] = null;
+  return null;
+}
+
+function equip(h: Hero, c: EquipCommand, fail: Say): void {
+  const err = equipGear(h, c.bagIndex, c.slot);
+  if (err) fail(err);
+}
+
+function unequip(h: Hero, c: UnequipCommand, fail: Say): void {
+  const err = unequipGear(h, c.slot);
+  if (err) fail(err);
+}
+
 function useItem(ctx: Ctx, h: Hero, c: UseItemCommand, fail: Say): void {
   const stack = h.items[c.slot];
   if (!stack) return;
   const def = ITEMS[stack.id];
-  if (!def?.heal) return fail(`${def?.name ?? '這個物品'}是被動效果，帶在身上就有用`);
+  if (!def?.heal) return fail(`${def?.name ?? '這個物品'}是被動效果，擺在物品欄就有用`);
   if (h.hp >= h.maxHp) return fail('生命已經是滿的');
   const amount = Math.min(def.heal, h.maxHp - h.hp);
   h.hp += amount;
@@ -126,13 +225,13 @@ function goddess(ctx: Ctx, h: Hero, c: GoddessCommand, ok: Say, fail: Say): void
   if (dist(h.x, h.y, st.x, st.y) > GODDESS_RANGE) return fail('離女神太遠了');
   if (c.service === 'repair') {
     const sv = GODDESS.repair;
-    if (st.hp >= st.maxHp) return fail('聖像完好無缺');
+    if (st.hp >= st.maxHp) return fail('女神沒有受傷');
     if (h.gold < sv.price) return fail('金錢不足');
     const amount = Math.min(sv.amount, st.maxHp - st.hp);
     st.hp += amount;
     h.gold -= sv.price;
     ctx.events.push({ type: 'statueRepair', time: ctx.s.time, amount });
-    return ok(`聖像恢復了 ${amount} 點耐久`);
+    return ok(`女神恢復了 ${amount} 點生命`);
   }
   if (c.service === 'bless') {
     const sv = GODDESS.bless;

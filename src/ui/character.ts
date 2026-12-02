@@ -1,16 +1,22 @@
-// 角色介面（標題畫面開啟）：查看英雄數值、武器、物品欄與保留的金錢，可以賣出不需要的物品。
+// 角色介面（標題畫面開啟）：查看能力值、整理裝備。
+// 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { PORTRAITS, itemIcon } from '../assets/manifest';
 import { HEROES } from '../core/data/heroes';
-import { ITEMS, computeStats, describeStats, sellPrice } from '../core/data/items';
-import type { HeroKind } from '../core/types';
-import { getLoadout, loadSave, writeSave } from '../save/storage';
+import { BAG_SIZE, ITEMS, computeStats, describeStats, sellPrice } from '../core/data/items';
+import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
+import type { HeroKind, ItemStack } from '../core/types';
+import { getLoadout, loadSave, writeSave, type SaveData } from '../save/storage';
+import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 
-const TITLES: Record<HeroKind, string> = { fireMage: '人類・光輝之神的守護者' };
+const TITLES: Record<HeroKind, string> = { fireMage: '人類・光輝女神的守護者' };
+
+type Sel = { from: 'slot' | 'bag'; index: number } | null;
 
 export class CharacterScreen {
   readonly el: HTMLDivElement;
   private hero: HeroKind = 'fireMage';
-  private selected: number | null = null; // -1 = 武器
+  private sel: Sel = null;
+  private msg = '';
   onClose: () => void = () => {};
 
   constructor(parent: HTMLElement) {
@@ -21,19 +27,29 @@ export class CharacterScreen {
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('.char-close') || t === this.el) return this.close();
-      const slot = t.closest<HTMLElement>('[data-slot]');
-      if (slot) {
-        const i = Number(slot.dataset.slot);
-        this.selected = this.selected === i ? null : i;
-        return this.render();
+      const btn = t.closest<HTMLElement>('[data-do]');
+      if (btn) return this.act(btn.dataset.do!);
+      const cell = t.closest<HTMLElement>('[data-from]');
+      if (cell) {
+        const s: Sel = { from: cell.dataset.from as 'slot' | 'bag', index: Number(cell.dataset.index) };
+        const same = this.sel && this.sel.from === s.from && this.sel.index === s.index;
+        this.sel = same ? null : s;
+        this.msg = '';
+        this.render();
       }
-      if (t.closest('.char-sell')) this.sellSelected();
+    });
+    this.el.addEventListener('contextmenu', (e) => {
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-from="slot"]');
+      if (!cell) return;
+      e.preventDefault();
+      this.mutate((g) => unequipGear(g, Number(cell.dataset.index)));
     });
   }
 
   open(hero: HeroKind = 'fireMage'): void {
     this.hero = hero;
-    this.selected = null;
+    this.sel = null;
+    this.msg = '';
     this.render();
     this.el.style.display = '';
   }
@@ -47,24 +63,52 @@ export class CharacterScreen {
     return this.el.style.display !== 'none';
   }
 
-  private sellSelected(): void {
-    if (this.selected === null) return;
+  /** 用規則層同一套裝備規則修改存檔 */
+  private mutate(fn: (g: Gear, save: SaveData) => string | null): void {
     const save = loadSave();
     const lo = getLoadout(save, this.hero);
-    if (this.selected === -1) {
-      if (!lo.weapon) return;
-      save.gold += sellPrice({ id: lo.weapon, charges: 1 });
-      lo.weapon = null;
+    const g: Gear = { kind: this.hero, weapon: lo.weapon, items: lo.items, bag: save.storage };
+    const err = fn(g, save);
+    if (err) {
+      this.msg = err;
     } else {
-      const it = lo.items[this.selected];
-      if (!it) return;
-      save.gold += sellPrice(it);
-      lo.items[this.selected] = null;
+      save.loadouts[this.hero] = { weapon: g.weapon, items: g.items };
+      save.storage = g.bag;
+      writeSave(save);
+      this.msg = '';
+      this.sel = null;
     }
-    save.loadouts[this.hero] = lo;
-    writeSave(save);
-    this.selected = null;
     this.render();
+  }
+
+  private act(what: string): void {
+    const sel = this.sel;
+    if (!sel) return;
+    if (what === 'equip' && sel.from === 'bag') this.mutate((g) => equipGear(g, sel.index));
+    else if (what === 'unequip' && sel.from === 'slot') this.mutate((g) => unequipGear(g, sel.index));
+    else if (what === 'sell') {
+      this.mutate((g, save) => {
+        let stack: ItemStack | null = null;
+        if (sel.from === 'bag') {
+          stack = g.bag[sel.index] ?? null;
+          if (stack) g.bag.splice(sel.index, 1);
+        } else if (sel.index === -1) {
+          stack = g.weapon ? { id: g.weapon, charges: 1 } : null;
+          g.weapon = null;
+        } else {
+          stack = g.items[sel.index];
+          g.items[sel.index] = null;
+        }
+        if (!stack) return '沒有東西可以賣';
+        save.gold += sellPrice(stack);
+        return null;
+      });
+    }
+  }
+
+  private onDrop(src: DragSrc, to: { from: 'slot' | 'bag'; index: number }): void {
+    if (src.from === 'bag' && to.from === 'slot') this.mutate((g) => equipGear(g, src.index, to.index));
+    else if (src.from === 'slot' && to.from === 'bag') this.mutate((g) => unequipGear(g, src.index));
   }
 
   private render(): void {
@@ -75,27 +119,36 @@ export class CharacterScreen {
     const row = (label: string, v: number, b: number, fmt: (n: number) => string = (n) => String(n)) =>
       `<div class="cs-row"><span>${label}</span><b>${fmt(v)}</b>${v > b + 1e-6 ? `<em class="bonus">+${fmt(v - b)}</em>` : ''}</div>`;
 
-    const slotHtml = (i: number, id: string | null, charges = 1, label = '') => {
-      const def = id ? ITEMS[id] : null;
-      const tip = def
-        ? `${def.name}：${def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats)}`
-        : label || '空';
-      return `<div class="cs-slot${id ? '' : ' empty'}${this.selected === i ? ' sel' : ''}" data-slot="${i}" title="${tip}"
-        style="${id ? `background-image:url(${itemIcon(id)})` : ''}">${charges > 1 ? `<span>${charges}</span>` : ''}${!id && label ? `<i>${label}</i>` : ''}</div>`;
+    const cell = (from: 'slot' | 'bag', index: number, it: ItemStack | null, label = '') => {
+      const def = it ? ITEMS[it.id] : null;
+      const tip = def ? `${def.name}：${def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats)}` : label || '空';
+      const selected = this.sel && this.sel.from === from && this.sel.index === index;
+      return `<div class="cs-slot${it ? '' : ' empty'}${selected ? ' sel' : ''}" data-from="${from}" data-index="${index}"
+        ${it ? 'draggable="true"' : ''} title="${tip}" style="${it ? `background-image:url(${itemIcon(it.id)})` : ''}">
+        ${it && it.charges > 1 ? `<span>${it.charges}</span>` : ''}${!it && label ? `<i>${label}</i>` : ''}</div>`;
     };
 
-    let detail = '<div class="cs-detail-empty">點選裝備可查看說明或出售</div>';
-    if (this.selected !== null) {
-      const id = this.selected === -1 ? lo.weapon : lo.items[this.selected]?.id ?? null;
-      const stack = this.selected === -1 ? (lo.weapon ? { id: lo.weapon, charges: 1 } : null) : lo.items[this.selected];
-      if (id && stack) {
-        const def = ITEMS[id];
-        detail = `<div class="cs-detail-name">${def.name}${stack.charges > 1 ? ` ×${stack.charges}` : ''}</div>
+    // 選取的物品說明＋操作按鈕
+    let detail = '<div class="cs-detail-empty">點選物品查看說明；拖曳可在倉庫與裝備欄之間移動，裝備欄的東西也可以按右鍵卸下</div>';
+    const sel = this.sel;
+    if (sel) {
+      const stack = sel.from === 'bag' ? save.storage[sel.index]
+        : sel.index === -1 ? (lo.weapon ? { id: lo.weapon, charges: 1 } : null) : lo.items[sel.index];
+      if (stack) {
+        const def = ITEMS[stack.id];
+        const wrong = def.heroes && !def.heroes.includes(this.hero);
+        detail = `<div class="cs-detail-name">${def.name}${stack.charges > 1 ? ` ×${stack.charges}` : ''}
+            <span class="cs-where">${sel.from === 'bag' ? '倉庫（未生效）' : '裝備中（生效）'}</span></div>
           <div class="cs-detail-desc">${def.heal ? `回復 ${def.heal} 生命（消耗品）` : describeStats(def.stats)}</div>
-          <div class="cs-detail-flavor">${def.desc}</div>
-          <button type="button" class="char-sell">出售（+${sellPrice(stack)} 金）</button>`;
+          <div class="cs-detail-flavor">${def.desc}${wrong ? '　<b class="warn">這個英雄無法使用</b>' : ''}</div>
+          <div class="cs-actions">
+            ${sel.from === 'bag' ? '<button type="button" class="char-btn" data-do="equip">裝上</button>' : '<button type="button" class="char-btn" data-do="unequip">卸下到倉庫</button>'}
+            <button type="button" class="char-btn sub" data-do="sell">出售（+${sellPrice(stack)} 金）</button>
+          </div>`;
       }
     }
+
+    const bagCells = Array.from({ length: BAG_SIZE }, (_, i) => cell('bag', i, save.storage[i] ?? null)).join('');
 
     this.el.innerHTML = `
       <div class="char-card">
@@ -106,31 +159,45 @@ export class CharacterScreen {
             <div class="cs-portrait" style="background-image:url(${PORTRAITS[this.hero]})"></div>
             <div class="cs-name">${base.name}</div>
             <div class="cs-sub">${TITLES[this.hero]}</div>
-          </div>
-          <div class="cs-mid">
-            <div class="cs-head">能力值</div>
+            <div class="cs-head" style="margin-top:12px">能力值（只算裝備欄）</div>
             ${row('攻擊力', st.atk, base.atk)}
+            ${row('護甲', st.armor, 0)}
             ${row('生命上限', st.maxHp, base.maxHp)}
             ${row('移動速度', st.speed, base.speed, (n) => String(+n.toFixed(1)))}
             ${row('每秒回血', st.regen, 0)}
-            ${row('技能冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
+            ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
+          </div>
+          <div class="cs-mid">
+            <div class="cs-head">裝備欄 <small>擺上去才會生效</small></div>
+            <div class="cs-equip">
+              <div class="cs-weapon-wrap"><div class="cs-mini">武器</div>${cell('slot', -1, lo.weapon ? { id: lo.weapon, charges: 1 } : null, '武器')}</div>
+              <div><div class="cs-mini">物品（6 格）</div><div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div></div>
+            </div>
+            <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
             <div class="cs-head">技能</div>
             <div class="cs-skill"><b>火球</b>（普攻・自動）攻擊力 × ${base.basic.damageMult}，範圍爆炸</div>
             <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${base.fireArrow.damageMult}，冷卻 ${+(base.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
           </div>
           <div class="cs-right">
-            <div class="cs-head">武器</div>
-            <div class="cs-weapon">${slotHtml(-1, lo.weapon, 1, '武器')}</div>
-            <div class="cs-head">物品欄</div>
-            <div class="cs-grid">${lo.items.map((it, i) => slotHtml(i, it?.id ?? null, it?.charges ?? 1)).join('')}</div>
-            <div class="cs-detail">${detail}</div>
+            <div class="cs-head">倉庫 <small>${save.storage.length} / ${BAG_SIZE}・放著不生效</small></div>
+            <div class="cs-bag">${bagCells}</div>
           </div>
         </div>
         <div class="char-foot">
           <span class="t-gold"><i></i>${save.gold}</span>
-          <span>每場結算後，金錢、武器與物品都會保留到下一場</span>
+          <span>每場結算後，金錢、裝備欄與倉庫都會保留到下一場</span>
           <span>遊玩 ${save.plays} 次・最佳第 ${save.bestWave[1] ?? 0} 波</span>
         </div>
       </div>`;
+
+    // 拖放
+    this.el.querySelectorAll<HTMLElement>('[data-from]').forEach((c) => {
+      const from = c.dataset.from as 'slot' | 'bag';
+      const index = Number(c.dataset.index);
+      makeDraggable(c, () => (c.classList.contains('empty') ? null : { from, index }));
+      makeDropTarget(c, (s) => s.from !== from, (s) => this.onDrop(s, { from, index }));
+    });
+    const bagArea = this.el.querySelector<HTMLElement>('.cs-bag')!;
+    makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
   }
 }

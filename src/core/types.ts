@@ -14,7 +14,7 @@ export interface MoveCommand {
   dy: number; // -1..1
 }
 export type ItemId = string;
-export type ShopId = 'item' | 'weapon';
+export type ShopId = 'item' | 'weapon' | 'armor';
 export type GoddessService = 'repair' | 'bless';
 
 /** 向商人購買 */
@@ -25,9 +25,25 @@ export interface BuyCommand {
   shop: ShopId;
   itemId: ItemId;
 }
-/** 賣出物品（slot = -1 代表武器欄） */
+/** 賣出物品：裝備欄（slot，-1 代表武器欄）或倉庫（bagIndex） */
 export interface SellCommand {
   type: 'sell';
+  tick: number;
+  playerId: number;
+  slot?: number;
+  bagIndex?: number;
+}
+/** 把倉庫裡的東西裝上（slot 不填＝自動找位置；-1 代表武器欄） */
+export interface EquipCommand {
+  type: 'equip';
+  tick: number;
+  playerId: number;
+  bagIndex: number;
+  slot?: number;
+}
+/** 把裝備欄的東西卸下放回倉庫（-1 代表武器欄） */
+export interface UnequipCommand {
+  type: 'unequip';
   tick: number;
   playerId: number;
   slot: number;
@@ -39,14 +55,14 @@ export interface UseItemCommand {
   playerId: number;
   slot: number;
 }
-/** 向女神祈求服務（修復聖像、祝福） */
+/** 向女神祈求服務（休憩回復、祝福） */
 export interface GoddessCommand {
   type: 'goddess';
   tick: number;
   playerId: number;
   service: GoddessService;
 }
-export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand;
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand;
 
 // ---- 狀態 ----
 export interface Player {
@@ -92,12 +108,16 @@ export interface Hero extends Positioned {
   kills: number;
   /** 武器欄 */
   weapon: ItemId | null;
-  /** 物品欄（固定 6 格，空格為 null） */
+  /** 物品欄（固定 6 格，空格為 null）：擺在這裡才會生效 */
   items: (ItemStack | null)[];
+  /** 倉庫：放著不生效，可以隨時裝上 */
+  bag: ItemStack[];
   /** 每秒回血 */
   regen: number;
   /** 冷卻縮減 0..0.5 */
   cdr: number;
+  /** 護甲：受到的傷害 × 60 / (60 + 護甲) */
+  armor: number;
   /** 女神祝福結束時間 */
   blessUntil: number;
 }
@@ -129,7 +149,7 @@ export interface Enemy extends Positioned {
   attackAnimUntil: number;
 }
 
-export type ProjectileKind = 'fireball' | 'axe';
+export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt';
 export interface Projectile extends Positioned {
   kind: ProjectileKind;
   team: Team;
@@ -144,6 +164,7 @@ export interface Projectile extends Positioned {
   expireAt: number;
 }
 
+/** 守護對象（活體的女神化身）：有血量，會用基礎攻擊保護自己 */
 export interface Statue {
   id: EntityId;
   x: number;
@@ -151,6 +172,11 @@ export interface Statue {
   radius: number;
   hp: number;
   maxHp: number;
+  atk: number;
+  /** 自衛攻擊距離（從女神中心算） */
+  range: number;
+  attackInterval: number;
+  attackReadyAt: number;
 }
 
 /** 排程動作：讓技能可以精確到毫秒的時間軸 */
@@ -198,6 +224,7 @@ export type GameEvent =
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
   | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
   | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
+  | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
   | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }
   | { type: 'enemyDeath'; time: number; enemyId: EntityId; kind: EnemyKind; x: number; y: number; gold: number; exp: number; killerId: EntityId }

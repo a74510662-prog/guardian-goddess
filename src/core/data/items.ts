@@ -4,6 +4,7 @@ import { HEROES } from './heroes';
 
 export interface ItemStats {
   atk?: number;
+  armor?: number;
   maxHp?: number;
   speed?: number;
   regen?: number;
@@ -27,11 +28,13 @@ export interface ItemDef {
 }
 
 export const INVENTORY_SIZE = 6;
+/** 倉庫格數（帳號共用） */
+export const BAG_SIZE = 30;
 /** 賣回價格比例 */
 export const SELL_RATE = 0.5;
 /** 和商人交易的距離 */
 export const SHOP_RANGE = 4.5;
-/** 和女神對話的距離（從聖像中心算） */
+/** 和女神對話的距離（從女神中心算） */
 export const GODDESS_RANGE = 6.5;
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -51,6 +54,27 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   staffEternal: {
     id: 'staffEternal', name: '不滅之焰', shop: 'weapon', slot: 'weapon', price: 1300,
     desc: '傳說中永不熄滅的聖火之杖。', stats: { atk: 48, cdr: 0.2, maxHp: 60 }, heroes: ['fireMage'],
+  },
+  // ---- 防具（防具商人）----
+  armorLeather: {
+    id: 'armorLeather', name: '皮革護甲', shop: 'armor', slot: 'item', price: 110,
+    desc: '輕便的硬皮甲，不妨礙施法。', stats: { armor: 12 },
+  },
+  armorChain: {
+    id: 'armorChain', name: '鎖子甲', shop: 'armor', slot: 'item', price: 260,
+    desc: '王都衛兵的制式護甲。', stats: { armor: 24, maxHp: 40 },
+  },
+  armorPlate: {
+    id: 'armorPlate', name: '聖騎士板甲', shop: 'armor', slot: 'item', price: 520,
+    desc: '很重，但幾乎什麼都擋得住。', stats: { armor: 40, maxHp: 100, speed: -0.4 },
+  },
+  cloakGuardian: {
+    id: 'cloakGuardian', name: '守望者斗篷', shop: 'armor', slot: 'item', price: 340,
+    desc: '織入了女神祝福的斗篷。', stats: { armor: 16, regen: 2 },
+  },
+  shieldBuckler: {
+    id: 'shieldBuckler', name: '圓盾', shop: 'armor', slot: 'item', price: 200,
+    desc: '小巧的圓盾，掛在手臂上。', stats: { armor: 18 },
   },
   // ---- 道具（道具商人）----
   potionHeal: {
@@ -82,16 +106,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 export const SHOP_STOCK: Record<ShopId, ItemId[]> = {
   weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal'],
   item: ['potionHeal', 'bootsWind', 'amuletGuard', 'ringPower', 'necklaceRegen', 'hourglass'],
+  armor: ['armorLeather', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
 };
 
 export const SHOP_NAMES: Record<ShopId, string> = {
   item: '道具商人',
   weapon: '武器鍛造師',
+  armor: '防具商人',
 };
 
 /** 女神的服務 */
 export const GODDESS = {
-  repair: { name: '修復聖像', price: 100, amount: 400 },
+  repair: { name: '女神的休憩', price: 100, amount: 400 },
   bless: { name: '光輝祝福', price: 150, duration: 60, atkMult: 1.25 },
 };
 
@@ -104,6 +130,7 @@ export function sellPrice(stack: ItemStack | { id: ItemId; charges: number }): n
 
 export interface HeroStats {
   atk: number;
+  armor: number;
   maxHp: number;
   speed: number;
   regen: number;
@@ -113,13 +140,14 @@ export interface HeroStats {
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
 export function computeStats(kind: HeroKind, weapon: ItemId | null, items: (ItemStack | null)[], atkMult = 1): HeroStats {
   const def = HEROES[kind];
-  const out: HeroStats = { atk: def.atk, maxHp: def.maxHp, speed: def.speed, regen: 0, cdr: 0 };
+  const out: HeroStats = { atk: def.atk, armor: 0, maxHp: def.maxHp, speed: def.speed, regen: 0, cdr: 0 };
   const ids = [weapon, ...items.map((i) => i?.id ?? null)];
   for (const id of ids) {
     if (!id) continue;
     const st = ITEMS[id]?.stats;
     if (!st) continue;
     out.atk += st.atk ?? 0;
+    out.armor += st.armor ?? 0;
     out.maxHp += st.maxHp ?? 0;
     out.speed += st.speed ?? 0;
     out.regen += st.regen ?? 0;
@@ -135,8 +163,9 @@ export function describeStats(st: ItemStats | undefined): string {
   if (!st) return '';
   const parts: string[] = [];
   if (st.atk) parts.push(`攻擊力 +${st.atk}`);
+  if (st.armor) parts.push(`護甲 +${st.armor}`);
   if (st.maxHp) parts.push(`生命上限 +${st.maxHp}`);
-  if (st.speed) parts.push(`移動速度 +${st.speed}`);
+  if (st.speed) parts.push(`移動速度 ${st.speed > 0 ? '+' : ''}${st.speed}`);
   if (st.regen) parts.push(`每秒回血 +${st.regen}`);
   if (st.cdr) parts.push(`技能冷卻 -${Math.round(st.cdr * 100)}%`);
   return parts.join('、');

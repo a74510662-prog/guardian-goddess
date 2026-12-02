@@ -1,0 +1,38 @@
+# 人類模組包（第 1 章）
+
+| 檔案 | 內容 | 狀態 | 備註 |
+| --- | --- | --- | --- |
+| heroes/knight_leon.svg | 騎士團長・雷歐恩（坦） | ⬜ 待製作 |  |
+| heroes/priest_mira.svg | 祭司・米拉（補） | ⬜ 待製作 |  |
+| heroes/fire_mage.svg | 火焰法師・艾琳（打） | ✅ 已有替代圖 |  |
+| heroes/crossbow_carter.svg | 弩手・卡特（打） | ⬜ 待製作 |  |
+| portraits/knight_leon.svg | 騎士團長・雷歐恩頭像 | ⬜ 待製作 |  |
+| portraits/priest_mira.svg | 祭司・米拉頭像 | ⬜ 待製作 |  |
+| portraits/fire_mage.svg | 火焰法師・艾琳頭像 | ✅ 已有替代圖 |  |
+| portraits/crossbow_carter.svg | 弩手・卡特頭像 | ⬜ 待製作 |  |
+| guardian/radiance_goddess.svg | 光輝女神的化身（守護神，活體） | ✅ 已有替代圖 |  |
+| monsters/lumberjack.svg | 人類伐木軍 | ⬜ 待製作 | 第 2 章敵人 |
+| monsters/settler.svg | 人類拓荒軍 | ⬜ 待製作 | 第 3 章敵人 |
+| monsters/holy_knight.svg | 聖騎士團 | ⬜ 待製作 | 第 4 章敵人 |
+| monsters/navy_sailor.svg | 人類艦隊水兵 | ⬜ 待製作 | 第 6 章敵人 |
+| npcs/npc_item.svg | 道具商人 | ✅ 已有替代圖 |  |
+| npcs/npc_weapon.svg | 武器鍛造師 | ✅ 已有替代圖 |  |
+| npcs/npc_armor.svg | 防具商人 | ✅ 已有替代圖 |  |
+
+技能圖示放在 skills/，檔名等技能設計確定後再列出。
+
+## 素材規格
+
+| 資料夾 | 內容 | 規格 |
+| --- | --- | --- |
+| heroes/ | 可操作英雄的全身圖 | 透明背景、**角色朝右**、腳底貼近圖片下緣；建議 512×512 以上，SVG 或 PNG |
+| portraits/ | 英雄頭像 | 正方形，臉在上半部中央，可以有背景 |
+| skills/ | 技能圖示 | 正方形，建議 128×128 以上，深色背景 |
+| monsters/ | 這一族當敵人時的怪物 | 同 heroes/：透明背景、朝右 |
+| guardian/ | 這一族要守護的活體守護神 | 透明背景、正面或朝右；直式圖（寬:高 約 2:3）最好 |
+| npcs/ | 商人等 NPC | 同 heroes/ |
+
+- 不需要畫連續動畫：走路彈跳、受擊閃白、漂浮都由程式處理
+- 朝左的畫面由程式把朝右的圖翻轉
+- 不可使用任何現有遊戲（暴雪、RO 等）的素材
+- 檔名照下表；**檔名相同就會直接替換**現有的替代圖。換成 PNG 時，請同時修改 `src/assets/manifest.ts` 裡的副檔名

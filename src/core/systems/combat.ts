@@ -1,4 +1,4 @@
-import { CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
+import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
 import { ENEMIES } from '../data/enemies';
 import { random, randRange } from '../rng';
 import type { Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
@@ -70,8 +70,9 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   });
 }
 
-export function damageHero(ctx: Ctx, h: Hero, amount: number, time: number, skill: string): void {
+export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string): void {
   if (!h.alive) return;
+  const amount = Math.max(1, Math.round((raw * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
   h.hp -= amount;
   ctx.events.push({
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,

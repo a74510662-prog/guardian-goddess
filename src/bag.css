@@ -1,0 +1,59 @@
+/* 倉庫面板、拖曳、角色介面的倉庫 */
+
+/* 拖曳中／可放下 */
+.dragging { opacity: 0.4; }
+.drop-hover { outline: 2px dashed #ffe080 !important; outline-offset: 1px; box-shadow: 0 0 12px rgba(255, 210, 90, 0.8) !important; }
+.slot.inv[draggable="true"]:not(.empty) { cursor: grab; }
+
+/* ---------- 遊戲中的倉庫面板 ---------- */
+.bag-panel {
+  position: absolute; left: 16px;
+  width: 360px; padding: 10px 12px 12px;
+  background: linear-gradient(#1c1626, #120e18);
+  border: 2px solid var(--gold-dim); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  z-index: 5; pointer-events: auto;
+  animation: trade-in 0.18s ease-out;
+}
+.bag-head { display: flex; align-items: baseline; gap: 10px; position: relative; }
+.bag-title { font-family: var(--serif); font-size: 18px; font-weight: 900; color: var(--gold); letter-spacing: 0.2em; }
+.bag-count { font-size: 12px; color: #a89878; }
+.bag-close { top: -4px; right: -4px; }
+.bag-tip { font-size: 12px; color: #bfae8a; margin: 4px 0 8px; line-height: 1.5; }
+.bag-grid { display: grid; grid-template-columns: repeat(6, 50px); gap: 5px; }
+.bag-cell, .cs-bag .cs-slot {
+  position: relative; width: 50px; height: 50px; border-radius: 6px;
+  background: #0a080c center / cover no-repeat; border: 2px solid #6a5a3a;
+  cursor: pointer;
+}
+.bag-cell.empty { background: linear-gradient(135deg, #15121a, #0a080c); border-color: #2a2430; cursor: default; }
+.bag-cell:not(.empty):hover { border-color: var(--gold); }
+.bag-cell span { position: absolute; right: 3px; bottom: 0; font-weight: 900; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+
+/* ---------- 角色介面：裝備欄＋倉庫 ---------- */
+.char-card { width: min(1040px, 97vw); }
+.char-main { grid-template-columns: 220px 1fr 330px; }
+.cs-head small { font-family: var(--sans); font-weight: 400; font-size: 11px; color: #9a8f7a; margin-left: 6px; }
+.cs-equip { display: flex; gap: 14px; align-items: flex-start; }
+.cs-mini { font-size: 11px; color: #9a8f7a; margin-bottom: 3px; }
+.cs-bag { display: grid; grid-template-columns: repeat(6, 50px); gap: 5px; padding: 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.cs-slot[draggable="true"] { cursor: grab; }
+.cs-where { margin-left: 8px; font-size: 11px; font-weight: 400; color: #9ad8ff; }
+.cs-actions { display: flex; gap: 8px; margin-top: 6px; }
+.char-btn {
+  padding: 5px 14px; border-radius: 999px; cursor: pointer; font-weight: 700;
+  color: #2a1400; background: linear-gradient(#ffe9a0, #e0a830); border: 1.5px solid #fff2c0;
+}
+.char-btn.sub { background: linear-gradient(#e8e0d0, #a8a090); border-color: #fff; }
+.cs-msg { margin-top: 6px; color: #ffb0a0; font-size: 12px; }
+.warn { color: #ffb070; }
+
+/* 女神血量與波數移到左上角，不擋住畫面中央上方的女神 */
+.hud-top {
+  left: calc(12px + env(safe-area-inset-left));
+  transform: none;
+  width: 330px;
+  text-align: left;
+}
+.hud-top .wave-text, .hud-top .wave-sub { margin-left: 0; }
+.hud-top .wave-sub { margin: 2px 0 0; }

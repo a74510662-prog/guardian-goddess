@@ -1,6 +1,6 @@
 // 進度存檔（localStorage）。所有讀寫都包 try/catch：
 // 無痕模式、儲存空間滿、資料損毀時都不會讓遊戲當掉。
-import { INVENTORY_SIZE, ITEMS } from '../core/data/items';
+import { BAG_SIZE, INVENTORY_SIZE, ITEMS } from '../core/data/items';
 import type { HeroKind, ItemId, ItemStack } from '../core/types';
 
 const KEY = 'guardian-goddess-save';
@@ -20,12 +20,14 @@ export interface SaveData {
   plays: number;
   /** 帳號共用的金錢（每次結算後保留） */
   gold: number;
-  /** 各英雄的武器與物品（每次結算後保留） */
+  /** 各英雄裝備欄上的武器與物品（每次結算後保留，擺著才生效） */
   loadouts: Partial<Record<HeroKind, Loadout>>;
+  /** 倉庫：帳號共用，放著不生效（每次結算後保留） */
+  storage: ItemStack[];
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [] };
 }
 
 export function emptyLoadout(): Loadout {
@@ -50,6 +52,19 @@ function sanitizeLoadout(raw: unknown): Loadout {
   return out;
 }
 
+function sanitizeStorage(raw: unknown): ItemStack[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ItemStack[] = [];
+  for (const it of raw) {
+    if (out.length >= BAG_SIZE) break;
+    if (it && typeof it.id === 'string' && ITEMS[it.id]) {
+      const max = ITEMS[it.id].maxCharges ?? 1;
+      out.push({ id: it.id, charges: Math.max(1, Math.min(max, Math.floor(Number(it.charges) || 1))) });
+    }
+  }
+  return out;
+}
+
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
@@ -67,6 +82,7 @@ export function loadSave(): SaveData {
       bestWave: typeof data.bestWave === 'object' && data.bestWave ? data.bestWave : {},
       gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
       loadouts,
+      storage: sanitizeStorage(data.storage),
       version: VERSION,
     };
   } catch (err) {
@@ -89,10 +105,10 @@ export function getLoadout(data: SaveData, hero: HeroKind): Loadout {
   return data.loadouts[hero] ?? emptyLoadout();
 }
 
-/** 記錄一場結算：波數、通關，以及這場結束時的金錢與裝備 */
+/** 記錄一場結算：波數、通關，以及這場結束時的金錢、裝備欄與倉庫 */
 export function recordResult(
   chapter: number, reachedWave: number, cleared: boolean,
-  hero: HeroKind, gold: number, loadout: Loadout,
+  hero: HeroKind, gold: number, loadout: Loadout, bag: ItemStack[],
 ): SaveData {
   const data = loadSave();
   data.plays += 1;
@@ -100,6 +116,7 @@ export function recordResult(
   if (cleared && !data.clearedChapters.includes(chapter)) data.clearedChapters.push(chapter);
   data.gold = Math.max(0, Math.floor(gold));
   data.loadouts[hero] = sanitizeLoadout(loadout);
+  data.storage = sanitizeStorage(bag);
   writeSave(data);
   return data;
 }

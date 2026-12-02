@@ -14,3 +14,15 @@ export const HERO_RESPAWN_SECONDS = 5;
 export const ENEMY_AGGRO_RANGE = 5;
 /** 追英雄超過這個距離就放棄，回頭打神像 */
 export const ENEMY_LEASH_RANGE = 9;
+
+/** 護甲減傷：受到的傷害 × ARMOR_K / (ARMOR_K + 護甲) */
+export const ARMOR_K = 60;
+
+/** 守護對象（女神化身）的自衛攻擊 */
+export const GUARDIAN = {
+  maxHp: 2000,
+  atk: 14,
+  range: 6.5,
+  attackInterval: 1.4,
+  projectileSpeed: 12,
+};

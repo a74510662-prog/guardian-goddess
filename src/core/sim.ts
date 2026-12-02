@@ -1,13 +1,14 @@
 // 規則層入口：固定頻率 step()，輸入是指令，輸出是新狀態＋事件。
 // 這個資料夾不 import 任何畫面程式（three.js / DOM），之後連線時可以原封不動搬到伺服器。
 
-import { DT } from './constants';
+import { DT, GUARDIAN } from './constants';
 import { HEROES } from './data/heroes';
-import { INVENTORY_SIZE } from './data/items';
+import { BAG_SIZE, INVENTORY_SIZE } from './data/items';
 import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
 import type { Ctx } from './systems/combat';
 import { updateEnemies } from './systems/enemies';
+import { updateGuardian } from './systems/guardian';
 import { processScheduled, updateHeroes } from './systems/heroes';
 import { updateProjectiles } from './systems/projectiles';
 import { applyTradeCommand, recomputeStats } from './systems/trade';
@@ -21,6 +22,8 @@ export interface PlayerSetup {
   gold?: number;
   weapon?: ItemId | null;
   items?: (ItemStack | null)[];
+  /** 倉庫（放著不生效） */
+  bag?: ItemStack[];
 }
 
 export interface GameConfig {
@@ -74,6 +77,7 @@ export class Simulation {
     updateWaves(ctx, this.map, this.waves);
     processScheduled(ctx);
     updateHeroes(ctx, this.map);
+    updateGuardian(ctx);
     updateEnemies(ctx, this.map);
     updateProjectiles(ctx);
     s.enemies = s.enemies.filter((e) => e.hp > 0);
@@ -90,8 +94,11 @@ function applyMove(s: GameState, c: Extract<Command, { type: 'move' }>): void {
 
 function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState {
   let nextId = 1;
-  const statueHp = cfg.statueHp ?? 2500;
-  const statue = { id: nextId++, x: 0, y: 0, radius: map.statueRadius, hp: statueHp, maxHp: statueHp };
+  const statueHp = cfg.statueHp ?? GUARDIAN.maxHp;
+  const statue = {
+    id: nextId++, x: 0, y: 0, radius: map.statueRadius, hp: statueHp, maxHp: statueHp,
+    atk: GUARDIAN.atk, range: GUARDIAN.range, attackInterval: GUARDIAN.attackInterval, attackReadyAt: 2,
+  };
   const heroes: Hero[] = [];
   const players = cfg.players.map((ps, i) => {
     const def = HEROES[ps.hero];
@@ -105,7 +112,8 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       weapon: ps.weapon ?? null,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
-      regen: 0, cdr: 0, blessUntil: 0,
+      bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
+      regen: 0, cdr: 0, armor: 0, blessUntil: 0,
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };

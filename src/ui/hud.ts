@@ -1,5 +1,6 @@
-// HUD：上方聖像血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
-// 以及連擊數、提示橫幅、受傷泛紅、聖像方向箭頭。
+// HUD：上方女神血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
+// 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
+import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import { ITEMS, describeStats } from '../core/data/items';
 import { HEROES } from '../core/data/heroes';
@@ -22,6 +23,8 @@ const SVG = {
   gold: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="22" rx="11" ry="5" fill="#b8860b" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="17" rx="11" ry="5" fill="#e0b030" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="12" rx="11" ry="5" fill="#ffd84a" stroke="#222" stroke-width="1.5"/></svg>',
   exp: '<svg viewBox="0 0 32 32"><path d="M16 3l3.5 8.5L28 13l-6.5 6 2 9L16 23.5 8.5 28l2-9L4 13l8.5-1.5z" fill="#9ad8ff" stroke="#222" stroke-width="1.5"/></svg>',
   kill: '<svg viewBox="0 0 32 32"><path d="M16 4c7 0 11 5 11 11 0 4-2 6-4 7v4h-4v-3h-2v3h-2v-3h-2v3H9v-4c-2-1-4-3-4-7C5 9 9 4 16 4z" fill="#e8e0d0" stroke="#222" stroke-width="1.5"/><circle cx="11.5" cy="15" r="3" fill="#222"/><circle cx="20.5" cy="15" r="3" fill="#222"/></svg>',
+  armor: '<svg viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#9aa8b8" stroke="#222" stroke-width="1.5"/><path d="M16 7v18" stroke="#5a6878" stroke-width="2"/></svg>',
+  bag: '<svg viewBox="0 0 32 32"><path d="M8 12h16l2 15H6z" fill="#a8743a" stroke="#f2c25a" stroke-width="1.5"/><path d="M12 12V9a4 4 0 0 1 8 0v3" fill="none" stroke="#f2c25a" stroke-width="2"/><path d="M10 18h12" stroke="#5a3a1c" stroke-width="2"/></svg>',
   pause: '<svg viewBox="0 0 32 32"><rect x="9" y="7" width="5" height="18" rx="1" fill="#f2c25a"/><rect x="18" y="7" width="5" height="18" rx="1" fill="#f2c25a"/></svg>',
   help: '<svg viewBox="0 0 32 32"><text x="16" y="24" text-anchor="middle" font-size="22" font-weight="900" fill="#f2c25a" font-family="serif">?</text></svg>',
   cast: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff8a30" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ffd060"/></svg>',
@@ -107,6 +110,13 @@ export class Hud {
   onPause: () => void = () => {};
   /** 點物品欄（或按 1～6）使用物品 */
   onUseItem: (slot: number) => void = () => {};
+  /** 倉庫 → 裝備欄 */
+  onEquip: (bagIndex: number, slot?: number) => void = () => {};
+  /** 裝備欄 → 倉庫 */
+  onUnequip: (slot: number) => void = () => {};
+  /** 開關倉庫面板 */
+  onToggleBag: () => void = () => {};
+  private statArmor!: HTMLSpanElement;
   private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
   private curHero: Hero | null = null;
   private lastInvKey = '';
@@ -119,10 +129,10 @@ export class Hud {
     this.vignette = h('div', 'vignette', this.root);
     this.statueAlarm = h('div', 'statue-alarm', this.root);
 
-    // ---- 上方：聖像血量＋波數 ----
+    // ---- 上方：女神血量＋波數 ----
     const top = h('div', 'hud-top', this.root);
     const sb = h('div', 'statue-bar', top);
-    h('div', 'statue-label', sb, '光輝之神聖像');
+    h('div', 'statue-label', sb, '光輝女神');
     const track = h('div', 'bar-track', sb);
     this.statueFill = h('div', 'bar-fill statue-fill', track);
     this.statueText = h('span', 'bar-text', track);
@@ -147,11 +157,16 @@ export class Hud {
     pauseBtn.setAttribute('aria-label', '暫停');
     pauseBtn.addEventListener('click', () => this.onPause());
     this.bindTip(pauseBtn, () => '<b>暫停</b><div class="tip-desc">快捷鍵：Esc 或 P</div>');
+    const bagBtn = h('button', 'c-sidebtn', side, SVG.bag);
+    bagBtn.type = 'button';
+    bagBtn.setAttribute('aria-label', '倉庫');
+    bagBtn.addEventListener('click', () => this.onToggleBag());
+    this.bindTip(bagBtn, () => '<b>倉庫</b><div class="tip-desc">快捷鍵：B<br>放在倉庫的東西不生效，要拖到裝備欄才會生效</div>');
     const helpBtn = h('button', 'c-sidebtn', side, SVG.help);
     helpBtn.type = 'button';
     helpBtn.setAttribute('aria-label', '操作說明');
     helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">WASD／方向鍵，或按住滑鼠左鍵朝游標移動。<br>攻擊與技能都會自動施放。</div>');
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">WASD／方向鍵，或按住滑鼠左鍵朝游標移動。滾輪縮放視角。<br>點女神或商人交易；B 開倉庫；1～6 使用物品。<br>攻擊與技能都會自動施放。</div>');
 
     // 頭像
     const pWrap = h('div', 'c-portrait', body);
@@ -180,18 +195,27 @@ export class Hud {
       return val;
     };
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1<br>暴擊率 20%，暴擊傷害 ×1.5</div>');
-    this.statGold = stat(SVG.gold, '金錢', '<b>金錢</b><div class="tip-desc">擊敗敵人獲得。M2 開放商店後可購買裝備、修復聖像。</div>');
+    this.statGold = stat(SVG.gold, '金錢', '<b>金錢</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神休憩回復。每場結算後保留。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
     this.statExp = stat(SVG.exp, '經驗', '<b>經驗</b><div class="tip-desc">擊敗敵人獲得。M2 開放升級與學習技能。</div>');
+    this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
     const status = h('div', 'info-status', info);
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
     this.weaponEl = h('div', 'info-weapon', status);
+    this.weaponEl.draggable = true;
+    makeDraggable(this.weaponEl, () => (this.curHero?.weapon ? { from: 'slot', index: -1 } : null));
+    makeDropTarget(this.weaponEl, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined
+      && ITEMS[this.curHero.bag[s.index].id]?.slot === 'weapon', (s) => this.onEquip(s.index, -1));
+    this.weaponEl.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.curHero?.weapon) this.onUnequip(-1);
+    });
     this.bindTip(this.weaponEl, () => {
       const w = this.curHero?.weapon ? ITEMS[this.curHero.weapon] : null;
       return w ? `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`
-        : '<b>武器欄</b><div class="tip-desc">到聖像旁的武器鍛造師購買武器</div>';
+        : '<b>武器欄</b><div class="tip-desc">到武器鍛造師購買武器，或從倉庫拖過來</div>';
     });
 
     h('div', 'c-break', body);
@@ -211,6 +235,14 @@ export class Hud {
       slot.addEventListener('click', () => {
         if (this.curHero?.items[i]) this.onUseItem(i);
       });
+      slot.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (this.curHero?.items[i]) this.onUnequip(i);
+      });
+      slot.draggable = true;
+      makeDraggable(slot, () => (this.curHero?.items[i] ? { from: 'slot', index: i } : null));
+      makeDropTarget(slot, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined
+        && ITEMS[this.curHero.bag[s.index].id]?.slot === 'item', (s) => this.onEquip(s.index, i));
       this.invSlots.push({ el: slot, charges });
     }
 
@@ -251,7 +283,7 @@ export class Hud {
     h('span', 'combo-hit', this.combo, 'HIT');
     this.banner = h('div', 'banner', this.root);
     this.respawn = h('div', 'respawn', this.root);
-    this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"></div><div class="arrow-label">聖像</div>');
+    this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"></div><div class="arrow-label">女神</div>');
 
     document.addEventListener('pointerdown', (e) => {
       if (this.tipOwner && !this.tipOwner.contains(e.target as Node)) this.hideTip();
@@ -410,6 +442,7 @@ export class Hud {
     const bonus = (v: number, b: number, digits = 0) => (v > b + 1e-6 ? ` <em class="bonus">+${(v - b).toFixed(digits)}</em>` : '');
     this.statAtk.innerHTML = `${hero.atk}${bonus(hero.atk, base.atk)}`;
     this.statSpeed.innerHTML = `${+hero.speed.toFixed(1)}${bonus(hero.speed, base.speed, 1)}`;
+    this.statArmor.innerHTML = hero.armor > 0 ? `${hero.armor} <em class="bonus">-${Math.round((1 - 60 / (60 + hero.armor)) * 100)}%</em>` : '0';
     this.updateInventory(hero);
     this.statGold.textContent = String(hero.gold);
     this.statExp.textContent = String(hero.exp);
@@ -443,7 +476,7 @@ export class Hud {
 
     if (!hero.alive) {
       this.respawn.style.display = 'block';
-      this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - t).toFixed(1)}</div><span>秒後於聖像旁復活</span>`;
+      this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - t).toFixed(1)}</div><span>秒後於女神身旁復活</span>`;
     } else {
       this.respawn.style.display = 'none';
     }
@@ -473,10 +506,11 @@ export class Hud {
 
   private itemTip(i: number): string {
     const it = this.curHero?.items[i];
-    if (!it) return '<b>空的物品欄</b><div class="tip-desc">到聖像旁的道具商人購買物品</div>';
+    if (!it) return '<b>空的物品欄</b><div class="tip-desc">到商人處購買，或從倉庫（B）拖過來。擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
     const eff = def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats);
-    const use = def.heal ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，帶在身上即生效</div>';
+    const use = (def.heal ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
+      + '<div class="tip-key">右鍵：卸下放回倉庫</div>';
     return `<b>${def.name}</b><div class="tip-desc">${eff}<br><span class="tip-flavor">${def.desc}</span></div>${use}`;
   }
 

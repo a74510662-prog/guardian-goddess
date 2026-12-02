@@ -129,6 +129,22 @@ export function buildWorld(map: MapDef): WorldRefs {
         b.position.set(-0.8 + i * 0.32, 1.02, 0.15 - (i % 2) * 0.25);
         stall.add(b);
       }
+    } else if (n.shop === 'armor') {
+      // 盔甲架＋盾牌
+      const iron = new THREE.MeshLambertMaterial({ color: 0x9aa4b0 });
+      for (const px of [-0.7, 0.7]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.6), wood);
+        pole.position.set(px, 0.8, 0);
+        const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.7, 10), iron);
+        chest.position.set(px, 1.25, 0);
+        const helm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), iron);
+        helm.position.set(px, 1.8, 0);
+        stall.add(pole, chest, helm);
+      }
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 16), new THREE.MeshLambertMaterial({ color: 0x3a5a9a }));
+      shield.rotation.x = Math.PI / 2 - 0.3;
+      shield.position.set(0, 0.55, 0.35);
+      stall.add(shield);
     } else {
       // 鐵砧＋武器架＋火爐
       const iron = new THREE.MeshLambertMaterial({ color: 0x4a4e56 });

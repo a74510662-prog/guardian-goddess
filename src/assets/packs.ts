@@ -1,0 +1,141 @@
+// 各種族的素材模組包：每族一個資料夾 public/assets/packs/<種族>/，裡面分成
+//   heroes/     可操作英雄的全身圖（朝右、去背）
+//   portraits/  英雄頭像（正方形）
+//   skills/     技能圖示（正方形）
+//   monsters/   這一族當敵人時的怪物圖（朝右、去背）
+//   guardian/   這一族要守護的活體守護神
+//   npcs/       這一族關卡裡的商人等 NPC
+// 這份清單是唯一來源：素材清單（manifest.ts）和各資料夾的 README 都從這裡產生／對照。
+// status：done＝已有替代圖可用；planned＝規劃中、還沒有圖。
+
+export type RaceId = 'human' | 'elf' | 'orc' | 'undead' | 'elemental' | 'naga';
+export type Role = '坦' | '補' | '打';
+export type Status = 'done' | 'planned';
+
+export interface PackEntry {
+  /** 檔名（不含資料夾），放在對應子資料夾裡 */
+  file: string;
+  name: string;
+  status: Status;
+  note?: string;
+}
+
+export interface HeroEntry extends PackEntry {
+  role: Role;
+}
+
+export interface RacePack {
+  id: RaceId;
+  name: string;
+  chapter: number;
+  heroes: HeroEntry[];
+  guardian: PackEntry;
+  monsters: PackEntry[];
+  npcs: PackEntry[];
+}
+
+export const RACE_PACKS: RacePack[] = [
+  {
+    id: 'human', name: '人類', chapter: 1,
+    heroes: [
+      { file: 'knight_leon.svg', name: '騎士團長・雷歐恩', role: '坦', status: 'planned' },
+      { file: 'priest_mira.svg', name: '祭司・米拉', role: '補', status: 'planned' },
+      { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
+      { file: 'crossbow_carter.svg', name: '弩手・卡特', role: '打', status: 'planned' },
+    ],
+    guardian: { file: 'radiance_goddess.svg', name: '光輝女神的化身', status: 'done' },
+    monsters: [
+      { file: 'lumberjack.svg', name: '人類伐木軍', status: 'planned', note: '第 2 章敵人' },
+      { file: 'settler.svg', name: '人類拓荒軍', status: 'planned', note: '第 3 章敵人' },
+      { file: 'holy_knight.svg', name: '聖騎士團', status: 'planned', note: '第 4 章敵人' },
+      { file: 'navy_sailor.svg', name: '人類艦隊水兵', status: 'planned', note: '第 6 章敵人' },
+    ],
+    npcs: [
+      { file: 'npc_item.svg', name: '道具商人', status: 'done' },
+      { file: 'npc_weapon.svg', name: '武器鍛造師', status: 'done' },
+      { file: 'npc_armor.svg', name: '防具商人', status: 'done' },
+    ],
+  },
+  {
+    id: 'elf', name: '妖精', chapter: 2,
+    heroes: [
+      { file: 'treant_guard.svg', name: '樹人守衛', role: '坦', status: 'planned', note: '技能未設計' },
+      { file: 'druid.svg', name: '德魯伊', role: '補', status: 'planned' },
+      { file: 'ranger.svg', name: '遊俠', role: '打', status: 'planned' },
+      { file: 'blade_dancer.svg', name: '劍舞者', role: '打', status: 'planned' },
+    ],
+    guardian: { file: 'forest_mother.svg', name: '森林母神的樹靈化身', status: 'planned' },
+    monsters: [
+      { file: 'elf_archer.svg', name: '妖精弓手', status: 'planned' },
+    ],
+    npcs: [],
+  },
+  {
+    id: 'orc', name: '獸人族', chapter: 3,
+    heroes: [
+      { file: 'iron_chief.svg', name: '鐵皮酋長', role: '坦', status: 'planned', note: '技能未設計' },
+      { file: 'shaman.svg', name: '薩滿', role: '補', status: 'planned' },
+      { file: 'berserker.svg', name: '狂戰士', role: '打', status: 'planned' },
+      { file: 'beastmaster.svg', name: '馴獸師', role: '打', status: 'planned' },
+    ],
+    guardian: { file: 'ancestor_spirit.svg', name: '先祖之魂的巨靈化身', status: 'planned' },
+    monsters: [
+      { file: 'orc_grunt.svg', name: '獸人戰士', status: 'done', note: '第 1 章敵人' },
+      { file: 'orc_axe.svg', name: '獸人投斧手', status: 'done', note: '第 1 章敵人' },
+      { file: 'throw_axe.svg', name: '投擲斧（投射物）', status: 'done' },
+    ],
+    npcs: [],
+  },
+  {
+    id: 'undead', name: '不死族', chapter: 4,
+    heroes: [
+      { file: 'death_knight.svg', name: '死亡騎士', role: '坦', status: 'planned' },
+      { file: 'soul_ferryman.svg', name: '靈魂引渡者', role: '補', status: 'planned', note: '技能未設計' },
+      { file: 'necromancer.svg', name: '亡靈法師', role: '打', status: 'planned' },
+      { file: 'wraith.svg', name: '怨靈', role: '打', status: 'planned' },
+    ],
+    guardian: { file: 'moon_goddess.svg', name: '冥月女神的化身', status: 'planned' },
+    monsters: [
+      { file: 'skeleton.svg', name: '骷髏兵', status: 'planned', note: '第 2、5 章敵人' },
+      { file: 'ghoul.svg', name: '食屍鬼', status: 'planned' },
+    ],
+    npcs: [],
+  },
+  {
+    id: 'elemental', name: '元素精靈', chapter: 5,
+    heroes: [
+      { file: 'earth_spirit.svg', name: '土元素', role: '坦', status: 'planned' },
+      { file: 'water_spirit.svg', name: '水元素', role: '補', status: 'planned' },
+      { file: 'fire_spirit.svg', name: '火元素', role: '打', status: 'planned' },
+      { file: 'wind_spirit.svg', name: '風元素', role: '打', status: 'planned' },
+    ],
+    guardian: { file: 'earth_will.svg', name: '大地意志（女神本體）', status: 'planned' },
+    monsters: [
+      { file: 'earth_elemental.svg', name: '土元素（敵人）', status: 'done', note: '第 1 章敵人' },
+      { file: 'wind_elemental.svg', name: '風元素（敵人）', status: 'planned', note: '第 3 章敵人' },
+      { file: 'fire_elemental.svg', name: '火元素（敵人）', status: 'planned', note: '第 4 章敵人' },
+    ],
+    npcs: [],
+  },
+  {
+    id: 'naga', name: '海妖', chapter: 6,
+    heroes: [
+      { file: 'tide_warrior.svg', name: '潮汐戰士', role: '坦', status: 'planned' },
+      { file: 'siren.svg', name: '歌姬', role: '補', status: 'planned' },
+      { file: 'abyss_hunter.svg', name: '深淵獵手', role: '打', status: 'planned' },
+      { file: 'eel_sorcerer.svg', name: '雷鰻術士', role: '打', status: 'planned', note: '技能未設計' },
+    ],
+    guardian: { file: 'deep_mother.svg', name: '深海之母的化身', status: 'planned' },
+    monsters: [
+      { file: 'mutant_beast.svg', name: '變異海獸', status: 'planned', note: '第 6 章敵人' },
+    ],
+    npcs: [],
+  },
+];
+
+const base = import.meta.env?.BASE_URL ?? '/';
+
+/** 模組包裡某個檔案的網址 */
+export function packUrl(race: RaceId, sub: 'heroes' | 'portraits' | 'skills' | 'monsters' | 'guardian' | 'npcs', file: string): string {
+  return `${base}assets/packs/${race}/${sub}/${file}`;
+}

@@ -1,6 +1,8 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
 import './style.css';
 import './trade.css';
+import './bag.css';
+import { SPRITES } from './assets/manifest';
 import { DT } from './core/constants';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
@@ -9,6 +11,7 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, type PickTarget } from './render/view';
 import { getLoadout, loadSave, recordResult } from './save/storage';
+import { BagPanel } from './ui/bag';
 import { CharacterScreen } from './ui/character';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
@@ -41,6 +44,7 @@ async function boot(): Promise<void> {
   const hud = new Hud(app);
   hud.root.style.display = 'none';
   const character = new CharacterScreen(app);
+  const bag = new BagPanel(app);
   let dialog: TradeDialog | null = null;
   /** 下一個 tick 要送出的交易指令 */
   let pendingCmds: Command[] = [];
@@ -74,10 +78,10 @@ async function boot(): Promise<void> {
         <div class="title-sub">守護女神（暫名）</div>
         <h1 class="title">守護女神</h1>
         <div class="chapter">第一章・人類　王都城鎮</div>
-        <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守住光輝之神的大聖堂聖像，撐過全部 6 波攻勢。</p>
+        <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 6 波攻勢。</p>
         <div class="hero-pick">
           <div class="pick-card selected">
-            <div class="pick-img" style="background-image:url(${import.meta.env.BASE_URL}assets/sprites/fire_mage.svg)"></div>
+            <div class="pick-img" style="background-image:url(${SPRITES.fireMage.url})"></div>
             <div class="pick-name">火焰法師</div>
             <div class="pick-desc">普攻：火球（範圍爆炸）<br>招牌：火焰箭（五連發、僵直）</div>
           </div>
@@ -89,7 +93,7 @@ async function boot(): Promise<void> {
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">WASD／方向鍵，或按住滑鼠左鍵朝游標移動　滾輪：縮放視角<br>點女神或商人：對話與交易　1～6：使用物品　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
+        <div class="controls">WASD／方向鍵，或按住滑鼠左鍵朝游標移動　滾輪：縮放視角<br>點女神或商人：對話與交易　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -106,7 +110,7 @@ async function boot(): Promise<void> {
     const lo = getLoadout(save, 'fireMage');
     sim = new Simulation({
       seed, startWave,
-      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, weapon: lo.weapon, items: lo.items }],
+      players: [{ id: LOCAL_PLAYER, hero: 'fireMage', gold: save.gold, weapon: lo.weapon, items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     if (!dialog) {
@@ -123,6 +127,7 @@ async function boot(): Promise<void> {
       };
     }
     dialog.close();
+    bag.toggle(false);
     pendingCmds = [];
     autoTarget = null;
     view.reset(sim, LOCAL_PLAYER);
@@ -146,21 +151,22 @@ async function boot(): Promise<void> {
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
     // 結算：保留這場結束時的金錢、武器與物品
-    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { weapon: hero.weapon, items: hero.items });
+    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { weapon: hero.weapon, items: hero.items }, hero.bag);
     dialog?.close();
+    bag.toggle(false);
     const min = Math.floor(s.time / 60);
     const sec = Math.floor(s.time % 60);
     endScreen.innerHTML = `
       <div class="end-card ${victory ? 'win' : 'lose'}">
-        <div class="end-title">${victory ? '守護成功' : '聖像倒下了'}</div>
-        <div class="end-sub">${victory ? '光輝之神的聖像安然無恙，王都度過了這次危機。' : `撐到第 ${reached} 波。獸人的戰吼響徹王都……`}</div>
+        <div class="end-title">${victory ? '守護成功' : '女神倒下了'}</div>
+        <div class="end-sub">${victory ? '光輝女神安然無恙，王都度過了這次危機。' : `撐到第 ${reached} 波。獸人的戰吼響徹王都……`}</div>
         <div class="end-stats">
           <div><span>時間</span><b>${min}:${String(sec).padStart(2, '0')}</b></div>
           <div><span>擊殺</span><b>${hero.kills}</b></div>
-          <div><span>聖像剩餘</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
+          <div><span>女神剩餘生命</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
           <div><span>金錢</span><b>${hero.gold}</b></div>
         </div>
-        <div class="end-keep">已保留：金錢 ${hero.gold}・${hero.weapon ? '武器 1 把・' : ''}物品 ${hero.items.filter((i) => i).length} 格</div>
+        <div class="end-keep">已保留：金錢 ${hero.gold}・${hero.weapon ? '武器 1 把・' : ''}物品欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
         <div class="end-record">最佳紀錄：第 ${save.bestWave[CHAPTER] ?? reached} 波${save.clearedChapters.includes(CHAPTER) ? '（已通關）' : ''}</div>
         <div class="end-buttons">
           <button type="button" class="btn-again">再玩一次</button>
@@ -184,7 +190,7 @@ async function boot(): Promise<void> {
     if ((ev.type === 'victory' || ev.type === 'defeat') && !ended) {
       ended = true;
       input.enabled = false;
-      hud.showBanner(ev.type === 'victory' ? '<div class="b-big win">勝利！</div>' : '<div class="b-big down">聖像被摧毀</div>', view.vt, 2.5);
+      hud.showBanner(ev.type === 'victory' ? '<div class="b-big win">勝利！</div>' : '<div class="b-big down">女神倒下了</div>', view.vt, 2.5);
       setTimeout(() => showEnd(ev.type === 'victory'), 2200);
     }
   };
@@ -230,6 +236,7 @@ async function boot(): Promise<void> {
   pauseScreen.querySelector('.btn-quit')!.addEventListener('click', () => {
     setPaused(false);
     dialog?.close();
+    bag.toggle(false);
     running = false;
     hud.root.style.display = 'none';
     renderStart();
@@ -243,12 +250,25 @@ async function boot(): Promise<void> {
       pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot: Number(m[2]) - 1 });
       return;
     }
+    if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (e.code === 'Escape' && bag.isOpen && !paused) return bag.toggle(false);
     // Esc 先關交易框，再處理暫停
     if (e.code === 'Escape' && dialog?.isOpen && !paused) return dialog.close();
     if (paused) setPaused(false);
     else if (canPause()) setPaused(true);
   });
+  hud.onEquip = (bagIndex, slot) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'equip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, bagIndex, slot });
+  };
+  hud.onUnequip = (slot) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
+  };
+  hud.onToggleBag = () => {
+    if (canPause()) bag.toggle();
+  };
+  bag.onEquip = (i, slot) => hud.onEquip(i, slot);
+  bag.onUnequip = (slot) => hud.onUnequip(slot);
   hud.onUseItem = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };
@@ -363,6 +383,7 @@ async function boot(): Promise<void> {
         if (!autoTarget && Math.hypot(hero.x - tx, hero.y - ty) > 14) dialog.close();
         else dialog.update(sim.state, hero, hud.consoleHeight());
       }
+      bag.update(hero, hud.consoleHeight());
     }
   }
 

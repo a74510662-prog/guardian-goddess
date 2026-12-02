@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="384" viewBox="0 0 256 384">
+  <!-- 光輝女神的化身（活體，替代圖，原創）：金髮、白金長袍、背後光環，雙手捧著聖光 -->
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0.5" stop-color="#ffe9a0" stop-opacity="0"/>
+      <stop offset="0.68" stop-color="#ffd860" stop-opacity="0.95"/>
+      <stop offset="0.8" stop-color="#ffe9a0" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.7" stop-color="#f2eadc"/>
+      <stop offset="1" stop-color="#d8c8a8"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe38a"/>
+      <stop offset="1" stop-color="#e0a830"/>
+    </linearGradient>
+    <radialGradient id="light" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#fff2b0"/>
+      <stop offset="1" stop-color="#ffd860" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="96" r="88" fill="url(#halo)"/>
+  <g stroke="#6a4a20" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 光之羽翼 -->
+    <path d="M98 168 Q36 130 14 182 Q38 178 28 208 Q56 196 54 226 Q82 206 102 206 Z" fill="#fff6d8" opacity="0.85"/>
+    <path d="M158 168 Q220 130 242 182 Q218 178 228 208 Q200 196 202 226 Q174 206 154 206 Z" fill="#fff6d8" opacity="0.85"/>
+    <!-- 長髮（後） -->
+    <path d="M90 110 Q78 190 96 236 L160 236 Q178 190 166 110 Z" fill="url(#hair)"/>
+    <!-- 長袍 -->
+    <path d="M100 158 Q86 260 58 374 L198 374 Q170 260 156 158 Z" fill="url(#robe)"/>
+    <path d="M128 176 Q122 270 112 372 M144 182 Q152 270 166 372" fill="none" stroke="#c8b088" stroke-width="3"/>
+    <path d="M100 196 Q128 210 156 196" fill="none" stroke="#e0b030" stroke-width="6"/>
+    <circle cx="128" cy="203" r="7" fill="#7ad8ff" stroke="#e0b030" stroke-width="3"/>
+    <!-- 手臂與手 -->
+    <path d="M104 166 Q84 150 96 120" fill="none" stroke="#f2eadc" stroke-width="16"/>
+    <path d="M152 166 Q172 150 160 120" fill="none" stroke="#f2eadc" stroke-width="16"/>
+    <circle cx="98" cy="116" r="9" fill="#ffe0c8"/>
+    <circle cx="158" cy="116" r="9" fill="#ffe0c8"/>
+    <!-- 臉 -->
+    <ellipse cx="128" cy="124" rx="26" ry="30" fill="#ffe8d4"/>
+    <!-- 瀏海 -->
+    <path d="M100 118 Q104 88 128 88 Q152 88 156 118 Q144 104 128 106 Q112 104 100 118 Z" fill="url(#hair)"/>
+    <!-- 閉著的眼睛與微笑 -->
+    <path d="M112 126 Q118 131 124 126 M132 126 Q138 131 144 126" fill="none" stroke="#6a4a20" stroke-width="3"/>
+    <path d="M122 142 Q128 146 134 142" fill="none" stroke="#c86a5a" stroke-width="3"/>
+    <!-- 頭冠 -->
+    <path d="M110 92 L118 78 L128 90 L138 78 L146 92" fill="#ffd860" stroke="#a07010" stroke-width="3"/>
+  </g>
+  <!-- 雙手之間的聖光 -->
+  <circle cx="128" cy="84" r="30" fill="url(#light)"/>
+  <circle cx="128" cy="84" r="9" fill="#fff"/>
+</svg>
