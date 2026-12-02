@@ -24,6 +24,7 @@
 | npcs/npc_item.svg | 道具商人 | ✅ 已有替代圖 |  |
 | npcs/npc_weapon.svg | 武器鍛造師 | ✅ 已有替代圖 |  |
 | npcs/npc_armor.svg | 防具商人 | ✅ 已有替代圖 |  |
+| npcs/npc_accessory.svg | 飾品商人 | ✅ 已有替代圖 |  |
 
 技能圖示放在 skills/，檔名等技能設計確定後再列出。
 

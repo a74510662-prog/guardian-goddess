@@ -1,7 +1,7 @@
 // 交易框：道具商人、武器鍛造師、光輝女神。按鈕只送出指令，結果由規則層決定。
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
-  BAG_SIZE, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, describeStats, sellPrice,
+  BAG_SIZE, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
@@ -13,9 +13,10 @@ export type TradeRequest =
   | { type: 'goddess'; service: GoddessService };
 
 const GREETING: Record<ShopId, string> = {
-  item: '歡迎光臨！藥水、護符、靴子，守城需要的應有盡有。',
-  weapon: '想要更順手的傢伙？我這裡的法杖，每一把都是親手打的。',
+  item: '歡迎光臨！治療藥水、強效藥水、各種藥劑，打仗喝的都在這裡。',
+  weapon: '想要更順手的傢伙？法杖也好、長劍也好，每一把都是我親手打的。',
   armor: '我在城牆上守了二十年，哪件甲擋得住獸人的斧頭，我最清楚。',
+  accessory: '戒指、項鍊、護符……每一件都有它的故事，也有它的力量。',
 };
 
 const GODDESS_LINES = [
@@ -129,7 +130,7 @@ export class TradeDialog {
   private render(s: GameState, h: Hero, near: boolean, blessLeft: number): void {
     const kind = this.kind!;
     const isShop = kind !== 'goddess';
-    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url : { item: SPRITES.npcItem.url, weapon: SPRITES.npcWeapon.url, armor: SPRITES.npcArmor.url }[kind];
+    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url : { item: SPRITES.npcItem.url, weapon: SPRITES.npcWeapon.url, armor: SPRITES.npcArmor.url, accessory: SPRITES.npcAccessory.url }[kind];
     const name = kind === 'goddess' ? '光輝女神・大地意志' : SHOP_NAMES[kind];
     const line = kind === 'goddess' ? GODDESS_LINES[this.lineIndex] : GREETING[kind];
     this.head.innerHTML = `
@@ -173,7 +174,7 @@ export class TradeDialog {
         const wrongHero = !!def.heroes && !def.heroes.includes(h.kind);
         html += card({
           act: 'buy', id, icon: itemIcon(id), name: def.name, price: def.price,
-          desc: def.heal ? `回復 ${def.heal} 生命（消耗品）` : describeStats(def.stats),
+          desc: describeItem(def) + (isConsumable(def) ? '（消耗品）' : ''),
           flavor: def.desc,
           disabled: !near || noRoom || wrongHero || h.gold < def.price,
           note: noRoom ? '倉庫已滿' : wrongHero ? '無法使用' : toBag ? '會放進倉庫' : '',
@@ -188,7 +189,7 @@ export class TradeDialog {
         const def = ITEMS[it.id];
         html += card({
           act: 'sell', slot: i, icon: itemIcon(it.id), name: def.name + (it.charges > 1 ? ` ×${it.charges}` : ''),
-          price: sellPrice(it), desc: def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats), disabled: !near, sell: true,
+          price: sellPrice(it), desc: describeItem(def), disabled: !near, sell: true,
         });
       });
       h.bag.forEach((it, i) => {
@@ -196,7 +197,7 @@ export class TradeDialog {
         const def = ITEMS[it.id];
         html += card({
           act: 'sell', bag: i, icon: itemIcon(it.id), name: `${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">倉庫</span>`,
-          price: sellPrice(it), desc: def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats), disabled: !near, sell: true,
+          price: sellPrice(it), desc: describeItem(def), disabled: !near, sell: true,
         });
       });
       if (!any) html = '<div class="t-empty">裝備欄和倉庫都沒有可以出售的東西</div>';

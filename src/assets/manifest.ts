@@ -36,6 +36,7 @@ export const SPRITES = {
   npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
   npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
   npcArmor: { url: packUrl('human', 'npcs', 'npc_armor.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
+  npcAccessory: { url: packUrl('human', 'npcs', 'npc_accessory.svg'), height: 2.05, footY: 0.06, shadow: 0.6 },
   // 獸人族模組包（第 1 章的敵人）
   orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt.svg'), height: 1.9, footY: 0.06, shadow: 0.6 },
   orcAxe: { url: packUrl('orc', 'monsters', 'orc_axe.svg'), height: 1.8, footY: 0.06, shadow: 0.5 },

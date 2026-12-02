@@ -1,5 +1,5 @@
 // 商店物品、武器、女神服務的數值表。
-import type { HeroKind, ItemId, ItemStack, ShopId } from '../types';
+import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId } from '../types';
 import { HEROES } from './heroes';
 
 export interface ItemStats {
@@ -21,11 +21,19 @@ export interface ItemDef {
   stats?: ItemStats;
   /** 消耗品：使用後回復生命 */
   heal?: number;
+  /** 消耗品：使用後獲得暫時效果 */
+  buff?: BuffKind;
   /** 消耗品可疊加的最大數量 */
   maxCharges?: number;
   /** 限定英雄（不填＝全部可用） */
   heroes?: HeroKind[];
 }
+
+/** 藥劑的暫時效果 */
+export const BUFFS: Record<BuffKind, { name: string; duration: number; speed?: number; atkMult?: number; text: string }> = {
+  haste: { name: '疾風', duration: 15, speed: 2, text: '移動速度 +2' },
+  fury: { name: '狂怒', duration: 15, atkMult: 1.2, text: '攻擊力 +20%' },
+};
 
 /** 裝備欄格數：道具、防具、武器共用 */
 export const INVENTORY_SIZE = 6;
@@ -98,43 +106,66 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'shieldBuckler', name: '圓盾', shop: 'armor', slot: 'item', price: 200,
     desc: '小巧的圓盾，掛在手臂上。', stats: { armor: 18 },
   },
-  // ---- 道具（道具商人）----
+  bootsWind: {
+    id: 'bootsWind', name: '疾風之靴', shop: 'armor', slot: 'item', price: 150,
+    desc: '輕得像羽毛一樣。', stats: { speed: 1.2 },
+  },
+  // ---- 消耗品（道具商人）----
   potionHeal: {
     id: 'potionHeal', name: '治療藥水', shop: 'item', slot: 'item', price: 40,
     desc: '立即回復生命。同一格最多疊 5 瓶。', heal: 150, maxCharges: 5,
   },
-  bootsWind: {
-    id: 'bootsWind', name: '疾風之靴', shop: 'item', slot: 'item', price: 150,
-    desc: '輕得像羽毛一樣。', stats: { speed: 1.2 },
+  potionGreater: {
+    id: 'potionGreater', name: '強效治療藥水', shop: 'item', slot: 'item', price: 110,
+    desc: '聖堂特製的濃縮藥水。同一格最多疊 3 瓶。', heal: 400, maxCharges: 3,
   },
-  amuletGuard: {
-    id: 'amuletGuard', name: '守護護符', shop: 'item', slot: 'item', price: 180,
-    desc: '聖堂祭司祝福過的護符。', stats: { maxHp: 120 },
+  elixirHaste: {
+    id: 'elixirHaste', name: '疾風藥劑', shop: 'item', slot: 'item', price: 60,
+    desc: '喝下去腳步變得輕快。同一格最多疊 3 瓶。', buff: 'haste', maxCharges: 3,
   },
+  elixirFury: {
+    id: 'elixirFury', name: '狂怒藥劑', shop: 'item', slot: 'item', price: 90,
+    desc: '一口下肚，全身熱血沸騰。同一格最多疊 3 瓶。', buff: 'fury', maxCharges: 3,
+  },
+  // ---- 飾品（飾品商人）----
   ringPower: {
-    id: 'ringPower', name: '力量戒指', shop: 'item', slot: 'item', price: 220,
+    id: 'ringPower', name: '力量戒指', shop: 'accessory', slot: 'item', price: 220,
     desc: '戴上後手臂充滿力量。', stats: { atk: 10 },
   },
+  ringGuard: {
+    id: 'ringGuard', name: '守護之戒', shop: 'accessory', slot: 'item', price: 240,
+    desc: '內圈刻著守護派的誓詞。', stats: { armor: 8, maxHp: 50 },
+  },
+  ringSwift: {
+    id: 'ringSwift', name: '迅捷之戒', shop: 'accessory', slot: 'item', price: 280,
+    desc: '銀戒上嵌著一片風精靈的羽毛。', stats: { speed: 0.6, cdr: 0.05 },
+  },
+  amuletGuard: {
+    id: 'amuletGuard', name: '守護護符', shop: 'accessory', slot: 'item', price: 180,
+    desc: '聖堂祭司祝福過的護符。', stats: { maxHp: 120 },
+  },
   necklaceRegen: {
-    id: 'necklaceRegen', name: '再生項鍊', shop: 'item', slot: 'item', price: 260,
+    id: 'necklaceRegen', name: '再生項鍊', shop: 'accessory', slot: 'item', price: 260,
     desc: '翠綠的寶石緩緩治癒傷口。', stats: { regen: 4 },
   },
   hourglass: {
-    id: 'hourglass', name: '時之沙漏', shop: 'item', slot: 'item', price: 400,
+    id: 'hourglass', name: '時之沙漏', shop: 'accessory', slot: 'item', price: 400,
     desc: '沙子流得比平常慢一點。', stats: { cdr: 0.15 },
   },
 };
 
 export const SHOP_STOCK: Record<ShopId, ItemId[]> = {
   weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest'],
-  item: ['potionHeal', 'bootsWind', 'amuletGuard', 'ringPower', 'necklaceRegen', 'hourglass'],
-  armor: ['armorLeather', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
+  item: ['potionHeal', 'potionGreater', 'elixirHaste', 'elixirFury'],
+  armor: ['armorLeather', 'bootsWind', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
+  accessory: ['amuletGuard', 'ringPower', 'ringGuard', 'necklaceRegen', 'ringSwift', 'hourglass'],
 };
 
 export const SHOP_NAMES: Record<ShopId, string> = {
   item: '道具商人',
   weapon: '武器鍛造師',
   armor: '防具商人',
+  accessory: '飾品商人',
 };
 
 /** 女神的服務 */
@@ -178,6 +209,21 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   out.atk = Math.round(out.atk * atkMult);
   out.cdr = Math.min(0.5, out.cdr);
   return out;
+}
+
+/** 可以點擊使用的消耗品（藥水、藥劑） */
+export function isConsumable(def: ItemDef | undefined): boolean {
+  return !!def && (!!def.heal || !!def.buff);
+}
+
+/** 物品效果的一行說明（消耗品寫使用效果，裝備寫數值） */
+export function describeItem(def: ItemDef): string {
+  if (def.heal) return `回復 ${def.heal} 生命`;
+  if (def.buff) {
+    const b = BUFFS[def.buff];
+    return `${b.text}，持續 ${b.duration} 秒`;
+  }
+  return describeStats(def.stats);
 }
 
 /** 物品的數值說明文字 */

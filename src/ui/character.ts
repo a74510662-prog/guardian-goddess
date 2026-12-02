@@ -2,7 +2,9 @@
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { HERO_SKINS, SPRITES, heroSkin, itemIcon } from '../assets/manifest';
 import { FIRE_MAGE, HEROES, KNIGHT_LEON } from '../core/data/heroes';
-import { BAG_SIZE, ITEMS, computeStats, describeStats, sellPrice } from '../core/data/items';
+import {
+  BAG_SIZE, ITEMS, computeStats, sellPrice, describeItem, isConsumable,
+} from '../core/data/items';
 import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
 import { getLoadout, loadSave, writeSave, type SaveData } from '../save/storage';
@@ -127,7 +129,7 @@ export class CharacterScreen {
 
     const cell = (from: 'slot' | 'bag', index: number, it: ItemStack | null, label = '') => {
       const def = it ? ITEMS[it.id] : null;
-      const tip = def ? `${def.name}：${def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats)}` : label || '空';
+      const tip = def ? `${def.name}：${describeItem(def)}` : label || '空';
       const selected = this.sel && this.sel.from === from && this.sel.index === index;
       return `<div class="cs-slot${it ? '' : ' empty'}${selected ? ' sel' : ''}" data-from="${from}" data-index="${index}"
         ${it ? 'draggable="true"' : ''} title="${tip}" style="${it ? `background-image:url(${itemIcon(it.id)})` : ''}">
@@ -144,7 +146,7 @@ export class CharacterScreen {
         const wrong = def.heroes && !def.heroes.includes(this.hero);
         detail = `<div class="cs-detail-name">${def.name}${stack.charges > 1 ? ` ×${stack.charges}` : ''}
             <span class="cs-where">${sel.from === 'bag' ? '倉庫（未生效）' : '裝備中（生效）'}</span></div>
-          <div class="cs-detail-desc">${def.heal ? `回復 ${def.heal} 生命（消耗品）` : describeStats(def.stats)}</div>
+          <div class="cs-detail-desc">${describeItem(def)}${isConsumable(def) ? '（消耗品）' : ''}</div>
           <div class="cs-detail-flavor">${def.desc}${wrong ? '　<b class="warn">這個英雄無法使用</b>' : ''}</div>
           <div class="cs-actions">
             ${sel.from === 'bag' ? '<button type="button" class="char-btn" data-do="equip">裝上</button>' : '<button type="button" class="char-btn" data-do="unequip">卸下到倉庫</button>'}

@@ -16,7 +16,7 @@ import { buildWorld, type WorldRefs } from './world';
 
 export type PickTarget = 'goddess' | ShopId | null;
 
-const NPC_SPRITE: Record<ShopId, SpriteKey> = { item: 'npcItem', weapon: 'npcWeapon', armor: 'npcArmor' };
+const NPC_SPRITE: Record<ShopId, SpriteKey> = { item: 'npcItem', weapon: 'npcWeapon', armor: 'npcArmor', accessory: 'npcAccessory' };
 
 const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
@@ -1033,6 +1033,15 @@ export class GameView {
               vy: 1.5 + Math.random() * 1.5, life: 0.8, size: 0.35, sizeEnd: 0.05, color: 0x9affa0, colorEnd: 0x20c040,
             });
           }
+        }
+        break;
+      }
+      case 'buff': {
+        const v = this.heroVis.get(ev.heroId);
+        if (v) {
+          const color = ev.kind === 'haste' ? 0x9ae8ff : 0xff6040;
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, color, new THREE.Vector3(v.pos.x, 1.2, v.pos.z), 3.5, this.vt, 0.4));
+          this.burst(new THREE.Vector3(v.pos.x, 0.8, v.pos.z), 14, 3, 0xffffff, color, 0.6);
         }
         break;
       }

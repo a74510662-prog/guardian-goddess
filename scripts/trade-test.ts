@@ -91,5 +91,29 @@ const dmg = evs.find((e) => e.type === 'damage' && e.targetKind === 'hero') as {
 check('護甲減傷（100×0.9～1.1 傷害 → 64～79）', !!dmg && dmg.amount >= 64 && dmg.amount <= 79, `受到 ${dmg?.amount}（HP ${orig} → ${h.hp}）`);
 void before;
 
+// 商品分類：道具商人只賣消耗品，飾品在飾品商人
+goTo('item');
+ev = run([{ type: 'buy', playerId: 1, shop: 'item', itemId: 'ringGuard' }]);
+check('道具商人不賣戒指', !h.items.some((i) => i?.id === 'ringGuard') && !h.bag.some((b) => b.id === 'ringGuard'), msgs(ev));
+goTo('accessory');
+const goldBefore = h.gold;
+ev = run([{ type: 'buy', playerId: 1, shop: 'accessory', itemId: 'ringGuard' }]);
+check('向飾品商人買守護之戒', h.gold === goldBefore - 240 && (h.items.some((i) => i?.id === 'ringGuard') || h.bag.some((b) => b.id === 'ringGuard')), msgs(ev));
+
+// 狂怒藥劑：攻擊 +20%，15 秒後恢復
+h.items[3] = { id: 'elixirFury', charges: 2 };
+const atk0 = h.atk;
+run([{ type: 'useItem', playerId: 1, slot: 3 }]);
+check('喝狂怒藥劑 → 攻擊 +20%', h.atk === Math.round(atk0 * 1.2) && h.items[3]?.charges === 1, `攻擊 ${atk0} → ${h.atk}`);
+for (let i = 0; i < 16 / 0.05 + 2; i++) run([]);
+check('狂怒 15 秒後結束', h.atk === atk0, `攻擊=${h.atk}`);
+
+// 疾風藥劑：速度 +2
+h.items[4] = { id: 'elixirHaste', charges: 1 };
+run([]);
+const sp0 = h.speed;
+run([{ type: 'useItem', playerId: 1, slot: 4 }]);
+check('喝疾風藥劑 → 速度 +2、用完格子清空', Math.abs(h.speed - sp0 - 2) < 1e-9 && h.items[4] === null, `速度 ${sp0} → ${h.speed}`);
+
 console.log(`\n${pass} 通過，${failCount} 失敗`);
 process.exit(failCount ? 1 : 0);

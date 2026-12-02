@@ -7,8 +7,10 @@ export interface CircleObstacle {
   kind: 'pillar' | 'fountain';
 }
 
+import type { ShopId } from '../types';
+
 export interface NpcDef {
-  shop: 'item' | 'weapon' | 'armor';
+  shop: ShopId;
   x: number;
   y: number;
   r: number;
@@ -39,11 +41,13 @@ function ring(count: number, radius: number, offset: number, r: number): CircleO
 
 export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂廣場',
-  // 商人放在兩圈石柱之間的斜角（半徑 13.5），不擋女神周圍的走位，也避開四條大道
+  // 商人放在兩圈石柱之間的斜角（半徑約 13.5），不擋女神周圍的走位，也避開四條大道。
+  // 右下角是裝備區：武器鍛造師與防具商人並排；左下道具（消耗品）、左上飾品
   npcs: [
-    { shop: 'weapon', x: 9.5, y: 9.5, r: 0.6 },
+    { shop: 'weapon', x: 10.9, y: 8.0, r: 0.6 },
+    { shop: 'armor', x: 8.0, y: 10.9, r: 0.6 },
     { shop: 'item', x: -9.5, y: 9.5, r: 0.6 },
-    { shop: 'armor', x: -9.5, y: -9.5, r: 0.6 },
+    { shop: 'accessory', x: -9.5, y: -9.5, r: 0.6 },
   ],
   arenaRadius: 29,
   gateAngles: [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2],

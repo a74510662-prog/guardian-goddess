@@ -1,6 +1,8 @@
 // 遊戲中的倉庫面板（按 B 開關）：放在倉庫的東西不生效，拖到或點到裝備欄才會生效。
 import { itemIcon } from '../assets/manifest';
-import { BAG_SIZE, ITEMS, describeStats } from '../core/data/items';
+import {
+  BAG_SIZE, ITEMS, describeItem,
+} from '../core/data/items';
 import type { Hero } from '../core/types';
 import { makeDraggable, makeDropTarget } from './dnd';
 
@@ -68,7 +70,7 @@ export class BagPanel {
       if (it) {
         const def = ITEMS[it.id];
         const wrong = def.heroes && !def.heroes.includes(hero.kind);
-        c.title = `${def.name}（${def.slot === 'weapon' ? '武器' : '物品'}）\n${def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats)}${wrong ? '\n這個英雄無法使用' : ''}\n點一下裝上`;
+        c.title = `${def.name}（${def.slot === 'weapon' ? '武器' : '物品'}）\n${describeItem(def)}${wrong ? '\n這個英雄無法使用' : ''}\n點一下裝上`;
       } else {
         c.title = '';
       }

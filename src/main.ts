@@ -439,7 +439,7 @@ ${pickCards(save.hero)}
   requestAnimationFrame(frame);
 
   // 開發時方便在主控台檢查
-  (window as unknown as { __game: unknown }).__game = { get sim() { return sim; }, view, startGame };
+  (window as unknown as { __game: unknown }).__game = { get sim() { return sim; }, view, startGame, openDialog: openTarget };
 }
 
 boot();

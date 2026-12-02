@@ -1,7 +1,7 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
 // 全部經由指令進入規則層。只有「裝備欄」（6 格物品＋1 格武器）裡的東西會生效。
 import {
-  BAG_SIZE, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
+  BAG_SIZE, BUFFS, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
 } from '../data/items';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -12,8 +12,10 @@ import type { Ctx } from './combat';
 
 /** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
 export function recomputeStats(ctx: Ctx, h: Hero): void {
-  const mult = ctx.s.time < h.blessUntil ? GODDESS.bless.atkMult : 1;
+  const now = ctx.s.time;
+  const mult = (now < h.blessUntil ? GODDESS.bless.atkMult : 1) * (now < h.furyUntil ? BUFFS.fury.atkMult! : 1);
   const st = computeStats(h.kind, h.items, mult);
+  if (now < h.hasteUntil) st.speed += BUFFS.haste.speed!;
   if (st.maxHp > h.maxHp && h.alive) h.hp += st.maxHp - h.maxHp;
   h.maxHp = st.maxHp;
   h.hp = Math.min(h.hp, h.maxHp);
@@ -186,6 +188,15 @@ function useItem(ctx: Ctx, h: Hero, c: UseItemCommand, fail: Say): void {
   const stack = h.items[c.slot];
   if (!stack) return;
   const def = ITEMS[stack.id];
+  if (def?.buff) {
+    const until = ctx.s.time + BUFFS[def.buff].duration;
+    if (def.buff === 'haste') h.hasteUntil = until;
+    else h.furyUntil = until;
+    stack.charges -= 1;
+    if (stack.charges <= 0) h.items[c.slot] = null;
+    ctx.events.push({ type: 'buff', time: ctx.s.time, heroId: h.id, kind: def.buff, until });
+    return;
+  }
   if (!def?.heal) return fail(`${def?.name ?? '這個物品'}是被動效果，擺在物品欄就有用`);
   if (h.hp >= h.maxHp) return fail('生命已經是滿的');
   const amount = Math.min(def.heal, h.maxHp - h.hp);

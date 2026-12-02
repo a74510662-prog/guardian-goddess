@@ -57,6 +57,7 @@ export const RACE_PACKS: RacePack[] = [
       { file: 'npc_item.svg', name: '道具商人', status: 'done' },
       { file: 'npc_weapon.svg', name: '武器鍛造師', status: 'done' },
       { file: 'npc_armor.svg', name: '防具商人', status: 'done' },
+      { file: 'npc_accessory.svg', name: '飾品商人', status: 'done' },
     ],
   },
   {

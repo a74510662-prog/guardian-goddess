@@ -2,7 +2,9 @@
 // 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
-import { ITEMS, describeStats, weaponSlot } from '../core/data/items';
+import {
+  ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
+} from '../core/data/items';
 import { FIRE_MAGE, HEROES, KNIGHT_LEON } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
@@ -519,6 +521,10 @@ export class Hud {
     if (hero.alive && guardLeft > 0) status.push(`guard:${guardLeft}`);
     const blessLeft = Math.ceil(Math.max(0, hero.blessUntil - t));
     if (blessLeft > 0) status.push(`bless:${blessLeft}`);
+    const hasteLeft = Math.ceil(Math.max(0, hero.hasteUntil - t));
+    if (hasteLeft > 0) status.push(`haste:${hasteLeft}`);
+    const furyLeft = Math.ceil(Math.max(0, hero.furyUntil - t));
+    if (furyLeft > 0) status.push(`fury:${furyLeft}`);
     const key = status.join(',');
     if (key !== this.lastStatusKey) {
       this.lastStatusKey = key;
@@ -526,6 +532,8 @@ export class Hud {
         ? '<span class="status-none">正常</span>'
         : status.map((st) => {
           if (st.startsWith('guard')) return `<span class="status-icon">${SVG.armor}<em class="gold">減傷 ${st.split(':')[1]}s</em></span>`;
+          if (st.startsWith('haste')) return `<span class="status-icon">${SVG.speed}<em class="gold">疾風 ${st.split(':')[1]}s</em></span>`;
+          if (st.startsWith('fury')) return `<span class="status-icon">${SVG.atk}<em class="gold">狂怒 ${st.split(':')[1]}s</em></span>`;
           if (st.startsWith('bless')) return `<span class="status-icon">${SVG.bless}<em class="gold">祝福 ${st.split(':')[1]}s</em></span>`;
           return `<span class="status-icon">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : '倒地'}</em></span>`;
         }).join('');
@@ -547,7 +555,7 @@ export class Hud {
       const s = this.invSlots[i];
       if (!s) return;
       s.el.classList.toggle('empty', !it);
-      s.el.classList.toggle('usable', !!it && !!ITEMS[it.id]?.heal);
+      s.el.classList.toggle('usable', !!it && isConsumable(ITEMS[it.id]));
       s.el.style.backgroundImage = it ? `url(${itemIcon(it.id)})` : '';
       s.charges.textContent = it && it.charges > 1 ? String(it.charges) : '';
     });
@@ -566,8 +574,8 @@ export class Hud {
     const it = this.curHero?.items[i];
     if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格（武器限一把）。到商人處購買，或從倉庫（B）拖過來，擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
-    const eff = def.heal ? `回復 ${def.heal} 生命` : describeStats(def.stats);
-    const use = (def.heal ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
+    const eff = describeItem(def);
+    const use = (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
       + '<div class="tip-key">右鍵：卸下放回倉庫</div>';
     return `<b>${def.name}</b><div class="tip-desc">${eff}<br><span class="tip-flavor">${def.desc}</span></div>${use}`;
   }

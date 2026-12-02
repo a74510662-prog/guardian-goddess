@@ -42,6 +42,28 @@ ICONS = {
                    '<path d="M34 76 a30 30 0 0 0 60 0 z" fill="#e0304a"/>'
                    '<rect x="50" y="12" width="28" height="12" rx="3" fill="#8a5a2e" stroke="#1a0808" stroke-width="3"/>'
                    '<circle cx="52" cy="64" r="6" fill="#fff" opacity="0.7"/>'),
+    'potionGreater': ('#5a0c20', '<path d="M54 20 h20 v18 q22 10 22 36 a32 32 0 0 1 -64 0 q0 -26 22 -36z" fill="#eaf4ff" stroke="#1a0808" stroke-width="4"/>'
+                   '<path d="M34 76 a30 30 0 0 0 60 0 z" fill="#ff2050"/>'
+                   '<rect x="50" y="12" width="28" height="12" rx="3" fill="#8a5a2e" stroke="#1a0808" stroke-width="3"/>'
+                   '<circle cx="52" cy="64" r="6" fill="#fff" opacity="0.7"/>'
+                   '<path d="M92 22 v16 M84 30 h16" stroke="#ffd860" stroke-width="6" stroke-linecap="round"/>'),
+    'elixirHaste': ('#0c3448', '<path d="M54 20 h20 v18 q22 10 22 36 a32 32 0 0 1 -64 0 q0 -26 22 -36z" fill="#eaf4ff" stroke="#1a0808" stroke-width="4"/>'
+                   '<path d="M34 76 a30 30 0 0 0 60 0 z" fill="#5ad0ff"/>'
+                   '<rect x="50" y="12" width="28" height="12" rx="3" fill="#8a5a2e" stroke="#1a0808" stroke-width="3"/>'
+                   '<circle cx="52" cy="64" r="6" fill="#fff" opacity="0.7"/>'
+                   '<path d="M8 50 q12 -8 22 0 M6 66 q12 -8 24 0 M98 50 q12 -8 22 0" stroke="#c8f4ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+    'elixirFury': ('#4a1408', '<path d="M54 20 h20 v18 q22 10 22 36 a32 32 0 0 1 -64 0 q0 -26 22 -36z" fill="#eaf4ff" stroke="#1a0808" stroke-width="4"/>'
+                   '<path d="M34 76 a30 30 0 0 0 60 0 z" fill="#ff7a1a"/>'
+                   '<rect x="50" y="12" width="28" height="12" rx="3" fill="#8a5a2e" stroke="#1a0808" stroke-width="3"/>'
+                   '<circle cx="52" cy="64" r="6" fill="#fff" opacity="0.7"/>'
+                   '<path d="M64 84 q-12 -10 -4 -22 q2 8 8 8 q-2 -10 6 -16 q0 12 6 18 q4 8 -2 12 z" fill="#ffe070" stroke="#5a1408" stroke-width="2"/>'),
+    'ringGuard': ('#1c2a3a', '<circle cx="64" cy="76" r="30" fill="none" stroke="#c8ccd8" stroke-width="12"/>'
+                  '<path d="M64 18 l20 8 v14 q0 14 -20 22 q-20 -8 -20 -22 v-14z" fill="#3a6aaa" stroke="#0a1420" stroke-width="3"/>'
+                  '<path d="M64 26 v28 M52 38 h24" stroke="#ffd860" stroke-width="4"/>'),
+    'ringSwift': ('#143a3a', '<circle cx="64" cy="76" r="30" fill="none" stroke="#dfe6ee" stroke-width="10"/>'
+                  '<path d="M52 50 q-6 -30 26 -38 q-4 24 -26 38z" fill="#9af0d8" stroke="#0a2a24" stroke-width="3"/>'
+                  '<path d="M54 46 L72 18" stroke="#0a2a24" stroke-width="2"/>'
+                  '<path d="M96 60 q12 -6 22 0 M100 76 q10 -6 18 0" stroke="#c8f4ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
     'bootsWind': ('#14384a', '<path d="M40 22 h30 l-4 50 30 16 q14 8 12 20 H30 l6 -24z" fill="#8a5a2e" stroke="#1a1008" stroke-width="4" stroke-linejoin="round"/>'
                   '<path d="M30 108 H110" stroke="#d8b25a" stroke-width="6"/>'
                   '<path d="M84 40 q14 -10 26 -2 M82 54 q16 -8 30 0 M18 50 q10 -6 18 0" stroke="#a8f0ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),

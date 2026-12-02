@@ -14,7 +14,9 @@ export interface MoveCommand {
   dy: number; // -1..1
 }
 export type ItemId = string;
-export type ShopId = 'item' | 'weapon' | 'armor';
+/** 藥劑的暫時效果 */
+export type BuffKind = 'haste' | 'fury';
+export type ShopId = 'item' | 'weapon' | 'armor' | 'accessory';
 export type GoddessService = 'repair' | 'bless';
 
 /** 向商人購買 */
@@ -124,6 +126,10 @@ export interface Hero extends Positioned {
   guardUntil: number;
   /** 減傷比例 0..1 */
   guardReduce: number;
+  /** 疾風藥劑效果結束時間 */
+  hasteUntil: number;
+  /** 狂怒藥劑效果結束時間 */
+  furyUntil: number;
 }
 
 export interface ItemStack {
@@ -266,5 +272,6 @@ export type GameEvent =
   | { type: 'defeat'; time: number }
   | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
   | { type: 'heal'; time: number; heroId: EntityId; amount: number }
+  | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }
   | { type: 'bless'; time: number; heroId: EntityId; until: number };
