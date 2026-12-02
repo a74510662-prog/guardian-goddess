@@ -1,0 +1,143 @@
+// 疊在 3D 畫面上的 DOM 文字：傷害數字、血條、「僵直」標籤。
+// 傷害數字用「格位」排列：同一個目標的數字由下往上一格一格放，保證不重疊。
+
+export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue';
+
+interface NumEl {
+  el: HTMLDivElement;
+  born: number;
+  life: number;
+}
+
+interface Group {
+  sx: number;
+  sy: number;
+  visible: boolean;
+  slots: (NumEl | undefined)[];
+}
+
+const SLOT_HEIGHT = 30;
+const MAX_SLOTS = 6;
+
+export class Overlay {
+  readonly el: HTMLDivElement;
+  private readonly groups = new Map<number, Group>();
+  private readonly bars = new Map<number, { root: HTMLDivElement; fill: HTMLDivElement; stun: HTMLDivElement }>();
+  private readonly pool: HTMLDivElement[] = [];
+
+  constructor(parent: HTMLElement) {
+    this.el = document.createElement('div');
+    this.el.className = 'overlay';
+    parent.appendChild(this.el);
+  }
+
+  /** 更新某個目標（數字的錨點）的螢幕座標 */
+  setAnchor(id: number, sx: number, sy: number, visible: boolean): void {
+    let g = this.groups.get(id);
+    if (!g) {
+      g = { sx, sy, visible, slots: [] };
+      this.groups.set(id, g);
+    }
+    g.sx = sx;
+    g.sy = sy;
+    g.visible = visible;
+  }
+
+  spawnNumber(id: number, amount: number, style: NumberStyle, now: number): void {
+    const g = this.groups.get(id);
+    if (!g) return;
+    // 找最低的空格；全滿就把最舊的提早移除
+    let slot = g.slots.findIndex((s) => !s);
+    if (slot === -1) {
+      if (g.slots.length < MAX_SLOTS) slot = g.slots.length;
+      else {
+        let oldest = 0;
+        for (let i = 1; i < g.slots.length; i++) if (g.slots[i]!.born < g.slots[oldest]!.born) oldest = i;
+        this.release(g.slots[oldest]!);
+        slot = oldest;
+      }
+    }
+    const el = this.pool.pop() ?? document.createElement('div');
+    el.className = `dmg dmg-${style}`;
+    el.innerHTML = style === 'crit' ? `<span class="crit-tag">暴擊</span>${amount}` : `${amount}`;
+    this.el.appendChild(el);
+    g.slots[slot] = { el, born: now, life: style === 'crit' ? 1.05 : 0.85 };
+  }
+
+  private release(n: NumEl): void {
+    n.el.remove();
+    this.pool.push(n.el);
+  }
+
+  /** 敵人血條＋僵直標籤 */
+  setBar(id: number, sx: number, sy: number, ratio: number, stunned: boolean, visible: boolean): void {
+    let b = this.bars.get(id);
+    if (!b) {
+      const root = document.createElement('div');
+      root.className = 'hpbar';
+      const fill = document.createElement('div');
+      fill.className = 'hpbar-fill';
+      const stun = document.createElement('div');
+      stun.className = 'stun-tag';
+      stun.textContent = '僵直';
+      root.append(fill, stun);
+      this.el.appendChild(root);
+      b = { root, fill, stun };
+      this.bars.set(id, b);
+    }
+    const show = visible && (ratio < 0.999 || stunned);
+    b.root.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    b.root.style.transform = `translate3d(${sx - 22}px, ${sy}px, 0)`;
+    b.fill.style.width = `${Math.max(0, ratio) * 100}%`;
+    b.fill.style.background = ratio > 0.5 ? '#5fd35a' : ratio > 0.25 ? '#f0c22e' : '#f0482e';
+    b.stun.style.display = stunned ? 'block' : 'none';
+  }
+
+  removeBar(id: number): void {
+    const b = this.bars.get(id);
+    if (b) {
+      b.root.remove();
+      this.bars.delete(id);
+    }
+  }
+
+  update(now: number): void {
+    for (const [id, g] of this.groups) {
+      let alive = 0;
+      for (let i = 0; i < g.slots.length; i++) {
+        const n = g.slots[i];
+        if (!n) continue;
+        const t = now - n.born;
+        if (t >= n.life) {
+          this.release(n);
+          g.slots[i] = undefined;
+          continue;
+        }
+        alive++;
+        // 彈出：0.12 秒內從 1.6 倍縮回 1 倍；最後 0.25 秒淡出
+        const pop = t < 0.12 ? 1.6 - (t / 0.12) * 0.6 : 1;
+        const fade = Math.min(1, (n.life - t) / 0.25);
+        const x = g.sx + 26;
+        const y = g.sy - i * SLOT_HEIGHT;
+        n.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(0, -50%) scale(${pop})`;
+        n.el.style.opacity = g.visible ? String(fade) : '0';
+      }
+      while (g.slots.length > 0 && !g.slots[g.slots.length - 1]) g.slots.pop();
+      if (alive === 0 && g.slots.length === 0 && !this.liveAnchors.has(id)) this.groups.delete(id);
+    }
+    this.liveAnchors.clear();
+  }
+
+  /** 這一幀還活著的目標（沒有數字時也保留錨點） */
+  private readonly liveAnchors = new Set<number>();
+  markLive(id: number): void {
+    this.liveAnchors.add(id);
+  }
+
+  clear(): void {
+    for (const g of this.groups.values()) for (const n of g.slots) if (n) this.release(n);
+    this.groups.clear();
+    for (const id of [...this.bars.keys()]) this.removeBar(id);
+  }
+}

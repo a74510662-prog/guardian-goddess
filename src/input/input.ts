@@ -1,0 +1,95 @@
+// 輸入層：鍵盤（WASD／方向鍵）＋手機虛擬搖桿，只輸出「移動方向」，
+// 再由主迴圈包成指令交給規則層。畫面座標：x 往右、y 往下（對應地圖的 +y）。
+
+export class InputManager {
+  private readonly keys = new Set<string>();
+  private joyActive = false;
+  private joyId = -1;
+  private joyX = 0;
+  private joyY = 0;
+  private originX = 0;
+  private originY = 0;
+  private readonly base: HTMLDivElement;
+  private readonly knob: HTMLDivElement;
+  private readonly radius = 56;
+  enabled = true;
+
+  constructor(surface: HTMLElement) {
+    window.addEventListener('keydown', (e) => {
+      if (isMoveKey(e.code)) {
+        this.keys.add(e.code);
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+
+    // 浮動式搖桿：在畫面左側 60% 任意位置按下就出現
+    this.base = document.createElement('div');
+    this.base.className = 'joy-base';
+    this.knob = document.createElement('div');
+    this.knob.className = 'joy-knob';
+    this.base.appendChild(this.knob);
+    surface.appendChild(this.base);
+
+    surface.addEventListener('pointerdown', (e) => {
+      if (!this.enabled || e.pointerType === 'mouse' || this.joyActive) return;
+      if (e.clientX > surface.clientWidth * 0.6) return;
+      this.joyActive = true;
+      this.joyId = e.pointerId;
+      this.originX = e.clientX;
+      this.originY = e.clientY;
+      this.joyX = this.joyY = 0;
+      this.base.style.display = 'block';
+      this.base.style.transform = `translate(${e.clientX - 70}px, ${e.clientY - 70}px)`;
+      this.knob.style.transform = 'translate(0px, 0px)';
+      try {
+        surface.setPointerCapture(e.pointerId);
+      } catch {
+        // 某些瀏覽器不支援，忽略
+      }
+    });
+    surface.addEventListener('pointermove', (e) => {
+      if (!this.joyActive || e.pointerId !== this.joyId) return;
+      let dx = e.clientX - this.originX;
+      let dy = e.clientY - this.originY;
+      const len = Math.hypot(dx, dy);
+      if (len > this.radius) {
+        dx = (dx / len) * this.radius;
+        dy = (dy / len) * this.radius;
+      }
+      this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      // 小於 15% 的晃動視為沒推；推超過 85% 視為全速
+      const mag = Math.min(1, len / this.radius);
+      const eff = mag < 0.15 ? 0 : Math.min(1, (mag - 0.15) / 0.7);
+      this.joyX = len > 0 ? (dx / Math.min(len, this.radius)) * eff : 0;
+      this.joyY = len > 0 ? (dy / Math.min(len, this.radius)) * eff : 0;
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== this.joyId) return;
+      this.joyActive = false;
+      this.joyId = -1;
+      this.joyX = this.joyY = 0;
+      this.base.style.display = 'none';
+    };
+    surface.addEventListener('pointerup', end);
+    surface.addEventListener('pointercancel', end);
+  }
+
+  /** 目前的移動方向（未正規化，規則層會修正斜走速度） */
+  direction(): [number, number] {
+    if (!this.enabled) return [0, 0];
+    if (this.joyActive && (this.joyX !== 0 || this.joyY !== 0)) return [this.joyX, this.joyY];
+    let x = 0;
+    let y = 0;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y += 1;
+    return [x, y];
+  }
+}
+
+function isMoveKey(code: string): boolean {
+  return ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code);
+}

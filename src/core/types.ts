@@ -1,0 +1,162 @@
+// 規則層的資料型別。這裡只描述「遊戲狀態」，不含任何畫面資訊。
+
+export type EntityId = number;
+export type HeroKind = 'fireMage';
+export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental';
+export type Team = 'hero' | 'enemy';
+
+// ---- 指令：玩家輸入一律轉成指令後交給規則層 ----
+export interface MoveCommand {
+  type: 'move';
+  tick: number;
+  playerId: number;
+  dx: number; // -1..1
+  dy: number; // -1..1
+}
+export type Command = MoveCommand;
+
+// ---- 狀態 ----
+export interface Player {
+  id: number;
+  heroId: EntityId;
+  moveX: number;
+  moveY: number;
+}
+
+export interface Positioned {
+  id: EntityId;
+  x: number;
+  y: number;
+  /** 上一個 tick 的位置，畫面層用來補幀 */
+  px: number;
+  py: number;
+}
+
+export interface FireArrowCast {
+  startTime: number;
+  targetId: EntityId;
+  tx: number;
+  ty: number;
+}
+
+export interface Hero extends Positioned {
+  kind: HeroKind;
+  playerId: number;
+  facing: 1 | -1;
+  moving: boolean;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  speed: number;
+  radius: number;
+  alive: boolean;
+  respawnAt: number;
+  attackReadyAt: number;
+  skillReadyAt: Record<string, number>;
+  casting: FireArrowCast | null;
+  gold: number;
+  exp: number;
+  kills: number;
+}
+
+export interface Enemy extends Positioned {
+  kind: EnemyKind;
+  facing: 1 | -1;
+  moving: boolean;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  speed: number;
+  radius: number;
+  range: number;
+  attackCd: number;
+  attackReadyAt: number;
+  knockResist: number; // 0..1，越高越難擊退
+  stunResist: number; // 0..1，越高僵直越短
+  stunUntil: number;
+  kvx: number; // 擊退速度
+  kvy: number;
+  targetHeroId: EntityId | null;
+  inside: boolean; // 進入城牆後就不能再出去
+  attackAnimUntil: number;
+}
+
+export type ProjectileKind = 'fireball' | 'axe';
+export interface Projectile extends Positioned {
+  kind: ProjectileKind;
+  team: Team;
+  ownerId: EntityId;
+  targetId: EntityId; // 追蹤目標；0 = 打神像
+  speed: number;
+  vx: number;
+  vy: number;
+  damageMult: number;
+  baseAtk: number;
+  splash: number;
+  expireAt: number;
+}
+
+export interface Statue {
+  id: EntityId;
+  x: number;
+  y: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+}
+
+/** 排程動作：讓技能可以精確到毫秒的時間軸 */
+export type Scheduled =
+  | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number }
+  | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number };
+
+export type WavePhase = 'prepare' | 'spawning' | 'clearing' | 'break' | 'victory' | 'defeat';
+
+export interface SpawnEntry {
+  at: number; // 相對波次開始的秒數
+  kind: EnemyKind;
+  gate: number;
+}
+
+export interface WaveState {
+  index: number; // 0-based，目前（或下一個）波次
+  total: number;
+  phase: WavePhase;
+  phaseEndsAt: number;
+  waveStartTime: number;
+  queue: SpawnEntry[];
+}
+
+export interface GameState {
+  tick: number;
+  time: number;
+  seed: number;
+  rng: number;
+  nextId: number;
+  players: Player[];
+  heroes: Hero[];
+  enemies: Enemy[];
+  projectiles: Projectile[];
+  scheduled: Scheduled[];
+  statue: Statue;
+  wave: WaveState;
+}
+
+// ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
+export type GameEvent =
+  | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
+  | { type: 'knock'; time: number; targetId: EntityId; stun: number }
+  | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number }
+  | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
+  | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
+  | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
+  | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
+  | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }
+  | { type: 'enemyDeath'; time: number; enemyId: EntityId; kind: EnemyKind; x: number; y: number; gold: number; exp: number; killerId: EntityId }
+  | { type: 'enemySpawn'; time: number; enemyId: EntityId }
+  | { type: 'heroDown'; time: number; heroId: EntityId; respawnAt: number }
+  | { type: 'heroRespawn'; time: number; heroId: EntityId }
+  | { type: 'waveStart'; time: number; index: number; total: number }
+  | { type: 'waveClear'; time: number; index: number }
+  | { type: 'victory'; time: number }
+  | { type: 'defeat'; time: number };

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- 投擲斧（替代圖，原創） -->
+  <g stroke="#1c1408" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <line x1="14" y1="54" x2="40" y2="16" stroke="#6a4420" stroke-width="6"/>
+    <path d="M34 8 Q60 6 58 34 Q46 28 36 30 Z" fill="#c4c9d0"/>
+  </g>
+</svg>

@@ -1,0 +1,716 @@
+// 畫面層：讀規則層狀態做補幀，依事件的精確時間播放特效。
+// 只「讀」狀態，絕不修改規則層的資料。
+import * as THREE from 'three';
+import type { SpriteKey } from '../assets/manifest';
+import { DT } from '../core/constants';
+import { HEROES } from '../core/data/heroes';
+import type { Simulation } from '../core/sim';
+import type { EnemyKind, GameEvent, GameState, HeroKind } from '../core/types';
+import { BillboardUnit } from './billboard';
+import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, type Effect } from './fx';
+import { Overlay } from './overlay';
+import { ParticleSystem } from './particles';
+import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
+import { buildWorld, type WorldRefs } from './world';
+
+const CAMERA_PITCH = (36 * Math.PI) / 180;
+const CAMERA_FOV = 40;
+const BASE_DISTANCE = 24;
+
+const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage' };
+const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
+  orcGrunt: 'orcGrunt',
+  orcAxe: 'orcAxe',
+  earthElemental: 'earthElemental',
+};
+
+interface UnitVis {
+  unit: BillboardUnit;
+  pos: THREE.Vector3;
+  flashUntil: number;
+  lungeUntil: number;
+  lungeX: number;
+  lungeZ: number;
+  bob: number;
+  stunUntil: number;
+  deadAt: number; // -1 = 活著
+  isHero: boolean;
+  tint: THREE.Color;
+}
+
+interface ProjVis {
+  obj: THREE.Object3D;
+  kind: 'fireball' | 'axe';
+}
+
+/** 一次性的程式特效（例如詠唱時的聚氣粒子） */
+class CallbackEffect implements Effect {
+  private readonly fn: (vt: number, dt: number) => boolean;
+  constructor(fn: (vt: number, dt: number) => boolean) {
+    this.fn = fn;
+  }
+  update(vt: number, dt: number): boolean {
+    return this.fn(vt, dt);
+  }
+  dispose(): void {}
+}
+
+export class GameView {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly overlay: Overlay;
+  private readonly container: HTMLElement;
+  private readonly additive = new ParticleSystem(2500, true);
+  private readonly smoke = new ParticleSystem(800, false);
+  private readonly lights: LightPool;
+  private readonly tex = {
+    circle: magicCircleTexture(),
+    glow: glowTexture(),
+    shadow: shadowTexture(),
+    scorch: scorchTexture(),
+  };
+  private world!: WorldRefs;
+  private effects: Effect[] = [];
+  private heroVis = new Map<number, UnitVis>();
+  private enemyVis = new Map<number, UnitVis>();
+  private projVis = new Map<number, ProjVis>();
+  private statueUnit!: BillboardUnit;
+  private statueGlow!: THREE.Sprite;
+  private statueFlash = 0;
+  private queue: GameEvent[] = [];
+  private sim: Simulation | null = null;
+  private localHeroId = 0;
+  private distance = BASE_DISTANCE;
+  private camTarget = new THREE.Vector3();
+  private trauma = 0;
+  /** 畫面用時鐘（秒），遊戲結束後仍會走，讓動畫能播完 */
+  vt = 0;
+  /** 目前畫面顯示的規則層時間 */
+  displayTime = 0;
+  combo = 0;
+  comboLastHit = -99;
+  comboBumpAt = -99;
+  /** 播放 UI 相關事件（波次開始、勝負…）給 HUD */
+  onUiEvent: (ev: GameEvent) => void = () => {};
+
+  constructor(container: HTMLElement) {
+    this.container = container;
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !mobile || devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // 場景是靜態的，影子只算一次
+    container.appendChild(this.renderer.domElement);
+    this.overlay = new Overlay(container);
+
+    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.5, 220);
+    this.scene.background = new THREE.Color(0x9cc4e4);
+    this.scene.fog = new THREE.Fog(0x9cc4e4, 55, 120);
+
+    const hemi = new THREE.HemisphereLight(0xfff2dc, 0x5a5040, 1.5);
+    this.scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+    sun.position.set(-25, 40, 18);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -62;
+    sc.right = 62;
+    sc.top = 62;
+    sc.bottom = -62;
+    sc.near = 1;
+    sc.far = 140;
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.04;
+    this.scene.add(sun);
+
+    this.scene.add(this.additive.points, this.smoke.points);
+    this.lights = new LightPool(this.scene, 4);
+
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  /** 開新的一局：重建場景物件 */
+  reset(sim: Simulation, localPlayerId: number): void {
+    this.sim = sim;
+    for (const v of [...this.heroVis.values(), ...this.enemyVis.values()]) this.disposeUnit(v);
+    this.heroVis.clear();
+    this.enemyVis.clear();
+    for (const p of this.projVis.values()) p.obj.removeFromParent();
+    this.projVis.clear();
+    for (const e of this.effects) e.dispose();
+    this.effects = [];
+    this.queue = [];
+    this.additive.clear();
+    this.smoke.clear();
+    this.overlay.clear();
+    this.combo = 0;
+    this.trauma = 0;
+
+    if (!this.world) {
+      this.world = buildWorld(sim.map);
+      this.scene.add(this.world.root);
+      this.statueUnit = new BillboardUnit('statueRadiance', this.tex.shadow);
+      this.statueUnit.root.position.set(sim.state.statue.x, this.world.pedestalTop, sim.state.statue.y);
+      this.statueUnit.shadow.visible = false;
+      this.scene.add(this.statueUnit.root);
+      this.statueGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.tex.glow, color: 0xffe08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
+      }));
+      this.statueGlow.scale.set(9, 9, 1);
+      this.statueGlow.position.set(0, this.world.pedestalTop + 4.2, -0.2);
+      this.scene.add(this.statueGlow);
+      const statueLight = new THREE.PointLight(0xffe0a0, 30, 14, 1.5);
+      statueLight.position.set(0, this.world.pedestalTop + 4, 1);
+      this.scene.add(statueLight);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    const player = sim.state.players.find((p) => p.id === localPlayerId);
+    this.localHeroId = player?.heroId ?? 0;
+    const h = sim.state.heroes.find((x) => x.id === this.localHeroId);
+    if (h) this.camTarget.set(h.x, 0, h.y);
+  }
+
+  pushEvents(events: GameEvent[]): void {
+    if (events.length === 0) return;
+    this.queue.push(...events);
+    this.queue.sort((a, b) => a.time - b.time);
+  }
+
+  private resize(): void {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    // 直向畫面：拉遠鏡頭，讓左右能看到的範圍不會太窄
+    this.distance = BASE_DISTANCE * Math.max(1, Math.pow(1.25 / this.camera.aspect, 0.65));
+    this.camera.updateProjectionMatrix();
+    const ph = h * this.renderer.getPixelRatio();
+    this.additive.setViewportHeight(ph, CAMERA_FOV);
+    this.smoke.setViewportHeight(ph, CAMERA_FOV);
+  }
+
+  // ------------------------------------------------------------
+  frame(alpha: number, dt: number): void {
+    if (!this.sim) return;
+    const s = this.sim.state;
+    this.vt += dt;
+    const ended = s.wave.phase === 'victory' || s.wave.phase === 'defeat';
+    this.displayTime = ended ? s.time : Math.max(0, s.time - DT + alpha * DT);
+    const a = ended ? 1 : alpha;
+
+    // 1. 播放到時間的事件
+    while (this.queue.length > 0 && this.queue[0].time <= this.displayTime + 1e-6) {
+      this.playEvent(this.queue.shift()!);
+    }
+
+    // 2. 同步單位
+    this.syncHeroes(s, a, dt);
+    this.syncEnemies(s, a, dt);
+    this.syncProjectiles(s, a, dt);
+    this.updateStatue(dt);
+
+    // 3. 鏡頭
+    this.updateCamera(dt);
+
+    // 4. 特效
+    this.effects = this.effects.filter((e) => {
+      const keep = e.update(this.vt, dt);
+      if (!keep) e.dispose();
+      return keep;
+    });
+    this.additive.update(dt);
+    this.smoke.update(dt);
+    this.lights.update(this.vt);
+
+    // 5. 連擊數：1.5 秒沒打中就歸零
+    if (this.vt - this.comboLastHit > 1.5) this.combo = 0;
+
+    // 6. 文字疊層
+    this.updateOverlay(s);
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  // ------------------------------------------------------------
+  private makeUnit(key: SpriteKey, isHero: boolean): UnitVis {
+    const unit = new BillboardUnit(key, this.tex.shadow);
+    this.scene.add(unit.root);
+    return {
+      unit, pos: new THREE.Vector3(), flashUntil: 0, lungeUntil: 0, lungeX: 0, lungeZ: 0,
+      bob: Math.random() * 10, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
+    };
+  }
+
+  private disposeUnit(v: UnitVis): void {
+    v.unit.root.removeFromParent();
+    v.unit.dispose();
+  }
+
+  private readonly zAxis = new THREE.Vector3(0, 0, 1);
+  private readonly tmpQ = new THREE.Quaternion();
+
+  private poseUnit(v: UnitVis, facing: number, moving: boolean, dt: number, lie: number): void {
+    const u = v.unit;
+    u.root.position.copy(v.pos);
+    // 走路：上下彈跳
+    let hop = 0;
+    if (moving && lie === 0) {
+      v.bob += dt * 13;
+      hop = Math.abs(Math.sin(v.bob)) * 0.2;
+    } else {
+      v.bob = 0;
+    }
+    // 攻擊：往目標方向衝一下
+    let lx = 0;
+    let lz = 0;
+    if (this.vt < v.lungeUntil) {
+      const k = (v.lungeUntil - this.vt) / 0.18;
+      const amt = Math.sin(k * Math.PI) * 0.35;
+      lx = v.lungeX * amt;
+      lz = v.lungeZ * amt;
+    }
+    u.body.position.set(lx, hop, lz);
+    u.shadow.scale.setScalar(1 - hop * 0.9);
+    u.face(this.camera);
+    if (lie !== 0) {
+      this.tmpQ.setFromAxisAngle(this.zAxis, lie);
+      u.body.quaternion.multiply(this.tmpQ);
+    }
+    const m = u.material.uniforms;
+    m.flip.value = facing < 0 ? 1 : 0;
+    m.flash.value = this.vt < v.flashUntil ? 1 : 0;
+    m.tint.value.copy(v.tint);
+  }
+
+  private syncHeroes(s: GameState, a: number, dt: number): void {
+    for (const h of s.heroes) {
+      let v = this.heroVis.get(h.id);
+      if (!v) {
+        v = this.makeUnit(SPRITE_OF_HERO[h.kind], true);
+        this.heroVis.set(h.id, v);
+      }
+      v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);
+      const m = v.unit.material.uniforms;
+      m.grey.value = h.alive ? 0 : 0.85;
+      m.opacity.value = h.alive ? 1 : 0.65;
+      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      if (h.casting && h.alive) {
+        // 詠唱中法杖發光
+        if (Math.random() < 0.6) {
+          const sx = v.pos.x + h.facing * 0.55;
+          this.additive.emit({
+            x: sx + (Math.random() - 0.5) * 0.3, y: 1.75 + Math.random() * 0.2, z: v.pos.z + 0.05,
+            vy: 0.8, life: 0.35, size: 0.35, sizeEnd: 0.05, color: 0xffd070, colorEnd: 0xff4010,
+          });
+        }
+      }
+    }
+  }
+
+  private syncEnemies(s: GameState, a: number, dt: number): void {
+    const alive = new Set<number>();
+    for (const e of s.enemies) {
+      alive.add(e.id);
+      let v = this.enemyVis.get(e.id);
+      if (!v) {
+        v = this.makeUnit(SPRITE_OF_ENEMY[e.kind], false);
+        this.enemyVis.set(e.id, v);
+      }
+      if (v.deadAt >= 0) continue;
+      v.pos.set(e.px + (e.x - e.px) * a, 0, e.py + (e.y - e.py) * a);
+      // 僵直時抖動
+      const stunned = this.vt < v.stunUntil;
+      if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
+      this.poseUnit(v, e.facing, e.moving && !stunned, dt, 0);
+    }
+    // 已從規則層移除的敵人：死亡事件播放前先停在原地，播放後倒下淡出
+    for (const [id, v] of this.enemyVis) {
+      if (alive.has(id) && v.deadAt < 0) continue;
+      if (v.deadAt < 0) {
+        v.unit.face(this.camera);
+        continue;
+      }
+      const t = this.vt - v.deadAt;
+      const k = Math.min(1, t / 0.6);
+      const m = v.unit.material.uniforms;
+      m.opacity.value = 1 - k;
+      m.flash.value = t < 0.07 ? 1 : 0;
+      v.tint.setRGB(1 - k * 0.6, 1 - k * 0.7, 1 - k * 0.7);
+      m.tint.value.copy(v.tint);
+      v.unit.root.position.y = -k * 0.4;
+      v.unit.shadow.scale.setScalar(1 - k);
+      v.unit.face(this.camera);
+      this.tmpQ.setFromAxisAngle(this.zAxis, -Math.sign(m.flip.value - 0.5) * k * 0.9);
+      v.unit.body.quaternion.multiply(this.tmpQ);
+      if (k >= 1) {
+        this.disposeUnit(v);
+        this.enemyVis.delete(id);
+        this.overlay.removeBar(id);
+      }
+    }
+  }
+
+  private syncProjectiles(s: GameState, a: number, dt: number): void {
+    const alive = new Set<number>();
+    for (const p of s.projectiles) {
+      alive.add(p.id);
+      let v = this.projVis.get(p.id);
+      if (!v) {
+        if (p.kind === 'fireball') {
+          const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: this.tex.glow, color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+          }));
+          spr.scale.set(1.1, 1.1, 1);
+          spr.renderOrder = 6;
+          v = { obj: spr, kind: 'fireball' };
+        } else {
+          const unit = new BillboardUnit('throwAxe', this.tex.shadow);
+          unit.body.renderOrder = 3;
+          v = { obj: unit.root, kind: 'axe' };
+          (v.obj as THREE.Object3D).userData.unit = unit;
+        }
+        this.scene.add(v.obj);
+        this.projVis.set(p.id, v);
+      }
+      const x = p.px + (p.x - p.px) * a;
+      const z = p.py + (p.y - p.py) * a;
+      if (v.kind === 'fireball') {
+        v.obj.position.set(x, 1.3, z);
+        for (let i = 0; i < 2; i++) {
+          this.additive.emit({
+            x: x + (Math.random() - 0.5) * 0.2, y: 1.3 + (Math.random() - 0.5) * 0.2, z,
+            vy: 0.6, life: 0.3, size: 0.6, sizeEnd: 0.1, color: 0xffb040, colorEnd: 0xc02000,
+          });
+        }
+      } else {
+        const unit = v.obj.userData.unit as BillboardUnit;
+        unit.root.position.set(x, 0.9, z);
+        unit.shadow.position.y = -0.88;
+        unit.face(this.camera);
+        this.tmpQ.setFromAxisAngle(this.zAxis, -this.vt * 18 * Math.sign(p.vx || 1));
+        unit.body.quaternion.multiply(this.tmpQ);
+      }
+    }
+    for (const [id, v] of this.projVis) {
+      if (alive.has(id)) continue;
+      v.obj.removeFromParent();
+      const unit = v.obj.userData.unit as BillboardUnit | undefined;
+      if (unit) unit.dispose();
+      else ((v.obj as THREE.Sprite).material as THREE.Material).dispose();
+      this.projVis.delete(id);
+    }
+    void dt;
+  }
+
+  private updateStatue(dt: number): void {
+    this.statueUnit.face(this.camera);
+    this.statueFlash = Math.max(0, this.statueFlash - dt * 5);
+    const m = this.statueUnit.material.uniforms;
+    m.flash.value = this.statueFlash * 0.6;
+    const hpRatio = this.sim ? this.sim.state.statue.hp / this.sim.state.statue.maxHp : 1;
+    // 神像受損時染上一點紅
+    m.tint.value.setRGB(1, 0.75 + hpRatio * 0.25, 0.75 + hpRatio * 0.25);
+    this.statueGlow.material.opacity = (0.35 + Math.sin(this.vt * 2) * 0.08) * (0.4 + hpRatio * 0.6);
+    // 有單位躲在聖像後方（鏡頭看過去被擋住）時，聖像變半透明
+    let hidden = false;
+    for (const v of [...this.heroVis.values(), ...this.enemyVis.values()]) {
+      if (v.deadAt < 0 && v.pos.z < 0.8 && v.pos.z > -8 && Math.abs(v.pos.x) < 2.8) {
+        hidden = true;
+        break;
+      }
+    }
+    const targetOpacity = hidden ? 0.38 : 1;
+    const cur = m.opacity.value as number;
+    m.opacity.value = cur + (targetOpacity - cur) * Math.min(1, dt * 10);
+    this.statueUnit.material.depthWrite = m.opacity.value > 0.95;
+  }
+
+  private updateCamera(dt: number): void {
+    const hv = this.heroVis.get(this.localHeroId);
+    if (hv) {
+      const k = 1 - Math.exp(-8 * dt);
+      this.camTarget.x += (hv.pos.x - this.camTarget.x) * k;
+      this.camTarget.z += (hv.pos.z - this.camTarget.z) * k;
+    }
+    const d = this.distance;
+    this.camera.position.set(
+      this.camTarget.x,
+      Math.sin(CAMERA_PITCH) * d,
+      this.camTarget.z + Math.cos(CAMERA_PITCH) * d,
+    );
+    this.camera.lookAt(this.camTarget.x, 0.8, this.camTarget.z);
+    // 畫面震動：強度平方，衰減快
+    this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    const sh = this.trauma * this.trauma;
+    if (sh > 0) {
+      const t = this.vt * 60;
+      this.camera.position.x += (Math.sin(t * 1.3) + Math.sin(t * 2.9)) * 0.18 * sh;
+      this.camera.position.y += (Math.sin(t * 1.7 + 1) + Math.sin(t * 3.1)) * 0.14 * sh;
+      this.camera.rotation.z += Math.sin(t * 2.3) * 0.006 * sh;
+    }
+  }
+
+  private shake(amount: number): void {
+    this.trauma = Math.min(0.8, this.trauma + amount);
+  }
+
+  private readonly proj = new THREE.Vector3();
+  private toScreen(x: number, y: number, z: number): [number, number, boolean] {
+    this.proj.set(x, y, z).project(this.camera);
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const vis = this.proj.z < 1 && Math.abs(this.proj.x) < 1.2 && Math.abs(this.proj.y) < 1.2;
+    return [(this.proj.x * 0.5 + 0.5) * w, (-this.proj.y * 0.5 + 0.5) * h, vis];
+  }
+
+  private updateOverlay(s: GameState): void {
+    const ov = this.overlay;
+    for (const [id, v] of this.heroVis) {
+      const [sx, sy, vis] = this.toScreen(v.pos.x, v.unit.height * 0.75, v.pos.z);
+      ov.setAnchor(id, sx, sy, vis);
+      ov.markLive(id);
+    }
+    for (const [id, v] of this.enemyVis) {
+      const top = v.unit.height * 0.92;
+      const [sx, sy, vis] = this.toScreen(v.pos.x, top * 0.75, v.pos.z);
+      ov.setAnchor(id, sx, sy, vis);
+      ov.markLive(id);
+      const e = v.deadAt < 0 ? s.enemies.find((en) => en.id === id) : undefined;
+      if (e) {
+        const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
+        ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis);
+      } else {
+        ov.removeBar(id);
+      }
+    }
+    const st = s.statue;
+    const [sx, sy, vis] = this.toScreen(st.x, this.world.pedestalTop + 3.2, st.y);
+    ov.setAnchor(st.id, sx, sy, vis);
+    ov.markLive(st.id);
+    ov.update(this.vt);
+  }
+
+  /** 神像在螢幕上的位置（HUD 畫畫面外的指示箭頭用） */
+  statueScreen(): [number, number, boolean] {
+    const [x, y] = this.toScreen(0, 2.5, 0);
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    return [x, y, x > 0 && x < w && y > 0 && y < h];
+  }
+
+  // ------------------------------------------------------------
+  private targetPoint(id: number, fallback: THREE.Vector3): THREE.Vector3 {
+    const v = this.enemyVis.get(id);
+    if (v) fallback.set(v.pos.x, v.unit.height * 0.4, v.pos.z);
+    return fallback;
+  }
+
+  private playEvent(ev: GameEvent): void {
+    const vt = this.vt;
+    switch (ev.type) {
+      case 'damage': {
+        if (ev.targetKind === 'enemy') {
+          const v = this.enemyVis.get(ev.targetId);
+          if (v) v.flashUntil = vt + 0.07;
+          this.overlay.spawnNumber(ev.targetId, ev.amount, ev.crit ? 'crit' : 'hero', vt);
+          this.combo += 1;
+          this.comboLastHit = vt;
+          this.comboBumpAt = vt;
+        } else if (ev.targetKind === 'hero') {
+          const v = this.heroVis.get(ev.targetId);
+          if (v) v.flashUntil = vt + 0.07;
+          this.overlay.spawnNumber(ev.targetId, ev.amount, 'hurt', vt);
+          if (ev.targetId === this.localHeroId) this.onUiEvent(ev);
+        } else {
+          this.statueFlash = 1;
+          this.overlay.spawnNumber(ev.targetId, ev.amount, 'statue', vt);
+          this.onUiEvent(ev);
+        }
+        break;
+      }
+      case 'knock': {
+        const v = this.enemyVis.get(ev.targetId);
+        if (v && ev.stun > 0) v.stunUntil = Math.max(v.stunUntil, vt + ev.stun);
+        break;
+      }
+      case 'castStart': {
+        const fa = HEROES.fireMage.fireArrow;
+        const total = ev.castTime + (fa.count - 1) * fa.interval + fa.flightTime;
+        const hv = this.heroVis.get(ev.heroId);
+        const heroPos = () => (hv ? hv.pos : null);
+        // 腳下法陣（跟著法師移動）
+        this.effects.push(new MagicCircle(
+          this.scene, this.tex.circle, 0xff7a2a, new THREE.Vector3(hv?.pos.x ?? 0, 0.04, hv?.pos.z ?? 0),
+          1.5, vt, ev.castTime + (fa.count - 1) * fa.interval + 0.25, 0.22, heroPos,
+        ));
+        // 目標上空法陣
+        const sky = new THREE.Vector3(ev.tx, fa.skyHeight, ev.ty);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff5018, sky, 2.3, vt, total + 0.3, ev.castTime * 0.9));
+        // 目標地面預警圈
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x80200a, new THREE.Vector3(ev.tx, 0.05, ev.ty), 1.3, vt, total + 0.1, ev.castTime));
+        // 聚氣：火星往法陣中心吸
+        const end = vt + ev.castTime;
+        this.effects.push(new CallbackEffect((t) => {
+          if (t >= end) return false;
+          for (let i = 0; i < 3; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 2.4;
+            this.additive.emit({
+              x: sky.x + Math.cos(ang) * r, y: sky.y + (Math.random() - 0.5) * 0.4, z: sky.z + Math.sin(ang) * r,
+              vx: -Math.cos(ang) * 4.5, vz: -Math.sin(ang) * 4.5, life: 0.45, size: 0.4, sizeEnd: 0.1,
+              color: 0xffe080, colorEnd: 0xff3000,
+            });
+          }
+          return true;
+        }));
+        this.lights.flash(ev.tx, fa.skyHeight - 1, ev.ty, 0xff6a20, 25, vt, total + 0.2);
+        break;
+      }
+      case 'fireArrowLaunch': {
+        const fa = HEROES.fireMage.fireArrow;
+        const from = new THREE.Vector3(ev.fromX, fa.skyHeight - 0.1, ev.fromY);
+        const last = new THREE.Vector3(ev.fromX, 0.6, ev.fromY);
+        const tp = this.enemyVis.get(ev.targetId);
+        if (tp) last.set(tp.pos.x, tp.unit.height * 0.4, tp.pos.z);
+        const flight = ev.hitTime - ev.time;
+        this.effects.push(new FireArrowStreak(
+          this.scene, this.tex.glow, this.camera, from,
+          () => this.targetPoint(ev.targetId, last), vt, flight,
+          (p) => {
+            this.additive.emit({
+              x: p.x + (Math.random() - 0.5) * 0.25, y: p.y, z: p.z + (Math.random() - 0.5) * 0.25,
+              vx: (Math.random() - 0.5) * 1.5, vy: 1, vz: (Math.random() - 0.5) * 1.5,
+              life: 0.3, size: 0.55, sizeEnd: 0.05, color: 0xffd060, colorEnd: 0xd02000,
+            });
+          },
+        ));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, from, 1.8, vt, 0.15));
+        break;
+      }
+      case 'fireArrowImpact':
+        this.impactFireArrow(ev.x, ev.y, ev.hit);
+        break;
+      default:
+        this.playOtherEvent(ev);
+    }
+  }
+
+  private playOtherEvent(ev: GameEvent): void {
+    const vt = this.vt;
+    switch (ev.type) {
+      case 'fireballLaunch': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) {
+          const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffb050,
+            new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.2, vt, 0.12));
+        }
+        break;
+      }
+      case 'explode': {
+        const p = new THREE.Vector3(ev.x, ev.kind === 'fireball' ? 1.1 : 0.8, ev.y);
+        if (ev.kind === 'fireball') {
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8a30, p, 2.2, vt, 0.18));
+          this.burst(p, 10, 5, 0xffd070, 0xff3000, 0.45);
+          this.lights.flash(p.x, 1.5, p.z, 0xff7020, 12, vt, 0.18);
+        } else {
+          this.burst(p, 6, 3, 0xd8d0c0, 0x605040, 0.3, false);
+        }
+        break;
+      }
+      case 'meleeSwing': {
+        const v = this.enemyVis.get(ev.enemyId);
+        if (v) {
+          const dx = ev.tx - v.pos.x;
+          const dz = ev.ty - v.pos.z;
+          const l = Math.hypot(dx, dz) || 1;
+          v.lungeX = dx / l;
+          v.lungeZ = dz / l;
+          v.lungeUntil = vt + 0.18;
+        }
+        break;
+      }
+      case 'enemyDeath': {
+        const v = this.enemyVis.get(ev.enemyId);
+        if (v) {
+          v.deadAt = vt;
+          v.pos.set(ev.x, 0, ev.y);
+        }
+        const p = new THREE.Vector3(ev.x, 0.6, ev.y);
+        if (ev.kind === 'earthElemental') this.burst(p, 18, 4, 0x9a7a55, 0x4a3420, 0.7, false, 9);
+        else this.burst(p, 10, 2.5, 0xc8c0b0, 0x807060, 0.6, false, 3);
+        // 金幣閃光往上飄
+        for (let i = 0; i < 6; i++) {
+          this.additive.emit({
+            x: ev.x + (Math.random() - 0.5) * 0.6, y: 0.8, z: ev.y + (Math.random() - 0.5) * 0.6,
+            vy: 2 + Math.random() * 1.5, life: 0.7, size: 0.35, sizeEnd: 0.1, color: 0xfff080, colorEnd: 0xffa000,
+          });
+        }
+        this.onUiEvent(ev);
+        break;
+      }
+      case 'heroRespawn': {
+        const h = this.sim?.state.heroes.find((x) => x.id === ev.heroId);
+        if (h) {
+          const p = new THREE.Vector3(h.x, 1, h.y);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 5, vt, 0.5));
+          for (let i = 0; i < 40; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.additive.emit({
+              x: h.x + Math.cos(ang) * 0.8, y: 0.1, z: h.y + Math.sin(ang) * 0.8,
+              vy: 3 + Math.random() * 4, life: 0.9, size: 0.4, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffd060,
+            });
+          }
+        }
+        this.onUiEvent(ev);
+        break;
+      }
+      case 'waveStart':
+      case 'waveClear':
+      case 'victory':
+      case 'defeat':
+      case 'heroDown':
+        this.onUiEvent(ev);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 爆散粒子 */
+  private burst(
+    p: THREE.Vector3, count: number, speed: number, c0: number, c1: number, life: number,
+    additive = true, gravity = 6,
+  ): void {
+    const sys = additive ? this.additive : this.smoke;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const up = Math.random();
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      sys.emit({
+        x: p.x, y: p.y, z: p.z,
+        vx: Math.cos(ang) * sp, vy: up * sp * 1.2, vz: Math.sin(ang) * sp,
+        life: life * (0.6 + Math.random() * 0.6), size: additive ? 0.45 : 0.7, sizeEnd: additive ? 0.05 : 1.2,
+        color: c0, colorEnd: c1, gravity, drag: 2, alpha: additive ? 1 : 0.6,
+      });
+    }
+  }
+
+  /** 火焰箭命中：閃光＋火花＋焦痕＋光源＋震動 */
+  impactFireArrow(x: number, z: number, hit: boolean): void {
+    const vt = this.vt;
+    const p = new THREE.Vector3(x, hit ? 0.9 : 0.3, z);
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, hit ? 3.4 : 2.2, vt, 0.25));
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffffff, p, hit ? 1.6 : 1, vt, 0.1));
+    this.burst(p, 18, 7, 0xfff0a0, 0xff2a00, 0.5);
+    this.burst(new THREE.Vector3(x, 0.4, z), 4, 1.5, 0x3a3030, 0x202020, 0.9, false, -0.5);
+    this.effects.push(new Decal(this.scene, this.tex.scorch, x, z, 2.2, vt, 2.2));
+    this.lights.flash(x, 1.6, z, 0xff7020, 35, vt, 0.22);
+    this.shake(hit ? 0.28 : 0.15);
+  }
+}

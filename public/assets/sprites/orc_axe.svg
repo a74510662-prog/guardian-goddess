@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 獸人投斧手（替代圖，原創）。朝右。 -->
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ab452"/>
+      <stop offset="1" stop-color="#557f30"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1c1408" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 腿 -->
+    <rect x="96" y="194" width="24" height="42" rx="7" fill="#4a3420"/>
+    <rect x="134" y="194" width="24" height="42" rx="7" fill="#4a3420"/>
+    <!-- 身體 -->
+    <path d="M84 140 Q78 204 104 206 L154 206 Q178 204 172 140 Q160 118 128 118 Q96 118 84 140 Z" fill="url(#skin)"/>
+    <!-- 背心與腰帶 -->
+    <path d="M90 150 L166 150 L162 206 L96 206 Z" fill="#8a5a2e"/>
+    <path d="M92 186 L166 186" stroke="#3a2410" stroke-width="8"/>
+    <!-- 腰間備用斧 -->
+    <path d="M96 182 L86 214" stroke="#5a3a1c" stroke-width="6"/>
+    <path d="M80 206 Q72 222 92 226 L94 212 Z" fill="#b7bcc4" stroke-width="3"/>
+    <!-- 舉起的手和投擲斧 -->
+    <path d="M160 146 Q186 126 186 98" fill="none" stroke="#557f30" stroke-width="16"/>
+    <circle cx="186" cy="96" r="11" fill="#7aa548"/>
+    <line x1="186" y1="104" x2="196" y2="46" stroke="#5a3a1c" stroke-width="8"/>
+    <path d="M192 40 Q226 30 230 64 Q212 58 198 70 Z" fill="#c4c9d0"/>
+    <!-- 頭 -->
+    <path d="M100 78 Q102 44 132 44 Q164 46 166 80 Q168 114 136 120 Q102 118 100 78 Z" fill="url(#skin)"/>
+    <!-- 頭巾 -->
+    <path d="M98 70 Q104 38 134 40 Q166 42 168 70 Q134 60 98 70 Z" fill="#b82e2a"/>
+    <path d="M100 66 Q84 70 76 88 Q90 82 102 78 Z" fill="#b82e2a"/>
+    <!-- 眼睛 -->
+    <circle cx="144" cy="84" r="5" fill="#ffda3a" stroke-width="3"/>
+    <circle cx="160" cy="84" r="4" fill="#ffda3a" stroke-width="3"/>
+    <!-- 嘴與獠牙 -->
+    <path d="M134 104 Q150 110 164 102" fill="none" stroke-width="4"/>
+    <path d="M142 106 L145 94 L148 106 Z" fill="#fffbe8" stroke-width="3"/>
+    <!-- 耳朵 -->
+    <path d="M102 80 L80 70 L100 96 Z" fill="#7aa548"/>
+  </g>
+</svg>

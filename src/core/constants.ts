@@ -1,0 +1,16 @@
+/** 規則層每秒更新次數 */
+export const TICK_RATE = 20;
+export const DT = 1 / TICK_RATE;
+
+/** 戰鬥公式（暫定） */
+export const DAMAGE_RANDOM_MIN = 0.9;
+export const DAMAGE_RANDOM_MAX = 1.1;
+export const CRIT_CHANCE = 0.2;
+export const CRIT_MULT = 1.5;
+
+/** 英雄倒地後復活秒數 */
+export const HERO_RESPAWN_SECONDS = 5;
+/** 敵人發現英雄、轉而攻擊英雄的距離 */
+export const ENEMY_AGGRO_RANGE = 5;
+/** 追英雄超過這個距離就放棄，回頭打神像 */
+export const ENEMY_LEASH_RANGE = 9;

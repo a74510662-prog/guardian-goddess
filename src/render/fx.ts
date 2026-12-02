@@ -1,0 +1,287 @@
+// 有時間軸的特效物件：法陣、火焰箭光束、爆炸閃光、焦痕、動態光源。
+import * as THREE from 'three';
+
+export interface Effect {
+  /** 回傳 false 代表播完，會被移除 */
+  update(vt: number, dt: number): boolean;
+  dispose(): void;
+}
+
+export interface FxTextures {
+  circle: THREE.Texture;
+  glow: THREE.Texture;
+  scorch: THREE.Texture;
+}
+
+const easeOutBack = (k: number) => {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+};
+
+/** 水平法陣：放大出現、旋轉、最後淡出 */
+export class MagicCircle implements Effect {
+  readonly mesh: THREE.Mesh;
+  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly inner: THREE.Mesh;
+  private readonly start: number;
+  private readonly end: number;
+  private readonly grow: number;
+  private readonly follow?: () => THREE.Vector3 | null;
+  private readonly y: number;
+
+  constructor(
+    scene: THREE.Scene, tex: THREE.Texture, color: THREE.ColorRepresentation,
+    pos: THREE.Vector3, radius: number, start: number, duration: number, grow: number,
+    follow?: () => THREE.Vector3 | null,
+  ) {
+    this.mat = new THREE.MeshBasicMaterial({
+      map: tex, color, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), this.mat);
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.position.copy(pos);
+    this.mesh.renderOrder = 4;
+    // 內圈反向旋轉，層次比較豐富
+    this.inner = new THREE.Mesh(new THREE.PlaneGeometry(radius * 1.2, radius * 1.2), this.mat);
+    this.inner.position.z = 0.01;
+    this.mesh.add(this.inner);
+    this.y = pos.y;
+    this.start = start;
+    this.end = start + duration;
+    this.grow = grow;
+    this.follow = follow;
+    scene.add(this.mesh);
+  }
+
+  update(vt: number): boolean {
+    if (vt >= this.end) return false;
+    const t = vt - this.start;
+    const k = Math.min(1, Math.max(0, t / this.grow));
+    const s = Math.max(0.001, easeOutBack(k));
+    this.mesh.scale.set(s, s, 1);
+    this.mesh.rotation.z = t * 1.6;
+    this.inner.rotation.z = -t * 3.2;
+    const fadeOut = Math.min(1, (this.end - vt) / 0.25);
+    const pulse = 0.85 + Math.sin(t * 18) * 0.15;
+    this.mat.opacity = Math.min(1, k * 1.5) * fadeOut * pulse;
+    if (this.follow) {
+      const p = this.follow();
+      if (p) this.mesh.position.set(p.x, this.y, p.z);
+    }
+    return true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.inner.geometry.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** 發光閃光：放大後淡出 */
+export class GlowBurst implements Effect {
+  private readonly sprite: THREE.Sprite;
+  private readonly start: number;
+  private readonly dur: number;
+  private readonly size: number;
+
+  constructor(scene: THREE.Scene, tex: THREE.Texture, color: THREE.ColorRepresentation, pos: THREE.Vector3, size: number, start: number, dur: number) {
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    this.sprite.position.copy(pos);
+    this.sprite.renderOrder = 6;
+    this.start = start;
+    this.dur = dur;
+    this.size = size;
+    scene.add(this.sprite);
+  }
+
+  update(vt: number): boolean {
+    const k = (vt - this.start) / this.dur;
+    if (k >= 1) return false;
+    const s = this.size * (0.4 + 0.8 * Math.sqrt(Math.max(0, k)));
+    this.sprite.scale.set(s, s, 1);
+    this.sprite.material.opacity = 1 - k * k;
+    return true;
+  }
+
+  dispose(): void {
+    this.sprite.removeFromParent();
+    this.sprite.material.dispose();
+  }
+}
+
+/** 地面焦痕 */
+export class Decal implements Effect {
+  private readonly mesh: THREE.Mesh;
+  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly start: number;
+  private readonly dur: number;
+
+  constructor(scene: THREE.Scene, tex: THREE.Texture, x: number, z: number, size: number, start: number, dur: number) {
+    this.mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), this.mat);
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.rotation.z = Math.random() * Math.PI * 2;
+    this.mesh.position.set(x, 0.015, z);
+    this.mesh.renderOrder = 1;
+    this.start = start;
+    this.dur = dur;
+    scene.add(this.mesh);
+  }
+
+  update(vt: number): boolean {
+    const k = (vt - this.start) / this.dur;
+    if (k >= 1) return false;
+    this.mat.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+    return true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** 火焰箭：從空中法陣砸向目標的光束（面向鏡頭的拉長四邊形＋發光彈頭） */
+export class FireArrowStreak implements Effect {
+  private readonly mesh: THREE.Mesh;
+  private readonly head: THREE.Sprite;
+  private readonly geo: THREE.BufferGeometry;
+  private readonly pos: Float32Array;
+  private readonly from: THREE.Vector3;
+  private readonly target: () => THREE.Vector3;
+  private readonly startTime: number;
+  private readonly flight: number;
+  private readonly camera: THREE.Camera;
+  private readonly onTrail: (p: THREE.Vector3, dir: THREE.Vector3) => void;
+  private readonly tmp = new THREE.Vector3();
+  private readonly dir = new THREE.Vector3();
+  private readonly side = new THREE.Vector3();
+  private readonly camDir = new THREE.Vector3();
+
+  constructor(
+    scene: THREE.Scene, tex: THREE.Texture, camera: THREE.Camera,
+    from: THREE.Vector3, target: () => THREE.Vector3, startTime: number, flight: number,
+    onTrail: (p: THREE.Vector3, dir: THREE.Vector3) => void,
+  ) {
+    this.camera = camera;
+    this.from = from.clone();
+    this.target = target;
+    this.startTime = startTime;
+    this.flight = flight;
+    this.onTrail = onTrail;
+    this.geo = new THREE.BufferGeometry();
+    this.pos = new Float32Array(4 * 3);
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2));
+    this.geo.setIndex([0, 1, 2, 2, 1, 3]);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {},
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+          float along = vUv.y; // 1 = 彈頭
+          float core = pow(across, 3.0) * along;
+          vec3 col = mix(vec3(1.0, 0.25, 0.02), vec3(1.0, 0.95, 0.7), core);
+          float a = pow(across, 1.5) * (0.15 + along * 0.85);
+          gl_FragColor = vec4(col * 1.6, a);
+        }
+      `,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 7;
+    this.head = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color: 0xffc060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    this.head.scale.set(1.3, 1.3, 1);
+    this.head.renderOrder = 8;
+    this.mesh.visible = false;
+    this.head.visible = false;
+    scene.add(this.mesh, this.head);
+  }
+
+  update(vt: number): boolean {
+    const k = (vt - this.startTime) / this.flight;
+    if (k < 0) return true;
+    if (k >= 1) return false;
+    this.mesh.visible = this.head.visible = true;
+    const to = this.target();
+    const e = k * k; // 加速落下
+    this.tmp.lerpVectors(this.from, to, e);
+    this.dir.subVectors(to, this.from).normalize();
+    this.head.position.copy(this.tmp);
+    // 尾巴長度：前段較短，加速後拉長
+    const tailLen = 1.2 + 2.2 * k;
+    const tail = this.tmp.clone().addScaledVector(this.dir, -tailLen);
+    this.camera.getWorldDirection(this.camDir);
+    this.side.crossVectors(this.dir, this.camDir).normalize().multiplyScalar(0.28);
+    const p = this.pos;
+    const set = (i: number, v: THREE.Vector3) => {
+      p[i * 3] = v.x;
+      p[i * 3 + 1] = v.y;
+      p[i * 3 + 2] = v.z;
+    };
+    set(0, tail.clone().sub(this.side));
+    set(1, tail.clone().add(this.side));
+    set(2, this.tmp.clone().sub(this.side));
+    set(3, this.tmp.clone().add(this.side));
+    this.geo.attributes.position.needsUpdate = true;
+    this.onTrail(this.tmp, this.dir);
+    return true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.head.removeFromParent();
+    this.geo.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.head.material.dispose();
+  }
+}
+
+/** 固定數量的點光源池：避免光源數量變動造成 shader 重編譯卡頓 */
+export class LightPool {
+  private readonly lights: { light: THREE.PointLight; start: number; dur: number; peak: number }[] = [];
+  private next = 0;
+
+  constructor(scene: THREE.Scene, count: number) {
+    for (let i = 0; i < count; i++) {
+      const light = new THREE.PointLight(0xff8a30, 0, 9, 1.6);
+      scene.add(light);
+      this.lights.push({ light, start: -99, dur: 1, peak: 0 });
+    }
+  }
+
+  flash(x: number, y: number, z: number, color: THREE.ColorRepresentation, peak: number, start: number, dur: number): void {
+    const l = this.lights[this.next];
+    this.next = (this.next + 1) % this.lights.length;
+    l.light.position.set(x, y, z);
+    l.light.color.set(color);
+    l.start = start;
+    l.dur = dur;
+    l.peak = peak;
+  }
+
+  update(vt: number): void {
+    for (const l of this.lights) {
+      const k = (vt - l.start) / l.dur;
+      l.light.intensity = k >= 0 && k < 1 ? l.peak * (1 - k) * (1 - k) : 0;
+    }
+  }
+}

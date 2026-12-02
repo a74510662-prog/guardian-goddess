@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 土元素（替代圖，原創）。朝右。 -->
+  <defs>
+    <linearGradient id="rock" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a7865e"/>
+      <stop offset="1" stop-color="#5e4630"/>
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff0a8"/>
+      <stop offset="0.5" stop-color="#ffb02e"/>
+      <stop offset="1" stop-color="#ff7a10" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g stroke="#2a1c10" stroke-width="5" stroke-linejoin="round">
+    <!-- 腳 -->
+    <path d="M70 196 L104 192 L110 240 L62 240 Z" fill="#6e5238"/>
+    <path d="M146 192 L182 196 L192 240 L142 240 Z" fill="#6e5238"/>
+    <!-- 後手 -->
+    <path d="M40 130 L74 120 L80 186 L44 200 L30 168 Z" fill="#7d6044"/>
+    <!-- 身體 -->
+    <path d="M60 110 L98 70 L164 66 L206 108 L208 168 L180 204 L80 206 L52 170 Z" fill="url(#rock)"/>
+    <!-- 頭 -->
+    <path d="M100 74 L112 34 L160 30 L176 72 L150 88 L114 88 Z" fill="#8f7150"/>
+    <!-- 前手（大拳頭） -->
+    <path d="M190 112 L232 128 L240 176 L214 196 L188 180 Z" fill="#8f7150"/>
+    <!-- 肩上水晶 -->
+    <path d="M70 108 L60 70 L84 96 Z" fill="#7fd6c8"/>
+    <path d="M188 96 L204 52 L210 100 Z" fill="#7fd6c8"/>
+    <path d="M198 100 L222 74 L214 108 Z" fill="#a8ece0"/>
+  </g>
+  <!-- 發光裂縫 -->
+  <g fill="none" stroke="#ffb02e" stroke-width="5" stroke-linecap="round">
+    <path d="M110 110 L128 130 L120 150 L140 172"/>
+    <path d="M168 110 L156 134 L170 150"/>
+    <path d="M86 150 L100 162"/>
+  </g>
+  <circle cx="134" cy="138" r="30" fill="url(#core)" opacity="0.7"/>
+  <!-- 眼睛 -->
+  <path d="M134 56 L152 52 L150 62 Z" fill="#ffd23a"/>
+  <path d="M158 54 L170 52 L168 60 Z" fill="#ffd23a"/>
+</svg>

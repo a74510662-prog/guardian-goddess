@@ -1,0 +1,124 @@
+// 永遠面向鏡頭的 2D 角色（billboard）。支援左右翻轉、閃白、染色、透明度。
+import * as THREE from 'three';
+import { SPRITES, type SpriteAsset, type SpriteKey } from '../assets/manifest';
+
+export interface LoadedSprite {
+  asset: SpriteAsset;
+  texture: THREE.Texture;
+  geometry: THREE.BufferGeometry;
+}
+
+const cache = new Map<SpriteKey, LoadedSprite>();
+
+/** 依素材清單載入全部圖片 */
+export async function loadSprites(): Promise<void> {
+  const loader = new THREE.TextureLoader();
+  await Promise.all(
+    (Object.keys(SPRITES) as SpriteKey[]).map(async (key) => {
+      const asset: SpriteAsset = SPRITES[key];
+      const texture = await loader.loadAsync(asset.url);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      const img = texture.image as { width: number; height: number };
+      const aspect = img.width / img.height;
+      const geometry = new THREE.PlaneGeometry(asset.height * aspect, asset.height);
+      // 原點放在腳底
+      geometry.translate(0, asset.height * (0.5 - asset.footY), 0);
+      cache.set(key, { asset, texture, geometry });
+    }),
+  );
+}
+
+export function getSprite(key: SpriteKey): LoadedSprite {
+  const s = cache.get(key);
+  if (!s) throw new Error(`素材未載入：${key}`);
+  return s;
+}
+
+const vertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  uniform sampler2D map;
+  uniform float flash;
+  uniform float opacity;
+  uniform float flip;
+  uniform vec3 tint;
+  uniform float grey;
+  varying vec2 vUv;
+  void main() {
+    vec2 uv = vec2(flip > 0.5 ? 1.0 - vUv.x : vUv.x, vUv.y);
+    vec4 c = texture2D(map, uv);
+    if (c.a < 0.03) discard;
+    vec3 col = c.rgb * tint;
+    float g = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(g), grey);
+    col = mix(col, vec3(1.0), flash);
+    gl_FragColor = vec4(col, c.a * opacity);
+    #include <colorspace_fragment>
+  }
+`;
+
+export function createBillboardMaterial(texture: THREE.Texture): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      map: { value: texture },
+      flash: { value: 0 },
+      opacity: { value: 1 },
+      flip: { value: 0 },
+      tint: { value: new THREE.Color(1, 1, 1) },
+      grey: { value: 0 },
+    },
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: true,
+    alphaTest: 0,
+  });
+}
+
+/** 一個角色的畫面物件：影子＋身體 */
+export class BillboardUnit {
+  readonly root = new THREE.Group();
+  readonly body: THREE.Mesh;
+  readonly shadow: THREE.Mesh;
+  readonly material: THREE.ShaderMaterial;
+  readonly sprite: LoadedSprite;
+
+  constructor(key: SpriteKey, shadowTex: THREE.Texture) {
+    this.sprite = getSprite(key);
+    this.material = createBillboardMaterial(this.sprite.texture);
+    this.body = new THREE.Mesh(this.sprite.geometry, this.material);
+    this.body.renderOrder = 2;
+    const r = this.sprite.asset.shadow;
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(r * 2, r * 2),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.y = 0.02;
+    this.shadow.renderOrder = 1;
+    this.shadow.visible = r > 0;
+    this.root.add(this.shadow, this.body);
+  }
+
+  get height(): number {
+    return this.sprite.asset.height;
+  }
+
+  /** 讓身體面向鏡頭（只轉身體，影子保持貼地） */
+  face(camera: THREE.Camera): void {
+    this.body.quaternion.copy(camera.quaternion);
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    (this.shadow.material as THREE.Material).dispose();
+    this.shadow.geometry.dispose();
+  }
+}

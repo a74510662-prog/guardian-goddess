@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="384" viewBox="0 0 256 384">
+  <!-- 光輝之神聖像（替代圖，原創） -->
+  <defs>
+    <linearGradient id="marble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#e4e2ea"/>
+      <stop offset="1" stop-color="#b9b6c6"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0.55" stop-color="#ffe9a0" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#ffd860" stop-opacity="0.9"/>
+      <stop offset="0.8" stop-color="#ffe9a0" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="light" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#fff2b0"/>
+      <stop offset="1" stop-color="#ffd860" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- 光環 -->
+  <circle cx="128" cy="92" r="86" fill="url(#halo)"/>
+  <g stroke="#ffd860" stroke-width="4" stroke-linecap="round" opacity="0.85">
+    <line x1="128" y1="6" x2="128" y2="26"/>
+    <line x1="66" y1="32" x2="78" y2="46"/>
+    <line x1="190" y1="32" x2="178" y2="46"/>
+    <line x1="42" y1="92" x2="60" y2="92"/>
+    <line x1="214" y1="92" x2="196" y2="92"/>
+  </g>
+  <g stroke="#6e6a80" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="url(#marble)">
+    <!-- 翅膀 -->
+    <path d="M100 150 Q40 120 20 170 Q40 168 30 196 Q56 186 54 214 Q80 196 104 196 Z"/>
+    <path d="M156 150 Q216 120 236 170 Q216 168 226 196 Q200 186 202 214 Q176 196 152 196 Z"/>
+    <!-- 長袍 -->
+    <path d="M104 140 Q92 250 66 370 L190 370 Q164 250 152 140 Z"/>
+    <path d="M128 160 Q120 260 104 368 M140 170 Q150 260 162 368" fill="none" stroke="#a8a4b8" stroke-width="3"/>
+    <!-- 舉起的雙手 -->
+    <path d="M108 150 Q86 118 96 72" fill="none" stroke-width="14"/>
+    <path d="M148 150 Q170 118 160 72" fill="none" stroke-width="14"/>
+    <path d="M108 150 Q86 118 96 72 M148 150 Q170 118 160 72" fill="none" stroke="#f4f3f8" stroke-width="8"/>
+    <!-- 頭 -->
+    <ellipse cx="128" cy="112" rx="22" ry="26"/>
+    <path d="M106 110 Q108 82 128 84 Q150 82 150 110 Q156 136 146 150 L110 150 Q100 136 106 110 Z"/>
+    <ellipse cx="128" cy="116" rx="16" ry="20"/>
+  </g>
+  <!-- 雙手之間的聖光 -->
+  <circle cx="128" cy="62" r="30" fill="url(#light)"/>
+</svg>

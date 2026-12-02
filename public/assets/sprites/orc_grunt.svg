@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 獸人戰士（替代圖，原創）。朝右。 -->
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fae4a"/>
+      <stop offset="1" stop-color="#4c7a2c"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1c1408" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 斧頭 -->
+    <line x1="196" y1="70" x2="182" y2="200" stroke="#5a3a1c" stroke-width="10"/>
+    <path d="M192 60 Q236 52 240 96 Q214 88 196 104 Z" fill="#b7bcc4"/>
+    <path d="M200 66 Q228 64 232 88" fill="none" stroke="#eef1f4" stroke-width="3"/>
+    <!-- 腿 -->
+    <rect x="86" y="196" width="30" height="40" rx="8" fill="#5c3c22"/>
+    <rect x="132" y="196" width="30" height="40" rx="8" fill="#5c3c22"/>
+    <!-- 身體 -->
+    <path d="M66 140 Q60 206 92 210 L160 210 Q192 206 184 140 Q170 112 124 112 Q80 112 66 140 Z" fill="url(#skin)"/>
+    <!-- 皮甲 -->
+    <path d="M78 160 L172 160 L166 212 L84 212 Z" fill="#7a4e2a"/>
+    <path d="M80 182 L170 182" stroke="#c99a4c" stroke-width="6"/>
+    <circle cx="124" cy="182" r="9" fill="#d8b25a"/>
+    <!-- 肩甲 -->
+    <path d="M56 136 Q66 112 94 118 Q92 142 70 148 Z" fill="#8a8f98"/>
+    <path d="M60 128 L54 116 M74 120 L70 106" stroke-width="5"/>
+    <!-- 手臂 -->
+    <path d="M168 146 Q192 160 192 140" fill="none" stroke="#4c7a2c" stroke-width="20"/>
+    <circle cx="190" cy="138" r="13" fill="#6f9d40"/>
+    <!-- 頭 -->
+    <path d="M92 70 Q96 34 132 34 Q170 36 172 74 Q174 112 136 120 Q96 120 92 70 Z" fill="url(#skin)"/>
+    <!-- 眉、眼 -->
+    <path d="M128 66 L148 72 M154 70 L168 66" stroke-width="7"/>
+    <circle cx="142" cy="80" r="5" fill="#ffda3a" stroke-width="3"/>
+    <circle cx="162" cy="80" r="4" fill="#ffda3a" stroke-width="3"/>
+    <!-- 嘴與獠牙 -->
+    <path d="M132 102 Q152 108 170 100" fill="none" stroke-width="4"/>
+    <path d="M140 104 L144 88 L148 104 Z" fill="#fffbe8" stroke-width="3"/>
+    <path d="M160 102 L163 90 L166 102 Z" fill="#fffbe8" stroke-width="3"/>
+    <!-- 頭髮 -->
+    <path d="M100 40 Q104 18 128 22 Q110 26 116 40 Z" fill="#2b1a10"/>
+    <!-- 耳朵 -->
+    <path d="M96 66 L72 54 L94 84 Z" fill="#6f9d40"/>
+  </g>
+</svg>
