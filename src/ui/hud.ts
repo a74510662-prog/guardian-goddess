@@ -519,7 +519,10 @@ export class Hud {
     this.curHero = hero;
     this.setHero(hero.kind);
     const sig = this.signature;
-    if (sig) {
+    if (sig && (hero.skillLevels[sig.key] ?? 0) === 0) {
+      this.chargeFill.style.width = '0%';
+      this.chargeText.textContent = `${sig.name} 未學`;
+    } else if (sig) {
       const [cdLeft, total] = sig.cooldown(hero, t);
       this.chargeFill.style.width = `${(1 - cdLeft / (total || 1)) * 100}%`;
       this.chargeText.textContent = cdLeft > 0 ? `${sig.name} ${cdLeft.toFixed(1)} 秒` : `${sig.name} 就緒`;

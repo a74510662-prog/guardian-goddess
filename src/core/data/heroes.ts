@@ -39,7 +39,7 @@ export function skillLevelMult(level: number): number {
 
 export interface SkillSlotDef {
   key: string;
-  /** 開場的等級（招牌技 1 級送，其他 0＝要花點數學） */
+  /** 開場的等級（0＝還沒學，升級後花技能點學） */
   startLevel: number;
   maxLevel: number;
   /** 角色要幾級才能學（絕招用） */
@@ -49,12 +49,12 @@ export interface SkillSlotDef {
 /** 可以配點的技能（普攻不算）。順序＝配點面板的順序 */
 export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   fireMage: [
-    { key: 'fireArrow', startLevel: 1, maxLevel: 5 },
+    { key: 'fireArrow', startLevel: 0, maxLevel: 5 },
     { key: 'fireStorm', startLevel: 0, maxLevel: 5 },
     { key: 'fireBomb', startLevel: 0, maxLevel: 5 },
   ],
   knightLeon: [
-    { key: 'taunt', startLevel: 1, maxLevel: 5 },
+    { key: 'taunt', startLevel: 0, maxLevel: 5 },
   ],
 };
 
