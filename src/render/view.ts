@@ -8,7 +8,8 @@ import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit } from './billboard';
-import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, type Effect } from './fx';
+import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, SheetFx, type Effect } from './fx';
+import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
@@ -59,6 +60,14 @@ interface ZoneVis {
   ground: THREE.Mesh;
   born: number;
   spin: number;
+  /** 龍捲風本體（兩片：一正一鏡像交錯，做出旋轉感）／地面火海 */
+  art: THREE.Mesh[];
+}
+
+function loadFxTexture(url: string): THREE.Texture {
+  const t = new THREE.TextureLoader().load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** 一次性的程式特效（例如詠唱時的聚氣粒子） */
@@ -87,6 +96,9 @@ export class GameView {
     glow: glowTexture(),
     shadow: shadowTexture(),
     scorch: scorchTexture(),
+    fireStorm: loadFxTexture(FX.fireStorm.url),
+    fireBombExplode: loadFxTexture(FX.fireBombExplode.url),
+    burnGround: loadFxTexture(FX.burnGround.url),
   };
   private world!: WorldRefs;
   private effects: Effect[] = [];
@@ -510,10 +522,37 @@ export class GameView {
         ground.rotation.x = -Math.PI / 2;
         ground.renderOrder = 2;
         this.scene.add(ground);
-        v = { ground, born: this.vt, spin: 0 };
+        v = { ground, born: this.vt, spin: 0, art: [] };
         this.zoneVis.set(zn.id, v);
         if (zn.kind === 'burnGround') {
           this.effects.push(new Decal(this.scene, this.tex.scorch, zn.x, zn.y, zn.radius * 2.4, this.vt, zn.endAt - s.time + 1.5));
+          // 火海圖是斜看畫的：平貼地面，縱向拉長抵銷畫裡的透視，讓橢圓在地上變回圓形
+          const bg = FX.burnGround;
+          const w = (zn.radius * 2.1) / bg.ellipseW;
+          const d = (w * bg.ellipseW) / (bg.ellipseRatio * bg.ellipseW * bg.aspect) * 1;
+          const art = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({
+            map: this.tex.burnGround, transparent: true, depthWrite: false, opacity: 0,
+          }));
+          art.rotation.x = -Math.PI / 2;
+          art.renderOrder = 2;
+          art.userData.dz = -(bg.centerY - 0.5) * d;
+          this.scene.add(art);
+          v.art.push(art);
+        } else {
+          // 龍捲風本體：直立面向鏡頭，底部貼地；第二片左右鏡像，兩片交錯淡入淡出看起來在轉
+          const h = 4.4;
+          const w = h * FX.fireStorm.aspect;
+          for (let i = 0; i < 2; i++) {
+            const geo = new THREE.PlaneGeometry(w, h);
+            geo.translate(0, h / 2, 0);
+            const art = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+              map: this.tex.fireStorm, transparent: true, depthWrite: false, opacity: 0,
+            }));
+            art.renderOrder = 5;
+            if (i === 1) art.scale.x = -1;
+            this.scene.add(art);
+            v.art.push(art);
+          }
         }
       }
       const x = zn.px + (zn.x - zn.px) * a;
@@ -527,8 +566,20 @@ export class GameView {
       if (zn.kind === 'fireStorm') {
         // 火焰龍捲風：螺旋上升的火焰柱，越往上越寬
         mat.opacity = fade * (0.45 + Math.sin(this.vt * 12) * 0.1);
-        // 三條螺旋火帶：底部窄、上方寬，看得出旋轉的龍捲風輪廓
-        const n = Math.ceil(rate * 4 * fade);
+        // 本體：兩片交錯（一正一鏡像）＋輕微搖擺、呼吸縮放
+        const t = this.vt - v.born;
+        const mix = 0.5 + 0.5 * Math.sin(t * 9);
+        const grow = Math.min(1, t / 0.3);
+        v.art.forEach((art, i) => {
+          const m = art.material as THREE.MeshBasicMaterial;
+          m.opacity = fade * (i === 0 ? 0.55 + 0.45 * mix : 0.55 + 0.45 * (1 - mix));
+          const sx = (1 + Math.sin(t * 13 + i * 2) * 0.05) * grow;
+          art.scale.set(i === 1 ? -sx : sx, grow * (1 + Math.sin(t * 7) * 0.03), 1);
+          art.rotation.z = Math.sin(t * 5 + i) * 0.05;
+          art.position.set(x, 0.02, z + 0.05 * i);
+        });
+        // 螺旋火星：從本體甩出去（數量比之前少，本體已經是主角）
+        const n = Math.ceil(rate * 1.5 * fade);
         for (let i = 0; i < n; i++) {
           const hh = Math.random();
           const arm = (i % 3) * ((Math.PI * 2) / 3);
@@ -550,8 +601,13 @@ export class GameView {
         }
       } else {
         // 燃燒地面：紅光脈動＋地上冒小火苗
-        mat.opacity = fade * (0.4 + Math.sin(this.vt * 7 + zn.id) * 0.1);
-        const want = rate * 0.9 * fade;
+        mat.opacity = fade * (0.25 + Math.sin(this.vt * 7 + zn.id) * 0.08);
+        for (const art of v.art) {
+          // 火海：閃爍的亮度變化（兩個不同頻率疊在一起比較像火）
+          (art.material as THREE.MeshBasicMaterial).opacity = fade * (0.85 + Math.sin(this.vt * 11 + zn.id) * 0.08 + Math.sin(this.vt * 17) * 0.07);
+          art.position.set(x, 0.05, z + (art.userData.dz as number));
+        }
+        const want = rate * 0.5 * fade;
         const n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
         for (let i = 0; i < n; i++) {
           const ang = Math.random() * Math.PI * 2;
@@ -566,9 +622,11 @@ export class GameView {
     }
     for (const [id, v] of this.zoneVis) {
       if (alive.has(id)) continue;
-      v.ground.removeFromParent();
-      v.ground.geometry.dispose();
-      (v.ground.material as THREE.Material).dispose();
+      for (const m of [v.ground, ...v.art]) {
+        m.removeFromParent();
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      }
       this.zoneVis.delete(id);
     }
   }
@@ -919,9 +977,12 @@ export class GameView {
           this.burst(p, 10, 4, 0xffffff, 0xffc040, 0.45);
         } else if (ev.kind === 'fireBomb') {
           // 燃燒彈爆炸：大火球＋黑煙＋光＋震動
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6018, p, 3.8, vt, 0.3));
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffd080, p, 1.4, vt, 0.1));
-          this.burst(p, 16, 7, 0xffc050, 0xc01800, 0.55);
+          // 手繪爆炸 6 格（0.5 秒播完）＋光暈與火星
+          const size = 5.2;
+          this.effects.push(new SheetFx(this.scene, this.tex.fireBombExplode, FX.fireBombExplode.frames,
+            new THREE.Vector3(ev.x, 1.3, ev.y + 0.3), size, size, vt, 0.5));
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6018, p, 3.2, vt, 0.25));
+          this.burst(p, 8, 7, 0xffc050, 0xc01800, 0.5);
           this.burst(new THREE.Vector3(ev.x, 0.6, ev.y), 8, 2, 0x3a3030, 0x181414, 1.1, false, -0.8);
           this.lights.flash(p.x, 1.6, p.z, 0xff6a20, 38, vt, 0.3);
           this.shake(0.3);

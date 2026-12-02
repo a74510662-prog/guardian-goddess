@@ -91,6 +91,16 @@ export const ICONS = {
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
 } as const;
 
+/** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */
+export const FX = {
+  /** 火焰龍捲風本體：底部中心貼地 */
+  fireStorm: { url: packUrl('human', 'skills', 'fx_fire_storm.webp'), aspect: 0.8099, frames: 1 },
+  /** 燃燒彈爆炸 6 格：中心對齊命中點 */
+  fireBombExplode: { url: packUrl('human', 'skills', 'fx_fire_bomb_explode.webp'), aspect: 1, frames: 6 },
+  /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */
+  burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
+} as const;
+
 /** 物品與女神服務圖示（各族共用，檔名＝物品 ID） */
 export function itemIcon(id: string): string {
   return `${base}assets/shared/items/${id}.svg`;

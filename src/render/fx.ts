@@ -115,6 +115,50 @@ export class GlowBurst implements Effect {
   }
 }
 
+/** 多格特效貼圖：面向鏡頭的平面，依時間播放橫向長圖的每一格（發光疊加） */
+export class SheetFx implements Effect {
+  private readonly mesh: THREE.Mesh;
+  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly tex: THREE.Texture;
+  private readonly start: number;
+  private readonly dur: number;
+  private readonly frames: number;
+
+  constructor(
+    scene: THREE.Scene, sheet: THREE.Texture, frames: number, pos: THREE.Vector3,
+    width: number, height: number, start: number, dur: number,
+  ) {
+    // 每個特效自己一份 offset（clone 共用同一張圖，不會重複上傳）
+    this.tex = sheet.clone();
+    this.tex.repeat.set(1 / frames, 1);
+    this.mat = new THREE.MeshBasicMaterial({
+      map: this.tex, transparent: true, depthWrite: false, depthTest: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), this.mat);
+    this.mesh.position.copy(pos);
+    this.mesh.renderOrder = 7;
+    this.start = start;
+    this.dur = dur;
+    this.frames = frames;
+    scene.add(this.mesh);
+  }
+
+  update(vt: number): boolean {
+    const k = (vt - this.start) / this.dur;
+    if (k >= 1) return false;
+    const f = Math.min(this.frames - 1, Math.floor(Math.max(0, k) * this.frames));
+    this.tex.offset.x = f / this.frames;
+    return true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
+    this.tex.dispose();
+  }
+}
+
 /** 地面焦痕 */
 export class Decal implements Effect {
   private readonly mesh: THREE.Mesh;
