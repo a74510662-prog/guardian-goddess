@@ -59,7 +59,7 @@ export class Overlay {
     }
     const el = this.pool.pop() ?? document.createElement('div');
     el.className = `dmg dmg-${style}`;
-    el.innerHTML = style === 'crit' ? `<span class="crit-tag">暴擊</span>${amount}` : style === 'heal' ? `+${amount}` : `${amount}`;
+    el.textContent = style === 'heal' ? `+${amount}` : `${amount}`;
     this.el.appendChild(el);
     g.slots[slot] = { el, born: now, life: style === 'crit' ? 1.05 : 0.85 };
   }

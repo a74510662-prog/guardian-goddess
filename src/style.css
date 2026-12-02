@@ -58,27 +58,26 @@ html, body {
 }
 .dmg-hero { color: #fff4e0; }
 .dmg-crit {
-  color: #ffe14a;
+  color: #fff6d0;
   font-size: 30px;
-  -webkit-text-stroke: 5px #6a2000;
-  text-shadow: 0 0 12px rgba(255, 170, 0, 0.8);
+  -webkit-text-stroke: 5px #5a0800;
+  padding: 0 4px;
 }
-.crit-tag {
-  display: inline-block;
-  font-size: 13px;
-  font-family: var(--sans);
-  font-weight: 900;
-  color: #fff;
-  -webkit-text-stroke: 0;
-  background: linear-gradient(#ff5a2a, #c01a00);
-  border: 1.5px solid #ffe14a;
-  border-radius: 4px;
-  padding: 2px 4px;
-  margin-right: 4px;
-  vertical-align: middle;
-  position: relative;
-  top: -3px;
-  text-shadow: none;
+/* 暴擊：數字後面墊一個紅色爆炸外框（外層深紅描邊＋內層紅橘漸層），只有數字、沒有文字標籤 */
+.dmg-crit::before,
+.dmg-crit::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(50.0% 0.0%, 56.7% 20.8%, 68.7% 11.3%, 68.7% 26.5%, 87.9% 19.8%, 77.0% 37.0%, 93.9% 40.0%, 80.0% 50.0%, 98.7% 61.1%, 77.0% 63.0%, 82.8% 76.2%, 68.7% 73.5%, 70.6% 92.8%, 56.7% 79.2%, 50.0% 94.0%, 43.3% 79.2%, 28.3% 95.0%, 31.3% 73.5%, 14.8% 78.1%, 23.0% 63.0%, 4.7% 60.3%, 20.0% 50.0%, 8.6% 40.5%, 23.0% 37.0%, 11.7% 19.4%, 31.3% 26.5%, 30.7% 9.9%, 43.3% 20.8%);
+}
+.dmg-crit::before {
+  inset: -26px -22px -24px -22px;
+  background: #4a0400;
+}
+.dmg-crit::after {
+  inset: -21px -17px -19px -17px;
+  background: radial-gradient(circle at 50% 50%, #ffcf4a 0%, #ff6a1a 38%, #e01a08 70%, #a00800 100%);
 }
 .dmg-hurt { color: #ff5a4a; font-size: 18px; -webkit-text-stroke: 3px #2a0000; }
 .dmg-statue { color: #ffa060; font-size: 17px; -webkit-text-stroke: 3px #3a0a00; }
