@@ -16,11 +16,35 @@ export interface EnemyDef {
   exp: number;
 }
 
+/** 菁英：同種敵人的強化版 */
+export const ELITE = {
+  namePrefix: '精銳',
+  hp: 8,
+  atk: 2,
+  radius: 1.35,
+  knockResist: 0.6,
+  stunResist: 0.4,
+  gold: 25,
+  exp: 25,
+};
+
+/** Boss 技能數值 */
+export const BOSS_SKILL = {
+  /** 旋風斧：冷卻、持續、範圍、每次傷害間隔與倍率 */
+  spinCooldown: 8,
+  spinDuration: 2.2,
+  spinRadius: 3,
+  spinTick: 0.35,
+  spinMult: 0.6,
+  /** 英雄進到這個距離內才會開始轉 */
+  spinTrigger: 4,
+};
+
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   orcGrunt: {
     name: '獸人戰士',
-    maxHp: 60,
-    atk: 8,
+    maxHp: 22,
+    atk: 3,
     speed: 2.7,
     radius: 0.5,
     range: 0.5,
@@ -28,13 +52,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ranged: false,
     knockResist: 0,
     stunResist: 0,
-    gold: 3,
-    exp: 5,
+    gold: 2,
+    exp: 2,
   },
   orcAxe: {
     name: '獸人投斧手',
-    maxHp: 42,
-    atk: 7,
+    maxHp: 16,
+    atk: 3,
     speed: 2.4,
     radius: 0.45,
     range: 6,
@@ -43,13 +67,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     projectileSpeed: 10,
     knockResist: 0,
     stunResist: 0,
-    gold: 4,
-    exp: 6,
+    gold: 2,
+    exp: 2,
   },
   earthElemental: {
     name: '土元素',
-    maxHp: 260,
-    atk: 22,
+    maxHp: 110,
+    atk: 8,
     speed: 1.6,
     radius: 0.9,
     range: 0.6,
@@ -57,7 +81,22 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ranged: false,
     knockResist: 0.75,
     stunResist: 0.5,
-    gold: 12,
-    exp: 20,
+    gold: 6,
+    exp: 6,
+  },
+  /** 第一章 Boss：獸人族英雄（血越少攻擊越高，會用旋風斧） */
+  orcBerserker: {
+    name: '獸人狂戰士',
+    maxHp: 7000,
+    atk: 40,
+    speed: 2.6,
+    radius: 1.2,
+    range: 0.8,
+    attackCd: 1.3,
+    ranged: false,
+    knockResist: 0.95,
+    stunResist: 0.85,
+    gold: 300,
+    exp: 0,
   },
 };

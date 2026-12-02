@@ -1,5 +1,5 @@
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
-import { ENEMIES } from '../data/enemies';
+import { ELITE, ENEMIES } from '../data/enemies';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
 import type { Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
@@ -59,16 +59,18 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
 
 function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const def = ENEMIES[e.kind];
+  const gold = e.elite ? ELITE.gold : def.gold;
+  const exp = e.elite ? ELITE.exp : def.exp;
   const killer = findHero(ctx.s, killerId);
   if (killer) {
-    killer.gold += def.gold;
-    killer.exp += def.exp;
+    killer.gold += gold;
+    killer.exp += exp;
     killer.kills += 1;
     checkLevelUp(ctx, killer);
   }
   ctx.events.push({
     type: 'enemyDeath', time, enemyId: e.id, kind: e.kind, x: e.x, y: e.y,
-    gold: def.gold, exp: def.exp, killerId,
+    gold, exp, killerId,
   });
 }
 

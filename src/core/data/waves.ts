@@ -7,20 +7,66 @@ export interface WaveDef {
   spawnDuration: number;
   /** 本波開放的城門（索引對應 map.gateAngles） */
   gates: number[];
+  /** 這一波敵人的血量、攻擊力倍率 */
+  hpMult: number;
+  atkMult: number;
+  /** 每條路額外出現幾隻菁英（依序出現） */
+  elitesPerGate?: number;
+  /** Boss：從哪個城門、第幾秒出現 */
+  boss?: { kind: EnemyKind; gate: number; at: number };
 }
 
 export const PREPARE_SECONDS = 5;
 export const BREAK_SECONDS = 10;
 
-/** 人類第一關：獸人＋土元素 */
-export const WAVES_CH1: WaveDef[] = [
-  { units: { orcGrunt: 12 }, spawnDuration: 22, gates: [0, 2] },
-  { units: { orcGrunt: 16, orcAxe: 4 }, spawnDuration: 25, gates: [0, 1, 2] },
-  { units: { orcGrunt: 20, orcAxe: 8 }, spawnDuration: 28, gates: [0, 1, 2, 3] },
-  { units: { orcGrunt: 14, orcAxe: 6, earthElemental: 3 }, spawnDuration: 28, gates: [1, 3] },
-  { units: { orcGrunt: 18, orcAxe: 7, earthElemental: 4 }, spawnDuration: 30, gates: [0, 1, 2, 3] },
-  { units: { orcGrunt: 22, orcAxe: 8, earthElemental: 6 }, spawnDuration: 32, gates: [0, 1, 2, 3] },
-];
+/** 城門索引：0 右、1 下、2 左、3 上（y 軸朝畫面下方，所以角度 3π/2 是最上方） */
+export const GATE_TOP = 3;
+
+/** 波次規則（人類第一關） */
+export const WAVE_RULES = {
+  count: 10,
+  /** 第一波總敵人數，之後每波 ×growth */
+  firstWaveEnemies: 100,
+  countGrowth: 1.2,
+  /** 敵人素質每波的倍率（複利成長） */
+  hpGrowth: 1.08,
+  atkGrowth: 1.05,
+  /** 第 3 波每條路多 3 隻菁英 */
+  eliteWave: 3,
+  elitesPerGate: 3,
+};
+
+/** 第 n 波（1 起算）的敵人組成：越後面投斧手、土元素越多 */
+function mixFor(n: number): { axe: number; elemental: number } {
+  if (n <= 1) return { axe: 0.15, elemental: 0 };
+  if (n === 2) return { axe: 0.2, elemental: 0 };
+  if (n === 3) return { axe: 0.22, elemental: 0.02 };
+  return { axe: 0.25, elemental: Math.min(0.1, 0.04 + 0.01 * (n - 4)) };
+}
+
+function makeWaves(): WaveDef[] {
+  const r = WAVE_RULES;
+  const out: WaveDef[] = [];
+  for (let n = 1; n <= r.count; n++) {
+    const total = Math.round(r.firstWaveEnemies * Math.pow(r.countGrowth, n - 1));
+    const mix = mixFor(n);
+    const axe = Math.round(total * mix.axe);
+    const elemental = Math.round(total * mix.elemental);
+    const units: Partial<Record<EnemyKind, number>> = { orcGrunt: total - axe - elemental, orcAxe: axe };
+    if (elemental > 0) units.earthElemental = elemental;
+    const spawnDuration = 40 + 5 * n;
+    out.push({
+      units, spawnDuration, gates: [0, 1, 2, 3],
+      hpMult: Math.pow(r.hpGrowth, n - 1), atkMult: Math.pow(r.atkGrowth, n - 1),
+      elitesPerGate: n === r.eliteWave ? r.elitesPerGate : undefined,
+      boss: n === r.count ? { kind: 'orcBerserker', gate: GATE_TOP, at: spawnDuration * 0.3 } : undefined,
+    });
+  }
+  return out;
+}
+
+/** 人類第一關：獸人＋土元素，10 波，最後一波 Boss 獸人狂戰士 */
+export const WAVES_CH1: WaveDef[] = makeWaves();
 
 /** 把波次定義展開成出怪時間表（固定規則，不用亂數，連線時各端一致） */
 export function buildSpawnQueue(def: WaveDef): SpawnEntry[] {
@@ -44,9 +90,17 @@ export function buildSpawnQueue(def: WaveDef): SpawnEntry[] {
     placed.set(best, (placed.get(best) ?? 0) + 1);
     order.push(best);
   }
-  return order.map((kind, i) => ({
+  const out: SpawnEntry[] = order.map((kind, i) => ({
     at: (i / Math.max(1, total - 1)) * def.spawnDuration,
     kind,
     gate: def.gates[i % def.gates.length],
   }));
+  // 菁英：每條路依序出現（第 1 隻在 20%、第 2 隻 50%、第 3 隻 80%），各條路錯開 1.5 秒
+  const ne = def.elitesPerGate ?? 0;
+  for (let k = 0; k < ne; k++) {
+    const base = def.spawnDuration * (ne === 1 ? 0.5 : 0.2 + (0.6 * k) / (ne - 1));
+    def.gates.forEach((gate, gi) => out.push({ at: base + gi * 1.5, kind: 'orcGrunt', gate, elite: true }));
+  }
+  if (def.boss) out.push({ at: def.boss.at, kind: def.boss.kind, gate: def.boss.gate, boss: true });
+  return out.sort((x, y) => x.at - y.at);
 }

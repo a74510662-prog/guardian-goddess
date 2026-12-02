@@ -1,5 +1,6 @@
 // HUD：上方女神血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
 // 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
+import { ENEMIES } from '../core/data/enemies';
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
@@ -126,6 +127,10 @@ export class Hud {
   readonly root: HTMLDivElement;
   readonly console: HTMLDivElement;
   private readonly statueFill: HTMLDivElement;
+  private readonly bossBar: HTMLDivElement;
+  private readonly bossName: HTMLDivElement;
+  private readonly bossFill: HTMLDivElement;
+  private readonly bossText: HTMLSpanElement;
   private readonly statueText: HTMLSpanElement;
   private readonly waveText: HTMLDivElement;
   private readonly waveSub: HTMLDivElement;
@@ -204,6 +209,13 @@ export class Hud {
     const track = h('div', 'bar-track', sb);
     this.statueFill = h('div', 'bar-fill statue-fill', track);
     this.statueText = h('span', 'bar-text', track);
+    // Boss 出現時才顯示
+    this.bossBar = h('div', 'boss-bar', top);
+    this.bossName = h('div', 'boss-name', this.bossBar);
+    const bt = h('div', 'bar-track', this.bossBar);
+    this.bossFill = h('div', 'bar-fill boss-fill', bt);
+    this.bossText = h('span', 'bar-text', bt);
+    this.bossBar.style.display = 'none';
     this.waveText = h('div', 'wave-text', top);
     this.waveSub = h('div', 'wave-sub', top);
 
@@ -433,6 +445,9 @@ export class Hud {
       case 'heroDown':
         if (ev.heroId === localHeroId) this.showBanner('<div class="b-big down">你倒下了</div>', now, 1.6);
         break;
+      case 'bossSpawn':
+        this.showBanner(`<div class="b-small">敵方英雄出現</div><div class="b-big boss">${ev.name}</div>`, now, 2.6);
+        break;
       case 'levelUp':
         if (ev.heroId === localHeroId) this.showBanner(`<div class="b-big levelup">升級！Lv ${ev.level}</div><div class="b-small">獲得 1 技能點，按 K 或點配點按鈕分配</div>`, now, 1.6);
         break;
@@ -446,6 +461,16 @@ export class Hud {
     const st = s.statue;
     const ratio = st.hp / st.maxHp;
     this.statueFill.style.width = `${ratio * 100}%`;
+    const boss = s.enemies.find((e) => e.boss && e.hp > 0);
+    this.bossBar.style.display = boss ? '' : 'none';
+    if (boss) {
+      const br = boss.hp / boss.maxHp;
+      this.bossFill.style.width = `${br * 100}%`;
+      this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+      const enraged = br < 0.5;
+      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（狂暴）' : ''}`;
+      this.bossBar.classList.toggle('enraged', enraged);
+    }
     this.statueFill.classList.toggle('danger', ratio < 0.3);
     this.statueText.textContent = `${Math.ceil(st.hp)} / ${st.maxHp}`;
 

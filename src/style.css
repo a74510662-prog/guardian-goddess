@@ -170,6 +170,13 @@ html, body {
 .bar-track.small { height: 12px; }
 .bar-fill { height: 100%; transition: width 0.15s; }
 .statue-fill { background: linear-gradient(#ffe9a0, #e0a830); }
+/* Boss 血條：女神血條下方，深紅色 */
+.boss-bar { margin-top: 6px; }
+.boss-name { font-family: var(--serif); font-weight: 900; color: #ff8a6a; font-size: 14px; letter-spacing: 0.1em; text-shadow: 0 0 4px #000, 0 0 2px #000; margin-bottom: 2px; }
+.boss-fill { background: linear-gradient(#ff6a4a, #a01008); }
+.boss-bar.enraged .boss-fill { animation: blink 0.4s infinite alternate; }
+.boss-bar.enraged .boss-name { color: #ff3a2a; }
+.b-big.boss { color: #ff5a3a; }
 .statue-fill.danger { background: linear-gradient(#ff9a7a, #d0301a); animation: blink 0.5s infinite alternate; }
 @keyframes blink { to { filter: brightness(1.5); } }
 

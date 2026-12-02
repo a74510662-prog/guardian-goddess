@@ -20,9 +20,9 @@ export const LEVELING = {
   dmgPerSkillLevel: 0.15,
 };
 
-/** 從 level 升到下一級需要的經驗：10 + 10 × level */
+/** 從 level 升到下一級需要的經驗：30 + 30 × level */
 export function expToNext(level: number): number {
-  return 10 + 10 * level;
+  return 30 + 30 * level;
 }
 
 /** 到達某個等級需要的累積經驗 */
@@ -135,15 +135,15 @@ export const KNIGHT_LEON = {
   atk: 44,
   speed: 5.4,
   radius: 0.55,
-  growth: { atk: 2.5, maxHp: 45, armor: 1 },
+  growth: { atk: 4, maxHp: 45, armor: 1 },
   slash: {
     name: '聖劍橫斬',
     interval: 0.65,
     /** 從騎士邊緣算到敵人邊緣的攻擊距離 */
-    range: 2.6,
+    range: 3.0,
     /** 扇形半角（度） */
-    halfArc: 65,
-    damageMult: 1.0,
+    halfArc: 80,
+    damageMult: 1.2,
     /** 每第 N 下是重擊：傷害較高並擊退＋僵直 */
     heavyEvery: 3,
     heavyMult: 1.3,

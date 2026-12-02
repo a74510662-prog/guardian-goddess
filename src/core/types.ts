@@ -2,7 +2,7 @@
 
 export type EntityId = number;
 export type HeroKind = 'fireMage' | 'knightLeon';
-export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental';
+export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker';
 export type Team = 'hero' | 'enemy';
 
 // ---- 指令：玩家輸入一律轉成指令後交給規則層 ----
@@ -173,6 +173,16 @@ export interface Enemy extends Positioned {
   /** 被嘲諷：這段時間內只會追打 tauntBy 這位英雄 */
   tauntUntil: number;
   tauntBy: EntityId;
+  /** 菁英：體型大、血多、打得痛 */
+  elite: boolean;
+  /** Boss（每章最後一波的敵方英雄） */
+  boss: boolean;
+  /** 未受狂暴影響的攻擊力（Boss 用） */
+  baseAtk: number;
+  /** Boss 技能：旋風斧 */
+  spinReadyAt: number;
+  spinUntil: number;
+  spinTickAt: number;
 }
 
 export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb';
@@ -233,6 +243,8 @@ export interface SpawnEntry {
   at: number; // 相對波次開始的秒數
   kind: EnemyKind;
   gate: number;
+  elite?: boolean;
+  boss?: boolean;
 }
 
 export interface WaveState {
@@ -274,6 +286,8 @@ export type GameEvent =
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
+  | { type: 'bossSpawn'; time: number; enemyId: EntityId; name: string }
+  | { type: 'bossSpin'; time: number; enemyId: EntityId; radius: number; duration: number }
   | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }
   | { type: 'enemyDeath'; time: number; enemyId: EntityId; kind: EnemyKind; x: number; y: number; gold: number; exp: number; killerId: EntityId }
   | { type: 'enemySpawn'; time: number; enemyId: EntityId }

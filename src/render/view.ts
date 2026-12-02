@@ -32,6 +32,8 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
   earthElemental: 'earthElemental',
+  // Boss 還沒有專用圖：先用放大、染紅的獸人戰士代替
+  orcBerserker: 'orcGrunt',
 };
 
 interface UnitVis {
@@ -48,6 +50,10 @@ interface UnitVis {
   missingSince: number;
   isHero: boolean;
   tint: THREE.Color;
+  /** 平常的染色（菁英、Boss 用）；受擊、死亡會暫時改 tint */
+  baseTint: THREE.Color;
+  /** 整體縮放（菁英、Boss 比較大） */
+  scale: number;
 }
 
 interface ProjVis {
@@ -292,6 +298,7 @@ export class GameView {
     return {
       unit, pos: new THREE.Vector3(), missingSince: -1, flashUntil: 0, lungeUntil: 0, lungeX: 0, lungeZ: 0,
       bob: Math.random() * 10, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
+      baseTint: new THREE.Color(1, 1, 1), scale: 1,
     };
   }
 
@@ -389,6 +396,16 @@ export class GameView {
       let v = this.enemyVis.get(e.id);
       if (!v) {
         v = this.makeUnit(SPRITE_OF_ENEMY[e.kind], false);
+        // 菁英放大＋金紅色；Boss 更大＋深紅色
+        if (e.boss) {
+          v.scale = 2.3;
+          v.baseTint.setRGB(1, 0.62, 0.55);
+        } else if (e.elite) {
+          v.scale = 1.4;
+          v.baseTint.setRGB(1, 0.82, 0.55);
+        }
+        v.tint.copy(v.baseTint);
+        v.unit.root.scale.setScalar(v.scale);
         this.enemyVis.set(e.id, v);
       }
       if (v.deadAt >= 0) continue;
@@ -396,7 +413,20 @@ export class GameView {
       // 僵直時抖動
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
-      this.poseUnit(v, e.facing, e.moving && !stunned, dt, 0);
+      // Boss 旋風斧：快速左右翻轉看起來在轉
+      const spinning = e.boss && s.time < e.spinUntil;
+      this.poseUnit(v, spinning ? (Math.sin(this.vt * 40) > 0 ? 1 : -1) : e.facing, e.moving && !stunned, dt, 0);
+      if (spinning) {
+        for (let i = 0; i < 3; i++) {
+          const ang = this.vt * 14 + (i * Math.PI * 2) / 3;
+          const r = 2.6;
+          this.additive.emit({
+            x: v.pos.x + Math.cos(ang) * r, y: 1 + Math.random() * 0.6, z: v.pos.z + Math.sin(ang) * r,
+            vx: -Math.sin(ang) * 6, vz: Math.cos(ang) * 6, life: 0.25, size: 0.5, sizeEnd: 0.05,
+            color: 0xffe0d0, colorEnd: 0xc02010,
+          });
+        }
+      }
     }
     // 已從規則層移除的敵人：死亡事件播放前先停在原地，播放後倒下淡出
     for (const [id, v] of this.enemyVis) {
@@ -415,7 +445,7 @@ export class GameView {
       const m = v.unit.material.uniforms;
       m.opacity.value = 1 - k;
       m.flash.value = t < 0.07 ? 1 : 0;
-      v.tint.setRGB(1 - k * 0.6, 1 - k * 0.7, 1 - k * 0.7);
+      v.tint.setRGB(v.baseTint.r * (1 - k * 0.6), v.baseTint.g * (1 - k * 0.7), v.baseTint.b * (1 - k * 0.7));
       m.tint.value.copy(v.tint);
       v.unit.root.position.y = -k * 0.4;
       v.unit.setShadowScale(1 - k);
@@ -702,12 +732,13 @@ export class GameView {
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
     }
+    const byId = new Map(s.enemies.map((en) => [en.id, en]));
     for (const [id, v] of this.enemyVis) {
-      const top = v.unit.height * 0.92;
+      const top = v.unit.height * 0.92 * v.scale;
       const [sx, sy, vis] = this.toScreen(v.pos.x, top * 0.75, v.pos.z);
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
-      const e = v.deadAt < 0 ? s.enemies.find((en) => en.id === id) : undefined;
+      const e = v.deadAt < 0 ? byId.get(id) : undefined;
       if (e) {
         const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
         ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis);
@@ -1034,6 +1065,21 @@ export class GameView {
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(at.x, 1.3, at.z), 3.2, vt, 0.3));
         this.lights.flash(at.x, 1.5, at.z, 0xffd070, 14, vt, 0.3);
         this.shake(0.15);
+        break;
+      }
+      case 'bossSpawn': {
+        const v = this.enemyVis.get(ev.enemyId);
+        if (v) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff2a10, new THREE.Vector3(v.pos.x, 0.05, v.pos.z), 3.5, vt, 1.5, 0.3, () => v.pos));
+        this.shake(0.5);
+        this.onUiEvent(ev);
+        break;
+      }
+      case 'bossSpin': {
+        const v = this.enemyVis.get(ev.enemyId);
+        if (v) {
+          this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff3a1a, new THREE.Vector3(v.pos.x, 0.05, v.pos.z), ev.radius, vt, ev.duration, 0.15, () => v.pos));
+          this.shake(0.2);
+        }
         break;
       }
       case 'meleeSwing': {

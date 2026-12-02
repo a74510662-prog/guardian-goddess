@@ -1,6 +1,7 @@
-import { HERO_SKILLS } from '../src/core/data/heroes';
 // 無畫面跑規則層：驗證規則層完全不依賴畫面，並用簡單 AI 測試數值平衡。
 // 用法：npx tsx scripts/headless.ts [bot|idle] [seed]
+import { HERO_SKILLS } from '../src/core/data/heroes';
+import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
 import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
 
@@ -15,7 +16,48 @@ const bySkill: Record<string, number> = {};
 const waveLog: string[] = [];
 let fireArrowChecked = false;
 
-while (tick < 20 * 60 * 15) {
+// 波次之間的補給：請女神回血、換更好的武器、空格買飾品防具（測試用：直接瞬移到 NPC 旁邊）
+const shopMode = process.argv[5] !== 'noshop';
+type Act = { at: 'goddess' | 'item' | 'weapon' | 'armor' | 'accessory'; cmd: Omit<Command, 'tick'> };
+let acts: Act[] = [];
+let plannedFor = -1;
+const BUY_ORDER = ['ringPower', 'hourglass', 'amuletGuard', 'necklaceRegen', 'ringGuard', 'armorChain', 'ringSwift'];
+function planShopping(): void {
+  const s = sim.state;
+  const h = s.heroes[0];
+  let gold = h.gold;
+  acts = [];
+  let missing = s.statue.maxHp - s.statue.hp;
+  while (missing >= 250 && gold >= GODDESS.repair.price) {
+    acts.push({ at: 'goddess', cmd: { type: 'goddess', playerId: 1, service: 'repair' } });
+    gold -= GODDESS.repair.price;
+    missing -= GODDESS.repair.amount;
+  }
+  // 武器：買得起更貴的就先賣舊的再買
+  const ws = weaponSlot(h.items);
+  const curPrice = ws >= 0 ? ITEMS[h.items[ws]!.id].price : 0;
+  const better = SHOP_STOCK.weapon.map((id) => ITEMS[id]).filter((d) => d.heroes?.includes(h.kind) && d.price > curPrice)
+    .sort((a, b) => b.price - a.price).find((d) => d.price <= gold + (ws >= 0 ? curPrice / 2 : 0));
+  if (better) {
+    if (ws >= 0) {
+      acts.push({ at: 'weapon', cmd: { type: 'sell', playerId: 1, slot: ws } });
+      gold += curPrice / 2;
+    }
+    acts.push({ at: 'weapon', cmd: { type: 'buy', playerId: 1, shop: 'weapon', itemId: better.id } });
+    gold -= better.price;
+  }
+  let empty = h.items.filter((x) => x === null).length - (better && ws < 0 ? 1 : 0);
+  for (const id of BUY_ORDER) {
+    if (empty <= 0) break;
+    const d = ITEMS[id];
+    if (h.items.some((x) => x?.id === id) || d.price > gold) continue;
+    acts.push({ at: d.shop, cmd: { type: 'buy', playerId: 1, shop: d.shop, itemId: id } });
+    gold -= d.price;
+    empty -= 1;
+  }
+}
+
+while (tick < 20 * 60 * 30) {
   const s = sim.state;
   const h = s.heroes[0];
   let dx = 0;
@@ -51,6 +93,19 @@ while (tick < 20 * 60 * 15) {
     }
   }
   const cmds: Command[] = [{ type: 'move', tick, playerId: 1, dx, dy }];
+  if (shopMode && mode === 'bot' && h.alive && s.wave.phase === 'break') {
+    if (plannedFor !== s.wave.index) {
+      plannedFor = s.wave.index;
+      planShopping();
+    }
+    const a = acts.shift();
+    if (a) {
+      const n = a.at === 'goddess' ? { x: 0, y: 4 } : sim.map.npcs.find((x) => x.shop === a.at)!;
+      h.x = h.px = n.x;
+      h.y = h.py = n.y + (a.at === 'goddess' ? 0 : 1.5);
+      cmds.push({ ...a.cmd, tick } as Command);
+    }
+  }
   // 有技能點就點給目前等級最低的技能
   if (h.skillPoints > 0) {
     const opts = HERO_SKILLS[h.kind].filter((k) => (h.skillLevels[k.key] ?? 0) < k.maxLevel);
@@ -67,6 +122,8 @@ while (tick < 20 * 60 * 15) {
       if (ev.crit) stats.crit++;
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
+    if (ev.type === 'bossSpawn') waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現 神像=${s.statue.hp}`);
+    if (ev.type === 'enemyDeath' && ev.kind === 'orcBerserker') waveLog.push(`t=${ev.time.toFixed(1)} Boss 被擊敗 神像=${s.statue.hp}`);
     if (ev.type === 'enemyDeath') stats.kills++;
     if (ev.type === 'waveStart') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波開始 神像=${s.statue.hp}`);
     if (ev.type === 'waveClear') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波清除 神像=${s.statue.hp} 英雄HP=${h.hp}`);
@@ -82,7 +139,10 @@ while (tick < 20 * 60 * 15) {
 
 const s = sim.state;
 console.log(waveLog.join('\n'));
+const bossLeft = s.enemies.find((e) => e.boss);
+if (bossLeft) console.log(`Boss 剩餘血量=${bossLeft.hp}/${bossLeft.maxHp} 場上敵人=${s.enemies.length}`);
 console.log(`結果=${s.wave.phase} 時間=${s.time.toFixed(1)}s 神像=${s.statue.hp}/${s.statue.maxHp}`);
+console.log(`裝備=${s.heroes[0].items.map((i) => i?.id ?? '-').join(',')}`);
 console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit / stats.hits * 100).toFixed(1)}% 英雄倒地=${stats.heroDowns} 金錢=${s.heroes[0].gold} 經驗=${s.heroes[0].exp}`);
 console.log(`等級=${s.heroes[0].level} 技能=${JSON.stringify(s.heroes[0].skillLevels)} 剩餘點數=${s.heroes[0].skillPoints} 攻擊=${s.heroes[0].atk} 生命=${s.heroes[0].maxHp}`);
 console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));

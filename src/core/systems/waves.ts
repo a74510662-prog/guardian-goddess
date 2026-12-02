@@ -16,7 +16,7 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
       const elapsed = now - w.waveStartTime;
       while (w.queue.length > 0 && w.queue[0].at <= elapsed) {
         const entry = w.queue.shift()!;
-        spawnEnemy(ctx, map, entry.kind, entry.gate);
+        spawnEnemy(ctx, map, entry, waves[w.index]);
       }
       if (w.queue.length === 0) w.phase = 'clearing';
       break;
