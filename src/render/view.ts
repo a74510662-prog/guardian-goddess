@@ -25,6 +25,8 @@ const BASE_DISTANCE = 24;
 const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
+/** 英雄外觀的走路動畫圖 */
+export const heroWalkOverride: Partial<Record<HeroKind, SpriteKey | undefined>> = {};
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
@@ -285,12 +287,16 @@ export class GameView {
     u.root.position.copy(v.pos);
     // 走路：上下彈跳
     let hop = 0;
-    if (moving && lie === 0) {
+    const walking = moving && lie === 0;
+    if (walking) {
       v.bob += dt * 13;
-      hop = Math.abs(Math.sin(v.bob)) * 0.2;
+      // 有走路動畫的只輕微起伏，沒有的整張圖彈跳
+      hop = Math.abs(Math.sin(v.bob)) * (u.hasWalk ? 0.05 : 0.2);
     } else {
       v.bob = 0;
     }
+    // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
+    u.setWalkFrame(walking, Math.floor(v.bob / 1.7));
     // 攻擊：往目標方向衝一下
     let lx = 0;
     let lz = 0;
@@ -318,6 +324,8 @@ export class GameView {
       let v = this.heroVis.get(h.id);
       if (!v) {
         v = this.makeUnit(heroSpriteOverride[h.kind] ?? SPRITE_OF_HERO[h.kind], true);
+        const walk = heroWalkOverride[h.kind];
+        if (walk) v.unit.setWalk(walk);
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);

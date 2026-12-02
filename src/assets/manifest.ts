@@ -13,6 +13,8 @@ export interface SpriteAsset {
   footY: number;
   /** 影子半徑 */
   shadow: number;
+  /** 橫向排列的動畫格數（走路圖等；不填＝單張圖） */
+  frames?: number;
 }
 
 const base = import.meta.env.BASE_URL;
@@ -23,6 +25,9 @@ export const SPRITES = {
   // AI 畫圖（GPT）去背版：目前的預設外觀
   fireMagePainted: { url: packUrl('human', 'heroes', 'fire_mage_painted.webp'), height: 2.4, footY: 0.04, shadow: 0.6 },
   knightLeon: { url: packUrl('human', 'heroes', 'knight_leon.webp'), height: 2.6, footY: 0.04, shadow: 0.75 },
+  // 走路 4 格（AI 畫圖，scripts/walk-sheet.py 切格對齊）；height 依角色在圖中佔的比例換算，和待機圖一樣大
+  fireMagePaintedWalk: { url: packUrl('human', 'heroes', 'fire_mage_painted_walk.webp'), height: 2.4, footY: 0.04, shadow: 0.6, frames: 4 },
+  knightLeonWalk: { url: packUrl('human', 'heroes', 'knight_leon_walk.webp'), height: 3.22, footY: 0.04, shadow: 0.75, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
@@ -52,18 +57,20 @@ export interface HeroSkin {
   id: string;
   name: string;
   sprite: SpriteKey;
+  /** 走路動畫（橫向多格）；沒有就用程式讓待機圖彈跳 */
+  walk?: SpriteKey;
   portrait: string;
 }
 
 export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   fireMage: [
-    { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
     { id: 'flame', name: '火焰（3D）', sprite: 'fireMageFlame', portrait: packUrl('human', 'portraits', 'fire_mage_flame.webp') },
     { id: 'arcane', name: '秘法（3D）', sprite: 'fireMageArcane', portrait: packUrl('human', 'portraits', 'fire_mage_arcane.webp') },
     { id: 'classic', name: '簡易替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
   ],
   knightLeon: [
-    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
 };
 

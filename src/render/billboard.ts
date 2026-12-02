@@ -20,7 +20,7 @@ export async function loadSprites(): Promise<void> {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
       const img = texture.image as { width: number; height: number };
-      const aspect = img.width / img.height;
+      const aspect = img.width / (asset.frames ?? 1) / img.height;
       const geometry = new THREE.PlaneGeometry(asset.height * aspect, asset.height);
       // 原點放在腳底
       geometry.translate(0, asset.height * (0.5 - asset.footY), 0);
@@ -50,9 +50,13 @@ const fragmentShader = /* glsl */ `
   uniform float flip;
   uniform vec3 tint;
   uniform float grey;
+  uniform float frames;
+  uniform float frame;
   varying vec2 vUv;
   void main() {
-    vec2 uv = vec2(flip > 0.5 ? 1.0 - vUv.x : vUv.x, vUv.y);
+    float x = flip > 0.5 ? 1.0 - vUv.x : vUv.x;
+    // 橫向多格的動畫圖：只取第 frame 格
+    vec2 uv = vec2((clamp(x, 0.002, 0.998) + frame) / frames, vUv.y);
     vec4 c = texture2D(map, uv);
     if (c.a < 0.03) discard;
     vec3 col = c.rgb * tint;
@@ -73,6 +77,8 @@ export function createBillboardMaterial(texture: THREE.Texture): THREE.ShaderMat
       flip: { value: 0 },
       tint: { value: new THREE.Color(1, 1, 1) },
       grey: { value: 0 },
+      frames: { value: 1 },
+      frame: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -92,6 +98,9 @@ export class BillboardUnit {
   readonly shadow: THREE.Mesh;
   readonly material: THREE.ShaderMaterial;
   readonly sprite: LoadedSprite;
+  /** 走路動畫圖（橫向多格） */
+  private walk: LoadedSprite | null = null;
+  private walking = false;
 
   constructor(key: SpriteKey, shadowTex: THREE.Texture) {
     this.sprite = getSprite(key);
@@ -118,6 +127,29 @@ export class BillboardUnit {
 
   get height(): number {
     return this.sprite.asset.height;
+  }
+
+  get hasWalk(): boolean {
+    return this.walk !== null;
+  }
+
+  setWalk(key: SpriteKey): void {
+    this.walk = getSprite(key);
+  }
+
+  /** 走路時換成走路圖的第 frame 格；停下來換回待機圖 */
+  setWalkFrame(walking: boolean, frame: number): void {
+    const w = this.walk;
+    if (!w) return;
+    const m = this.material.uniforms;
+    if (walking !== this.walking) {
+      this.walking = walking;
+      const s = walking ? w : this.sprite;
+      this.body.geometry = s.geometry;
+      m.map.value = s.texture;
+      m.frames.value = s.asset.frames ?? 1;
+    }
+    m.frame.value = walking ? frame % (w.asset.frames ?? 1) : 0;
   }
 
   /** 讓身體面向鏡頭（只轉身體，影子保持貼地） */
