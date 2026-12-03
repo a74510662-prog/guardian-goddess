@@ -1,5 +1,5 @@
 // 召喚物：火焰法師的大招「祕法★火鳳凰」。
-// 鳳凰持續 15 秒，飛得比法師慢，自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人在攻擊距離內會反擊它。
+// 鳳凰持續 15 秒，飛得比法師慢，不跟隨法師：在召喚處附近自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人在攻擊距離內會反擊它。
 // 被打死會變成鳳凰蛋（不會被攻擊），5 秒後復活並爆炸，持續時間重新計算，可以無限次復活。
 // 持續時間走完才真正消失。大招召喚完就開始冷卻，場上可以同時有多隻鳳凰（2026-12-03 使用者定）。
 import { DT } from '../constants';
@@ -22,7 +22,7 @@ export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {
   const m: Summon = {
     id: s.nextId++, kind: 'phoenix', ownerId: h.id, x, y, px: x, py: y,
     hp, maxHp: hp, phase: 'alive', phaseEndsAt: now + P.duration, facing: h.facing,
-    targetId: 0, nextShotAt: now + 0.5, nextHitAt: now + P.hitTick,
+    targetId: 0, ax: x, ay: y, nextShotAt: now + 0.5, nextHitAt: now + P.hitTick,
   };
   s.summons.push(m);
   ctx.events.push({ type: 'phoenixSummon', time: now, heroId: h.id, summonId: m.id, x, y });
@@ -119,8 +119,10 @@ function rebirth(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
 /** 飛行：衝向法師附近敵人最密集的地方（目標死了才換），沒有敵人就回法師身邊盤旋 */
 function fly(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   const s = ctx.s;
-  const ox = owner?.alive ? owner.x : m.x;
-  const oy = owner?.alive ? owner.y : m.y;
+  // 2026-12-04 使用者：鳳凰不再跟隨法師 → 以召喚位置為中心找敵人、沒敵人就在召喚處盤旋
+  void owner;
+  const ox = m.ax;
+  const oy = m.ay;
   let target = findEnemy(s, m.targetId);
   if (!target || !target.inside || dist(ox, oy, target.x, target.y) > P.leash) {
     target = densest(s.enemies, ox, oy, P.leash, P.breathRange * 0.6);
@@ -132,7 +134,7 @@ function fly(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
     gx = target.x;
     gy = target.y;
   } else {
-    // 法師身後上方盤旋
+    // 召喚處上方盤旋
     const a = s.time * 1.6;
     gx = ox + Math.cos(a) * 1.8;
     gy = oy + Math.sin(a) * 1.2;
