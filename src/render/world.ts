@@ -79,21 +79,31 @@ export function buildWorld(map: MapDef): WorldRefs {
     m.receiveShadow = true;
     root.add(m);
   };
-  for (const lane of map.lanes) {
-    const pts = [...lane, st];
+  map.lanes.forEach((lane, li) => {
+    const pts = [map.spawns[li], ...lane, st];
     for (let i = 0; i < pts.length - 1; i++) road(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, map.laneWidth);
-  }
-  // 敵營出口那一段（城外角落接到第一個路徑點）
-  road(map.enemySpawn.x, map.enemySpawn.y, map.lanes[0][0].x, map.lanes[0][0].y, map.laneWidth + 1);
+  });
 
-  // ---- 基地：女神與溫泉所在的石板廣場 ----
+  // ---- 女神廣場與溫泉區的石板地 ----
   const baseTex = cobblestoneTexture();
-  baseTex.repeat.set(6, 6);
-  const base = new THREE.Mesh(new THREE.CircleGeometry(13, 64), new THREE.MeshLambertMaterial({ map: baseTex }));
+  baseTex.repeat.set(4, 4);
+  const base = new THREE.Mesh(new THREE.CircleGeometry(8.5, 64), new THREE.MeshLambertMaterial({ map: baseTex }));
   base.rotation.x = -Math.PI / 2;
-  base.position.set((st.x + map.spring.x) / 2, 0.006, (st.y + map.spring.y) / 2);
+  base.position.set(st.x, 0.006, st.y);
   base.receiveShadow = true;
   root.add(base);
+  const yard = map.springYard;
+  const yw = yard.x1 + H;
+  const yh = H - yard.y0;
+  const yardTex = cobblestoneTexture();
+  yardTex.repeat.set(yw / 4, yh / 4);
+  const yardFloor = new THREE.Mesh(new THREE.PlaneGeometry(yw, yh), new THREE.MeshLambertMaterial({ map: yardTex, color: 0xf0e8d8 }));
+  yardFloor.rotation.x = -Math.PI / 2;
+  yardFloor.position.set(-H + yw / 2, 0.007, yard.y0 + yh / 2);
+  yardFloor.receiveShadow = true;
+  root.add(yardFloor);
+  // 溫泉區入口接到女神廣場的小路
+  road(yard.x1 - yard.gate / 2, yard.y0 - 0.5, st.x, st.y, 3);
   const mosaic = new THREE.Mesh(new THREE.CircleGeometry(5.5, 64), new THREE.MeshLambertMaterial({ map: mosaicTexture() }));
   mosaic.rotation.x = -Math.PI / 2;
   mosaic.position.set(st.x, 0.01, st.y);
@@ -147,9 +157,15 @@ export function buildWorld(map: MapDef): WorldRefs {
   // ---- 石柱、樹、岩石 ----
   const leafDark = new THREE.MeshLambertMaterial({ color: 0x3e6a2a });
   const rockMat = new THREE.MeshLambertMaterial({ color: 0x8a8478 });
+  const fenceGeo = new THREE.BoxGeometry(0.95, 0.9, 0.7);
   for (const o of map.obstacles) {
     const g = new THREE.Group();
-    if (o.kind === 'tree') {
+    if (o.kind === 'fence') {
+      const f = new THREE.Mesh(fenceGeo, stone);
+      f.position.y = 0.45;
+      if (o.x > map.springYard.x1 - 0.1) f.rotation.y = Math.PI / 2;
+      g.add(f);
+    } else if (o.kind === 'tree') {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(o.r * 0.3, o.r * 0.42, 1.6), timber);
       trunk.position.y = 0.8;
       const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(o.r * 1.5, 0), rnd() < 0.5 ? leaf : leafDark);
@@ -179,9 +195,9 @@ export function buildWorld(map: MapDef): WorldRefs {
     root.add(g);
   }
 
-  // ---- 正方形城牆（右上角留城門，敵人從這裡進來）----
+  // ---- 正方形城牆（三個城門留空：上緣偏左、右上角、右側偏下）----
   const wallR = H + 0.9;
-  const gateHalf = 5;
+  const nearGate = (x: number, z: number) => map.gates.some((g) => Math.hypot(g.x - x, g.y - z) < map.gateHalf + 1);
   const wallGeo = new THREE.BoxGeometry(1, 2.4, 1.2);
   const merlonGeo = new THREE.BoxGeometry(0.6, 0.6, 1.25);
   const wallSeg = (x: number, z: number, rotY: number, len: number, low = false) => {
@@ -203,13 +219,12 @@ export function buildWorld(map: MapDef): WorldRefs {
     shadowAll(seg);
     root.add(seg);
   };
-  const SEG = 4;
+  const SEG = 2;
   for (let t = -wallR; t < wallR - 0.01; t += SEG) {
     const len = Math.min(SEG, wallR - t);
     const c = t + len / 2;
-    // 上牆（z=-wallR）與右牆（x=wallR）在右上角留出城門
-    if (c < wallR - gateHalf) wallSeg(c, -wallR, 0, len);
-    if (c > -wallR + gateHalf) wallSeg(wallR, c, Math.PI / 2, len);
+    if (!nearGate(c, -wallR)) wallSeg(c, -wallR, 0, len);
+    if (!nearGate(wallR, c)) wallSeg(wallR, c, Math.PI / 2, len);
     wallSeg(c, wallR, 0, len, true);
     wallSeg(-wallR, c, Math.PI / 2, len);
   }
@@ -229,38 +244,51 @@ export function buildWorld(map: MapDef): WorldRefs {
     root.add(g);
   };
   tower(-wallR, -wallR, roofBlue);
-  tower(wallR - gateHalf, -wallR, roofRed);
-  tower(wallR, -wallR + gateHalf, roofRed);
+  // 城門兩側的塔
+  const gh = map.gateHalf + 1;
+  tower(map.gates[0].x - gh, -wallR, roofRed);
+  tower(map.gates[0].x + gh, -wallR, roofRed);
+  tower(wallR - gh, -wallR, roofRed);
+  tower(wallR, -wallR + gh, roofRed);
+  tower(wallR, map.gates[2].y - gh, roofRed);
+  tower(wallR, map.gates[2].y + gh, roofRed);
 
-  // ---- 城外右上角：獸人敵營（帳篷、圖騰、火堆）----
+  // ---- 城外：每個城門外都有獸人營地（帳篷、圖騰、火堆）----
   const hide = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
   const hideDark = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
   const bone = new THREE.MeshLambertMaterial({ color: 0xe8dcc0 });
   const ember = new THREE.MeshLambertMaterial({ color: 0xff7a20, emissive: 0xc04000 });
-  const ex = map.enemySpawn.x + 5;
-  const ez = map.enemySpawn.y - 5;
-  for (let i = 0; i < 7; i++) {
-    const a = -Math.PI / 4 + (i - 3) * 0.42;
-    const r = 7 + rnd() * 5;
-    const tent = new THREE.Mesh(new THREE.ConeGeometry(2 + rnd(), 3.2 + rnd(), 6), rnd() < 0.5 ? hide : hideDark);
-    tent.position.set(ex + Math.cos(a) * r, 1.6, ez + Math.sin(a) * r);
-    shadowAll(tent);
-    root.add(tent);
+  for (const spn of map.spawns) {
+    // 營地往城外方向擺
+    const ox = spn.x > H ? 1 : 0;
+    const oz = spn.y < -H ? -1 : 0;
+    const cx = spn.x + ox * 7;
+    const cz = spn.y + oz * 7;
+    for (let i = 0; i < 4; i++) {
+      const a = Math.atan2(oz, ox) + (i - 1.5) * 0.7;
+      const r = 4 + rnd() * 3;
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(1.8 + rnd(), 3 + rnd(), 6), rnd() < 0.5 ? hide : hideDark);
+      tent.position.set(cx + Math.cos(a) * r, 1.5, cz + Math.sin(a) * r);
+      shadowAll(tent);
+      root.add(tent);
+    }
+    for (const sgn of [-1, 1]) {
+      const totem = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.5), timber);
+      pole.position.y = 2.25;
+      const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), bone);
+      skull.position.y = 4.7;
+      totem.add(pole, skull);
+      // 擺在進城路的兩側（垂直於出城方向）
+      const pl = Math.hypot(ox, oz) || 1;
+      totem.position.set(spn.x - (oz / pl) * sgn * 3.5, 0, spn.y + (ox / pl) * sgn * 3.5);
+      shadowAll(totem);
+      root.add(totem);
+    }
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 6), ember);
+    fire.position.set(cx, 0.7, cz);
+    root.add(fire);
   }
-  for (const [dx, dz] of [[-4, 4], [4, -4]]) {
-    const totem = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.5), timber);
-    pole.position.y = 2.25;
-    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), bone);
-    skull.position.y = 4.7;
-    totem.add(pole, skull);
-    totem.position.set(map.enemySpawn.x + dx, 0, map.enemySpawn.y + dz);
-    shadowAll(totem);
-    root.add(totem);
-  }
-  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 6), ember);
-  fire.position.set(ex, 0.7, ez);
-  root.add(fire);
 
   // ---- 城外：大聖堂（左方，女神背後）----
   const cathedral = new THREE.Group();
@@ -293,7 +321,7 @@ export function buildWorld(map: MapDef): WorldRefs {
     const out = H + 6 + rnd() * 14;
     const x = side === 0 ? -out : along;
     const z = side === 0 ? along : side === 1 ? -out : H + 4 + rnd() * 6;
-    if (side === 1 && x > H - 12) continue; // 上方右側是敵營
+    if (side === 1 && (x > H - 12 || Math.abs(x - map.gates[0].x) < 14)) continue; // 上方的敵營
     if (side === 0 && Math.abs(z + 6) < 12) continue; // 大聖堂
     if (side === 2) {
       // 下方：矮灌木

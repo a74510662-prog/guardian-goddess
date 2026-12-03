@@ -689,7 +689,7 @@ export class Hud {
     const g = this.mm;
     const size = this.minimap.width;
     const map = MAP_ROYAL_CITY;
-    const R = map.half + 4;
+    const R = map.half + 5;
     const k = size / 2 / R;
     const X = (x: number) => size / 2 + x * k;
     const Y = (y: number) => size / 2 + y * k;
@@ -710,16 +710,17 @@ export class Hud {
       g.strokeStyle = active.has(li) ? `rgba(255,${120 - pulse * 60},80,1)` : '#a09276';
       g.lineWidth = map.laneWidth * k;
       g.beginPath();
-      g.moveTo(X(map.enemySpawn.x), Y(map.enemySpawn.y));
+      g.moveTo(X(map.spawns[li].x), Y(map.spawns[li].y));
       for (const p of lane) g.lineTo(X(p.x), Y(p.y));
       g.lineTo(X(map.statue.x), Y(map.statue.y));
       g.stroke();
     });
-    // 基地
+    // 女神廣場、溫泉區
     g.fillStyle = '#7a705e';
     g.beginPath();
-    g.arc(X((map.statue.x + map.spring.x) / 2), Y((map.statue.y + map.spring.y) / 2), 9 * k, 0, Math.PI * 2);
+    g.arc(X(map.statue.x), Y(map.statue.y), 8.5 * k, 0, Math.PI * 2);
     g.fill();
+    g.fillRect(X(-map.half), Y(map.springYard.y0), (map.springYard.x1 + map.half) * k, (map.half - map.springYard.y0) * k);
     // 溫泉
     g.fillStyle = '#6ad8e8';
     g.beginPath();
@@ -729,20 +730,33 @@ export class Hud {
     g.strokeStyle = '#d8d0c0';
     g.lineWidth = 3;
     const w = map.half + 0.9;
-    g.beginPath();
-    g.moveTo(X(w - 5), Y(-w));
-    g.lineTo(X(-w), Y(-w));
-    g.lineTo(X(-w), Y(w));
-    g.lineTo(X(w), Y(w));
-    g.lineTo(X(w), Y(-w + 5));
-    g.stroke();
-    // 敵營
+    // 沿著城牆一小段一小段畫，城門處留空
+    const corners = [[-w, -w], [w, -w], [w, w], [-w, w], [-w, -w]];
+    for (let c = 0; c < 4; c++) {
+      const [ax, ay] = corners[c];
+      const [bx, by] = corners[c + 1];
+      for (let t = 0; t < 1; t += 0.02) {
+        const x0 = ax + (bx - ax) * t;
+        const y0 = ay + (by - ay) * t;
+        const x1 = ax + (bx - ax) * (t + 0.02);
+        const y1 = ay + (by - ay) * (t + 0.02);
+        if (map.gates.some((gt) => Math.hypot(gt.x - (x0 + x1) / 2, gt.y - (y0 + y1) / 2) < map.gateHalf + 1)) continue;
+        g.beginPath();
+        g.moveTo(X(x0), Y(y0));
+        g.lineTo(X(x1), Y(y1));
+        g.stroke();
+      }
+    }
+    // 三個敵營
     g.fillStyle = `rgba(200,60,40,${s.wave.phase === 'spawning' ? 0.5 + pulse * 0.5 : 0.7})`;
-    g.beginPath();
-    g.arc(X(map.enemySpawn.x), Y(map.enemySpawn.y), 6, 0, Math.PI * 2);
-    g.fill();
+    for (const sp of map.spawns) {
+      g.beginPath();
+      g.arc(X(sp.x), Y(sp.y), 5, 0, Math.PI * 2);
+      g.fill();
+    }
     // 樹林、石柱
     for (const o of map.obstacles) {
+      if (o.kind === 'fence') continue;
       g.fillStyle = o.kind === 'tree' ? '#1e3418' : '#c8c0b0';
       g.beginPath();
       g.arc(X(o.x), Y(o.y), Math.max(1.5, o.r * k), 0, Math.PI * 2);

@@ -20,11 +20,11 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   const atkMult = boss ? 1 : (wave?.atkMult ?? 1) * (elite ? ELITE.atk : 1);
   const hp = Math.round(def.maxHp * hpMult);
   const atk = Math.round(def.atk * atkMult);
-  // 從城外右上角的敵營出發（gate＝走哪一路）
-  const sp = map.enemySpawn;
-  const x = sp.x + randRange(s, -sp.spread, sp.spread);
-  const y = sp.y + randRange(s, -sp.spread, sp.spread);
+  // 從那一路城外的出生處出發（gate＝走哪一路）
   const lane = Math.max(0, Math.min(map.lanes.length - 1, gate));
+  const sp = map.spawns[lane];
+  const x = sp.x + randRange(s, -map.spawnSpread, map.spawnSpread);
+  const y = sp.y + randRange(s, -map.spawnSpread, map.spawnSpread);
   const e: Enemy = {
     id: s.nextId++, kind, x, y, px: x, py: y,
     facing: x > 0 ? -1 : 1, moving: true,
