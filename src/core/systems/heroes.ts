@@ -300,7 +300,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   ctx.events.push({ type: 'heroSlash', time: now, heroId: h.id, x: h.x, y: h.y, dirX: ux, dirY: uy, range: sl.range + h.radius, heavy });
 }
 
-/** 旋風迴旋斬：周圍敵人夠多（或 Boss 在身邊）就開始旋轉；回傳 true＝正在旋轉 */
+/** 旋風迴旋斬：周圍有敵人就開始旋轉；回傳 true＝正在旋轉 */
 function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const s = ctx.s;
   const now = s.time;
@@ -308,7 +308,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const lv = h.skillLevels.whirlwind ?? 0;
   if (now >= h.spinUntil && lv > 0 && now >= (h.skillReadyAt.whirlwind ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, ww.radius);
-    if (near.length >= ww.minEnemies || near.some((e) => e.boss)) {
+    if (near.length > 0) {
       h.spinUntil = now + ww.duration;
       h.spinTickAt = now;
       h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.whirlwind ?? 1);
@@ -329,13 +329,13 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   return true;
 }
 
-/** 盾牌衝鋒：衝向 3～10 公尺內敵人最密集的地方（太近的不衝） */
+/** 盾牌衝鋒：衝向 10 公尺內敵人最密集的地方 */
 function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const sc = KNIGHT_LEON.shieldCharge;
   const lv = h.skillLevels.shieldCharge ?? 0;
   if (lv <= 0 || now < (h.skillReadyAt.shieldCharge ?? 0) || now < h.spinUntil) return false;
-  const cands = enemiesInRange(ctx, h.x, h.y, sc.range).filter((e) => dist(h.x, h.y, e.x, e.y) >= sc.minRange);
+  const cands = enemiesInRange(ctx, h.x, h.y, sc.range);
   if (cands.length === 0) return false;
   let best = cands[0];
   let bestN = -1;

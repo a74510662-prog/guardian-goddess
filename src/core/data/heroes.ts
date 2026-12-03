@@ -238,9 +238,8 @@ export const KNIGHT_LEON = {
   shieldCharge: {
     name: '盾牌衝鋒',
     cooldown: 10,
-    /** 找衝鋒目標的範圍；太近的不衝 */
+    /** 找衝鋒目標的範圍（2026-12-03 取消「太近不衝」的條件） */
     range: 10,
-    minRange: 3,
     speed: 20,
     /** 路線上被撞到的判定寬度、傷害、擊退（往兩側撞開） */
     pathWidth: 1.2,
@@ -261,8 +260,7 @@ export const KNIGHT_LEON = {
     damageMult: 0.55,
     /** 每次命中把敵人往外推 */
     knockback: 2.5,
-    /** 周圍至少幾隻敵人才會自動施放（Boss 在身邊時直接施放） */
-    minEnemies: 3,
+    /** 2026-12-03 使用者：取消施放條件，範圍內有敵人就轉 */
   },
 };
 

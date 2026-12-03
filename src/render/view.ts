@@ -960,9 +960,13 @@ export class GameView {
     m.tint.value.setRGB(1, 0.75 + hpRatio * 0.25, 0.75 + hpRatio * 0.25);
     this.statueGlow.material.opacity = (0.35 + Math.sin(this.vt * 2) * 0.08) * (0.4 + hpRatio * 0.6);
     // 有單位躲在聖像後方（鏡頭看過去被擋住）時，聖像變半透明
+    // （位置要用女神實際的位置，地圖改版後女神不在原點）
     let hidden = false;
+    const stPos = this.statueUnit.root.position;
     for (const v of [...this.heroVis.values(), ...this.enemyVis.values()]) {
-      if (v.deadAt < 0 && v.pos.z < 0.8 && v.pos.z > -8 && Math.abs(v.pos.x) < 2.8) {
+      const rx = v.pos.x - stPos.x;
+      const rz = v.pos.z - stPos.z;
+      if (v.deadAt < 0 && rz < 0.8 && rz > -8 && Math.abs(rx) < 2.8) {
         hidden = true;
         break;
       }
@@ -1150,7 +1154,8 @@ export class GameView {
 
   /** 神像在螢幕上的位置（HUD 畫畫面外的指示箭頭用） */
   statueScreen(): [number, number, boolean] {
-    const [x, y] = this.toScreen(0, 2.5, 0);
+    const sp = this.statueUnit.root.position;
+    const [x, y] = this.toScreen(sp.x, 2.5, sp.z);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     return [x, y, x > 0 && x < w && y > 0 && y < h];

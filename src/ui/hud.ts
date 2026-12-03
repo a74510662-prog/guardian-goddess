@@ -73,12 +73,12 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       },
       {
         key: 'shieldCharge', icon: ICONS.shieldCharge, name: KNIGHT_LEON.shieldCharge.name, tag: '技能・自動',
-        desc: () => { const c = KNIGHT_LEON.shieldCharge; return `${c.minRange}～${c.range} 公尺內有敵人時，舉盾朝敵人最密集的地方高速衝撞，路線上的敵人被撞開（攻擊力 × ${c.pathMult}）。抵達時落地衝擊，周圍 ${c.impactRadius} 公尺的敵人受到攻擊力 × ${c.impactMult} 的傷害並暈眩 ${c.impactStun} 秒。<br>冷卻 ${c.cooldown} 秒`; },
+        desc: () => { const c = KNIGHT_LEON.shieldCharge; return `${c.range} 公尺內有敵人時，舉盾朝敵人最密集的地方高速衝撞，路線上的敵人被撞開（攻擊力 × ${c.pathMult}）。抵達時落地衝擊，周圍 ${c.impactRadius} 公尺的敵人受到攻擊力 × ${c.impactMult} 的傷害並暈眩 ${c.impactStun} 秒。<br>冷卻 ${c.cooldown} 秒`; },
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldCharge ?? 0) - now), KNIGHT_LEON.shieldCharge.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.shieldCharge ?? 1)],
       },
       {
         key: 'whirlwind', icon: ICONS.whirlwind, name: KNIGHT_LEON.whirlwind.name, tag: '大招・自動',
-        desc: () => { const w = KNIGHT_LEON.whirlwind; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。周圍 ${w.radius} 公尺內有 ${w.minEnemies} 隻以上敵人（或 Boss 在身邊）時，以自己為中心揮劍旋轉 ${w.duration} 秒，可以邊轉邊走。每 ${w.tick} 秒打中周圍所有敵人並往外推。旋轉中不普攻。<br>每次傷害：攻擊力 × ${w.damageMult}　冷卻 ${w.cooldown} 秒`; },
+        desc: () => { const w = KNIGHT_LEON.whirlwind; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。周圍 ${w.radius} 公尺內有敵人就施放：以自己為中心揮劍旋轉 ${w.duration} 秒，可以邊轉邊走。每 ${w.tick} 秒打中周圍所有敵人並往外推。旋轉中不普攻。<br>每次傷害：攻擊力 × ${w.damageMult}　冷卻 ${w.cooldown} 秒`; },
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.whirlwind ?? 0) - now), KNIGHT_LEON.whirlwind.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.whirlwind ?? 1)],
       },
     ];
