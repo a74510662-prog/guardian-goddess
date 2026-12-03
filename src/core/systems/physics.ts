@@ -26,7 +26,7 @@ export function resolveObstacles(s: GameState, map: MapDef, b: Body, radius: num
 
 /** 弧形城牆：城門以外的地方不能穿過，依目前在牆的哪一側推回去 */
 export function resolveWall(map: MapDef, b: Body, radius: number): boolean {
-  const c = map.corner;
+  const c = map.wallC;
   const dx = b.x - c.x;
   const dy = b.y - c.y;
   const d = Math.hypot(dx, dy);

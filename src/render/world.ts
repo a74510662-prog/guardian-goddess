@@ -44,8 +44,9 @@ export function buildWorld(map: MapDef): WorldRefs {
 
   const C = map.corner;
   const st = map.statue;
-  /** 從左下角量的方向：angle 0＝正上方，π/2＝正右方 */
-  const fromCorner = (r: number, a: number) => ({ x: C.x + Math.sin(a) * r, z: C.y - Math.cos(a) * r });
+  const WC = map.wallC;
+  /** 從城牆圓心（女神）量的方向：angle 0＝正上方，π/2＝正右方 */
+  const fromWall = (r: number, a: number) => ({ x: WC.x + Math.sin(a) * r, z: WC.y - Math.cos(a) * r });
 
   // ---- 地面：遠處草地、扇形森林地、王都石板地 ----
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.MeshLambertMaterial({ map: grassTexture() }));
@@ -66,14 +67,19 @@ export function buildWorld(map: MapDef): WorldRefs {
   forest.position.set((B.x0 + B.x1) / 2, -0.01, (B.y0 + B.y1) / 2);
   forest.receiveShadow = true;
   root.add(forest);
+  // 王都地面：左下角 → 弧的起點（左緣）→ 沿弧 → 弧的終點（下緣）→ 左下角
   const cityTex = cobblestoneTexture();
-  cityTex.repeat.set(9, 9);
-  const city = new THREE.Mesh(
-    new THREE.CircleGeometry(map.wallR, 64, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ map: cityTex }),
-  );
+  cityTex.repeat.set(1 / 8.5, 1 / 8.5);
+  const cityShape = new THREE.Shape();
+  cityShape.moveTo(C.x, -C.y);
+  for (let i = 0; i <= 64; i++) {
+    const p = fromWall(map.wallR, map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 64);
+    cityShape.lineTo(p.x, -p.z);
+  }
+  cityShape.lineTo(C.x, -C.y);
+  const city = new THREE.Mesh(new THREE.ShapeGeometry(cityShape), new THREE.MeshLambertMaterial({ map: cityTex }));
   city.rotation.x = -Math.PI / 2;
-  city.position.set(C.x, 0.004, C.y);
+  city.position.y = 0.004;
   city.receiveShadow = true;
   root.add(city);
 
@@ -159,18 +165,26 @@ export function buildWorld(map: MapDef): WorldRefs {
   };
   // 弧形城牆：沿著弧一小段一小段擺，城門留空。
   // 鏡頭在南方：牆面朝北的那一段（左上，角度小）做矮一點，才不會擋住牆外的角色
-  const ARC_SEGS = 60;
-  const segLen = ((Math.PI / 2) * map.wallR) / ARC_SEGS;
+  const ARC_SEGS = 90;
+  const arcSpan = map.wallA1 - map.wallA0;
+  const segLen = (arcSpan * map.wallR) / ARC_SEGS;
   for (let i = 0; i < ARC_SEGS; i++) {
-    const a = ((i + 0.5) / ARC_SEGS) * (Math.PI / 2);
-    const p = fromCorner(map.wallR, a);
+    const a = map.wallA0 + ((i + 0.5) / ARC_SEGS) * arcSpan;
+    const p = fromWall(map.wallR, a);
     if (map.gates.some((g) => Math.hypot(g.x - p.x, g.y - p.z) < map.gateHalf + segLen / 2)) continue;
-    wallSeg(p.x, p.z, -a, segLen * 1.04, 0.45 + 0.55 * Math.sin(a));
+    // 朝北（上方）的牆矮、朝東的高、朝南（擋住城內）的再變矮
+    const h = a <= Math.PI / 2 ? 0.45 + 0.55 * Math.max(0, Math.sin(a)) : 0.3 + 0.7 * Math.sin(a);
+    wallSeg(p.x, p.z, -a, segLen * 1.04, h);
   }
-  // 王都的左牆與下牆（地圖邊緣）：下牆矮，避免擋到溫泉
-  for (let t = 0; t < map.wallR; t += 2) {
-    const len = Math.min(2, map.wallR - t);
+  // 王都的左牆與下牆（地圖邊緣，從左下角到弧的兩端）：下牆矮，避免擋到溫泉
+  const leftLen = C.y - fromWall(map.wallR, map.wallA0).z;
+  const botLen = fromWall(map.wallR, map.wallA1).x - C.x;
+  for (let t = 0; t < leftLen; t += 2) {
+    const len = Math.min(2, leftLen - t);
     wallSeg(C.x - map.wallHalf, C.y - t - len / 2, Math.PI / 2, len, 1);
+  }
+  for (let t = 0; t < botLen; t += 2) {
+    const len = Math.min(2, botLen - t);
     wallSeg(C.x + t + len / 2, C.y + map.wallHalf, 0, len, 0.3);
   }
   const tower = (x: number, z: number, roofMat: THREE.Material) => {
@@ -190,10 +204,10 @@ export function buildWorld(map: MapDef): WorldRefs {
   };
   // 城門兩側的塔
   for (const g of map.gates) {
-    const a = Math.atan2(g.x - C.x, C.y - g.y);
+    const a = Math.atan2(g.x - WC.x, WC.y - g.y);
     const da = (map.gateHalf + 1.2) / map.wallR;
     for (const sgn of [-1, 1]) {
-      const p = fromCorner(map.wallR, a + sgn * da);
+      const p = fromWall(map.wallR, a + sgn * da);
       tower(p.x, p.z, roofBlue);
     }
   }

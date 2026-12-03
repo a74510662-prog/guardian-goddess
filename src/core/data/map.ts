@@ -2,7 +2,7 @@
 // 2026-12-03 改版（照使用者手繪草圖，第 3 版）：
 // - 長方形地圖（寬 75、高 95）。右上角是獸人敵營，三路都從這裡出發：
 //   上路沿上緣往左再沿左側往下、中路斜衝、下路沿右緣往下再沿下緣往左；上路和下路一樣長
-// - 左下角是王都：以左下角為中心的弧形城牆（三個城門）、城內偏中間的女神、最左下角的溫泉（出生、復活、回血）、
+// - 左下角是王都：以女神為圓心的弧形城牆（三個城門到女神一樣遠）、城內偏中間的女神、最左下角的溫泉（出生、復活、回血）、
 //   沿左邊城牆排成一列的商人
 // - 牆外全部是森林（之後放野怪）；目前除了城牆沒有任何阻礙物
 // 座標：x 往右、y 往畫面下方。
@@ -32,10 +32,15 @@ export interface MapDef {
   name: string;
   /** 地圖範圍（長方形） */
   bounds: { x0: number; x1: number; y0: number; y1: number };
-  /** 弧形城牆的圓心（地圖左下角） */
+  /** 地圖左下角（王都所在的角落） */
   corner: Point;
-  /** 弧形城牆：離 corner 的半徑與半厚度 */
+  /** 弧形城牆的圓心（女神）：三個城門到女神一樣遠 */
+  wallC: Point;
+  /** 弧形城牆：離 wallC 的半徑與半厚度 */
   wallR: number;
+  /** 城牆弧的起訖角度（從 wallC 量，0＝正上方、π/2＝正右方）：起點在地圖左緣、終點在地圖下緣 */
+  wallA0: number;
+  wallA1: number;
   wallHalf: number;
   /** 城門（城牆上的開口中心）與半寬 */
   gates: Point[];
@@ -69,8 +74,13 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
 // 2026-12-03 使用者：地圖再大一些、城牆再往外，女神與溫泉不動（左下角固定，往右、往上加大約 25%）
 const BOUNDS = { x0: -30, x1: 45, y0: -57, y1: 38 };
 const C: Point = { x: BOUNDS.x0, y: BOUNDS.y1 };
-const WALL_R = 40;
 const STATUE: Point = { x: -10.5, y: 18 };
+// 2026-12-03 使用者：三個城門到女神的距離統一 → 城牆改成以女神為圓心、半徑 30 的弧（地圖左緣到下緣）
+const W: Point = STATUE;
+const WALL_R = 30;
+/** 弧和地圖左緣、下緣的交點角度 */
+const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.x0 - W.x) ** 2));
+const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));
 const SPRING = { x: -24, y: 32, r: 3.4, healPerSec: 0.12 };
 /** 敵營（右上角）：三路的出生處 */
 const BASE: Point = { x: BOUNDS.x1 - 6, y: BOUNDS.y0 + 6 };
@@ -82,11 +92,11 @@ const BOT_Y = 31;
 
 /** 弧上 x 固定（往下走）的城門 */
 function gateAtX(x: number): Point {
-  return { x, y: C.y - Math.sqrt(WALL_R * WALL_R - (x - C.x) ** 2) };
+  return { x, y: W.y - Math.sqrt(WALL_R * WALL_R - (x - W.x) ** 2) };
 }
 /** 弧上 y 固定（往左走）的城門 */
 function gateAtY(y: number): Point {
-  return { x: C.x + Math.sqrt(WALL_R * WALL_R - (C.y - y) ** 2), y };
+  return { x: W.x + Math.sqrt(WALL_R * WALL_R - (W.y - y) ** 2), y };
 }
 /** 出生處→女神這條直線和城牆的交點 */
 function gateOnLine(from: Point): Point {
@@ -96,7 +106,7 @@ function gateOnLine(from: Point): Point {
   let hi = 1;
   for (let i = 0; i < 40; i++) {
     const m = (lo + hi) / 2;
-    const d = Math.hypot(STATUE.x + dx * m - C.x, STATUE.y + dy * m - C.y);
+    const d = Math.hypot(STATUE.x + dx * m - W.x, STATUE.y + dy * m - W.y);
     if (d < WALL_R) lo = m;
     else hi = m;
   }
@@ -140,7 +150,10 @@ export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂前線',
   bounds: BOUNDS,
   corner: C,
+  wallC: W,
   wallR: WALL_R,
+  wallA0: WALL_A0,
+  wallA1: WALL_A1,
   wallHalf: 0.7,
   gates: GATES,
   gateHalf: 3.2,
@@ -163,7 +176,7 @@ export function insideArena(map: MapDef, x: number, y: number, margin = 0): bool
 
 /** 是否在城牆內（王都） */
 export function insideWall(map: MapDef, x: number, y: number): boolean {
-  return Math.hypot(x - map.corner.x, y - map.corner.y) < map.wallR;
+  return Math.hypot(x - map.wallC.x, y - map.wallC.y) < map.wallR;
 }
 
 /** 某一點是否在城門開口裡 */

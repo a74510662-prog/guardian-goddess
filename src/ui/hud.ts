@@ -816,7 +816,7 @@ export class Hud {
     const k = size / 2 / R;
     const X = (x: number) => size / 2 + (x - cx) * k;
     const Y = (y: number) => size / 2 + (y - cy) * k;
-    // 從左下角量的角度（0＝正上方）換成畫布的角度
+    // 從城牆圓心量的角度（0＝正上方）換成畫布的角度
     const A = (a: number) => a - Math.PI / 2;
 
     g.clearRect(0, 0, size, size);
@@ -841,9 +841,10 @@ export class Hud {
     });
     // 王都
     g.fillStyle = '#7a705e';
+    const WC = map.wallC;
     g.beginPath();
     g.moveTo(X(C.x), Y(C.y));
-    g.arc(X(C.x), Y(C.y), map.wallR * k, A(0), A(Math.PI / 2));
+    g.arc(X(WC.x), Y(WC.y), map.wallR * k, A(map.wallA0), A(map.wallA1));
     g.closePath();
     g.fill();
     // 溫泉
@@ -854,12 +855,12 @@ export class Hud {
     // 弧形城牆（城門留空）
     g.strokeStyle = '#d8d0c0';
     g.lineWidth = 3;
-    const gateAng = map.gates.map((gt) => Math.atan2(gt.x - C.x, C.y - gt.y)).sort((a, b) => a - b);
+    const gateAng = map.gates.map((gt) => Math.atan2(gt.x - WC.x, WC.y - gt.y)).sort((a, b) => a - b);
     const gw = map.gateHalf / map.wallR;
-    let a0 = 0;
-    for (const ga of [...gateAng, Math.PI / 2 + gw]) {
+    let a0 = map.wallA0;
+    for (const ga of [...gateAng, map.wallA1 + gw]) {
       g.beginPath();
-      g.arc(X(C.x), Y(C.y), map.wallR * k, A(a0), A(Math.min(Math.PI / 2, ga - gw)));
+      g.arc(X(WC.x), Y(WC.y), map.wallR * k, A(a0), A(Math.min(map.wallA1, ga - gw)));
       g.stroke();
       a0 = ga + gw;
     }

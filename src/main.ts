@@ -19,6 +19,9 @@ import { SkillPanel } from './ui/skills-panel';
 import { CharacterScreen } from './ui/character';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
+import { GameCursor } from './ui/cursor';
+
+const gameCursor = new GameCursor();
 
 const LOCAL_PLAYER = 1;
 const CHAPTER = 1;
@@ -87,18 +90,13 @@ async function boot(): Promise<void> {
     hud.setPortrait(skin.portrait);
     return skin.sprite;
   }
-  /** 開始畫面的英雄卡片 */
-  const PICK_INFO: Record<HeroKind, { desc: string }> = {
-    fireMage: { desc: '遠程法術輸出<br>普攻：火球（範圍爆炸）<br>招牌：火焰箭（五連發、僵直）' },
-    knightLeon: { desc: '近戰坦克<br>普攻：聖劍橫斬（扇形、第 3 下擊退）<br>招牌：挑釁之盾（嘲諷＋減傷）' },
-  };
+  /** 開始畫面的英雄卡片（2026-12-03 使用者：移除特色說明，只留圖與名字） */
   function pickCards(sel: HeroKind): string {
     const save = loadSave();
     return PLAYABLE_HEROES.map((k) => `
           <div class="pick-card${k === sel ? ' selected' : ''}" data-hero="${k}">
             <div class="pick-img" style="background-image:url(${SPRITE_URLS[heroSkin(k, save.skins[k]).sprite]})"></div>
             <div class="pick-name">${HEROES[k].name}</div>
-            <div class="pick-desc">${PICK_INFO[k].desc}</div>
           </div>`).join('');
   }
   character.onSkinChange = () => {
@@ -473,10 +471,10 @@ ${pickCards(save.hero)}
     }
     // 底部操作台蓋住的高度 → 鏡頭中心上移
     view.setBottomInset(running ? hud.consoleHeight() : 0);
-    // 游標移到商人／女神上：發亮＋手指游標
+    // 游標移到商人／女神上：發亮＋游標變成「…」對話框
     const hoverT = running && !ended && mouseX >= 0 ? view.pick(mouseX, mouseY) : null;
     view.setHover(hoverT);
-    stage.style.cursor = hoverT ? 'pointer' : '';
+    gameCursor.setMode(hoverT ? 'talk' : 'hand', mouseX, mouseY);
     view.frame(acc / DT, dt);
     if (running) {
       hud.update(sim.state, view, localHeroId);
