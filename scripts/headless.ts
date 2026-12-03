@@ -1,6 +1,6 @@
 // 無畫面跑規則層：驗證規則層完全不依賴畫面，並用簡單 AI 測試數值平衡。
 // 用法：npx tsx scripts/headless.ts [bot|idle] [seed]
-import { HERO_SKILLS } from '../src/core/data/heroes';
+import { HERO_SKILLS, levelNeededFor } from '../src/core/data/heroes';
 import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
 import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
@@ -108,7 +108,7 @@ while (tick < 20 * 60 * 30) {
   }
   // 有技能點就點給目前等級最低的技能
   if (h.skillPoints > 0) {
-    const opts = HERO_SKILLS[h.kind].filter((k) => (k.maxLevel === undefined || (h.skillLevels[k.key] ?? 0) < k.maxLevel));
+    const opts = HERO_SKILLS[h.kind].filter((k) => (k.maxLevel === undefined || (h.skillLevels[k.key] ?? 0) < k.maxLevel) && h.level >= levelNeededFor(k, h.skillLevels[k.key] ?? 0));
     opts.sort((a, b) => (h.skillLevels[a.key] ?? 0) - (h.skillLevels[b.key] ?? 0));
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }

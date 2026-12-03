@@ -42,7 +42,11 @@ const vertexShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // 2.5D 遮擋：整張圖都用「腳底」的深度來比前後，角色靠近神座、柱子時才不會被斜插進去切掉一截
+    vec4 foot = projectionMatrix * modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    clip.z = (foot.z / foot.w - 0.0004) * clip.w;
+    gl_Position = clip;
   }
 `;
 

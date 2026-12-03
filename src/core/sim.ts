@@ -14,6 +14,7 @@ import { updateProjectiles } from './systems/projectiles';
 import { applyTradeCommand, recomputeStats } from './systems/trade';
 import { updateWaves } from './systems/waves';
 import { updateZones } from './systems/zones';
+import { updateSummons } from './systems/summons';
 import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
 
 export interface PlayerSetup {
@@ -77,6 +78,10 @@ export class Simulation {
       z.px = z.x;
       z.py = z.y;
     }
+    for (const m of s.summons) {
+      m.px = m.x;
+      m.py = m.y;
+    }
 
     updateWaves(ctx, this.map, this.waves);
     processScheduled(ctx);
@@ -85,6 +90,7 @@ export class Simulation {
     updateEnemies(ctx, this.map);
     updateProjectiles(ctx);
     updateZones(ctx);
+    updateSummons(ctx);
     s.enemies = s.enemies.filter((e) => e.hp > 0);
     return events;
   }
@@ -117,7 +123,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
       bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
-      regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
+      regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
     };
@@ -126,7 +132,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
   });
   const state: GameState = {
     tick: 0, time: 0, seed: cfg.seed, rng: cfg.seed | 0, nextId,
-    players, heroes, enemies: [], projectiles: [], zones: [], scheduled: [], statue,
+    players, heroes, enemies: [], projectiles: [], zones: [], summons: [], scheduled: [], statue,
     wave: {
       index: Math.max(0, Math.min(waves.length, cfg.startWave ?? 1) - 1), total: waves.length, phase: 'prepare', phaseEndsAt: PREPARE_SECONDS,
       waveStartTime: 0, queue: [],

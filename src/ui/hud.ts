@@ -6,7 +6,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, expForLevel, skillLevelMult } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, skillLevelMult } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -66,6 +66,16 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
         desc: () => `${tt.radius} 公尺內有敵人時自動舉盾：嘲諷範圍內所有敵人 ${tt.duration} 秒（只會追打你），期間自己受到的傷害減少 ${tt.reduce * 100}%。<br>用來把敵人從女神身邊拉開。冷卻 ${tt.cooldown} 秒`,
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.taunt ?? 0) - now), tt.cooldown * (1 - hero.cdr)],
       },
+      {
+        key: 'shieldThrow', icon: ICONS.shieldThrow, name: KNIGHT_LEON.shieldThrow.name, tag: '技能・自動',
+        desc: () => { const st = KNIGHT_LEON.shieldThrow; return `${st.range} 公尺內有敵人時，朝「一直線上敵人最多」的方向丟出盾牌。盾牌飛到 ${st.range} 公尺遠再飛回來，去程和回程各打一次路徑上的所有敵人；去程會擊退並讓敵人僵直 ${st.stun} 秒。<br>傷害：攻擊力 × ${st.damageMult}（每趟）　冷卻 ${st.cooldown} 秒`; },
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldThrow ?? 0) - now), KNIGHT_LEON.shieldThrow.cooldown * (1 - hero.cdr)],
+      },
+      {
+        key: 'whirlwind', icon: ICONS.whirlwind, name: KNIGHT_LEON.whirlwind.name, tag: '大招・自動',
+        desc: () => { const w = KNIGHT_LEON.whirlwind; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。周圍 ${w.radius} 公尺內有 ${w.minEnemies} 隻以上敵人（或 Boss 在身邊）時，以自己為中心揮劍旋轉 ${w.duration} 秒，可以邊轉邊走。每 ${w.tick} 秒打中周圍所有敵人並往外推。旋轉中不普攻。<br>每次傷害：攻擊力 × ${w.damageMult}　冷卻 ${w.cooldown} 秒`; },
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.whirlwind ?? 0) - now), KNIGHT_LEON.whirlwind.cooldown * (1 - hero.cdr)],
+      },
     ];
   }
   const fm = FIRE_MAGE;
@@ -87,9 +97,14 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireStorm ?? 0) - now), fm.fireStorm.cooldown * (1 - hero.cdr)],
     },
     {
-      key: 'fireBomb', icon: ICONS.fireBomb, name: fm.fireBomb.name, tag: '技能・自動',
-      desc: () => `向 ${fm.fireBomb.range} 公尺內血量最多的敵人丟出燃燒彈，命中時爆炸造成重擊，並在落點留下半徑 ${fm.fireBomb.burnRadius} 公尺的火海，持續 ${fm.fireBomb.burnDuration} 秒，範圍內的敵人每 ${fm.fireBomb.burnTick} 秒受到燃燒傷害。<br>爆炸：攻擊力 × ${fm.fireBomb.damageMult}　燃燒：攻擊力 × ${fm.fireBomb.burnMult}　冷卻 ${fm.fireBomb.cooldown} 秒`,
-      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireBomb ?? 0) - now), fm.fireBomb.cooldown * (1 - hero.cdr)],
+      key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招・自動',
+      desc: () => { const p = fm.phoenix; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。${p.range} 公尺內有敵人時召喚火鳳凰，持續 ${p.duration} 秒。鳳凰會自己追敵人：身上的火焰每 ${p.auraTick} 秒燒傷周圍 ${p.auraRadius} 公尺的敵人，並不斷噴出火球。衝進敵群時，貼身的敵人會反擊它。<br>被打倒會變成鳳凰蛋，${p.eggTime} 秒後破殼復活（周圍爆炸），持續時間重新計算 ${p.duration} 秒，可以無限次復活。鳳凰消失後才開始冷卻。<br>火焰：攻擊力 × ${p.auraMult}　火球：攻擊力 × ${p.shotMult}　復活爆炸：攻擊力 × ${p.rebirthMult}　冷卻 ${p.cooldown} 秒`; },
+      cooldown: (hero, now) => {
+        const ready = hero.skillReadyAt.phoenix ?? 0;
+        // 鳳凰在場上時（冷卻還沒開始）顯示為滿的冷卻
+        if (!Number.isFinite(ready)) return [fm.phoenix.cooldown, fm.phoenix.cooldown];
+        return [Math.max(0, ready - now), fm.phoenix.cooldown * (1 - hero.cdr)];
+      },
     },
   ];
 }

@@ -11,8 +11,8 @@
 | portraits/berserker.svg | 狂戰士頭像 | ⬜ 待製作 |  |
 | portraits/beastmaster.svg | 馴獸師頭像 | ⬜ 待製作 |  |
 | guardian/ancestor_spirit.svg | 先祖之魂的巨靈化身（守護神，活體） | ⬜ 待製作 |  |
-| monsters/orc_grunt.svg | 獸人戰士 | ✅ 已有替代圖 | 第 1 章敵人 |
-| monsters/orc_axe.svg | 獸人投斧手 | ✅ 已有替代圖 | 第 1 章敵人 |
+| monsters/orc_grunt_idle.webp | 獸人戰士 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格 |
+| monsters/orc_axe_idle.webp | 獸人投斧手 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格 |
 | monsters/throw_axe.svg | 投擲斧（投射物） | ✅ 已有替代圖 |  |
 
 技能圖示放在 skills/，檔名等技能設計確定後再列出。

@@ -11,7 +11,7 @@
 | portraits/fire_spirit.svg | 火元素頭像 | ⬜ 待製作 |  |
 | portraits/wind_spirit.svg | 風元素頭像 | ⬜ 待製作 |  |
 | guardian/earth_will.svg | 大地意志（女神本體）（守護神，活體） | ⬜ 待製作 |  |
-| monsters/earth_elemental.svg | 土元素（敵人） | ✅ 已有替代圖 | 第 1 章敵人 |
+| monsters/earth_elemental_idle.webp | 土元素（敵人） | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格 |
 | monsters/wind_elemental.svg | 風元素（敵人） | ⬜ 待製作 | 第 3 章敵人 |
 | monsters/fire_elemental.svg | 火元素（敵人） | ⬜ 待製作 | 第 4 章敵人 |
 

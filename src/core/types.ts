@@ -129,6 +129,10 @@ export interface Hero extends Positioned {
   blessUntil: number;
   /** 普攻計數（騎士：每第 3 下擊退） */
   swingCount: number;
+  /** 旋風迴旋斬結束時間（騎士大招） */
+  spinUntil: number;
+  /** 旋風迴旋斬下一次造成傷害的時間 */
+  spinTickAt: number;
   /** 減傷狀態結束時間（騎士：挑釁之盾） */
   guardUntil: number;
   /** 減傷比例 0..1 */
@@ -185,7 +189,7 @@ export interface Enemy extends Positioned {
   spinTickAt: number;
 }
 
-export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb';
+export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield';
 
 /** 持續性的範圍效果：火焰龍捲風（會移動追怪）、燃燒地面（不動） */
 export type ZoneKind = 'fireStorm' | 'burnGround';
@@ -215,6 +219,31 @@ export interface Projectile extends Positioned {
   baseAtk: number;
   splash: number;
   expireAt: number;
+  /** 飛盾：飛回騎士身上中（去程為 false） */
+  returning?: boolean;
+  /** 飛盾：這一趟已經打過的敵人 */
+  hitIds?: EntityId[];
+  /** 飛盾：去程的起點與最遠距離 */
+  ox?: number;
+  oy?: number;
+  maxDist?: number;
+}
+
+/** 召喚物：火焰法師的火鳳凰（死亡變成蛋，過一段時間復活） */
+export interface Summon extends Positioned {
+  kind: 'phoenix';
+  ownerId: EntityId;
+  hp: number;
+  maxHp: number;
+  /** 'alive'＝飛行戰鬥中，'egg'＝鳳凰蛋（不會被攻擊，時間到就復活） */
+  phase: 'alive' | 'egg';
+  /** 鳳凰：持續時間結束；蛋：復活時間 */
+  phaseEndsAt: number;
+  facing: 1 | -1;
+  targetId: EntityId;
+  nextAuraAt: number;
+  nextShotAt: number;
+  nextHitAt: number;
 }
 
 /** 守護對象（活體的女神化身）：有血量，會用基礎攻擊保護自己 */
@@ -267,6 +296,7 @@ export interface GameState {
   enemies: Enemy[];
   projectiles: Projectile[];
   zones: Zone[];
+  summons: Summon[];
   scheduled: Scheduled[];
   statue: Statue;
   wave: WaveState;
@@ -274,7 +304,7 @@ export interface GameState {
 
 // ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
 export type GameEvent =
-  | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
+  | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue' | 'summon'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
   | { type: 'knock'; time: number; targetId: EntityId; stun: number }
   | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number }
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
@@ -283,6 +313,13 @@ export type GameEvent =
   | { type: 'fireStormCast'; time: number; heroId: EntityId; zoneId: EntityId; x: number; y: number }
   | { type: 'fireBombLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
   | { type: 'heroSlash'; time: number; heroId: EntityId; x: number; y: number; dirX: number; dirY: number; range: number; heavy: boolean }
+  | { type: 'shieldThrow'; time: number; heroId: EntityId; projectileId: EntityId; dirX: number; dirY: number }
+  | { type: 'whirlwind'; time: number; heroId: EntityId; radius: number; duration: number }
+  | { type: 'phoenixSummon'; time: number; heroId: EntityId; summonId: EntityId; x: number; y: number }
+  | { type: 'phoenixDeath'; time: number; summonId: EntityId; x: number; y: number }
+  | { type: 'phoenixRebirth'; time: number; summonId: EntityId; x: number; y: number; radius: number }
+  | { type: 'phoenixExpire'; time: number; summonId: EntityId; x: number; y: number }
+  | { type: 'phoenixShot'; time: number; summonId: EntityId; projectileId: EntityId }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }

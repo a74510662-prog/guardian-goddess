@@ -159,6 +159,8 @@ ${pickCards(save.hero)}
       players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: save.gold, items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
+    // 測試用（只在本機開發版）：自動截圖腳本可以直接改等級、技能
+    if (import.meta.env.DEV) (window as unknown as { __sim: Simulation }).__sim = sim;
     if (!dialog) {
       dialog = new TradeDialog(app, sim.map);
       dialog.onRequest = (r) => {

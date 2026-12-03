@@ -1,5 +1,5 @@
 // 角色等級與技能配點：每一關從 1 級開始，打怪累積經驗升級，每升 1 級得 1 技能點。
-import { HERO_SKILLS, expForLevel } from '../data/heroes';
+import { HERO_SKILLS, expForLevel, levelNeededFor } from '../data/heroes';
 import type { Hero, LearnSkillCommand } from '../types';
 import type { Ctx } from './combat';
 import { recomputeStats } from './trade';
@@ -24,7 +24,8 @@ export function learnSkill(h: Hero, c: LearnSkillCommand): string | null {
   if (h.skillPoints <= 0) return '沒有技能點';
   const lv = h.skillLevels[c.skill] ?? 0;
   if (def.maxLevel !== undefined && lv >= def.maxLevel) return '已經是最高等級';
-  if (def.unlockLevel && h.level < def.unlockLevel) return `${def.unlockLevel} 級才能學`;
+  const need = levelNeededFor(def, lv);
+  if (h.level < need) return `角色 ${need} 級才能${lv > 0 ? '升級' : '學'}`;
   h.skillLevels[c.skill] = lv + 1;
   h.skillPoints -= 1;
   return null;

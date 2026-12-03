@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
 import type { Projectile } from '../types';
 import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
@@ -9,6 +9,10 @@ export function updateProjectiles(ctx: Ctx): void {
   const now = s.time;
   const keep: Projectile[] = [];
   for (const p of s.projectiles) {
+    if (p.kind === 'shield') {
+      if (updateShield(ctx, p)) keep.push(p);
+      continue;
+    }
     // 找追蹤目標的位置
     let tx: number | undefined;
     let ty: number | undefined;
@@ -99,4 +103,40 @@ function impact(ctx: Ctx, p: Projectile): void {
     const h = findHero(s, p.targetId);
     if (h) damageHero(ctx, h, amount, now, 'axe');
   }
+}
+
+/** 飛盾：去程直線飛到最遠，回程追著騎士飛回來；去程、回程各打一次路徑上的敵人。回傳 false＝收回 */
+function updateShield(ctx: Ctx, p: Projectile): boolean {
+  const s = ctx.s;
+  const now = s.time;
+  const st = KNIGHT_LEON.shieldThrow;
+  const owner = findHero(s, p.ownerId);
+  if (!owner || !owner.alive || now >= p.expireAt) return false;
+  if (p.returning) {
+    const dx = owner.x - p.x;
+    const dy = owner.y - p.y;
+    const len = Math.hypot(dx, dy) || 1;
+    if (len <= owner.radius + 0.4) return false;
+    p.vx = (dx / len) * p.speed;
+    p.vy = (dy / len) * p.speed;
+  }
+  p.x += p.vx * DT;
+  p.y += p.vy * DT;
+  if (!p.returning && dist(p.x, p.y, p.ox ?? p.x, p.oy ?? p.y) >= (p.maxDist ?? st.range)) {
+    p.returning = true;
+    p.hitIds = [];
+  }
+  const hit = p.hitIds ?? (p.hitIds = []);
+  for (const e of s.enemies) {
+    if (e.hp <= 0 || hit.includes(e.id)) continue;
+    if (dist(p.x, p.y, e.x, e.y) - e.radius > st.hitRadius) continue;
+    hit.push(e.id);
+    const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow',
+      knock: p.returning ? undefined : { dx: p.vx, dy: p.vy, speed: st.knockback },
+      stun: p.returning ? undefined : st.stun,
+    });
+  }
+  return true;
 }

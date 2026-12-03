@@ -1,5 +1,5 @@
 // 技能配點面板（點操作台的配點按鈕或按 K 開關）：升級得到的技能點在這裡分配，遊戲不暫停。
-import { HERO_SKILLS, expForLevel, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { HERO_SKILLS, expForLevel, levelNeededFor, skillLevelMult, tauntAt } from '../core/data/heroes';
 import type { Hero } from '../core/types';
 import { skillDefs } from './hud';
 
@@ -72,11 +72,12 @@ export class SkillPanel {
     this.body.innerHTML = HERO_SKILLS[h.kind].map((sk) => {
       const d = defs.find((x) => x.key === sk.key);
       const lv = h.skillLevels[sk.key] ?? 0;
-      const locked = sk.unlockLevel !== undefined && h.level < sk.unlockLevel;
+      const need = levelNeededFor(sk, lv);
+      const locked = h.level < need;
       const capped = sk.maxLevel !== undefined && lv >= sk.maxLevel;
       const canLearn = h.skillPoints > 0 && !capped && !locked;
       const pips = `<b class="sp-lvnum">${lv > 0 ? `Lv ${lv}` : '未學'}</b>`;
-      const nextText = capped ? '已達最高等級' : locked ? `${sk.unlockLevel} 級才能學` : `下一級：${levelEffect(sk.key, lv + 1)}`;
+      const nextText = capped ? '已達最高等級' : locked ? `角色 ${need} 級才能${lv > 0 ? '升級' : '學'}` : `下一級：${levelEffect(sk.key, lv + 1)}`;
       return `
         <div class="sp-row ${lv === 0 ? 'unlearned' : ''}">
           <div class="sp-icon" style="background-image:url(${d?.icon ?? ''})"></div>

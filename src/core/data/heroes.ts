@@ -43,19 +43,29 @@ export interface SkillSlotDef {
   startLevel: number;
   /** 技能等級上限（不填＝沒有上限） */
   maxLevel?: number;
-  /** 角色要幾級才能學（絕招用） */
+  /** 大招：角色要幾級才能學；之後每升 1 級都要再多這麼多級（6 級學、12 級升 2 級、18 級升 3 級……） */
   unlockLevel?: number;
 }
+
+/** 把某個技能從 lv 升到 lv+1 需要的角色等級（沒有限制＝0） */
+export function levelNeededFor(def: SkillSlotDef, lv: number): number {
+  return def.unlockLevel ? def.unlockLevel * (lv + 1) : 0;
+}
+
+/** 大招（第 4 個技能）要角色幾級才能學；之後只有角色等級是它的倍數才能再升級（2026-12-03 使用者定） */
+export const ULT_UNLOCK_LEVEL = 6;
 
 /** 可以配點的技能（普攻不算）。順序＝配點面板的順序 */
 export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   fireMage: [
     { key: 'fireArrow', startLevel: 0 },
     { key: 'fireStorm', startLevel: 0 },
-    { key: 'fireBomb', startLevel: 0 },
+    { key: 'phoenix', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
   knightLeon: [
     { key: 'taunt', startLevel: 0 },
+    { key: 'shieldThrow', startLevel: 0 },
+    { key: 'whirlwind', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
 };
 
@@ -111,6 +121,38 @@ export const FIRE_MAGE = {
     /** 把周圍敵人往中心吸的力道 */
     pull: 1.6,
   },
+  /** 大招：祕法★火鳳凰（2026-12-03 取代燃燒彈；燃燒彈的數值留著，之後可能當裝備或其他英雄的技能） */
+  phoenix: {
+    name: '祕法★火鳳凰',
+    /** 鳳凰「完全消失」後才開始算冷卻 */
+    cooldown: 25,
+    /** 附近要有敵人才會召喚 */
+    range: 10,
+    duration: 15,
+    /** 死亡後變成鳳凰蛋，幾秒後復活（復活後持續時間重新計算，無限次） */
+    eggTime: 5,
+    /** 鳳凰生命＝法師生命上限 × 這個比例 */
+    hpRatio: 0.6,
+    radius: 0.7,
+    speed: 9,
+    /** 鳳凰找敵人的範圍（從法師算起，跑太遠會飛回來） */
+    leash: 11,
+    /** 身上的火焰：每 tick 間隔燒周圍敵人 */
+    auraRadius: 2.2,
+    auraTick: 0.4,
+    auraMult: 0.35,
+    /** 噴火球：間隔、射程、傷害 */
+    shotInterval: 0.9,
+    shotRange: 8,
+    shotMult: 0.6,
+    /** 攻擊距離內的敵人會反擊（每 hitTick 秒，每隻造成攻擊力 × hitMult；近戰敵人至少算 minReach 公尺） */
+    hitTick: 0.5,
+    hitMult: 0.5,
+    minReach: 1.2,
+    /** 復活瞬間的爆炸 */
+    rebirthRadius: 3,
+    rebirthMult: 1.5,
+  },
   fireBomb: {
     name: '火焰燃燒彈',
     cooldown: 10,
@@ -160,6 +202,32 @@ export const KNIGHT_LEON = {
     duration: 3,
     /** 期間自己受到的傷害減少比例 */
     reduce: 0.4,
+  },
+  /** 飛盾投擲：盾牌直線飛出再飛回來，去程和回程各打一次路徑上的敵人 */
+  shieldThrow: {
+    name: '飛盾投擲',
+    cooldown: 7,
+    range: 9,
+    speed: 17,
+    /** 盾牌碰到敵人的判定半徑 */
+    hitRadius: 0.9,
+    damageMult: 1.1,
+    /** 去程擊退＋僵直 */
+    knockback: 4,
+    stun: 0.5,
+  },
+  /** 大招：旋風迴旋斬，以自己為中心揮劍旋轉，周圍敵人持續受傷（可以邊轉邊走） */
+  whirlwind: {
+    name: '旋風迴旋斬',
+    cooldown: 30,
+    duration: 4,
+    radius: 3.4,
+    tick: 0.25,
+    damageMult: 0.55,
+    /** 每次命中把敵人往外推 */
+    knockback: 2.5,
+    /** 周圍至少幾隻敵人才會自動施放（Boss 在身邊時直接施放） */
+    minEnemies: 3,
   },
 };
 

@@ -6,6 +6,7 @@ import { randRange } from '../rng';
 import type { Enemy, Hero, Scheduled } from '../types';
 import { damageEnemy, findEnemy, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
+import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
@@ -92,9 +93,9 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
     }
   }
 
-  // 火風暴、火焰燃燒彈：瞬發，兩個法術之間至少隔 spellGap 秒
+  // 火風暴、大招火鳳凰：瞬發，兩個法術之間至少隔 spellGap 秒
   if (!h.casting && now >= (h.skillReadyAt.spell ?? 0)) {
-    if (castFireStorm(ctx, h) || castFireBomb(ctx, h)) {
+    if (castPhoenix(ctx, h) || castFireStorm(ctx, h)) {
       h.skillReadyAt.spell = now + def.spellGap;
     }
   }
@@ -148,8 +149,23 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   return true;
 }
 
-/** 火焰燃燒彈：丟向範圍內血最多的敵人，命中爆炸後留下燃燒地面 */
-function castFireBomb(ctx: Ctx, h: Hero): boolean {
+/** 大招・祕法★火鳳凰：附近有敵人、場上沒有自己的鳳凰時召喚（冷卻從鳳凰消失才開始算） */
+function castPhoenix(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const ph = FIRE_MAGE.phoenix;
+  if ((h.skillLevels.phoenix ?? 0) <= 0 || now < (h.skillReadyAt.phoenix ?? 0)) return false;
+  if (ctx.s.summons.some((m) => m.ownerId === h.id)) return false;
+  const target = nearestEnemy(ctx, h.x, h.y, ph.range);
+  if (!target) return false;
+  h.facing = target.x >= h.x ? 1 : -1;
+  // 鳳凰在場上時不會再召喚；真正的冷卻在鳳凰消失時設定
+  h.skillReadyAt.phoenix = Infinity;
+  summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y);
+  return true;
+}
+
+/** 火焰燃燒彈（目前沒有英雄使用，留著備用）：丟向範圍內血最多的敵人，命中爆炸後留下燃燒地面 */
+export function castFireBomb(ctx: Ctx, h: Hero): boolean {
   const s = ctx.s;
   const now = s.time;
   const fb = FIRE_MAGE.fireBomb;
@@ -202,6 +218,12 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     }
   }
 
+  // 大招・旋風迴旋斬：旋轉中不普攻，每 tick 打周圍所有敵人
+  if (updateWhirlwind(ctx, h)) return;
+
+  // 飛盾投擲
+  castShieldThrow(ctx, h);
+
   // 普攻：聖劍橫斬（朝最近的敵人揮出扇形，每第 3 下重擊）
   const sl = def.slash;
   if (now < h.attackReadyAt) return;
@@ -236,6 +258,82 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   h.attackReadyAt = now + sl.interval;
   h.facing = ux >= 0 ? 1 : -1;
   ctx.events.push({ type: 'heroSlash', time: now, heroId: h.id, x: h.x, y: h.y, dirX: ux, dirY: uy, range: sl.range + h.radius, heavy });
+}
+
+/** 旋風迴旋斬：周圍敵人夠多（或 Boss 在身邊）就開始旋轉；回傳 true＝正在旋轉 */
+function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
+  const s = ctx.s;
+  const now = s.time;
+  const ww = KNIGHT_LEON.whirlwind;
+  const lv = h.skillLevels.whirlwind ?? 0;
+  if (now >= h.spinUntil && lv > 0 && now >= (h.skillReadyAt.whirlwind ?? 0)) {
+    const near = enemiesInRange(ctx, h.x, h.y, ww.radius);
+    if (near.length >= ww.minEnemies || near.some((e) => e.boss)) {
+      h.spinUntil = now + ww.duration;
+      h.spinTickAt = now;
+      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr);
+      ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius, duration: ww.duration });
+    }
+  }
+  if (now >= h.spinUntil) return false;
+  if (now >= h.spinTickAt) {
+    h.spinTickAt += ww.tick;
+    for (const e of enemiesInRange(ctx, h.x, h.y, ww.radius + h.radius)) {
+      const { amount, crit } = rollDamage(ctx, h.atk, ww.damageMult * skillLevelMult(lv));
+      damageEnemy(ctx, e, amount, crit, {
+        time: now, sourceHeroId: h.id, skill: 'whirlwind',
+        knock: { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback },
+      });
+    }
+  }
+  return true;
+}
+
+/** 飛盾投擲：朝「一直線上敵人最多」的方向丟出盾牌，飛到最遠再飛回來 */
+function castShieldThrow(ctx: Ctx, h: Hero): void {
+  const s = ctx.s;
+  const now = s.time;
+  const st = KNIGHT_LEON.shieldThrow;
+  const lv = h.skillLevels.shieldThrow ?? 0;
+  if (lv <= 0 || now < (h.skillReadyAt.shieldThrow ?? 0)) return;
+  if (s.projectiles.some((p) => p.kind === 'shield' && p.ownerId === h.id)) return;
+  const cands = enemiesInRange(ctx, h.x, h.y, st.range);
+  if (cands.length === 0) return;
+  let best = cands[0];
+  let bestCount = -1;
+  for (const c of cands) {
+    const cx = c.x - h.x;
+    const cy = c.y - h.y;
+    const cl = Math.hypot(cx, cy) || 1;
+    const ux = cx / cl;
+    const uy = cy / cl;
+    let n = 0;
+    for (const e of cands) {
+      const ex = e.x - h.x;
+      const ey = e.y - h.y;
+      const along = ex * ux + ey * uy;
+      if (along < 0 || along > st.range) continue;
+      if (Math.abs(ex * uy - ey * ux) <= st.hitRadius + e.radius) n++;
+    }
+    if (n > bestCount) {
+      bestCount = n;
+      best = c;
+    }
+  }
+  const dx = best.x - h.x;
+  const dy = best.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const id = s.nextId++;
+  s.projectiles.push({
+    id, kind: 'shield', team: 'hero', ownerId: h.id, targetId: 0,
+    x: h.x, y: h.y, px: h.x, py: h.y, speed: st.speed,
+    vx: (dx / len) * st.speed, vy: (dy / len) * st.speed,
+    damageMult: st.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 4,
+    returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
+  });
+  h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - h.cdr);
+  h.facing = dx >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: dx / len, dirY: dy / len });
 }
 
 function schedule(ctx: Ctx, a: Scheduled): void {

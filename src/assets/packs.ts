@@ -38,7 +38,7 @@ export const RACE_PACKS: RacePack[] = [
   {
     id: 'human', name: '人類', chapter: 1,
     heroes: [
-      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；可玩：聖劍橫斬＋挑釁之盾，衝鋒與大招 M2 補' },
+      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、大招旋風迴旋斬' },
       { file: 'priest_mira.svg', name: '祭司・米拉', role: '補', status: 'planned' },
       { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
       { file: 'fire_mage_painted.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊' },
@@ -46,7 +46,7 @@ export const RACE_PACKS: RacePack[] = [
       { file: 'fire_mage_arcane.webp', name: '火焰法師・艾琳（3D 秘法外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
       { file: 'crossbow_carter.svg', name: '弩手・卡特', role: '打', status: 'planned' },
     ],
-    guardian: { file: 'radiance_goddess.svg', name: '光輝女神的化身', status: 'done' },
+    guardian: { file: 'radiance_goddess_idle.webp', name: '光輝女神的化身', status: 'done', note: 'AI 畫圖（GPT）：待機＋施法（_cast）各 4 格；舊的 radiance_goddess.svg 留作備用' },
     monsters: [
       { file: 'lumberjack.svg', name: '人類伐木軍', status: 'planned', note: '第 2 章敵人' },
       { file: 'settler.svg', name: '人類拓荒軍', status: 'planned', note: '第 3 章敵人' },
@@ -84,8 +84,8 @@ export const RACE_PACKS: RacePack[] = [
     ],
     guardian: { file: 'ancestor_spirit.svg', name: '先祖之魂的巨靈化身', status: 'planned' },
     monsters: [
-      { file: 'orc_grunt.svg', name: '獸人戰士', status: 'done', note: '第 1 章敵人' },
-      { file: 'orc_axe.svg', name: '獸人投斧手', status: 'done', note: '第 1 章敵人' },
+      { file: 'orc_grunt_idle.webp', name: '獸人戰士', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
+      { file: 'orc_axe_idle.webp', name: '獸人投斧手', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
       { file: 'throw_axe.svg', name: '投擲斧（投射物）', status: 'done' },
     ],
     npcs: [],
@@ -115,7 +115,7 @@ export const RACE_PACKS: RacePack[] = [
     ],
     guardian: { file: 'earth_will.svg', name: '大地意志（女神本體）', status: 'planned' },
     monsters: [
-      { file: 'earth_elemental.svg', name: '土元素（敵人）', status: 'done', note: '第 1 章敵人' },
+      { file: 'earth_elemental_idle.webp', name: '土元素（敵人）', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
       { file: 'wind_elemental.svg', name: '風元素（敵人）', status: 'planned', note: '第 3 章敵人' },
       { file: 'fire_elemental.svg', name: '火元素（敵人）', status: 'planned', note: '第 4 章敵人' },
     ],

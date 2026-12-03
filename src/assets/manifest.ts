@@ -39,6 +39,10 @@ export const SPRITES = {
   // 待機 4 格（呼吸循環）＋施法 4 格（AI 畫圖，一張總表用 scripts/action-sheet.py 切格）；舊的 SVG 留著當備用
   statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 4.38, footY: 0.04, shadow: 0, frames: 4 },
   statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 4.59, footY: 0.04, shadow: 0, frames: 4 },
+  // 技能召喚物／投射物（暫用 SVG 替代圖，之後換 GPT 畫的圖，指令在《GPT技能圖示與特效指令_火鳳凰飛盾旋風斬.txt》）
+  phoenix: { url: packUrl('human', 'skills', 'phoenix.svg'), height: 2.3, footY: 0, shadow: 0.7 },
+  phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.svg'), height: 1.6, footY: 0.04, shadow: 0.5 },
+  flyingShield: { url: packUrl('human', 'skills', 'flying_shield.svg'), height: 0.95, footY: 0.5, shadow: 0.3 },
   npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
   npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
   npcArmor: { url: packUrl('human', 'npcs', 'npc_armor.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
@@ -106,6 +110,9 @@ export const ICONS = {
   shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
   fireStorm: packUrl('human', 'skills', 'fire_storm.svg'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
+  phoenix: packUrl('human', 'skills', 'phoenix_icon.svg'),
+  shieldThrow: packUrl('human', 'skills', 'shield_throw.svg'),
+  whirlwind: packUrl('human', 'skills', 'whirlwind.svg'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { SpriteKey } from '../assets/manifest';
 import { DT } from '../core/constants';
-import { FIRE_MAGE } from '../core/data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
@@ -78,7 +78,7 @@ interface UnitVis {
 
 interface ProjVis {
   obj: THREE.Object3D;
-  kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb';
+  kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield';
 }
 
 /** 持續範圍效果的畫面：地面光圈＋每幀噴的粒子 */
@@ -132,6 +132,8 @@ export class GameView {
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
   private zoneVis = new Map<number, ZoneVis>();
+  /** 召喚物（火鳳凰）：飛行中的鳥與鳳凰蛋各一個圖 */
+  private summonVis = new Map<number, { bird: BillboardUnit; egg: BillboardUnit; flash: number }>();
   private statueUnit!: BillboardUnit;
   /** 女神上次施法（射聖光彈）的時間 */
   private statueCastAt = -99;
@@ -205,6 +207,8 @@ export class GameView {
     this.enemyVis.clear();
     for (const p of this.projVis.values()) p.obj.removeFromParent();
     this.projVis.clear();
+    for (const m of this.summonVis.values()) this.disposeSummon(m);
+    this.summonVis.clear();
     for (const e of this.effects) e.dispose();
     this.effects = [];
     this.queue = [];
@@ -289,6 +293,7 @@ export class GameView {
     this.syncEnemies(s, a, dt);
     this.syncProjectiles(s, a, dt);
     this.syncZones(s, a, dt);
+    this.syncSummons(s, a, dt);
     this.updateStatue(dt);
     this.updateNpcs();
 
@@ -455,6 +460,18 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 旋風迴旋斬：快速左右翻面（像在原地轉圈），周圍噴出一圈劍氣
+      if (h.alive && s.time < h.spinUntil) {
+        m.flip.value = Math.floor(this.vt / 0.07) % 2;
+        const r = KNIGHT_LEON.whirlwind.radius * 0.85;
+        for (let i = 0; i < 3; i++) {
+          const ang = this.vt * 14 + i * 2.1;
+          this.additive.emit({
+            x: v.pos.x + Math.cos(ang) * r, y: 0.9 + Math.random() * 0.3, z: v.pos.z + Math.sin(ang) * r * 0.9,
+            vx: -Math.sin(ang) * 4, vz: Math.cos(ang) * 4, life: 0.25, size: 0.55, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0x90b8ff,
+          });
+        }
+      }
       // 挑釁之盾減傷中：腳下金色護盾光點
       if (h.alive && s.time < h.guardUntil && Math.random() < 0.5) {
         const ang = Math.random() * Math.PI * 2;
@@ -570,9 +587,10 @@ export class GameView {
           spr.renderOrder = 6;
           v = { obj: spr, kind: p.kind };
         } else {
-          const unit = new BillboardUnit('throwAxe', this.tex.shadow);
+          const shield = p.kind === 'shield';
+          const unit = new BillboardUnit(shield ? 'flyingShield' : 'throwAxe', this.tex.shadow);
           unit.body.renderOrder = 3;
-          v = { obj: unit.root, kind: 'axe' };
+          v = { obj: unit.root, kind: shield ? 'shield' : 'axe' };
           (v.obj as THREE.Object3D).userData.unit = unit;
         }
         this.scene.add(v.obj);
@@ -613,6 +631,17 @@ export class GameView {
             vy: 0.6, life: 0.3, size: 0.6, sizeEnd: 0.1, color: 0xffb040, colorEnd: 0xc02000,
           });
         }
+      } else if (v.kind === 'shield') {
+        // 飛盾：高速旋轉，拖著藍白光
+        const unit = v.obj.userData.unit as BillboardUnit;
+        unit.root.position.set(x, 1.1, z);
+        unit.shadow.position.y = -1.08;
+        unit.face(this.camera);
+        this.tmpQ.setFromAxisAngle(this.zAxis, -this.vt * 22);
+        unit.body.quaternion.multiply(this.tmpQ);
+        this.additive.emit({
+          x, y: 1.1, z, vy: 0, life: 0.22, size: 0.7, sizeEnd: 0.1, color: 0xe0f0ff, colorEnd: 0x4080ff,
+        });
       } else {
         const unit = v.obj.userData.unit as BillboardUnit;
         unit.root.position.set(x, 0.9, z);
@@ -631,6 +660,72 @@ export class GameView {
       this.projVis.delete(id);
     }
     void dt;
+  }
+
+  private syncSummons(s: GameState, a: number, dt: number): void {
+    const alive = new Set<number>();
+    for (const sm of s.summons) {
+      alive.add(sm.id);
+      let v = this.summonVis.get(sm.id);
+      if (!v) {
+        v = { bird: new BillboardUnit('phoenix', this.tex.shadow), egg: new BillboardUnit('phoenixEgg', this.tex.shadow), flash: 0 };
+        v.bird.body.renderOrder = 4;
+        this.scene.add(v.bird.root, v.egg.root);
+        this.summonVis.set(sm.id, v);
+      }
+      const x = sm.px + (sm.x - sm.px) * a;
+      const z = sm.py + (sm.y - sm.py) * a;
+      const egg = sm.phase === 'egg';
+      v.bird.root.visible = !egg;
+      v.egg.root.visible = egg;
+      v.flash = Math.max(0, v.flash - dt * 6);
+      if (egg) {
+        // 鳳凰蛋：落在地上，越接近孵化抖得越厲害、越亮
+        const left = Math.max(0, sm.phaseEndsAt - s.time);
+        const k = 1 - left / FIRE_MAGE.phoenix.eggTime;
+        v.egg.root.position.set(x + Math.sin(this.vt * (10 + k * 30)) * 0.04 * k, 0, z);
+        v.egg.face(this.camera);
+        v.egg.material.uniforms.flash.value = Math.max(0, Math.sin(this.vt * (4 + k * 12))) * (0.15 + k * 0.45);
+        if (Math.random() < 0.3 + k * 0.6) {
+          this.additive.emit({
+            x: x + (Math.random() - 0.5) * 0.8, y: 0.2 + Math.random() * 0.4, z,
+            vy: 1.5, life: 0.5, size: 0.35, sizeEnd: 0.05, color: 0xffd070, colorEnd: 0xd02000,
+          });
+        }
+        continue;
+      }
+      // 飛行：上下起伏、拍翅（垂直壓扁）、拖著火焰尾巴
+      const y = 2.1 + Math.sin(this.vt * 3) * 0.2;
+      v.bird.root.position.set(x, y, z);
+      v.bird.shadow.position.y = 0.02 - y;
+      v.bird.setShadowScale(0.8);
+      v.bird.face(this.camera);
+      const flap = Math.sin(this.vt * 14);
+      v.bird.body.scale.set(1, 1 + flap * 0.12, 1);
+      const u = v.bird.material.uniforms;
+      u.flip.value = sm.facing < 0 ? 1 : 0;
+      u.flash.value = v.flash * 0.7;
+      const hpK = sm.hp / sm.maxHp;
+      u.opacity.value = 0.85 + 0.15 * hpK;
+      for (let i = 0; i < 2; i++) {
+        this.additive.emit({
+          x: x - sm.facing * (0.5 + Math.random() * 0.4), y: y + 0.5 + (Math.random() - 0.5) * 0.4, z: z + (Math.random() - 0.5) * 0.3,
+          vx: -sm.facing * 1.2, vy: 0.5, life: 0.45, size: 0.6, sizeEnd: 0.08, color: 0xffc040, colorEnd: 0xc01800,
+        });
+      }
+    }
+    for (const [id, v] of this.summonVis) {
+      if (alive.has(id)) continue;
+      this.disposeSummon(v);
+      this.summonVis.delete(id);
+    }
+  }
+
+  private disposeSummon(v: { bird: BillboardUnit; egg: BillboardUnit }): void {
+    v.bird.root.removeFromParent();
+    v.egg.root.removeFromParent();
+    v.bird.dispose();
+    v.egg.dispose();
   }
 
   private syncZones(s: GameState, a: number, dt: number): void {
@@ -986,6 +1081,9 @@ export class GameView {
           this.combo += 1;
           this.comboLastHit = vt;
           this.comboBumpAt = vt;
+        } else if (ev.targetKind === 'summon') {
+          const m = this.summonVis.get(ev.targetId);
+          if (m) m.flash = 1;
         } else if (ev.targetKind === 'hero') {
           const v = this.heroVis.get(ev.targetId);
           if (v) v.flashUntil = vt + 0.07;
@@ -1157,6 +1255,52 @@ export class GameView {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2.6, vt, 0.16));
           this.shake(0.12);
         }
+        break;
+      }
+      case 'shieldThrow': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'attack', ACT_DUR.attack, ev.dirX, ev.dirY);
+        break;
+      }
+      case 'whirlwind': {
+        const hv = this.heroVis.get(ev.heroId);
+        const follow = () => (hv ? hv.pos : null);
+        const at = new THREE.Vector3(hv?.pos.x ?? 0, 0.06, hv?.pos.z ?? 0);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xa0c8ff, at.clone(), ev.radius, vt, ev.duration, 0.15, follow));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0c0, new THREE.Vector3(at.x, 1.2, at.z), 4, vt, 0.3));
+        this.shake(0.2);
+        break;
+      }
+      case 'phoenixSummon': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        const p = new THREE.Vector3(ev.x, 1.8, ev.y);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff6a20, new THREE.Vector3(ev.x, 0.05, ev.y), 2.6, vt, 0.8, 0.3));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, 5, vt, 0.4));
+        this.burst(p, 26, 7, 0xfff0a0, 0xff3000, 0.7);
+        this.lights.flash(p.x, 2, p.z, 0xff7020, 40, vt, 0.5);
+        this.shake(0.25);
+        break;
+      }
+      case 'phoenixDeath': {
+        const p = new THREE.Vector3(ev.x, 1.6, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff7020, p, 3.5, vt, 0.3));
+        this.burst(p, 20, 5, 0xffd070, 0xa01800, 0.6);
+        break;
+      }
+      case 'phoenixRebirth': {
+        const p = new THREE.Vector3(ev.x, 1.2, ev.y);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffb040, new THREE.Vector3(ev.x, 0.05, ev.y), ev.radius, vt, 0.5, 0.2));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 6, vt, 0.4));
+        this.burst(p, 36, 9, 0xffffff, 0xff4000, 0.8);
+        this.lights.flash(p.x, 1.8, p.z, 0xffa040, 50, vt, 0.5);
+        this.shake(0.3);
+        break;
+      }
+      case 'phoenixExpire': {
+        const p = new THREE.Vector3(ev.x, 2.2, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, 3, vt, 0.4));
+        this.burst(p, 18, 3, 0xffe0a0, 0xff5000, 0.9, true, -1.5);
         break;
       }
       case 'shieldTaunt': {
