@@ -68,7 +68,7 @@ let tick = 0;
 while (tick < 20 * 60 * 40) {
   const s = sim.state;
   const cmds: Command[] = [];
-  if (s.wave.phase === 'break' && plannedFor !== s.wave.index) {
+  if (!process.env.NOSHOP && s.wave.phase === 'break' && plannedFor !== s.wave.index) {
     plannedFor = s.wave.index;
     s.heroes.forEach((h, i) => acts.set(h.id, plan(h, i === 0)));
   }
