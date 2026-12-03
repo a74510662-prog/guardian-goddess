@@ -72,12 +72,13 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
 }
 
 // 2026-12-03 使用者：地圖再大一些、城牆再往外，女神與溫泉不動（左下角固定，往右、往上加大約 25%）
-const BOUNDS = { x0: -30, x1: 45, y0: -57, y1: 38 };
+// 2026-12-04 使用者：地圖再放大一點 → 一樣固定左下角，寬 75→90、高 95→113，城牆半徑 30→36
+const BOUNDS = { x0: -30, x1: 60, y0: -75, y1: 38 };
 const C: Point = { x: BOUNDS.x0, y: BOUNDS.y1 };
 const STATUE: Point = { x: -10.5, y: 18 };
 // 2026-12-03 使用者：三個城門到女神的距離統一 → 城牆改成以女神為圓心、半徑 30 的弧（地圖左緣到下緣）
 const W: Point = STATUE;
-const WALL_R = 30;
+const WALL_R = 36;
 /** 弧和地圖左緣、下緣的交點角度 */
 const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.x0 - W.x) ** 2));
 const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));

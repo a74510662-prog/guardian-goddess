@@ -267,6 +267,25 @@ html, body {
   text-shadow: 0 0 20px rgba(255, 180, 40, 0.9), 0 3px 6px #000;
   white-space: nowrap;
 }
+/* 每波開始前 5 4 3 2 1 倒數（2026-12-04 使用者要求） */
+.countdown {
+  position: absolute; left: 50%; top: 32%;
+  transform: translate(-50%, -50%);
+  pointer-events: none; text-align: center; opacity: 0;
+  font-family: var(--serif); font-weight: 900; line-height: 1;
+  font-size: clamp(64px, 11vw, 150px);
+  color: #fff3c8;
+  text-shadow: 0 0 30px rgba(255, 170, 40, 0.95), 0 0 8px rgba(255, 220, 120, 0.9), 0 5px 10px #000;
+}
+.countdown.tick { animation: cd-pop 0.95s ease-out forwards; }
+.countdown.last { color: #ffd0b8; text-shadow: 0 0 34px rgba(255, 70, 30, 0.95), 0 5px 10px #000; }
+.countdown small { display: block; font-size: 0.18em; letter-spacing: 0.3em; margin-bottom: 0.4em; color: #f0d8a0; }
+@keyframes cd-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.8); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+}
 .b-big.down { color: #ffb0a0; text-shadow: 0 0 20px rgba(255, 40, 20, 0.9), 0 3px 6px #000; }
 .b-big.win { color: #fff8d0; }
 .b-small {
@@ -475,7 +494,8 @@ html, body {
   bottom: 0;
   /* 依螢幕大小縮放：所有尺寸用 em */
   /* 2026-12-04：大螢幕（2K、4K、超寬）上限放寬到 20px，避免東西太小、空隙太大 */
-  font-size: clamp(7px, min(0.95vw, 1.75vh), 20px);
+  /* 2026-12-04 使用者：介面縮小（原本約佔畫面三分之一）→ 約佔 20% */
+  font-size: clamp(7px, min(0.66vw, 1.22vh), 17px);
   --slot: 3.3em;
   pointer-events: auto;
   touch-action: none;

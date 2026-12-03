@@ -213,6 +213,9 @@ export class Hud {
   private readonly vignette: HTMLDivElement;
   private readonly statueAlarm: HTMLDivElement;
   private bannerUntil = 0;
+  /** 波次倒數：大數字與上一次顯示的秒數 */
+  private countdown!: HTMLDivElement;
+  private lastCount = 0;
   private lastComboShown = 0;
   private hurtAt = -99;
   private statueHitAt = -99;
@@ -431,6 +434,7 @@ export class Hud {
     this.comboNum = h('span', 'combo-num', this.combo);
     h('span', 'combo-hit', this.combo, 'HIT');
     this.banner = h('div', 'banner', this.root);
+    this.countdown = h('div', 'countdown', this.root);
     this.respawn = h('div', 'respawn', this.root);
     this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"></div><div class="arrow-label">女神</div>');
 
@@ -648,9 +652,22 @@ export class Hud {
     if (w.phase === 'prepare' || w.phase === 'break') {
       const left = Math.max(0, Math.ceil(w.phaseEndsAt - s.time));
       this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : '休息'}中，${left} 秒後敵軍來襲`;
-    } else if (w.phase === 'spawning' || w.phase === 'clearing') {
+      // 最後 5 秒：畫面中央大字倒數 5 4 3 2 1，倒數完由 waveStart 顯示「第 N 波」
+      if (left >= 1 && left <= 5 && left !== this.lastCount) {
+        this.lastCount = left;
+        this.countdown.innerHTML = `<small>第 ${w.index + 1} 波即將來襲</small>${left}`;
+        this.countdown.classList.toggle('last', left === 1);
+        this.countdown.classList.remove('tick');
+        void this.countdown.offsetWidth; // 重新觸發動畫
+        this.countdown.classList.add('tick');
+      }
+    } else if (this.lastCount) {
+      this.lastCount = 0;
+      this.countdown.classList.remove('tick');
+    }
+    if (w.phase === 'spawning' || w.phase === 'clearing') {
       this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
-    } else {
+    } else if (w.phase !== 'prepare' && w.phase !== 'break') {
       this.waveSub.textContent = '';
     }
 
