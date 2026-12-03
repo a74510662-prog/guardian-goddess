@@ -55,7 +55,8 @@ function makeWaves(): WaveDef[] {
     const elemental = Math.round(total * mix.elemental);
     const units: Partial<Record<EnemyKind, number>> = { orcGrunt: total - axe - elemental, orcAxe: axe };
     if (elemental > 0) units.earthElemental = elemental;
-    const spawnDuration = 40 + 5 * n;
+    // 2026-12-04 使用者：每波不論數量都在 45 秒內出完（原本 40＋5×波數，第 10 波要 90 秒）
+    const spawnDuration = 45;
     out.push({
       units, spawnDuration, gates: [0, 1, 2],
       hpMult: Math.pow(r.hpGrowth, n - 1), atkMult: Math.pow(r.atkGrowth, n - 1),
