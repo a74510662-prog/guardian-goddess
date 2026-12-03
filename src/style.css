@@ -568,8 +568,10 @@ html, body {
 .c-deco svg { width: min(80%, 9em); height: auto; filter: drop-shadow(0 0 0.5em rgba(255, 200, 90, 0.35)); }
 
 /* 小地圖 */
-.c-map { width: 12em; height: 12em; padding: 0.5em; flex: none; }
-.minimap { width: 100%; height: 100%; display: block; border-radius: 0.2em; }
+.c-map { height: auto; align-self: stretch; width: auto; padding: 0.4em; flex: none; box-sizing: border-box; }
+.c-map { position: relative; }
+/* 畫布不參與排版（否則它的像素尺寸會把操作台撐高），只填滿外框 */
+.minimap { position: absolute; inset: 0.4em; width: calc(100% - 0.8em); height: calc(100% - 0.8em); display: block; border-radius: 0.2em; }
 .c-side { display: flex; flex-direction: column; gap: 0.5em; justify-content: flex-start; flex: none; }
 .c-sidebtn {
   width: 2.8em;
@@ -835,7 +837,7 @@ html, body {
   .c-portrait { order: 1; }
   .c-info { order: 2; width: 27em; }
   .c-break { order: 3; }
-  .c-map { order: 4; width: 10.5em; height: 10.5em; }
+  .c-map { order: 4; width: auto; height: 10.5em; }
   .c-side { order: 5; }
   .c-inv { order: 6; }
   .c-cmd { order: 7; }
@@ -847,7 +849,7 @@ html, body {
   .console { font-size: clamp(7px, 1.05vw, 10px); --slot: 2.55em; }
   .c-merlons { height: 0.8em; }
   .c-body { padding: 0.5em 0.8em calc(0.5em + env(safe-area-inset-bottom)); gap: 0.6em; }
-  .c-map { width: 9em; height: 9em; padding: 0.35em; }
+  .c-map { width: auto; height: 9em; padding: 0.35em; }
   .c-sidebtn { width: 2.4em; height: 2.4em; }
   .c-portrait { width: 7.5em; gap: 0.2em; }
   .portrait-frame { min-height: 5.2em; }

@@ -320,8 +320,13 @@ export class Hud {
     // 小地圖＋側邊按鈕
     const mapWrap = h('div', 'c-map c-recess', main);
     this.minimap = h('canvas', 'minimap', mapWrap);
-    this.minimap.width = 240;
-    this.minimap.height = 240;
+    // 2026-12-04 使用者：小地圖放大、少露磚牆 → 畫布照地圖長寬比（不再是正方形）
+    {
+      const B = MAP_ROYAL_CITY.bounds;
+      this.minimap.height = 300;
+      this.minimap.width = Math.round((300 * (B.x1 - B.x0 + 3)) / (B.y1 - B.y0 + 3));
+      mapWrap.style.aspectRatio = `${this.minimap.width} / ${this.minimap.height}`;
+    }
     this.mm = this.minimap.getContext('2d')!;
     const side = h('div', 'c-side', main);
     const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
@@ -853,23 +858,23 @@ export class Hud {
   // ------------------------------------------------------------
   private drawMinimap(s: GameState, view: GameView, localHeroId: number): void {
     const g = this.mm;
-    const size = this.minimap.width;
+    const W = this.minimap.width;
+    const H = this.minimap.height;
     const map = MAP_ROYAL_CITY;
     // 地圖範圍：長方形（取長邊塞進小地圖）
     const C = map.corner;
     const B = map.bounds;
-    const R = Math.max(B.x1 - B.x0, B.y1 - B.y0) / 2 + 2;
     const cx = (B.x0 + B.x1) / 2;
     const cy = (B.y0 + B.y1) / 2;
-    const k = size / 2 / R;
-    const X = (x: number) => size / 2 + (x - cx) * k;
-    const Y = (y: number) => size / 2 + (y - cy) * k;
+    const k = Math.min(W / (B.x1 - B.x0 + 3), H / (B.y1 - B.y0 + 3));
+    const X = (x: number) => W / 2 + (x - cx) * k;
+    const Y = (y: number) => H / 2 + (y - cy) * k;
     // 從城牆圓心量的角度（0＝正上方）換成畫布的角度
     const A = (a: number) => a - Math.PI / 2;
 
-    g.clearRect(0, 0, size, size);
+    g.clearRect(0, 0, W, H);
     g.fillStyle = '#34482a';
-    g.fillRect(0, 0, size, size);
+    g.fillRect(0, 0, W, H);
     // 森林
     g.fillStyle = '#24401e';
     g.fillRect(X(B.x0), Y(B.y0), (B.x1 - B.x0) * k, (B.y1 - B.y0) * k);
