@@ -951,3 +951,12 @@ html, body {
   font-size: 0.7em; line-height: 1; padding: 0.1em 0.25em; border-radius: 0.25em;
   background: #ffd84a; color: #2a1a00; font-weight: 700;
 }
+
+/* 2026-12-04 使用者：波數後面的下一波倒數 */
+.wave-timer {
+  margin-left: 0.6em; padding: 0 0.35em; border-radius: 0.25em;
+  font-variant-numeric: tabular-nums; color: #ffe6a0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.wave-timer.hurry { color: #ff8a6a; animation: timer-blink 0.5s steps(2) infinite; }
+@keyframes timer-blink { 50% { opacity: 0.45; } }

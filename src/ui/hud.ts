@@ -1,5 +1,6 @@
 // HUD：上方女神血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
 // 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
+import { WAVE_TIME_LIMIT } from '../core/data/waves';
 import { ENEMIES } from '../core/data/enemies';
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
@@ -185,7 +186,9 @@ export class Hud {
   private readonly bossFill: HTMLDivElement;
   private readonly bossText: HTMLSpanElement;
   private readonly statueText: HTMLSpanElement;
-  private readonly waveText: HTMLDivElement;
+  private readonly waveText: HTMLSpanElement;
+  /** 下一波倒數（m:ss） */
+  private readonly waveTimer: HTMLSpanElement;
   private readonly waveSub: HTMLDivElement;
   private readonly minimap: HTMLCanvasElement;
   private readonly mm: CanvasRenderingContext2D;
@@ -323,7 +326,9 @@ export class Hud {
     this.bossFill = h('div', 'bar-fill boss-fill', bt);
     this.bossText = h('span', 'bar-text', bt);
     this.bossBar.style.display = 'none';
-    this.waveText = h('div', 'wave-text', top);
+    const waveRow = h('div', 'wave-text', top);
+    this.waveText = h('span', '', waveRow);
+    this.waveTimer = h('span', 'wave-timer', waveRow);
     this.waveSub = h('div', 'wave-sub', top);
 
     // ---- 底部操作台 ----
@@ -716,13 +721,30 @@ export class Hud {
     const w = s.wave;
     const waveNo = Math.min(w.index + 1, w.total);
     this.waveText.textContent = `第 ${waveNo} / ${w.total} 波`;
-    if (w.phase === 'prepare' || w.phase === 'break') {
-      const left = Math.max(0, Math.ceil(w.phaseEndsAt - s.time));
-      this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : '休息'}中，${left} 秒後敵軍來襲`;
+    // 下一波倒數：休息中看 phaseEndsAt；打怪中看「這波開始＋60 秒」（最後一波沒有下一波）
+    const fighting = w.phase === 'spawning' || w.phase === 'clearing';
+    const nextIdx = fighting ? w.index + 1 : w.index;
+    const nextAt = fighting ? (w.index < w.total - 1 ? w.waveStartTime + WAVE_TIME_LIMIT : NaN) : w.phaseEndsAt;
+    // 2026-12-04 使用者：「第 N / 10 波」後面顯示下一波倒數（打怪中 1 分鐘、提前清完 10 秒）
+    if (Number.isFinite(nextAt) && w.phase !== 'victory' && w.phase !== 'defeat') {
+      const sec = Math.max(0, Math.ceil(nextAt - s.time));
+      this.waveTimer.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      this.waveTimer.classList.toggle('hurry', sec <= 10);
+      this.waveTimer.style.display = '';
+    } else {
+      this.waveTimer.style.display = 'none';
+    }
+    if (fighting && Number.isFinite(nextAt)) {
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
+    }
+    if (w.phase === 'prepare' || w.phase === 'break' || (fighting && Number.isFinite(nextAt))) {
+      const left = Math.max(0, Math.ceil(nextAt - s.time));
+      if (!fighting) this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : '休息'}中，${left} 秒後敵軍來襲`;
       // 最後 5 秒：畫面中央大字倒數 5 4 3 2 1，倒數完由 waveStart 顯示「第 N 波」
+      if (left > 5) this.lastCount = 0;
       if (left >= 1 && left <= 5 && left !== this.lastCount) {
         this.lastCount = left;
-        this.countdown.innerHTML = `<small>第 ${w.index + 1} 波即將來襲</small>${left}`;
+        this.countdown.innerHTML = `<small>第 ${nextIdx + 1} 波即將來襲</small>${left}`;
         this.countdown.classList.toggle('last', left === 1);
         this.countdown.classList.remove('tick');
         void this.countdown.offsetWidth; // 重新觸發動畫
@@ -732,9 +754,9 @@ export class Hud {
       this.lastCount = 0;
       this.countdown.classList.remove('tick');
     }
-    if (w.phase === 'spawning' || w.phase === 'clearing') {
+    if (fighting && !Number.isFinite(nextAt)) {
       this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
-    } else if (w.phase !== 'prepare' && w.phase !== 'break') {
+    } else if (!fighting && w.phase !== 'prepare' && w.phase !== 'break') {
       this.waveSub.textContent = '';
     }
 

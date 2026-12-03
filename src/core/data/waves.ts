@@ -18,6 +18,8 @@ export interface WaveDef {
 
 export const PREPARE_SECONDS = 5;
 export const BREAK_SECONDS = 10;
+/** 2026-12-04 使用者：每波從第一隻怪出現起最多 60 秒，時間到不論有沒有清完都直接出下一波；提前清完則倒數 BREAK_SECONDS（10 秒） */
+export const WAVE_TIME_LIMIT = 60;
 
 /** 路的索引（map.lanes）：0 上路、1 中路、2 下路。Boss 走中路 */
 export const GATE_TOP = 0;
