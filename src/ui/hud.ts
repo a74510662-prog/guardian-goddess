@@ -7,7 +7,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -111,8 +111,8 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
     },
     {
       key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技', signature: true,
-      stats: (hero, lv) => `每支 <b>${n(hero, fm.fireArrow.damageMult, lv)}</b> × ${fm.fireArrow.count}｜冷卻 <b>${cdOf(fm.fireArrow.cooldown)(hero, lv)}</b> 秒`,
-      desc: () => `在 ${fm.fireArrow.range} 公尺內血最多的敵人頭上降下 ${fm.fireArrow.count} 支火焰箭，擊退並僵直。`,
+      stats: (hero, lv) => `每支 <b>${n(hero, fm.fireArrow.damageMult, lv)}</b> × ${fireArrowCount(Math.max(1, lv))}｜冷卻 <b>${cdOf(fm.fireArrow.cooldown)(hero, lv)}</b> 秒`,
+      desc: () => `在 ${fm.fireArrow.range} 公尺內血最多的敵人頭上降下火焰箭（1 級 3 支，每 3 級多 1 支），擊退並僵直。`,
       cooldown: ready('fireArrow', fm.fireArrow.cooldown),
     },
     {

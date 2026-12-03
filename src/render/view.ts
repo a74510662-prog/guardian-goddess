@@ -1231,14 +1231,14 @@ export class GameView {
       }
       case 'castStart': {
         const fa = FIRE_MAGE.fireArrow;
-        const total = ev.castTime + (fa.count - 1) * fa.interval + fa.flightTime;
+        const total = ev.castTime + (ev.count - 1) * fa.interval + fa.flightTime;
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'cast', Math.max(ACT_DUR.cast, ev.castTime + 0.15));
         const heroPos = () => (hv ? hv.pos : null);
         // 腳下法陣（跟著法師移動）
         this.effects.push(new MagicCircle(
           this.scene, this.tex.fireCircle, 0xffffff, new THREE.Vector3(hv?.pos.x ?? 0, 0.04, hv?.pos.z ?? 0),
-          1.5, vt, ev.castTime + (fa.count - 1) * fa.interval + 0.25, 0.22, heroPos, false,
+          1.5, vt, ev.castTime + (ev.count - 1) * fa.interval + 0.25, 0.22, heroPos, false,
         ));
         // 目標上空法陣
         const sky = new THREE.Vector3(ev.tx, fa.skyHeight, ev.ty);

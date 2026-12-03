@@ -347,7 +347,7 @@ export interface GameState {
 export type GameEvent =
   | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue' | 'summon'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
   | { type: 'knock'; time: number; targetId: EntityId; stun: number }
-  | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number }
+  | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number; count: number }
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
   | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
   | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }

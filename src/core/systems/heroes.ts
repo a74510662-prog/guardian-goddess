@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, KNIGHT_LEON, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, fireArrowCount, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -107,7 +107,8 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  if (h.casting && now >= h.casting.startTime + fa.castTime + (fa.count - 1) * fa.interval) h.casting = null;
+  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1);
+  if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
   if (!h.casting && (h.skillLevels.fireArrow ?? 0) > 0 && wants(h, 'fireArrow') && now >= (h.skillReadyAt.fireArrow ?? 0)) {
@@ -120,9 +121,9 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
       h.facing = target.x >= h.x ? 1 : -1;
       ctx.events.push({
         type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
-        targetId: target.id, tx: target.x, ty: target.y, castTime: fa.castTime,
+        targetId: target.id, tx: target.x, ty: target.y, castTime: fa.castTime, count: arrows,
       });
-      for (let i = 0; i < fa.count; i++) {
+      for (let i = 0; i < arrows; i++) {
         schedule(ctx, {
           type: 'fireArrowLaunch', at: now + fa.castTime + i * fa.interval,
           heroId: h.id, targetId: target.id, index: i,
