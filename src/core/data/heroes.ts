@@ -85,7 +85,7 @@ export const FIRE_MAGE = {
   radius: 0.45,
   growth: { atk: 3, maxHp: 22, armor: 0 },
   basic: {
-    name: '火球',
+    name: '火球術',
     interval: 0.6,
     range: 9,
     damageMult: 0.7,
@@ -134,17 +134,15 @@ export const FIRE_MAGE = {
     /** 鳳凰生命＝法師生命上限 × 這個比例 */
     hpRatio: 0.6,
     radius: 0.7,
-    speed: 9,
+    /** 比法師走路（6）慢一些（2026-12-03 使用者定） */
+    speed: 5,
     /** 鳳凰找敵人的範圍（從法師算起，跑太遠會飛回來） */
     leash: 11,
-    /** 身上的火焰：每 tick 間隔燒周圍敵人 */
-    auraRadius: 2.2,
-    auraTick: 0.4,
-    auraMult: 0.35,
-    /** 噴火球：間隔、射程、傷害 */
-    shotInterval: 0.9,
-    shotRange: 8,
-    shotMult: 0.6,
+    /** 火焰吐息（2026-12-03 使用者定）：一次對 3 個敵人造成傷害 */
+    breathInterval: 1.0,
+    breathRange: 4.5,
+    breathTargets: 3,
+    breathMult: 1.0,
     /** 攻擊距離內的敵人會反擊（每 hitTick 秒，每隻造成攻擊力 × hitMult；近戰敵人至少算 minReach 公尺） */
     hitTick: 0.5,
     hitMult: 0.5,

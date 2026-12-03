@@ -1290,6 +1290,26 @@ export class GameView {
         this.shake(0.25);
         break;
       }
+      case 'phoenixBreath': {
+        // 火焰吐息：從鳳凰嘴邊噴出三道火焰到各個目標（之後換 GPT 畫的吐息特效）
+        const sv = this.summonVis.get(ev.summonId);
+        const from = sv ? sv.bird.root.position : null;
+        if (!from) break;
+        for (const t of ev.targets) {
+          const dx = t.x - from.x;
+          const dz = t.y - from.z;
+          for (let i = 0; i < 14; i++) {
+            const k = Math.random();
+            this.additive.emit({
+              x: from.x + dx * k * 0.3, y: from.y + 0.6 - k * 0.5, z: from.z + dz * k * 0.3,
+              vx: dx * (2.4 + Math.random()), vy: -(from.y - 0.8) * 2.2, vz: dz * (2.4 + Math.random()),
+              life: 0.32, size: 0.75 - k * 0.3, sizeEnd: 0.15, color: 0xfff0a0, colorEnd: 0xd02000,
+            });
+          }
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff7020, new THREE.Vector3(t.x, 1, t.y), 2, vt + 0.12, 0.2));
+        }
+        break;
+      }
       case 'phoenixDeath': {
         const p = new THREE.Vector3(ev.x, 1.6, ev.y);
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff7020, p, 3.5, vt, 0.3));

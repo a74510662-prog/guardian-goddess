@@ -241,7 +241,7 @@ export interface Summon extends Positioned {
   phaseEndsAt: number;
   facing: 1 | -1;
   targetId: EntityId;
-  nextAuraAt: number;
+  /** 下一次火焰吐息的時間 */
   nextShotAt: number;
   nextHitAt: number;
 }
@@ -319,7 +319,7 @@ export type GameEvent =
   | { type: 'phoenixDeath'; time: number; summonId: EntityId; x: number; y: number }
   | { type: 'phoenixRebirth'; time: number; summonId: EntityId; x: number; y: number; radius: number }
   | { type: 'phoenixExpire'; time: number; summonId: EntityId; x: number; y: number }
-  | { type: 'phoenixShot'; time: number; summonId: EntityId; projectileId: EntityId }
+  | { type: 'phoenixBreath'; time: number; summonId: EntityId; targets: { x: number; y: number }[] }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }

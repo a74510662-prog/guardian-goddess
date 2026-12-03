@@ -98,7 +98,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
     },
     {
       key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招・自動',
-      desc: () => { const p = fm.phoenix; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。${p.range} 公尺內有敵人時召喚火鳳凰，持續 ${p.duration} 秒。鳳凰會自己追敵人：身上的火焰每 ${p.auraTick} 秒燒傷周圍 ${p.auraRadius} 公尺的敵人，並不斷噴出火球。衝進敵群時，貼身的敵人會反擊它。<br>被打倒會變成鳳凰蛋，${p.eggTime} 秒後破殼復活（周圍爆炸），持續時間重新計算 ${p.duration} 秒，可以無限次復活。鳳凰消失後才開始冷卻。<br>火焰：攻擊力 × ${p.auraMult}　火球：攻擊力 × ${p.shotMult}　復活爆炸：攻擊力 × ${p.rebirthMult}　冷卻 ${p.cooldown} 秒`; },
+      desc: () => { const p = fm.phoenix; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。${p.range} 公尺內有敵人時召喚火鳳凰，持續 ${p.duration} 秒。鳳凰飛得比法師慢一些，會自己飛向敵群，每 ${p.breathInterval} 秒噴出火焰吐息，燒傷 ${p.breathRange} 公尺內最多 ${p.breathTargets} 個敵人。攻擊距離內的敵人會反擊它。<br>被打倒會變成鳳凰蛋，${p.eggTime} 秒後破殼復活（周圍爆炸），持續時間重新計算 ${p.duration} 秒，可以無限次復活。鳳凰消失後才開始冷卻。<br>吐息：每個敵人攻擊力 × ${p.breathMult}　復活爆炸：攻擊力 × ${p.rebirthMult}　冷卻 ${p.cooldown} 秒`; },
       cooldown: (hero, now) => {
         const ready = hero.skillReadyAt.phoenix ?? 0;
         // 鳳凰在場上時（冷卻還沒開始）顯示為滿的冷卻

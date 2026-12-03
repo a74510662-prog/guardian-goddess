@@ -1,5 +1,5 @@
 // 召喚物：火焰法師的大招「祕法★火鳳凰」。
-// 鳳凰持續 15 秒，自己追敵人、身上的火焰燒周圍、會噴火球；衝進敵群時貼身的敵人會反擊。
+// 鳳凰持續 15 秒，飛得比法師慢，自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人在攻擊距離內會反擊它。
 // 被打死會變成鳳凰蛋（不會被攻擊），5 秒後復活並爆炸，持續時間重新計算，可以無限次復活。
 // 持續時間走完才真正消失，這時法師的大招才開始冷卻。
 import { DT } from '../constants';
@@ -22,7 +22,7 @@ export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {
   const m: Summon = {
     id: s.nextId++, kind: 'phoenix', ownerId: h.id, x, y, px: x, py: y,
     hp, maxHp: hp, phase: 'alive', phaseEndsAt: now + P.duration, facing: h.facing,
-    targetId: 0, nextAuraAt: now + P.auraTick, nextShotAt: now + 0.3, nextHitAt: now + P.hitTick,
+    targetId: 0, nextShotAt: now + 0.5, nextHitAt: now + P.hitTick,
   };
   s.summons.push(m);
   ctx.events.push({ type: 'phoenixSummon', time: now, heroId: h.id, summonId: m.id, x, y });
@@ -49,31 +49,20 @@ export function updateSummons(ctx: Ctx): void {
     fly(ctx, m, owner);
     const atk = owner?.atk ?? 0;
     const lm = levelMult(owner);
-    // 身上的火焰
-    if (now >= m.nextAuraAt) {
-      m.nextAuraAt += P.auraTick;
-      for (const e of s.enemies) {
-        if (e.hp <= 0 || !e.inside || dist(m.x, m.y, e.x, e.y) - e.radius > P.auraRadius) continue;
-        const { amount, crit } = rollDamage(ctx, atk, P.auraMult * lm);
-        damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: m.ownerId, skill: 'phoenix' });
-      }
-    }
-    // 噴火球
+    // 火焰吐息：對吐息範圍內最多 3 個敵人造成傷害（離鳳凰最近的優先）
     if (now >= m.nextShotAt) {
-      const t = nearest(s.enemies, m.x, m.y, P.shotRange);
-      if (t) {
-        m.nextShotAt = now + P.shotInterval;
-        const dx = t.x - m.x;
-        const dy = t.y - m.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const sp = FIRE_MAGE.basic.projectileSpeed;
-        const id = s.nextId++;
-        s.projectiles.push({
-          id, kind: 'fireball', team: 'hero', ownerId: m.ownerId, targetId: t.id,
-          x: m.x, y: m.y, px: m.x, py: m.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
-          damageMult: P.shotMult * lm, baseAtk: atk, splash: FIRE_MAGE.basic.splash, expireAt: now + 2,
-        });
-        ctx.events.push({ type: 'phoenixShot', time: now, summonId: m.id, projectileId: id });
+      const hits = s.enemies
+        .filter((e) => e.hp > 0 && e.inside && dist(m.x, m.y, e.x, e.y) - e.radius <= P.breathRange)
+        .sort((p, q) => dist(m.x, m.y, p.x, p.y) - dist(m.x, m.y, q.x, q.y))
+        .slice(0, P.breathTargets);
+      if (hits.length > 0) {
+        m.nextShotAt = now + P.breathInterval;
+        m.facing = hits[0].x >= m.x ? 1 : -1;
+        ctx.events.push({ type: 'phoenixBreath', time: now, summonId: m.id, targets: hits.map((e) => ({ x: e.x, y: e.y })) });
+        for (const e of hits) {
+          const { amount, crit } = rollDamage(ctx, atk, P.breathMult * lm);
+          damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: m.ownerId, skill: 'phoenix' });
+        }
       }
     }
     // 貼身的敵人反擊
@@ -115,8 +104,7 @@ function rebirth(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   m.hp = m.maxHp;
   m.phase = 'alive';
   m.phaseEndsAt = now + P.duration;
-  m.nextAuraAt = now + P.auraTick;
-  m.nextShotAt = now + 0.3;
+  m.nextShotAt = now + 0.5;
   m.nextHitAt = now + P.hitTick;
   ctx.events.push({ type: 'phoenixRebirth', time: now, summonId: m.id, x: m.x, y: m.y, radius: P.rebirthRadius });
   for (const e of s.enemies) {
@@ -136,7 +124,7 @@ function fly(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   const oy = owner?.alive ? owner.y : m.y;
   let target = findEnemy(s, m.targetId);
   if (!target || !target.inside || dist(ox, oy, target.x, target.y) > P.leash) {
-    target = densest(s.enemies, ox, oy, P.leash, P.auraRadius);
+    target = densest(s.enemies, ox, oy, P.leash, P.breathRange * 0.6);
     m.targetId = target?.id ?? 0;
   }
   let gx: number;
@@ -153,26 +141,13 @@ function fly(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   const dx = gx - m.x;
   const dy = gy - m.y;
   const len = Math.hypot(dx, dy);
-  if (len > 0.2) {
+  // 追敵人時飛到吐息範圍內就停下來噴（不用貼上去）
+  if (len > (target ? P.breathRange * 0.55 : 0.2)) {
     const step = Math.min(len, P.speed * DT);
     m.x += (dx / len) * step;
     m.y += (dy / len) * step;
     if (Math.abs(dx) > 0.1) m.facing = dx > 0 ? 1 : -1;
   }
-}
-
-function nearest(enemies: Enemy[], x: number, y: number, range: number): Enemy | undefined {
-  let best: Enemy | undefined;
-  let bestD = range;
-  for (const e of enemies) {
-    if (e.hp <= 0 || !e.inside) continue;
-    const d = dist(x, y, e.x, e.y) - e.radius;
-    if (d <= bestD) {
-      bestD = d;
-      best = e;
-    }
-  }
-  return best;
 }
 
 /** 範圍內「周圍敵人最多」的敵人（鳳凰衝進敵群用） */
