@@ -190,10 +190,12 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.shieldThrow.name}</b>（自動）盾牌直線飛出 ${KNIGHT_LEON.shieldThrow.range} 公尺再飛回，去回各打一次，攻擊力 × ${KNIGHT_LEON.shieldThrow.damageMult}，冷卻 ${+(KNIGHT_LEON.shieldThrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.shieldCharge.name}</b>（自動）舉盾衝向敵群，撞開路上的敵人，落地範圍傷害並暈眩 ${KNIGHT_LEON.shieldCharge.impactStun} 秒，冷卻 ${+(KNIGHT_LEON.shieldCharge.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.whirlwind.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）旋轉 ${KNIGHT_LEON.whirlwind.duration} 秒，每 ${KNIGHT_LEON.whirlwind.tick} 秒打周圍所有敵人，攻擊力 × ${KNIGHT_LEON.whirlwind.damageMult}，冷卻 ${+(KNIGHT_LEON.whirlwind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
-            <div class="cs-skill"><b>火球</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.basic.name}</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
             <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>（自動）被包圍時爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，消失後冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">

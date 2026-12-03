@@ -20,6 +20,13 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
     recomputeStats(ctx, h);
     if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
+    if (h.charge) {
+      // 盾牌衝鋒中：不吃玩家移動，直線衝向目標點
+      updateCharge(ctx, h);
+      resolveObstacles(s, map, h, h.radius);
+      clampArena(map, h, h.radius);
+      continue;
+    }
     const p = s.players.find((pl) => pl.id === h.playerId);
     const [mx, my] = normalizeInput(p?.moveX ?? 0, p?.moveY ?? 0);
     h.x += mx * h.speed * DT;
@@ -41,6 +48,7 @@ function respawn(ctx: Ctx, h: Hero): void {
   h.x = h.px = st.x;
   h.y = h.py = st.y + st.radius + 1.2;
   h.casting = null;
+  h.charge = null;
   ctx.events.push({ type: 'heroRespawn', time: ctx.s.time, heroId: h.id });
 }
 
@@ -95,7 +103,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
 
   // 火風暴、大招火鳳凰：瞬發，兩個法術之間至少隔 spellGap 秒
   if (!h.casting && now >= (h.skillReadyAt.spell ?? 0)) {
-    if (castPhoenix(ctx, h) || castFireStorm(ctx, h)) {
+    if (castFireNova(ctx, h) || castPhoenix(ctx, h) || castFireStorm(ctx, h)) {
       h.skillReadyAt.spell = now + def.spellGap;
     }
   }
@@ -146,6 +154,27 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr);
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
+  return true;
+}
+
+/** 烈焰新星：被包圍（周圍 2 隻以上，或有敵人貼得很近）時，以自己為中心爆出火焰圈，擊退並燒傷 */
+function castFireNova(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const fn = FIRE_MAGE.fireNova;
+  const lv = h.skillLevels.fireNova ?? 0;
+  if (lv <= 0 || now < (h.skillReadyAt.fireNova ?? 0)) return false;
+  const near = enemiesInRange(ctx, h.x, h.y, fn.radius);
+  const close = near.some((e) => dist(h.x, h.y, e.x, e.y) - e.radius <= fn.closeRange);
+  if (near.length < fn.minEnemies && !close) return false;
+  for (const e of near) {
+    const { amount, crit } = rollDamage(ctx, h.atk, fn.damageMult * skillLevelMult(lv));
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: h.id, skill: 'fireNova',
+      knock: { dx: e.x - h.x, dy: e.y - h.y, speed: fn.knockback }, stun: fn.stun,
+    });
+  }
+  h.skillReadyAt.fireNova = now + fn.cooldown * (1 - h.cdr);
+  ctx.events.push({ type: 'fireNova', time: now, heroId: h.id, x: h.x, y: h.y, radius: fn.radius });
   return true;
 }
 
@@ -221,8 +250,9 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   // 大招・旋風迴旋斬：旋轉中不普攻，每 tick 打周圍所有敵人
   if (updateWhirlwind(ctx, h)) return;
 
-  // 飛盾投擲
+  // 飛盾投擲、盾牌衝鋒
   castShieldThrow(ctx, h);
+  if (castShieldCharge(ctx, h)) return;
 
   // 普攻：聖劍橫斬（朝最近的敵人揮出扇形，每第 3 下重擊）
   const sl = def.slash;
@@ -287,6 +317,81 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
     }
   }
   return true;
+}
+
+/** 盾牌衝鋒：衝向 3～10 公尺內敵人最密集的地方（太近的不衝） */
+function castShieldCharge(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const sc = KNIGHT_LEON.shieldCharge;
+  const lv = h.skillLevels.shieldCharge ?? 0;
+  if (lv <= 0 || now < (h.skillReadyAt.shieldCharge ?? 0) || now < h.spinUntil) return false;
+  const cands = enemiesInRange(ctx, h.x, h.y, sc.range).filter((e) => dist(h.x, h.y, e.x, e.y) >= sc.minRange);
+  if (cands.length === 0) return false;
+  let best = cands[0];
+  let bestN = -1;
+  for (const c of cands) {
+    let n = 0;
+    for (const e of cands) if (dist(c.x, c.y, e.x, e.y) <= sc.impactRadius) n++;
+    if (n > bestN) {
+      bestN = n;
+      best = c;
+    }
+  }
+  // 衝到目標身前（不重疊）
+  const dx = best.x - h.x;
+  const dy = best.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const stop = Math.max(0, len - best.radius - h.radius);
+  const tx = h.x + (dx / len) * stop;
+  const ty = h.y + (dy / len) * stop;
+  h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [] };
+  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - h.cdr);
+  h.facing = dx >= 0 ? 1 : -1;
+  h.moving = true;
+  ctx.events.push({ type: 'shieldChargeStart', time: now, heroId: h.id, tx, ty });
+  return true;
+}
+
+/** 衝鋒移動：撞開路線上的敵人，到達（或時間到）時落地範圍傷害＋暈眩 */
+function updateCharge(ctx: Ctx, h: Hero): void {
+  const s = ctx.s;
+  const now = s.time;
+  const sc = KNIGHT_LEON.shieldCharge;
+  const c = h.charge!;
+  const lm = skillLevelMult(h.skillLevels.shieldCharge ?? 1);
+  const dx = c.tx - h.x;
+  const dy = c.ty - h.y;
+  const len = Math.hypot(dx, dy);
+  const step = Math.min(len, sc.speed * DT);
+  const ux = len > 0 ? dx / len : 0;
+  const uy = len > 0 ? dy / len : 0;
+  h.x += ux * step;
+  h.y += uy * step;
+  // 路線上的敵人：往兩側＋前方撞開
+  for (const e of enemiesInRange(ctx, h.x, h.y, sc.pathWidth + h.radius)) {
+    if (c.hit.includes(e.id)) continue;
+    c.hit.push(e.id);
+    const ex = e.x - h.x;
+    const ey = e.y - h.y;
+    const side = ex * -uy + ey * ux >= 0 ? 1 : -1;
+    const { amount, crit } = rollDamage(ctx, h.atk, sc.pathMult * lm);
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: h.id, skill: 'shieldCharge',
+      knock: { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock },
+    });
+  }
+  if (len - step > 0.05 && now < c.endAt) return;
+  // 落地衝擊
+  h.charge = null;
+  h.moving = false;
+  for (const e of enemiesInRange(ctx, h.x, h.y, sc.impactRadius)) {
+    const { amount, crit } = rollDamage(ctx, h.atk, sc.impactMult * lm);
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: h.id, skill: 'shieldCharge',
+      knock: { dx: e.x - h.x, dy: e.y - h.y, speed: 3 }, stun: sc.impactStun,
+    });
+  }
+  ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: sc.impactRadius });
 }
 
 /** 飛盾投擲：朝「一直線上敵人最多」的方向丟出盾牌，飛到最遠再飛回來 */

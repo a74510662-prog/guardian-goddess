@@ -462,6 +462,16 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 盾牌衝鋒中：身後拖著金色殘光與塵土
+      if (h.alive && h.charge) {
+        for (let i = 0; i < 3; i++) {
+          this.additive.emit({
+            x: v.pos.x + (Math.random() - 0.5) * 0.6, y: 0.4 + Math.random() * 1.4, z: v.pos.z + (Math.random() - 0.5) * 0.3,
+            vy: 0.3, life: 0.3, size: 0.6, sizeEnd: 0.1, color: 0xfff0b0, colorEnd: 0xc89020,
+          });
+        }
+        this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.5, life: 0.5, size: 0.5, sizeEnd: 1, color: 0xb0a080, colorEnd: 0x806a50, alpha: 0.5 });
+      }
       // 旋風迴旋斬：快速左右翻面（像在原地轉圈），周圍噴出一圈劍氣
       if (h.alive && s.time < h.spinUntil) {
         m.flip.value = Math.floor(this.vt / 0.07) % 2;
@@ -1263,6 +1273,40 @@ export class GameView {
       case 'shieldThrow': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'attack', ACT_DUR.attack, ev.dirX, ev.dirY);
+        break;
+      }
+      case 'fireNova': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff6a20, at.clone(), ev.radius, vt, 0.45, 0.1));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, new THREE.Vector3(at.x, 1, at.z), ev.radius * 2, vt, 0.3));
+        // 一圈往外噴的火焰
+        for (let i = 0; i < 40; i++) {
+          const ang = (i / 40) * Math.PI * 2;
+          this.additive.emit({
+            x: at.x + Math.cos(ang) * 0.5, y: 0.5 + Math.random() * 0.5, z: at.z + Math.sin(ang) * 0.5,
+            vx: Math.cos(ang) * ev.radius * 2.6, vz: Math.sin(ang) * ev.radius * 2.6, vy: 0.6,
+            life: 0.38, size: 0.9, sizeEnd: 0.2, color: 0xfff0a0, colorEnd: 0xd02000,
+          });
+        }
+        this.lights.flash(at.x, 1.4, at.z, 0xff6a20, 30, vt, 0.3);
+        this.shake(0.2);
+        break;
+      }
+      case 'shieldChargeStart': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', 0.3);
+        break;
+      }
+      case 'shieldChargeImpact': {
+        const at = new THREE.Vector3(ev.x, 0.05, ev.y);
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd070, at.clone(), ev.radius, vt, 0.5, 0.12));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, new THREE.Vector3(ev.x, 1, ev.y), 4, vt, 0.25));
+        this.burst(new THREE.Vector3(ev.x, 0.3, ev.y), 16, 5, 0xb8a888, 0x6a5a40, 0.6, false);
+        this.burst(new THREE.Vector3(ev.x, 1, ev.y), 14, 6, 0xffffff, 0xffc040, 0.35);
+        this.lights.flash(ev.x, 1.4, ev.y, 0xffd070, 24, vt, 0.25);
+        this.shake(0.3);
         break;
       }
       case 'whirlwind': {

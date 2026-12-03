@@ -113,6 +113,9 @@ export const ICONS = {
   fireStorm: packUrl('human', 'skills', 'fire_storm.svg'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
   phoenix: packUrl('human', 'skills', 'phoenix_icon.webp'),
+  // 替代圖（SVG），之後換 GPT 畫的
+  fireNova: packUrl('human', 'skills', 'fire_nova.svg'),
+  shieldCharge: packUrl('human', 'skills', 'shield_charge.svg'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
 } as const;

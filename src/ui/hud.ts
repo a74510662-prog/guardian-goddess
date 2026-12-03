@@ -72,6 +72,11 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldThrow ?? 0) - now), KNIGHT_LEON.shieldThrow.cooldown * (1 - hero.cdr)],
       },
       {
+        key: 'shieldCharge', icon: ICONS.shieldCharge, name: KNIGHT_LEON.shieldCharge.name, tag: '技能・自動',
+        desc: () => { const c = KNIGHT_LEON.shieldCharge; return `${c.minRange}～${c.range} 公尺內有敵人時，舉盾朝敵人最密集的地方高速衝撞，路線上的敵人被撞開（攻擊力 × ${c.pathMult}）。抵達時落地衝擊，周圍 ${c.impactRadius} 公尺的敵人受到攻擊力 × ${c.impactMult} 的傷害並暈眩 ${c.impactStun} 秒。<br>冷卻 ${c.cooldown} 秒`; },
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldCharge ?? 0) - now), KNIGHT_LEON.shieldCharge.cooldown * (1 - hero.cdr)],
+      },
+      {
         key: 'whirlwind', icon: ICONS.whirlwind, name: KNIGHT_LEON.whirlwind.name, tag: '大招・自動',
         desc: () => { const w = KNIGHT_LEON.whirlwind; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。周圍 ${w.radius} 公尺內有 ${w.minEnemies} 隻以上敵人（或 Boss 在身邊）時，以自己為中心揮劍旋轉 ${w.duration} 秒，可以邊轉邊走。每 ${w.tick} 秒打中周圍所有敵人並往外推。旋轉中不普攻。<br>每次傷害：攻擊力 × ${w.damageMult}　冷卻 ${w.cooldown} 秒`; },
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.whirlwind ?? 0) - now), KNIGHT_LEON.whirlwind.cooldown * (1 - hero.cdr)],
@@ -95,6 +100,11 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       key: 'fireStorm', icon: ICONS.fireStorm, name: fm.fireStorm.name, tag: '技能・自動',
       desc: () => `${fm.fireStorm.range} 公尺內有敵人時，在身前捲起火焰龍捲風，持續 ${fm.fireStorm.duration} 秒。龍捲風會自己追向附近的敵人，把周圍的敵人往中心吸，每 ${fm.fireStorm.tickInterval} 秒燒傷範圍內所有敵人。<br>每次傷害：攻擊力 × ${fm.fireStorm.damageMult}　冷卻 ${fm.fireStorm.cooldown} 秒`,
       cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireStorm ?? 0) - now), fm.fireStorm.cooldown * (1 - hero.cdr)],
+    },
+    {
+      key: 'fireNova', icon: ICONS.fireNova, name: fm.fireNova.name, tag: '技能・自動',
+      desc: () => { const n = fm.fireNova; return `被包圍時（周圍 ${n.radius} 公尺內有 ${n.minEnemies} 隻以上敵人，或有敵人貼到 ${n.closeRange} 公尺內），以自己為中心爆出一圈火焰，燒傷並擊退周圍所有敵人，讓牠們僵直 ${n.stun} 秒。<br>傷害：攻擊力 × ${n.damageMult}　冷卻 ${n.cooldown} 秒`; },
+      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireNova ?? 0) - now), fm.fireNova.cooldown * (1 - hero.cdr)],
     },
     {
       key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招・自動',
@@ -399,8 +409,11 @@ export class Hud {
     this.cmdGrid.innerHTML = '';
     this.skillEls.length = 0;
     const skills = skillDefs(kind);
+    // 第一列：3 個普通技能＋大招；普攻往下移到第二列第一格（2026-12-03 使用者要求）
+    const basic = skills[0];
+    const others = skills.slice(1);
     for (let i = 0; i < 12; i++) {
-      const def = skills[i];
+      const def = i < 4 ? others[i] : i === 4 ? basic : undefined;
       if (i === ALLOCATE_SLOT) {
         // 配點：第二列最後一格
         const btn = h('div', 'slot skill alloc', this.cmdGrid);
@@ -419,7 +432,7 @@ export class Hud {
       const leveled = HERO_SKILLS[kind].some((sk) => sk.key === def.key);
       this.bindTip(btn, () => {
         const lv = this.curHero?.skillLevels[def.key] ?? 0;
-        const lvLine = leveled ? `<div class="tip-key">${lv > 0 ? `技能等級 ${lv} / 5（傷害等效果 ×${skillLevelMult(lv).toFixed(2)}）` : '還沒學：用配點按鈕學習'}</div>` : '';
+        const lvLine = leveled ? `<div class="tip-key">${lv > 0 ? `技能等級 ${lv}（傷害等效果 ×${skillLevelMult(lv).toFixed(2)}）` : '還沒學：用配點按鈕學習'}</div>` : '';
         return `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>${lvLine}`;
       });
       this.skillEls.push({ def, cd, text, btn, tag, leveled });

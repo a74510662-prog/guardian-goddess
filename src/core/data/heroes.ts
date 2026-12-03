@@ -60,11 +60,13 @@ export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   fireMage: [
     { key: 'fireArrow', startLevel: 0 },
     { key: 'fireStorm', startLevel: 0 },
+    { key: 'fireNova', startLevel: 0 },
     { key: 'phoenix', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
   knightLeon: [
     { key: 'taunt', startLevel: 0 },
     { key: 'shieldThrow', startLevel: 0 },
+    { key: 'shieldCharge', startLevel: 0 },
     { key: 'whirlwind', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
 };
@@ -120,6 +122,18 @@ export const FIRE_MAGE = {
     damageMult: 0.4,
     /** 把周圍敵人往中心吸的力道 */
     pull: 1.6,
+  },
+  /** 烈焰新星（2026-12-03 使用者選定）：以自己為中心爆出一圈火焰，擊退並燒傷周圍敵人（被包圍時自保） */
+  fireNova: {
+    name: '烈焰新星',
+    cooldown: 9,
+    radius: 3.2,
+    /** 周圍有這麼多隻敵人才施放；或有敵人貼得比 closeRange 還近 */
+    minEnemies: 2,
+    closeRange: 1.8,
+    damageMult: 1.3,
+    knockback: 8,
+    stun: 0.3,
   },
   /** 大招：祕法★火鳳凰（2026-12-03 取代燃燒彈；燃燒彈的數值留著，之後可能當裝備或其他英雄的技能） */
   phoenix: {
@@ -213,6 +227,23 @@ export const KNIGHT_LEON = {
     /** 去程擊退＋僵直 */
     knockback: 4,
     stun: 0.5,
+  },
+  /** 盾牌衝鋒（2026-12-03 使用者定）：舉盾向前高速衝撞，撞飛路線上的敵人，抵達時落地範圍傷害並暈眩 2 秒 */
+  shieldCharge: {
+    name: '盾牌衝鋒',
+    cooldown: 10,
+    /** 找衝鋒目標的範圍；太近的不衝 */
+    range: 10,
+    minRange: 3,
+    speed: 20,
+    /** 路線上被撞到的判定寬度、傷害、擊退（往兩側撞開） */
+    pathWidth: 1.2,
+    pathMult: 0.8,
+    pathKnock: 9,
+    /** 抵達時的落地衝擊 */
+    impactRadius: 2.8,
+    impactMult: 1.4,
+    impactStun: 2,
   },
   /** 大招：旋風迴旋斬，以自己為中心揮劍旋轉，周圍敵人持續受傷（可以邊轉邊走） */
   whirlwind: {

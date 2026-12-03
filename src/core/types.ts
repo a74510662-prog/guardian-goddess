@@ -129,6 +129,8 @@ export interface Hero extends Positioned {
   blessUntil: number;
   /** 普攻計數（騎士：每第 3 下擊退） */
   swingCount: number;
+  /** 盾牌衝鋒中（騎士）：目標點、最晚結束時間、已撞過的敵人；null＝沒有在衝鋒 */
+  charge: { tx: number; ty: number; endAt: number; hit: EntityId[] } | null;
   /** 旋風迴旋斬結束時間（騎士大招） */
   spinUntil: number;
   /** 旋風迴旋斬下一次造成傷害的時間 */
@@ -314,6 +316,9 @@ export type GameEvent =
   | { type: 'fireBombLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
   | { type: 'heroSlash'; time: number; heroId: EntityId; x: number; y: number; dirX: number; dirY: number; range: number; heavy: boolean }
   | { type: 'shieldThrow'; time: number; heroId: EntityId; projectileId: EntityId; dirX: number; dirY: number }
+  | { type: 'fireNova'; time: number; heroId: EntityId; x: number; y: number; radius: number }
+  | { type: 'shieldChargeStart'; time: number; heroId: EntityId; tx: number; ty: number }
+  | { type: 'shieldChargeImpact'; time: number; heroId: EntityId; x: number; y: number; radius: number }
   | { type: 'whirlwind'; time: number; heroId: EntityId; radius: number; duration: number }
   | { type: 'phoenixSummon'; time: number; heroId: EntityId; summonId: EntityId; x: number; y: number }
   | { type: 'phoenixDeath'; time: number; summonId: EntityId; x: number; y: number }
