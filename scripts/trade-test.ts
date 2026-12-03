@@ -1,6 +1,7 @@
 // 交易與裝備規則測試：npx tsx scripts/trade-test.ts
-// 裝備欄 6 格（道具、防具、武器共用，武器同時只能裝一把），倉庫放著不生效。
+// 裝備欄 6 格（道具、防具、武器共用，同一件可重複裝、數值疊加），倉庫放著不生效。
 import { Simulation } from '../src/core/sim';
+import { ITEMS } from '../src/core/data/items';
 import type { Command, GameEvent } from '../src/core/types';
 
 let pass = 0;
@@ -46,13 +47,21 @@ ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
 check('武器放進裝備欄空格並生效', h.items[1]?.id === 'staffRuby' && h.gold === 680 && h.atk === 60, `${msgs(ev)} 裝備=${slots()}`);
 
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffApprentice' }]);
-check('已有武器 → 第二把進倉庫（武器限一把）', h.bag.some((b) => b.id === 'staffApprentice') && h.atk === 60, `${msgs(ev)} 倉庫=${bagIds()}`);
+check('已有武器 → 第二把也直接裝上、攻擊疊加', h.items.filter((i) => i?.id === 'staffRuby' || i?.id === 'staffApprentice').length === 2 && h.atk > 60, `${msgs(ev)} 裝備=${slots()} 攻擊=${h.atk}`);
+const atk2 = h.atk;
 
-run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffApprentice') }]);
-check('從倉庫換武器 → 換到舊武器那一格、舊的回倉庫', h.items[1]?.id === 'staffApprentice' && h.bag.some((b) => b.id === 'staffRuby') && h.atk === 50, `裝備=${slots()} 倉庫=${bagIds()}`);
+ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
+check('同一把武器再買一把 → 也裝上、再疊加', h.items.filter((i) => i?.id === 'staffRuby').length === 2 && h.atk === atk2 + (ITEMS.staffRuby.stats?.atk ?? 0), `${msgs(ev)} 裝備=${slots()} 攻擊=${h.atk}`);
 
+// 把兩把紅寶石杖收回倉庫，後面的測試沿用
+for (let k = 0; k < 2; k++) run([{ type: 'unequip', playerId: 1, slot: h.items.findIndex((i) => i?.id === 'staffRuby') }]);
 ev = run([{ type: 'equip', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffRuby'), slot: 4 }]);
-check('武器拖到別格 → 拒絕（武器限一把）', h.items[4] === null, msgs(ev));
+check('武器拖到任意空格 → 可以裝', h.items[4]?.id === 'staffRuby', `${msgs(ev)} 裝備=${slots()}`);
+run([{ type: 'unequip', playerId: 1, slot: 4 }]);
+// 回到後面測試要的狀態：裝備欄＝藥水、學徒法杖；倉庫裡只留一把紅玉法杖
+h.items[1] = h.items[2];
+h.items[2] = null;
+h.bag.splice(h.bag.findIndex((b) => b.id === 'staffRuby'), 1);
 
 h.gold = 5000;
 ev = run([{ type: 'sell', playerId: 1, bagIndex: h.bag.findIndex((b) => b.id === 'staffRuby') }]);

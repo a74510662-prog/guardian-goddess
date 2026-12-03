@@ -1,7 +1,7 @@
 // 交易框：道具商人、武器鍛造師、光輝女神。按鈕只送出指令，結果由規則層決定。
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
-  BAG_SIZE, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
+  BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
@@ -169,7 +169,7 @@ export class TradeDialog {
         // 其他英雄專用的武器不列出來
         if (def.heroes && !def.heroes.includes(h.kind)) continue;
         const stackable = def.maxCharges && h.items.some((i) => i && i.id === id && i.charges < def.maxCharges!);
-        const toBag = (def.slot === 'weapon' && weaponSlot(h.items) >= 0) || (full && !stackable);
+        const toBag = full && !stackable;
         const noRoom = toBag && bagFull;
         const wrongHero = !!def.heroes && !def.heroes.includes(h.kind);
         html += card({

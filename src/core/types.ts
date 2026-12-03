@@ -115,7 +115,7 @@ export interface Hero extends Positioned {
   gold: number;
   exp: number;
   kills: number;
-  /** 裝備欄（固定 6 格，道具、防具、武器共用，空格為 null）：擺在這裡才會生效；武器同時只能裝一把 */
+  /** 裝備欄（固定 6 格，道具、防具、武器共用，空格為 null）：擺在這裡才會生效；同類型、同一件都可以重複裝（武器也可以多把），數值疊加 */
   items: (ItemStack | null)[];
   /** 倉庫：放著不生效，可以隨時裝上 */
   bag: ItemStack[];

@@ -312,10 +312,10 @@ export class Hud {
     this.weaponEl = h('div', 'info-weapon', status);
     this.bindTip(this.weaponEl, () => {
       const h = this.curHero;
-      const ws = h ? weaponSlot(h.items) : -1;
-      const w = h && ws >= 0 ? ITEMS[h.items[ws]!.id] : null;
-      return w ? `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`
-        : '<b>目前沒有武器</b><div class="tip-desc">武器和道具、防具共用 6 格裝備欄，同時只能裝一把</div>';
+      const ws = h ? h.items.filter((it) => it && ITEMS[it.id]?.slot === 'weapon').map((it) => ITEMS[it!.id]) : [];
+      return ws.length > 0
+        ? ws.map((w) => `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`).join('')
+        : '<b>目前沒有武器</b><div class="tip-desc">武器和道具、防具共用 6 格裝備欄，可以裝好幾把、效果疊加</div>';
     });
 
     h('div', 'c-break', body);
@@ -656,8 +656,9 @@ export class Hud {
     });
     const ws = weaponSlot(hero.items);
     const w = ws >= 0 ? ITEMS[hero.items[ws]!.id] : null;
+    const more = hero.items.filter((it) => it && ITEMS[it.id]?.slot === 'weapon').length - 1;
     this.weaponEl.innerHTML = w
-      ? `<span class="weapon-icon" style="background-image:url(${itemIcon(w.id)})"></span><span>${w.name}</span>`
+      ? `<span class="weapon-icon" style="background-image:url(${itemIcon(w.id)})"></span><span>${w.name}${more > 0 ? ` 等 ${more + 1} 把` : ''}</span>`
       : '<span class="weapon-none">未裝備武器</span>';
     if (this.tipOwner && this.invSlots.some((s) => s.el === this.tipOwner)) {
       const i = this.invSlots.findIndex((s) => s.el === this.tipOwner);
@@ -667,7 +668,7 @@ export class Hud {
 
   private itemTip(i: number): string {
     const it = this.curHero?.items[i];
-    if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格（武器限一把）。到商人處購買，或從倉庫（B）拖過來，擺在這裡才會生效</div>';
+    if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格，同一件可以重複裝。到商人處購買，或從倉庫（B）拖過來，擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
     const eff = describeItem(def);
     const use = (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')

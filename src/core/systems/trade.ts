@@ -1,7 +1,8 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
-// 全部經由指令進入規則層。只有「裝備欄」（6 格物品＋1 格武器）裡的東西會生效。
+// 全部經由指令進入規則層。只有「裝備欄」（6 格，道具、防具、武器共用）裡的東西會生效。
+// 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
 import {
-  BAG_SIZE, BUFFS, GODDESS, weaponSlot, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
+  BAG_SIZE, BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
 } from '../data/items';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -101,9 +102,7 @@ function buy(map: MapDef, h: Hero, c: BuyCommand, ok: Say, fail: Say): void {
   if (def.heroes && !def.heroes.includes(h.kind)) return fail('這個英雄無法使用');
   if (h.gold < def.price) return fail('金錢不足');
 
-  // 武器同時只能裝一把：已經有武器時，新武器直接進倉庫
-  const canEquip = def.slot === 'item' || weaponSlot(h.items) < 0;
-  if (canEquip) {
+  {
     // 2. 消耗品先疊到裝備欄裡同種的格子
     if (def.maxCharges) {
       const stack = h.items.find((it) => it && it.id === def.id && it.charges < def.maxCharges!);
@@ -159,10 +158,8 @@ export function equipGear(g: Gear, bagIndex: number, slot?: number): string | nu
   const def = ITEMS[stack.id];
   if (!def) return '未知的物品';
   if (def.heroes && !def.heroes.includes(g.kind)) return `${def.name}這個英雄無法使用`;
-  // 武器同時只能裝一把：已經有武器時，新武器換到舊武器那一格
-  const ws = def.slot === 'weapon' ? weaponSlot(g.items) : -1;
-  if (ws >= 0 && slot !== undefined && slot !== ws) return '同時只能裝備一把武器，請放到現有武器那一格替換';
-  const target = ws >= 0 ? ws : slot ?? g.items.findIndex((it) => it === null);
+  // 不限制同類型、同裝備的數量：放到指定格（有東西就互換），沒指定就放第一個空格
+  const target = slot ?? g.items.findIndex((it) => it === null);
   if (target < 0 || target >= g.items.length) return '物品欄已滿，先卸下一樣東西';
   const old = g.items[target];
   g.items[target] = stack;

@@ -180,7 +180,7 @@ export class CharacterScreen {
             ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
           </div>
           <div class="cs-mid">
-            <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（武器限一把），擺上去才會生效</small></div>
+            <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（同一件可以重複裝、效果疊加），擺上去才會生效</small></div>
             <div class="cs-equip">
               <div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div>
             </div>

@@ -38,7 +38,7 @@ export const BUFFS: Record<BuffKind, { name: string; duration: number; speed?: n
 /** 裝備欄格數：道具、防具、武器共用 */
 export const INVENTORY_SIZE = 6;
 
-/** 裝備欄裡已經擺了武器的格子（沒有回傳 -1）；武器同時只能裝一把 */
+/** 裝備欄裡第一把武器的格子（沒有回傳 -1）；武器可以裝好幾把 */
 export function weaponSlot(items: (ItemStack | null)[]): number {
   return items.findIndex((it) => it !== null && ITEMS[it.id]?.slot === 'weapon');
 }
