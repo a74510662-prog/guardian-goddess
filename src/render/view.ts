@@ -165,6 +165,9 @@ export class GameView {
   private distance = BASE_DISTANCE;
   /** 滑鼠滾輪縮放：目標值與目前值（平滑過渡） */
   private zoomTarget = 1;
+  /** 2026-12-04 使用者：右鍵拖曳轉動視角。yaw＝鏡頭繞角色水平轉的角度（0＝原本的正南方視角） */
+  private yaw = 0;
+  private yawTarget = 0;
   private zoom = 1;
   private npcUnits: { shop: ShopId; unit: BillboardUnit; facing: number }[] = [];
   private hover: PickTarget = null;
@@ -467,11 +470,11 @@ export class GameView {
       u.body.quaternion.multiply(this.tmpQ);
     } else if (lean !== 0) {
       // 前傾：朝右時順時針（頭往右）
-      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (facing < 0 ? -1 : 1));
+      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (this.sf(facing) < 0 ? -1 : 1));
       u.body.quaternion.multiply(this.tmpQ);
     }
     const m = u.material.uniforms;
-    m.flip.value = facing < 0 ? 1 : 0;
+    m.flip.value = this.sf(facing) < 0 ? 1 : 0;
     m.flash.value = this.vt < v.flashUntil ? 1 : 0;
     m.tint.value.copy(v.tint);
   }
@@ -687,7 +690,11 @@ export class GameView {
         // 圖上火球朝右飛：轉到畫面上的飛行方向（往鏡頭方向的位移在畫面上會被壓扁）
         const dx = p.x - p.px;
         const dz = p.y - p.py;
-        if (Math.abs(dx) + Math.abs(dz) > 1e-4) spr.material.rotation = Math.atan2(-dz * Math.sin(CAMERA_PITCH), dx);
+        if (Math.abs(dx) + Math.abs(dz) > 1e-4) {
+          const c = Math.cos(this.yaw);
+          const s = Math.sin(this.yaw);
+          spr.material.rotation = Math.atan2(-(dx * s + dz * c) * Math.sin(CAMERA_PITCH), dx * c - dz * s);
+        }
         for (let i = 0; i < 1; i++) {
           this.additive.emit({
             x: x + (Math.random() - 0.5) * 0.2, y: 1.3 + (Math.random() - 0.5) * 0.2, z,
@@ -781,7 +788,7 @@ export class GameView {
       // 拍翅 4 格循環
       v.bird.show('idle', Math.floor(this.vt / 0.09));
       const u = v.bird.material.uniforms;
-      u.flip.value = sm.facing < 0 ? 1 : 0;
+      u.flip.value = this.sf(sm.facing) < 0 ? 1 : 0;
       u.flash.value = v.flash * 0.7;
       const hpK = sm.hp / sm.maxHp;
       u.opacity.value = 0.85 + 0.15 * hpK;
@@ -983,10 +990,11 @@ export class GameView {
     }
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 12);
     const d = this.distance * this.zoom;
+    this.yaw += (this.yawTarget - this.yaw) * Math.min(1, dt * 16);
     this.camera.position.set(
-      this.camTarget.x,
+      this.camTarget.x + Math.sin(this.yaw) * Math.cos(CAMERA_PITCH) * d,
       Math.sin(CAMERA_PITCH) * d,
-      this.camTarget.z + Math.cos(CAMERA_PITCH) * d,
+      this.camTarget.z + Math.cos(this.yaw) * Math.cos(CAMERA_PITCH) * d,
     );
     this.camera.lookAt(this.camTarget.x, 0.8, this.camTarget.z);
     // 畫面震動：強度平方，衰減快
@@ -1105,6 +1113,27 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** 右鍵拖曳轉動視角（像素） */
+  rotateBy(dxPixels: number): void {
+    this.yawTarget -= dxPixels * 0.006;
+  }
+  /** 視角轉回預設 */
+  resetRotation(): void {
+    // 轉最近的方向回到 0
+    const tau = Math.PI * 2;
+    const k = Math.round(this.yawTarget / tau);
+    this.yaw -= k * tau;
+    this.yawTarget = 0;
+  }
+  /** 鏡頭目前的水平角度（給方向鍵換算用） */
+  cameraYaw(): number {
+    return this.yaw;
+  }
+  /** 規則層的左右朝向（世界 x）→ 畫面上的左右（鏡頭轉到背面時左右相反） */
+  private sf(facing: number): number {
+    return Math.cos(this.yaw) >= 0 ? facing : -facing;
+  }
+
   /** 滑鼠滾輪縮放視角；delta > 0 拉遠 */
   zoomBy(delta: number): void {
     this.zoomTarget = Math.max(0.55, Math.min(1.15, this.zoomTarget * Math.exp(delta * 0.0012)));
@@ -1141,7 +1170,7 @@ export class GameView {
     for (const n of this.npcUnits) {
       n.unit.face(this.camera);
       const m = n.unit.material.uniforms;
-      m.flip.value = n.facing < 0 ? 1 : 0;
+      m.flip.value = this.sf(n.facing) < 0 ? 1 : 0;
       const hl = this.hover === n.shop ? 1.25 : 1;
       m.tint.value.setRGB(hl, hl, hl);
       // 待機時輕輕上下晃
@@ -1273,7 +1302,7 @@ export class GameView {
         const tv = this.enemyVis.get(ev.targetId);
         const stp = this.sim?.state.statue;
         const face = tv && stp && tv.pos.x < stp.x ? -1 : 1;
-        this.statueUnit.material.uniforms.flip.value = face < 0 ? 1 : 0;
+        this.statueUnit.material.uniforms.flip.value = this.sf(face) < 0 ? 1 : 0;
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3((stp?.x ?? 0) + face * 0.9, this.world.pedestalTop + 2.4, (stp?.y ?? 0) + 0.3), 2.4, vt, 0.25));
         break;
       }
@@ -1294,7 +1323,7 @@ export class GameView {
           this.playAct(hv, 'cast', ACT_DUR.cast);
           const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020,
-            new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.8, vt, 0.18));
+            new THREE.Vector3(hv.pos.x + flip * 0.5 * Math.cos(this.yaw), 1.8, hv.pos.z - flip * 0.5 * Math.sin(this.yaw)), 1.8, vt, 0.18));
         }
         break;
       }
@@ -1304,7 +1333,7 @@ export class GameView {
           this.playAct(hv, 'cast', ACT_DUR.cast * 0.8);
           const flip = hv.unit.material.uniforms.flip.value > 0.5 ? -1 : 1;
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffb050,
-            new THREE.Vector3(hv.pos.x + flip * 0.5, 1.8, hv.pos.z + 0.05), 1.2, vt, 0.12));
+            new THREE.Vector3(hv.pos.x + flip * 0.5 * Math.cos(this.yaw), 1.8, hv.pos.z - flip * 0.5 * Math.sin(this.yaw)), 1.2, vt, 0.12));
         }
         break;
       }

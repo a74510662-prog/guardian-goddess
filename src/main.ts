@@ -139,7 +139,7 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
+        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -415,6 +415,25 @@ ${pickCards(save.hero)}
     mouseX = e.clientX;
     mouseY = e.clientY;
   });
+  // 2026-12-04 使用者：右鍵拖曳轉動視角；右鍵點一下（沒拖）轉回預設
+  let rotDrag: { x: number; moved: number } | null = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 2) return;
+    rotDrag = { x: e.clientX, moved: 0 };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!rotDrag) return;
+    const d = e.clientX - rotDrag.x;
+    rotDrag.x = e.clientX;
+    rotDrag.moved += Math.abs(d);
+    view.rotateBy(d);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!rotDrag || e.button !== 2) return;
+    if (rotDrag.moved < 4) view.resetRotation();
+    rotDrag = null;
+  });
+  window.addEventListener('blur', () => (rotDrag = null));
   // 滑鼠滾輪縮放視角
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -532,6 +551,13 @@ ${pickCards(save.hero)}
       let steps = 0;
       while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
         let [dx, dy] = input.direction();
+        // 方向鍵／搖桿是「畫面上」的方向，視角轉動後換算成地圖方向
+        if (dx !== 0 || dy !== 0) {
+          const yw = view.cameraYaw();
+          const c = Math.cos(yw);
+          const s = Math.sin(yw);
+          [dx, dy] = [dx * c + dy * s, -dx * s + dy * c];
+        }
         // 鍵盤／搖桿沒有輸入時，才用滑鼠方向
         if (dx === 0 && dy === 0 && mouseDir) [dx, dy] = mouseDir;
         // 有手動操作就取消自動走向商人；沒有的話往目標走
