@@ -125,6 +125,8 @@ export class GameView {
     fireStorm: loadFxTexture(FX.fireStorm.url),
     fireBombExplode: loadFxTexture(FX.fireBombExplode.url),
     burnGround: loadFxTexture(FX.burnGround.url),
+    phoenixRebirth: loadFxTexture(FX.phoenixRebirth.url),
+    whirlwind: loadFxTexture(FX.whirlwind.url),
   };
   private world!: WorldRefs;
   private effects: Effect[] = [];
@@ -685,7 +687,8 @@ export class GameView {
         const k = 1 - left / FIRE_MAGE.phoenix.eggTime;
         v.egg.root.position.set(x + Math.sin(this.vt * (10 + k * 30)) * 0.04 * k, 0, z);
         v.egg.face(this.camera);
-        v.egg.material.uniforms.flash.value = Math.max(0, Math.sin(this.vt * (4 + k * 12))) * (0.15 + k * 0.45);
+        v.egg.show('idle', Math.min(3, Math.floor(k * 4)));
+        v.egg.material.uniforms.flash.value = Math.max(0, Math.sin(this.vt * (4 + k * 12))) * k * 0.25;
         if (Math.random() < 0.3 + k * 0.6) {
           this.additive.emit({
             x: x + (Math.random() - 0.5) * 0.8, y: 0.2 + Math.random() * 0.4, z,
@@ -700,8 +703,8 @@ export class GameView {
       v.bird.shadow.position.y = 0.02 - y;
       v.bird.setShadowScale(0.8);
       v.bird.face(this.camera);
-      const flap = Math.sin(this.vt * 14);
-      v.bird.body.scale.set(1, 1 + flap * 0.12, 1);
+      // 拍翅 4 格循環
+      v.bird.show('idle', Math.floor(this.vt / 0.09));
       const u = v.bird.material.uniforms;
       u.flip.value = sm.facing < 0 ? 1 : 0;
       u.flash.value = v.flash * 0.7;
@@ -1267,6 +1270,11 @@ export class GameView {
         const follow = () => (hv ? hv.pos : null);
         const at = new THREE.Vector3(hv?.pos.x ?? 0, 0.06, hv?.pos.z ?? 0);
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xa0c8ff, at.clone(), ev.radius, vt, ev.duration, 0.15, follow));
+        // 手繪劍氣圈：直立貼在騎士身上循環轉動（圖本身是斜看的橢圓），寬度對齊攻擊範圍
+        const w = (ev.radius * 2) / FX.whirlwind.ringW;
+        const cy = (FX.whirlwind.centerY - 0.5) * w;
+        this.effects.push(new SheetFx(this.scene, this.tex.whirlwind, FX.whirlwind.frames,
+          new THREE.Vector3(at.x, 0.4 - cy, at.z), w, w, vt, ev.duration, 0.28, follow, 0.4 - cy));
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0c0, new THREE.Vector3(at.x, 1.2, at.z), 4, vt, 0.3));
         this.shake(0.2);
         break;
@@ -1291,8 +1299,10 @@ export class GameView {
       case 'phoenixRebirth': {
         const p = new THREE.Vector3(ev.x, 1.2, ev.y);
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffb040, new THREE.Vector3(ev.x, 0.05, ev.y), ev.radius, vt, 0.5, 0.2));
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 6, vt, 0.4));
-        this.burst(p, 36, 9, 0xffffff, 0xff4000, 0.8);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 4, vt, 0.3));
+        this.effects.push(new SheetFx(this.scene, this.tex.phoenixRebirth, FX.phoenixRebirth.frames,
+          new THREE.Vector3(ev.x, 1.4, ev.y + 0.2), ev.radius * 2.6, ev.radius * 2.6, vt, 0.65));
+        this.burst(p, 24, 9, 0xffffff, 0xff4000, 0.8);
         this.lights.flash(p.x, 1.8, p.z, 0xffa040, 50, vt, 0.5);
         this.shake(0.3);
         break;

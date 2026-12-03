@@ -123,11 +123,22 @@ export class SheetFx implements Effect {
   private readonly start: number;
   private readonly dur: number;
   private readonly frames: number;
+  private readonly loop: number;
+  private readonly follow?: () => THREE.Vector3 | null;
+  private readonly followY: number;
 
   constructor(
     scene: THREE.Scene, sheet: THREE.Texture, frames: number, pos: THREE.Vector3,
     width: number, height: number, start: number, dur: number,
+    /** 循環播放：每一輪的秒數（0＝整段時間只播一次） */
+    loop = 0,
+    /** 跟著某個位置移動（例如英雄） */
+    follow?: () => THREE.Vector3 | null,
+    followY = 0,
   ) {
+    this.loop = loop;
+    this.follow = follow;
+    this.followY = followY;
     // 每個特效自己一份 offset（clone 共用同一張圖，不會重複上傳）
     this.tex = sheet.clone();
     this.tex.repeat.set(1 / frames, 1);
@@ -146,8 +157,13 @@ export class SheetFx implements Effect {
   update(vt: number): boolean {
     const k = (vt - this.start) / this.dur;
     if (k >= 1) return false;
-    const f = Math.min(this.frames - 1, Math.floor(Math.max(0, k) * this.frames));
+    const p = this.loop > 0 ? ((vt - this.start) / this.loop) % 1 : Math.max(0, k);
+    const f = Math.min(this.frames - 1, Math.floor(p * this.frames));
     this.tex.offset.x = f / this.frames;
+    const at = this.follow?.();
+    if (at) this.mesh.position.set(at.x, this.followY, at.z);
+    // 最後 15% 淡出
+    this.mat.opacity = Math.min(1, (1 - k) / 0.15);
     return true;
   }
 

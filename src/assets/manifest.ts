@@ -39,10 +39,12 @@ export const SPRITES = {
   // 待機 4 格（呼吸循環）＋施法 4 格（AI 畫圖，一張總表用 scripts/action-sheet.py 切格）；舊的 SVG 留著當備用
   statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 4.38, footY: 0.04, shadow: 0, frames: 4 },
   statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 4.59, footY: 0.04, shadow: 0, frames: 4 },
-  // 技能召喚物／投射物（暫用 SVG 替代圖，之後換 GPT 畫的圖，指令在《GPT技能圖示與特效指令_火鳳凰飛盾旋風斬.txt》）
-  phoenix: { url: packUrl('human', 'skills', 'phoenix.svg'), height: 2.3, footY: 0, shadow: 0.7 },
-  phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.svg'), height: 1.6, footY: 0.04, shadow: 0.5 },
-  flyingShield: { url: packUrl('human', 'skills', 'flying_shield.svg'), height: 0.95, footY: 0.5, shadow: 0.3 },
+  // 技能召喚物／投射物（GPT 畫的總表，scripts/skill-sheet-phoenix.py 切格；舊的 SVG 替代圖留著備用）
+  /** 火鳳凰拍翅 4 格：鳥身約佔格子 43%、下緣在 28.5% 處 */
+  phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 3.3, footY: 0.285, shadow: 0.7, frames: 4 },
+  /** 鳳凰蛋 4 格（越來越亮→裂開），依孵化進度播放 */
+  phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.webp'), height: 3.0, footY: 0.289, shadow: 0.5, frames: 4 },
+  flyingShield: { url: packUrl('human', 'skills', 'flying_shield.webp'), height: 1.0, footY: 0.5, shadow: 0.3 },
   npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
   npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
   npcArmor: { url: packUrl('human', 'npcs', 'npc_armor.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
@@ -110,9 +112,9 @@ export const ICONS = {
   shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
   fireStorm: packUrl('human', 'skills', 'fire_storm.svg'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
-  phoenix: packUrl('human', 'skills', 'phoenix_icon.svg'),
-  shieldThrow: packUrl('human', 'skills', 'shield_throw.svg'),
-  whirlwind: packUrl('human', 'skills', 'whirlwind.svg'),
+  phoenix: packUrl('human', 'skills', 'phoenix_icon.webp'),
+  shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
+  whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */
@@ -121,6 +123,10 @@ export const FX = {
   fireStorm: { url: packUrl('human', 'skills', 'fx_fire_storm.webp'), aspect: 0.8099, frames: 1 },
   /** 燃燒彈爆炸 6 格：中心對齊命中點 */
   fireBombExplode: { url: packUrl('human', 'skills', 'fx_fire_bomb_explode.webp'), aspect: 1, frames: 6 },
+  /** 火鳳凰破殼復活爆炸 4 格 */
+  phoenixRebirth: { url: packUrl('human', 'skills', 'fx_phoenix_rebirth.webp'), aspect: 1, frames: 4 },
+  /** 旋風迴旋斬劍氣圈 4 格循環（斜 30 度看的橢圓，中心在格子由下往上 54.6% 處，寬約佔 90%） */
+  whirlwind: { url: packUrl('human', 'skills', 'fx_whirlwind.webp'), aspect: 1, frames: 4, centerY: 0.546, ringW: 0.9 },
   /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;
