@@ -127,7 +127,9 @@ while (tick < 20 * 60 * 30) {
     }
   }
   const cmds: Command[] = [{ type: 'move', tick, playerId: 1, dx, dy }];
-  if (shopMode && mode === 'bot' && h.alive && s.wave.phase === 'break') {
+  // SHOPANY=1：每波一開始也去買（2026-12-04：每波限時 1 分鐘後，單人幾乎沒有休息時間）
+  const shopNow = s.wave.phase === 'break' || (!!process.env.SHOPANY && s.wave.phase === 'spawning');
+  if (shopMode && mode === 'bot' && h.alive && shopNow) {
     if (plannedFor !== s.wave.index) {
       plannedFor = s.wave.index;
       planShopping();
