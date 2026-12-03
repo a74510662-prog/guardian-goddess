@@ -135,8 +135,8 @@ while (tick < 20 * 60 * 30) {
     const a = acts.shift();
     if (a) {
       const n = a.at === 'goddess' ? { x: s.statue.x + 3, y: s.statue.y - 3 } : sim.map.npcs.find((x) => x.shop === a.at)!;
-      h.x = h.px = n.x;
-      h.y = h.py = n.y + (a.at === 'goddess' ? 0 : 1.5);
+      h.x = h.px = n.x + (a.at === 'goddess' ? 0 : 1.5);
+      h.y = h.py = n.y;
       cmds.push({ ...a.cmd, tick } as Command);
     }
   }

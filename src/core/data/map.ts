@@ -67,8 +67,8 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
 
 const C: Point = { x: -30, y: 30 };
 const OUTER_R = 68;
-const WALL_R = 24;
-const STATUE: Point = { x: -18, y: 18 };
+const WALL_R = 27;
+const STATUE: Point = { x: -15.5, y: 15.5 };
 const SPRING = { x: -25.5, y: 25.5, r: 3.4, healPerSec: 0.12 };
 /** 上、下路出生處：離左下角 64、偏離邊緣 10 度 */
 const SIDE_R = 64;
@@ -108,11 +108,11 @@ function gateOn(from: Point): Point {
 const GATES = SPAWNS.map(gateOn);
 
 const NPCS: NpcDef[] = [
-  // 圍在溫泉旁邊：上方兩位（裝備）、右方兩位（道具、飾品）
-  { shop: 'weapon', x: -27.6, y: 20.8, r: 0.6 },
-  { shop: 'armor', x: -23.6, y: 20.8, r: 0.6 },
-  { shop: 'item', x: -20.8, y: 23.6, r: 0.6 },
-  { shop: 'accessory', x: -20.8, y: 27.6, r: 0.6 },
+  // 靠左邊城牆排成一列（2026-12-03 使用者定），由溫泉往上：道具、武器、防具、飾品
+  { shop: 'item', x: -28.2, y: 19.5, r: 0.6 },
+  { shop: 'weapon', x: -28.2, y: 15.5, r: 0.6 },
+  { shop: 'armor', x: -28.2, y: 11.5, r: 0.6 },
+  { shop: 'accessory', x: -28.2, y: 7.5, r: 0.6 },
 ];
 
 export const MAP_ROYAL_CITY: MapDef = {
