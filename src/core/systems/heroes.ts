@@ -50,6 +50,25 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
 
     if (h.kind === 'knightLeon') updateKnight(ctx, h);
     else updateFireMage(ctx, h);
+    resolveCastQueue(ctx, h);
+  }
+}
+
+/** 這個技能現在可以放嗎：自動施放，或玩家剛按了它 */
+function wants(h: Hero, key: string): boolean {
+  return h.autoCast[key] !== false || h.castQueue === key;
+}
+
+/** 手動施放的結果：放出去了（冷卻開始）就清掉；時間到還放不出來就提示 */
+function resolveCastQueue(ctx: Ctx, h: Hero): void {
+  const key = h.castQueue;
+  if (!key) return;
+  const now = ctx.s.time;
+  if ((h.skillReadyAt[key] ?? 0) > now) {
+    h.castQueue = null;
+  } else if (now >= h.castQueueUntil) {
+    h.castQueue = null;
+    ctx.events.push({ type: 'trade', time: now, heroId: h.id, ok: false, message: '範圍內沒有敵人' });
   }
 }
 
@@ -91,7 +110,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   if (h.casting && now >= h.casting.startTime + fa.castTime + (fa.count - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
-  if (!h.casting && (h.skillLevels.fireArrow ?? 0) > 0 && now >= (h.skillReadyAt.fireArrow ?? 0)) {
+  if (!h.casting && (h.skillLevels.fireArrow ?? 0) > 0 && wants(h, 'fireArrow') && now >= (h.skillReadyAt.fireArrow ?? 0)) {
     const candidates = enemiesInRange(ctx, h.x, h.y, fa.range);
     if (candidates.length > 0) {
       let target = candidates[0];
@@ -114,7 +133,8 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   }
 
   // 火風暴、大招火鳳凰：瞬發，兩個法術之間至少隔 spellGap 秒
-  if (!h.casting && now >= (h.skillReadyAt.spell ?? 0)) {
+  // 手動按下的法術不受 spellGap 限制
+  if (!h.casting && (now >= (h.skillReadyAt.spell ?? 0) || h.castQueue !== null)) {
     if (castFireNova(ctx, h) || castPhoenix(ctx, h) || castFireStorm(ctx, h)) {
       h.skillReadyAt.spell = now + def.spellGap;
     }
@@ -148,7 +168,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const fs = FIRE_MAGE.fireStorm;
   const lv = h.skillLevels.fireStorm ?? 0;
-  if (lv <= 0 || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
+  if (lv <= 0 || !wants(h, 'fireStorm') || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
   const dx = target.x - h.x;
@@ -174,7 +194,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const fn = FIRE_MAGE.fireNova;
   const lv = h.skillLevels.fireNova ?? 0;
-  if (lv <= 0 || now < (h.skillReadyAt.fireNova ?? 0)) return false;
+  if (lv <= 0 || !wants(h, 'fireNova') || now < (h.skillReadyAt.fireNova ?? 0)) return false;
   const near = enemiesInRange(ctx, h.x, h.y, fn.radius);
   if (near.length === 0) return false;
   for (const e of near) {
@@ -193,7 +213,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
 function castPhoenix(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const ph = FIRE_MAGE.phoenix;
-  if ((h.skillLevels.phoenix ?? 0) <= 0 || now < (h.skillReadyAt.phoenix ?? 0)) return false;
+  if ((h.skillLevels.phoenix ?? 0) <= 0 || !wants(h, 'phoenix') || now < (h.skillReadyAt.phoenix ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, ph.range);
   if (!target) return false;
   h.facing = target.x >= h.x ? 1 : -1;
@@ -239,7 +259,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   const tt = def.taunt;
   const tlv = h.skillLevels.taunt ?? 0;
   const ta = tauntAt(tlv);
-  if (tlv > 0 && now >= (h.skillReadyAt.taunt ?? 0)) {
+  if (tlv > 0 && wants(h, 'taunt') && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
       for (const e of near) {
@@ -306,7 +326,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const now = s.time;
   const ww = KNIGHT_LEON.whirlwind;
   const lv = h.skillLevels.whirlwind ?? 0;
-  if (now >= h.spinUntil && lv > 0 && now >= (h.skillReadyAt.whirlwind ?? 0)) {
+  if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, ww.radius);
     if (near.length > 0) {
       h.spinUntil = now + ww.duration;
@@ -334,7 +354,7 @@ function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const sc = KNIGHT_LEON.shieldCharge;
   const lv = h.skillLevels.shieldCharge ?? 0;
-  if (lv <= 0 || now < (h.skillReadyAt.shieldCharge ?? 0) || now < h.spinUntil) return false;
+  if (lv <= 0 || !wants(h, 'shieldCharge') || now < (h.skillReadyAt.shieldCharge ?? 0) || now < h.spinUntil) return false;
   const cands = enemiesInRange(ctx, h.x, h.y, sc.range);
   if (cands.length === 0) return false;
   let best = cands[0];
@@ -410,7 +430,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const now = s.time;
   const st = KNIGHT_LEON.shieldThrow;
   const lv = h.skillLevels.shieldThrow ?? 0;
-  if (lv <= 0 || now < (h.skillReadyAt.shieldThrow ?? 0)) return;
+  if (lv <= 0 || !wants(h, 'shieldThrow') || now < (h.skillReadyAt.shieldThrow ?? 0)) return;
   if (s.projectiles.some((p) => p.kind === 'shield' && p.ownerId === h.id)) return;
   const cands = enemiesInRange(ctx, h.x, h.y, st.range);
   if (cands.length === 0) return;

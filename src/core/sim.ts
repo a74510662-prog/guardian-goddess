@@ -121,6 +121,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       id: nextId++, kind: ps.hero, playerId: ps.id, x, y, px: x, py: y,
       facing: 1, moving: false, hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
       radius: def.radius, alive: true, respawnAt: 0, attackReadyAt: 0, skillReadyAt: {},
+      autoCast: {}, castQueue: null, castQueueUntil: 0,
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
       bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),

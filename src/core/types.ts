@@ -79,7 +79,22 @@ export interface CheatCommand {
   levels?: number;
   gold?: number;
 }
-export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand | CheatCommand;
+/** 手動施放某個技能（2026-12-03 使用者：每個技能可選主動或自動） */
+export interface CastSkillCommand {
+  type: 'castSkill';
+  tick: number;
+  playerId: number;
+  skill: string;
+}
+/** 切換某個技能自動／手動 */
+export interface SetAutoCastCommand {
+  type: 'setAutoCast';
+  tick: number;
+  playerId: number;
+  skill: string;
+  auto: boolean;
+}
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand | CheatCommand | CastSkillCommand | SetAutoCastCommand;
 
 // ---- 狀態 ----
 export interface Player {
@@ -119,6 +134,11 @@ export interface Hero extends Positioned {
   respawnAt: number;
   attackReadyAt: number;
   skillReadyAt: Record<string, number>;
+  /** 每個技能是否自動施放（沒寫＝自動；false＝手動，要玩家按） */
+  autoCast: Record<string, boolean>;
+  /** 玩家按下要施放的技能（等到能放的那一刻才放；castQueueUntil 前放不出來就失敗） */
+  castQueue: string | null;
+  castQueueUntil: number;
   casting: FireArrowCast | null;
   gold: number;
   exp: number;

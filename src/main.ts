@@ -177,6 +177,10 @@ ${pickCards(save.hero)}
     dialog.close();
     bag.toggle(false);
     pendingCmds = [];
+    // 上次設成手動施放的技能，這場沿用
+    for (const skill of JSON.parse(localStorage.getItem(`gg-manual-${heroKind}`) ?? '[]') as string[]) {
+      pendingCmds.push({ type: 'setAutoCast', tick: 1, playerId: LOCAL_PLAYER, skill, auto: false });
+    }
     autoTarget = null;
     view.reset(sim, LOCAL_PLAYER);
     startScreen.style.display = 'none';
@@ -330,6 +334,9 @@ ${pickCards(save.hero)}
     }
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
+    // Q／E／R／F：手動施放第一列的技能
+    const sk = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code);
+    if (sk >= 0 && canPause() && !paused) return hud.castSlot(sk);
     if (e.code === 'Escape' && hud.learnMode && !paused) return hud.toggleLearn(false);
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
     if (e.code === 'Escape' && bag.isOpen && !paused) return bag.toggle(false);
@@ -343,6 +350,20 @@ ${pickCards(save.hero)}
   };
   hud.onUnequip = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
+  };
+  hud.onCast = (skill) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'castSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
+  };
+  hud.onSetAuto = (skill, auto) => {
+    if (!sim) return;
+    pendingCmds.push({ type: 'setAutoCast', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill, auto });
+    // 記住每個英雄的設定，下一場沿用
+    const kind = sim.state.heroes.find((x) => x.playerId === LOCAL_PLAYER)?.kind;
+    if (kind) {
+      const saved = JSON.parse(localStorage.getItem(`gg-manual-${kind}`) ?? '[]') as string[];
+      const next = auto ? saved.filter((k) => k !== skill) : [...new Set([...saved, skill])];
+      localStorage.setItem(`gg-manual-${kind}`, JSON.stringify(next));
+    }
   };
   hud.onLearn = (skill) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });

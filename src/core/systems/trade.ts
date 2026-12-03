@@ -52,6 +52,22 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
     ok(`測試模式：${c.levels ? `等級 +${c.levels}` : ''}${c.gold ? `金幣 +${c.gold}` : ''}`);
     return;
   }
+  // 切換自動／手動（倒地時也可以）
+  if (c.type === 'setAutoCast') {
+    if (c.auto) delete h.autoCast[c.skill];
+    else h.autoCast[c.skill] = false;
+    return;
+  }
+  // 手動施放：沒學、冷卻中直接提示；其餘排進佇列，0.6 秒內能放就放
+  if (c.type === 'castSkill') {
+    if (!h.alive) return fail('倒地時無法施放');
+    if ((h.skillLevels[c.skill] ?? 0) <= 0) return fail('還沒學這個技能');
+    const left = (h.skillReadyAt[c.skill] ?? 0) - s.time;
+    if (left > 0) return fail(`冷卻中（${left.toFixed(1)} 秒）`);
+    h.castQueue = c.skill;
+    h.castQueueUntil = s.time + 0.6;
+    return;
+  }
   // 配點：倒地時也可以點
   if (c.type === 'learnSkill') {
     const err = learnSkill(h, c);

@@ -52,6 +52,8 @@ export interface SkillDef {
 /** 各英雄在操作台顯示的技能 */
 /** 配點按鈕在技能格的位置（4 欄：第二列最後一格） */
 const ALLOCATE_SLOT = 7;
+/** 第一列技能的快捷鍵（避開 WASD 移動） */
+const SKILL_KEYS = ['Q', 'E', 'R', 'F'];
 const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
@@ -214,6 +216,27 @@ export class Hud {
   onUnequip: (slot: number) => void = () => {};
   /** 開關倉庫面板 */
   onToggleBag: () => void = () => {};
+  /** 手動施放某個技能 */
+  onCast: (skill: string) => void = () => {};
+  /** 切換某個技能自動／手動 */
+  onSetAuto: (skill: string, auto: boolean) => void = () => {};
+
+  private toggleAuto(key: string): void {
+    const hero = this.curHero;
+    if (!hero) return;
+    const auto = hero.autoCast[key] === false;
+    // 先改本地顯示（規則層下一個 tick 才會收到指令）
+    if (auto) delete hero.autoCast[key];
+    else hero.autoCast[key] = false;
+    this.onSetAuto(key, auto);
+  }
+
+  /** 快捷鍵 Q/E/R/F 對應第一列第 i 格 */
+  castSlot(i: number): void {
+    const s = this.skillEls.find((x) => x.leveled && x.btn === this.cmdGrid.children[i]);
+    if (s) this.onCast(s.def.key);
+  }
+
   /** 配點模式按下某個技能（2026-12-03 使用者：配點改成技能欄切換，不另外跳視窗） */
   onLearn: (skill: string) => void = () => {};
   private allocBadge: HTMLElement | null = null;
@@ -457,10 +480,10 @@ export class Hud {
       const plus = h('span', 'slot-plus', btn, '＋');
       const slotDef = HERO_SKILLS[kind].find((sk) => sk.key === def.key);
       const leveled = slotDef !== undefined;
-      btn.addEventListener('click', () => {
-        if (this.learnMode && leveled && btn.classList.contains('learnable')) this.onLearn(def.key);
-      });
-      this.bindTip(btn, () => {
+      // 第一列四個技能的快捷鍵
+      const hotkey = leveled && i < 4 ? SKILL_KEYS[i] : '';
+      if (hotkey) h('span', 'slot-key', btn, hotkey);
+      const tipHtml = () => {
         const hero = this.curHero;
         if (!hero) return '';
         const lv = hero.skillLevels[def.key] ?? 0;
@@ -474,8 +497,54 @@ export class Hud {
             ? `<div class="tip-key">角色 ${need} 級才能${lv > 0 ? '升級' : '學'}</div>`
             : `<div class="tip-next">升到 Lv ${lv + 1}：${def.stats(hero, lv + 1)}</div>`;
         }
-        return `<b>${def.name}</b><span class="tip-tag">${def.tag}${lvText ? `・${lvText}` : ''}</span>${top}<div class="tip-desc">${def.desc()}</div>`;
-      });
+        const auto = hero.autoCast[def.key] !== false;
+        const how = leveled && !this.learnMode
+          ? `<div class="tip-key">${auto ? '自動施放中' : '手動施放：點技能或按 ' + hotkey}｜右鍵／長按切換${auto ? '手動' : '自動'}</div>`
+          : '';
+        return `<b>${def.name}</b><span class="tip-tag">${def.tag}${lvText ? `・${lvText}` : ''}</span>${top}<div class="tip-desc">${def.desc()}</div>${how}`;
+      };
+      if (!leveled) {
+        // 普攻：一直自動，點一下只看說明
+        this.bindTip(btn, tipHtml);
+      } else {
+        // 技能：點一下＝施放（配點模式＝升級）；右鍵或長按＝切換自動／手動；滑鼠移上去看說明
+        btn.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(btn, tipHtml());
+        });
+        btn.addEventListener('pointerleave', () => this.hideTip());
+        let pressTimer = 0;
+        let longPressed = false;
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse') return;
+          longPressed = false;
+          pressTimer = window.setTimeout(() => {
+            longPressed = true;
+            this.toggleAuto(def.key);
+            this.showTip(btn, tipHtml());
+          }, 450);
+        });
+        const cancel = () => window.clearTimeout(pressTimer);
+        btn.addEventListener('pointerup', cancel);
+        btn.addEventListener('pointercancel', cancel);
+        btn.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (this.learnMode) return;
+          this.toggleAuto(def.key);
+          this.showTip(btn, tipHtml());
+        });
+        btn.addEventListener('click', () => {
+          if (longPressed) {
+            longPressed = false;
+            return;
+          }
+          if (this.learnMode) {
+            if (btn.classList.contains('learnable')) this.onLearn(def.key);
+            return;
+          }
+          this.hideTip();
+          this.onCast(def.key);
+        });
+      }
       this.skillEls.push({ def, cd, text, btn, tag, plus, leveled });
     }
   }
@@ -644,7 +713,9 @@ export class Hud {
       const lv = s.leveled ? hero.skillLevels[s.def.key] ?? 0 : -1;
       s.btn.classList.toggle('ready', left <= 0 && hero.alive && lv !== 0);
       s.btn.classList.toggle('disabled', !hero.alive || lv === 0);
-      const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `Lv${lv}`;
+      const manual = s.leveled && hero.autoCast[s.def.key] === false;
+      s.btn.classList.toggle('manual', manual);
+      const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `${manual ? '手動' : '自動'} Lv${lv}`;
       if (s.tag.textContent !== tagText) s.tag.textContent = tagText;
       // 配點模式：可以升級的技能顯示「＋」
       const sd = s.leveled ? HERO_SKILLS[hero.kind].find((x) => x.key === s.def.key) : undefined;
