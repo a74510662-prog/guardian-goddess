@@ -960,3 +960,9 @@ html, body {
 }
 .wave-timer.hurry { color: #ff8a6a; animation: timer-blink 0.5s steps(2) infinite; }
 @keyframes timer-blink { 50% { opacity: 0.45; } }
+
+/* 2026-12-04 使用者：加速按鈕 */
+.c-sidebtn.speed { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; color: #f2c25a; }
+.c-sidebtn.speed .speed-arrows { font-size: 0.55em; letter-spacing: -0.15em; }
+.c-sidebtn.speed b { font-size: 0.85em; font-family: var(--serif); }
+.c-sidebtn.speed.on { border-color: #ffd84a; box-shadow: 0 0 0.6em #ffb020; color: #ffe6a0; }

@@ -242,6 +242,13 @@ export class Hud {
   /** 點小地圖：前往該地圖座標（2026-12-04 使用者要求） */
   onMinimapClick: (x: number, y: number) => void = () => {};
   onToggleFullscreen: () => void = () => {};
+  onCycleSpeed: () => void = () => {};
+  private speedBtn!: HTMLButtonElement;
+  /** 加速按鈕顯示目前倍數 */
+  setSpeed(n: number): void {
+    this.speedBtn.innerHTML = `<span class="speed-arrows">${'▶'.repeat(Math.min(n, 3))}</span><b>${n}x</b>`;
+    this.speedBtn.classList.toggle('on', n > 1);
+  }
   private fsBtn!: HTMLButtonElement;
   /** 全螢幕狀態改變時換圖示 */
   setFullscreen(on: boolean): void {
@@ -379,6 +386,14 @@ export class Hud {
     fsBtn.addEventListener('click', () => this.onToggleFullscreen());
     this.bindTip(fsBtn, () => `<b>${document.fullscreenElement ? '離開全螢幕' : '全螢幕'}</b><div class="tip-desc">快捷鍵：F</div>`);
     this.fsBtn = fsBtn;
+    // 2026-12-04 使用者：全螢幕下面加速按鈕（1 → 2 → 3 倍速循環）
+    const speedBtn = h('button', 'c-sidebtn speed', side);
+    speedBtn.type = 'button';
+    speedBtn.setAttribute('aria-label', '遊戲速度');
+    speedBtn.addEventListener('click', () => this.onCycleSpeed());
+    this.bindTip(speedBtn, () => '<b>遊戲速度</b><div class="tip-desc">點一下切換 1 倍／2 倍／3 倍速</div>');
+    this.speedBtn = speedBtn;
+    this.setSpeed(1);
 
     // 頭像
     const pWrap = h('div', 'c-portrait', main);

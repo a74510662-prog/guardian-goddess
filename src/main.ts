@@ -370,6 +370,12 @@ ${pickCards(save.hero)}
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
   hud.onToggleFullscreen = toggleFullscreen;
+  // 2026-12-04 使用者：遊戲加速 1／2／3 倍（規則層多跑幾步，畫面特效也跟著加快）
+  let gameSpeed = 1;
+  hud.onCycleSpeed = () => {
+    gameSpeed = gameSpeed >= 3 ? 1 : gameSpeed + 1;
+    hud.setSpeed(gameSpeed);
+  };
   document.addEventListener('fullscreenchange', () => hud.setFullscreen(!!document.fullscreenElement));
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
@@ -625,9 +631,9 @@ ${pickCards(save.hero)}
       const mouseDir = mouseDirection();
       if (!mouseDir) view.setMoveMarker(autoTarget?.marker ? [autoTarget.x, autoTarget.y] : null);
       hud.minimapTarget = autoTarget?.detour ? [autoTarget.x, autoTarget.y] : null;
-      acc += dt;
+      acc += dt * gameSpeed;
       let steps = 0;
-      while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
+      while (acc >= DT && steps < MAX_STEPS_PER_FRAME * gameSpeed) {
         let [dx, dy] = input.direction();
         // 方向鍵／搖桿是「畫面上」的方向，視角轉動後換算成地圖方向
         if (dx !== 0 || dy !== 0) {
@@ -650,7 +656,7 @@ ${pickCards(save.hero)}
         acc -= DT;
         steps++;
       }
-      if (steps === MAX_STEPS_PER_FRAME) acc = 0;
+      if (steps === MAX_STEPS_PER_FRAME * gameSpeed) acc = 0;
     }
     // 底部操作台蓋住的高度 → 鏡頭中心上移
     view.setBottomInset(running ? hud.consoleHeight() : 0);
@@ -658,7 +664,7 @@ ${pickCards(save.hero)}
     const hoverT = running && !ended && mouseX >= 0 ? view.pick(mouseX, mouseY) : null;
     view.setHover(hoverT);
     gameCursor.setMode(hoverT ? 'talk' : 'hand', mouseX, mouseY);
-    view.frame(acc / DT, dt);
+    view.frame(acc / DT, running ? dt * gameSpeed : dt);
     if (running) {
       hud.update(sim.state, view, localHeroId);
       const hero = sim.state.heroes.find((x) => x.id === localHeroId);
