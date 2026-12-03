@@ -43,15 +43,14 @@ function moveStorm(ctx: Ctx, z: Zone): void {
     }
     z.targetId = target?.id ?? 0;
   }
-  // 附近沒敵人：回到法師身邊待命
-  const owner = target ? undefined : s.heroes.find((h) => h.id === z.ownerId && h.alive);
-  const goal = target ?? owner;
+  // 2026-12-03 使用者：不再跟著法師；附近沒敵人就停在原地
+  const goal = target;
   if (goal) {
     const dx = goal.x - z.x;
     const dy = goal.y - z.y;
     const len = Math.hypot(dx, dy);
-    // 到目標身上就停住（靠吸力把周圍的敵人拉進來）；回法師身邊時停在 1.5 公尺外
-    if (len > (target ? 0.3 : 1.5)) {
+    // 到目標身上就停住（靠吸力把周圍的敵人拉進來）
+    if (len > 0.3) {
       const step = Math.min(len, z.speed * DT);
       z.x += (dx / len) * step;
       z.y += (dy / len) * step;

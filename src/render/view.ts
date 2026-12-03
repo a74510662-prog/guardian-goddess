@@ -8,7 +8,7 @@ import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
-import { Decal, FireArrowStreak, GlowBurst, LightPool, MagicCircle, SheetFx, type Effect } from './fx';
+import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
@@ -145,8 +145,9 @@ export class GameView {
   private zoneVis = new Map<number, ZoneVis>();
   /** 召喚物（火鳳凰）：飛行中的鳥與鳳凰蛋各一個圖 */
   private summonVis = new Map<number, { bird: BillboardUnit; egg: BillboardUnit; flash: number }>();
-  /** 鳳凰金色吐息：持續 BREATH_TIME 秒、跟著鳳凰嘴邊一直流向目標 */
-  private breaths: { summonId: number; targets: { x: number; y: number }[]; until: number; acc: number }[] = [];
+  /** 每隻鳳凰目前的吐息（新的一口出來就把舊的收掉） */
+  private breaths = new Map<number, LiquidStream[]>();
+  private readonly tmpMouth = new THREE.Vector3();
   private statueUnit!: BillboardUnit;
   /** 女神上次施法（射聖光彈）的時間 */
   private statueCastAt = -99;
@@ -723,37 +724,7 @@ export class GameView {
     void dt;
   }
 
-  /** 每幀從鳳凰嘴邊放出金色火焰流 */
-  private updateBreaths(vt: number, dt: number): void {
-    this.breaths = this.breaths.filter((b) => vt < b.until && this.summonVis.has(b.summonId));
-    for (const b of this.breaths) {
-      const from = this.summonVis.get(b.summonId)!.bird.root.position;
-      const mouthY = from.y + 0.4;
-      // 最後 0.3 秒漸弱
-      const fade = Math.min(1, (b.until - vt) / 0.3);
-      b.acc += dt * 60 * fade;
-      while (b.acc >= 1) {
-        b.acc -= 1;
-        for (const t of b.targets) {
-          const dx = t.x - from.x;
-          const dz = t.y - from.z;
-          const dy = 0.9 - mouthY;
-          const life = 0.28 + Math.random() * 0.1;
-          const k = Math.random() * 0.2;
-          const wob = (Math.random() - 0.5) * 0.5;
-          this.additive.emit({
-            x: from.x + dx * k - dz * wob * 0.15, y: mouthY + dy * k, z: from.z + dz * k + dx * wob * 0.15,
-            vx: dx / life, vy: dy / life, vz: dz / life,
-            life, size: 0.6 + Math.random() * 0.55, sizeEnd: 0.4,
-            color: Math.random() < 0.35 ? 0xfffbe0 : 0xffe070, colorEnd: 0xff9a10,
-          });
-        }
-      }
-    }
-  }
-
   private syncSummons(s: GameState, a: number, dt: number): void {
-    this.updateBreaths(this.vt, dt);
     const alive = new Set<number>();
     for (const sm of s.summons) {
       alive.add(sm.id);
@@ -1434,9 +1405,19 @@ export class GameView {
         break;
       }
       case 'phoenixBreath': {
-        // 金色火焰吐息（2026-12-03 使用者定）：持續約 1.5 秒，在 updateBreaths 每幀放出流動的火焰
-        this.breaths = this.breaths.filter((b) => b.summonId !== ev.summonId);
-        this.breaths.push({ summonId: ev.summonId, targets: ev.targets, until: vt + BREATH_TIME, acc: 0 });
+        // 金色液態火焰流（2026-12-03 使用者定）：持續約 1.5 秒，跟著鳳凰嘴邊流向每個目標，不用粒子
+        for (const old of this.breaths.get(ev.summonId) ?? []) {
+          const i = this.effects.indexOf(old);
+          if (i >= 0) this.effects.splice(i, 1);
+          old.dispose();
+        }
+        const mouth = () => {
+          const v = this.summonVis.get(ev.summonId);
+          return v ? this.tmpMouth.copy(v.bird.root.position).setY(v.bird.root.position.y + 0.4) : null;
+        };
+        const streams = ev.targets.map((t) => new LiquidStream(this.scene, mouth, new THREE.Vector3(t.x, 0.9, t.y), vt, BREATH_TIME));
+        this.breaths.set(ev.summonId, streams);
+        this.effects.push(...streams);
         for (const t of ev.targets) {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffc840, new THREE.Vector3(t.x, 1, t.y), 2.2, vt + 0.15, 0.3));
         }

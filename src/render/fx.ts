@@ -354,3 +354,130 @@ export class LightPool {
     }
   }
 }
+
+/**
+ * 金色液態火焰流（鳳凰吐息，2026-12-03 使用者：流線、液態線狀、不要粒子）。
+ * 從起點（會跟著鳳凰嘴邊移動）彎成一道弧流向目標：兩片十字交叉的緞帶組成管狀，
+ * 著色器讓亮紋沿著流動方向往前跑，根部細、尾端寬，前後漸隱。
+ */
+export class LiquidStream implements Effect {
+  private static mat: THREE.ShaderMaterial | null = null;
+  private readonly mesh: THREE.Mesh;
+  private readonly geo: THREE.BufferGeometry;
+  private readonly pos: Float32Array;
+  private readonly mat: THREE.ShaderMaterial;
+  private readonly seed = Math.random() * 10;
+  private static readonly SEG = 28;
+
+  private readonly scene: THREE.Scene;
+  private readonly from: () => THREE.Vector3 | null;
+  private readonly to: THREE.Vector3;
+  private readonly start: number;
+  private readonly dur: number;
+
+  constructor(scene: THREE.Scene, from: () => THREE.Vector3 | null, to: THREE.Vector3, start: number, dur: number) {
+    this.scene = scene;
+    this.from = from;
+    this.to = to;
+    this.start = start;
+    this.dur = dur;
+    const n = LiquidStream.SEG + 1;
+    // 兩片緞帶 × 每段兩個頂點
+    this.pos = new Float32Array(2 * n * 2 * 3);
+    const uv = new Float32Array(2 * n * 2 * 2);
+    const idx: number[] = [];
+    for (let r = 0; r < 2; r++) {
+      for (let i = 0; i < n; i++) {
+        const b = (r * n + i) * 2;
+        uv.set([i / (n - 1), 0, i / (n - 1), 1], b * 2);
+        if (i < n - 1) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.geo.setIndex(idx);
+    if (!LiquidStream.mat) {
+      LiquidStream.mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uSeed: { value: 0 } },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform float uTime; uniform float uAlpha; uniform float uSeed;
+          varying vec2 vUv;
+          void main() {
+            float across = 1.0 - abs(vUv.y - 0.5) * 2.0;           // 中間 1、邊緣 0
+            float u = vUv.x;
+            // 沿著流動方向往前跑的亮紋（兩組不同速度疊起來，像液體翻湧）
+            float f1 = sin(u * 18.0 - uTime * 11.0 + uSeed) * 0.5 + 0.5;
+            float f2 = sin(u * 7.0 - uTime * 6.0 + across * 3.0 + uSeed * 2.0) * 0.5 + 0.5;
+            float flow = mix(f1, f2, 0.5);
+            float core = smoothstep(0.35, 1.0, across);
+            float body = smoothstep(0.0, 0.45, across);
+            vec3 edge = vec3(0.95, 0.45, 0.05);
+            vec3 gold = vec3(1.0, 0.78, 0.2);
+            vec3 white = vec3(1.0, 0.98, 0.85);
+            vec3 col = mix(edge, gold, body);
+            col = mix(col, white, core * (0.55 + 0.45 * flow));
+            float a = body * (0.55 + 0.45 * flow);
+            a *= smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.85, 1.0, u));  // 兩端收掉
+            gl_FragColor = vec4(col, min(1.0, a * 1.25) * uAlpha);
+          }`,
+        // 一般混色（加亮混色疊在草地上會偏綠）
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      });
+    }
+    this.mat = LiquidStream.mat.clone();
+    this.mat.uniforms.uSeed.value = this.seed;
+    this.mesh = new THREE.Mesh(this.geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 8;
+    scene.add(this.mesh);
+  }
+
+  update(vt: number): boolean {
+    const t = vt - this.start;
+    if (t >= this.dur) return false;
+    const a = this.from();
+    if (!a) return false;
+    const b = this.to;
+    this.mat.uniforms.uTime.value = vt;
+    // 前 0.12 秒伸出去、最後 0.3 秒變淡
+    const grow = Math.min(1, t / 0.12);
+    this.mat.uniforms.uAlpha.value = Math.min(1, (this.dur - t) / 0.3);
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const sx = -dz / len; // 水平側向
+    const sz = dx / len;
+    const n = LiquidStream.SEG + 1;
+    const p = this.pos;
+    for (let i = 0; i < n; i++) {
+      const u = (i / (n - 1)) * grow;
+      // 二次曲線：中段往上拱一點，再加上沿途的波動
+      const arc = Math.sin(u * Math.PI) * 0.6;
+      const wave = Math.sin(u * 9 - vt * 7 + this.seed) * 0.12 * u;
+      const cx = a.x + dx * u + sx * wave;
+      const cy = a.y + (b.y - a.y) * u + arc;
+      const cz = a.z + dz * u + sz * wave;
+      const w = (0.12 + 0.48 * u) * (1 + Math.sin(u * 13 - vt * 9 + this.seed) * 0.12);
+      // 緞帶 1：水平
+      let k = (0 * n + i) * 2 * 3;
+      p[k] = cx + sx * w; p[k + 1] = cy; p[k + 2] = cz + sz * w;
+      p[k + 3] = cx - sx * w; p[k + 4] = cy; p[k + 5] = cz - sz * w;
+      // 緞帶 2：垂直
+      k = (1 * n + i) * 2 * 3;
+      p[k] = cx; p[k + 1] = cy + w; p[k + 2] = cz;
+      p[k + 3] = cx; p[k + 4] = cy - w; p[k + 5] = cz;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    return true;
+  }
+
+  dispose(): void {
+    this.scene.remove(this.mesh);
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
