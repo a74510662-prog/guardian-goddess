@@ -7,6 +7,7 @@
 // - 牆外全部是森林（之後放野怪）；目前除了城牆沒有任何阻礙物
 // 座標：x 往右、y 往畫面下方。
 
+import { ENEMY_MARCH_MULT } from '../constants';
 import type { ShopId } from '../types';
 
 export interface CircleObstacle {
@@ -135,7 +136,35 @@ for (let i = 0; i < 40; i++) {
 }
 const TOP_LANE = topLane((lo + hi) / 2);
 const MID_GATE = gateOnLine(BASE);
-const LANES = [TOP_LANE, [MID_GATE], BOT_LANE];
+// 2026-12-04 使用者：中路只比上下路快 3 秒（原本直線快約 8.7 秒）→ 中路在城外中段繞兩個彎。
+// 以獸人戰士（速度 2.7、城外行軍 ×ENEMY_MARCH_MULT）算：城外要多走的長度＝省下的秒數差。
+// 兩個彎點在出生處→中路城門直線的 55%、70% 處，往兩側各偏 h（左右相反，像 S 形），和上下路保持約 7 公尺以上
+const MID_FASTER_SEC = 3;
+const MID_REF_SPEED = 2.7 * ENEMY_MARCH_MULT;
+function midLane(h: number): Point[] {
+  const dx = MID_GATE.x - BASE.x;
+  const dy = MID_GATE.y - BASE.y;
+  const len = Math.hypot(dx, dy);
+  const px = -dy / len;
+  const py = dx / len;
+  return [
+    { x: BASE.x + dx * 0.55 + px * h, y: BASE.y + dy * 0.55 + py * h },
+    { x: BASE.x + dx * 0.7 - px * h, y: BASE.y + dy * 0.7 - py * h },
+    MID_GATE,
+  ];
+}
+// 上下路城外長度（城門→女神都是半徑 WALL_R，一樣長，不用算）
+const SIDE_OUT = pathLen([BASE, ...BOT_LANE]);
+const MID_OUT = SIDE_OUT - MID_FASTER_SEC * MID_REF_SPEED;
+let mlo = 0;
+let mhi = 40;
+for (let i = 0; i < 40; i++) {
+  const m = (mlo + mhi) / 2;
+  if (pathLen([BASE, ...midLane(m)]) < MID_OUT) mlo = m;
+  else mhi = m;
+}
+const MID_LANE = midLane((mlo + mhi) / 2);
+const LANES = [TOP_LANE, MID_LANE, BOT_LANE];
 const GATES = [TOP_LANE[1], MID_GATE, BOT_LANE[1]];
 const SPAWNS = [BASE, BASE, BASE];
 

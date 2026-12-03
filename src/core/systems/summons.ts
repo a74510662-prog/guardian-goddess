@@ -48,19 +48,18 @@ export function updateSummons(ctx: Ctx): void {
     fly(ctx, m, owner);
     const atk = owner?.atk ?? 0;
     const lm = levelMult(owner);
-    // 火焰吐息：對吐息範圍內最多 3 個敵人造成傷害（離鳳凰最近的優先）
+    // 火焰吐息：固定三道，各打不同敵人、各自有傷害（2026-12-04 使用者定）
     if (now >= m.nextShotAt) {
-      const hits = s.enemies
-        .filter((e) => e.hp > 0 && e.inside && dist(m.x, m.y, e.x, e.y) - e.radius <= P.breathRange)
-        .sort((p, q) => dist(m.x, m.y, p.x, p.y) - dist(m.x, m.y, q.x, q.y))
-        .slice(0, P.breathTargets);
-      if (hits.length > 0) {
+      const streams = breathStreams(s.enemies, m);
+      if (streams.length > 0) {
         m.nextShotAt = now + P.breathInterval;
-        m.facing = hits[0].x >= m.x ? 1 : -1;
-        ctx.events.push({ type: 'phoenixBreath', time: now, summonId: m.id, targets: hits.map((e) => ({ x: e.x, y: e.y })) });
-        for (const e of hits) {
-          const { amount, crit } = rollDamage(ctx, atk, P.breathMult * lm);
-          damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: m.ownerId, skill: 'phoenix' });
+        m.facing = streams[0].x >= m.x ? 1 : -1;
+        ctx.events.push({ type: 'phoenixBreath', time: now, summonId: m.id, targets: streams.map((t) => ({ x: t.x, y: t.y, hit: t.hits.length > 0 })) });
+        for (const t of streams) {
+          for (const e of t.hits) {
+            const { amount, crit } = rollDamage(ctx, atk, P.breathMult * lm);
+            damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: m.ownerId, skill: 'phoenix' });
+          }
         }
       }
     }
@@ -165,4 +164,37 @@ function densest(enemies: Enemy[], x: number, y: number, range: number, around: 
     }
   }
   return best;
+}
+
+/** 三道吐息的落點與各自打到的敵人。
+ *  1. 吐息範圍內最近的敵人，一道一隻；2. 不足三道時找稍遠的其他敵人；
+ *  3. 還不足就以主要目標方向往左右散開，末端燒一小圈（不重複打已被吐息打到的敵人）。
+ *  吐息範圍內沒有敵人就不吐。 */
+export function breathStreams(enemies: Enemy[], m: Summon): { x: number; y: number; hits: Enemy[] }[] {
+  const alive = enemies.filter((e) => e.hp > 0 && e.inside);
+  const d = (e: Enemy) => dist(m.x, m.y, e.x, e.y) - e.radius;
+  const byDist = alive.filter((e) => d(e) <= P.breathFarRange).sort((p, q) => d(p) - d(q));
+  if (byDist.length === 0 || d(byDist[0]) > P.breathRange) return [];
+  const picked = byDist.slice(0, P.breathTargets);
+  const out = picked.map((e) => ({ x: e.x, y: e.y, hits: [e] }));
+  if (out.length < P.breathTargets) {
+    const used = new Set(picked);
+    const main = picked[0];
+    const base = Math.atan2(main.y - m.y, main.x - m.x);
+    let side = 1;
+    if (picked.length > 1) {
+      const da = Math.atan2(picked[1].y - m.y, picked[1].x - m.x) - base;
+      side = Math.sin(da) > 0 ? -1 : 1;
+    }
+    const spreads = picked.length === 1 ? [1, -1] : [side];
+    for (const sgn of spreads) {
+      const a = base + sgn * P.breathSpread;
+      const x = m.x + Math.cos(a) * P.breathRange;
+      const y = m.y + Math.sin(a) * P.breathRange;
+      const hits = alive.filter((e) => !used.has(e) && dist(x, y, e.x, e.y) - e.radius <= P.breathEndRadius);
+      for (const e of hits) used.add(e);
+      out.push({ x, y, hits });
+    }
+  }
+  return out;
 }

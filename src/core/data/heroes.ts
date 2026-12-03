@@ -95,11 +95,12 @@ export function tauntAt(level: number): { duration: number; reduce: number } {
 export const FIRE_MAGE = {
   name: '火焰法師',
   title: '人類・王立魔法學院',
-  maxHp: 320,
+  // 2026-12-04 使用者：火焰法師血量減半（基礎 320→160、每級成長 22→11）
+  maxHp: 160,
   atk: 42,
   speed: 6,
   radius: 0.45,
-  growth: { atk: 3, maxHp: 22, armor: 0 },
+  growth: { atk: 3, maxHp: 11, armor: 0 },
   basic: {
     name: '火球術',
     interval: 0.6,
@@ -173,6 +174,12 @@ export const FIRE_MAGE = {
     breathRange: 3.5,
     breathTargets: 3,
     breathMult: 1.0,
+    /** 2026-12-04 使用者：三道吐息各打不同敵人、各自有傷害。
+     *  吐息範圍內不足三隻時，其餘幾道去找稍遠（breathFarRange 內）的其他敵人；
+     *  再找不到就往左右散開（breathSpread），在末端燒一小圈（breathEndRadius） */
+    breathFarRange: 6,
+    breathSpread: (25 * Math.PI) / 180,
+    breathEndRadius: 1.3,
     /** 攻擊距離內的敵人會反擊（每 hitTick 秒，每隻造成攻擊力 × hitMult；近戰敵人至少算 minReach 公尺） */
     hitTick: 0.5,
     hitMult: 0.5,

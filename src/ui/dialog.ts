@@ -106,7 +106,7 @@ export class TradeDialog {
 
   /** 英雄是否在交易距離內 */
   inRange(h: Hero, kind: DialogKind): boolean {
-    if (kind === 'goddess') return Math.hypot(h.x, h.y) <= GODDESS_RANGE;
+    if (kind === 'goddess') return Math.hypot(h.x - this.map.statue.x, h.y - this.map.statue.y) <= GODDESS_RANGE;
     const n = this.map.npcs.find((x) => x.shop === kind);
     return !!n && Math.hypot(h.x - n.x, h.y - n.y) <= SHOP_RANGE;
   }

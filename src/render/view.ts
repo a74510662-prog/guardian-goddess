@@ -110,10 +110,6 @@ class CallbackEffect implements Effect {
 
 /** 鳳凰金色吐息持續秒數（2026-12-03 使用者：約 1.5 秒，先試試看） */
 const BREATH_TIME = 1.5;
-/** 鳳凰吐息每次固定幾道火焰流（目標不夠就散開補滿，只是畫面） */
-const BREATH_STREAMS = 3;
-/** 散開的火焰流與主要目標方向的夾角 */
-const BREATH_SPREAD = (25 * Math.PI) / 180;
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -963,22 +959,9 @@ export class GameView {
     // 神像受損時染上一點紅
     m.tint.value.setRGB(1, 0.75 + hpRatio * 0.25, 0.75 + hpRatio * 0.25);
     this.statueGlow.material.opacity = (0.35 + Math.sin(this.vt * 2) * 0.08) * (0.4 + hpRatio * 0.6);
-    // 有單位躲在聖像後方（鏡頭看過去被擋住）時，聖像變半透明
-    // （位置要用女神實際的位置，地圖改版後女神不在原點）
-    let hidden = false;
-    const stPos = this.statueUnit.root.position;
-    for (const v of [...this.heroVis.values(), ...this.enemyVis.values()]) {
-      const rx = v.pos.x - stPos.x;
-      const rz = v.pos.z - stPos.z;
-      if (v.deadAt < 0 && rz < 0.8 && rz > -8 && Math.abs(rx) < 2.8) {
-        hidden = true;
-        break;
-      }
-    }
-    const targetOpacity = hidden ? 0.38 : 1;
-    const cur = m.opacity.value as number;
-    m.opacity.value = cur + (targetOpacity - cur) * Math.min(1, dt * 10);
-    this.statueUnit.material.depthWrite = m.opacity.value > 0.95;
+    // 2026-12-04 使用者：女神不再變半透明（前後遮擋交給腳底深度判斷）
+    m.opacity.value = 1;
+    this.statueUnit.material.depthWrite = true;
   }
 
   private updateCamera(dt: number): void {
@@ -1161,7 +1144,7 @@ export class GameView {
 
   /** 商人或女神的地面位置（英雄自動走過去用） */
   targetPosition(t: Exclude<PickTarget, null>): [number, number] {
-    if (t === 'goddess') return [0, 0];
+    if (t === 'goddess') return [this.statueUnit.root.position.x, this.statueUnit.root.position.z];
     const n = this.npcUnits.find((u) => u.shop === t)!;
     return [n.unit.root.position.x, n.unit.root.position.z];
   }
@@ -1466,27 +1449,8 @@ export class GameView {
           const v = this.summonVis.get(ev.summonId);
           return v ? this.tmpMouth.copy(v.bird.root.position).setY(v.bird.root.position.y + 0.4) : null;
         };
-        // 有打到怪的火焰流（規則層送來的目標都是實際受傷的敵人）
-        const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: true }));
-        // 目標不足三個：以主要目標方向為中心往左右散開補滿三道（只是畫面，沒有傷害）
-        const bird = this.summonVis.get(ev.summonId)?.bird.root.position;
-        if (bird && ev.targets.length > 0 && ev.targets.length < BREATH_STREAMS) {
-          const main = ev.targets[0];
-          const base = Math.atan2(main.y - bird.z, main.x - bird.x);
-          // 第二個目標在哪一側，散開的那道就往另一側
-          let side = 1;
-          if (ev.targets.length > 1) {
-            const sec = ev.targets[1];
-            const d = Math.atan2(sec.y - bird.z, sec.x - bird.x) - base;
-            side = Math.sin(d) > 0 ? -1 : 1;
-          }
-          const spreads = ev.targets.length === 1 ? [1, -1] : [side];
-          const len = FIRE_MAGE.phoenix.breathRange;
-          for (const sgn of spreads) {
-            const a = base + sgn * BREATH_SPREAD;
-            ends.push({ to: new THREE.Vector3(bird.x + Math.cos(a) * len, 0.9, bird.z + Math.sin(a) * len), hit: false });
-          }
-        }
+        // 三道火焰流的落點由規則層決定（每道各自有傷害；hit＝末端有打到敵人）
+        const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: t.hit }));
         const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME));
         this.breaths.set(ev.summonId, streams);
         this.effects.push(...streams);

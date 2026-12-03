@@ -39,8 +39,8 @@ export const SPRITES = {
   fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   /** 守護對象：光輝女神的化身（活體） */
   // 待機 4 格（呼吸循環）＋施法 4 格（AI 畫圖，一張總表用 scripts/action-sheet.py 切格）；舊的 SVG 留著當備用
-  statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 4.38, footY: 0.04, shadow: 0, frames: 4 },
-  statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 4.59, footY: 0.04, shadow: 0, frames: 4 },
+  statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 5.48, footY: 0.04, shadow: 0, frames: 4 },
+  statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 5.74, footY: 0.04, shadow: 0, frames: 4 },
   // 技能召喚物／投射物（GPT 畫的總表，scripts/skill-sheet-phoenix.py 切格；舊的 SVG 替代圖留著備用）
   /** 火鳳凰拍翅 4 格：鳥身約佔格子 43%、下緣在 28.5% 處 */
   phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 4.2, footY: 0.285, shadow: 0.9, frames: 4 },

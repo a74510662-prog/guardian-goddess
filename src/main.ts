@@ -157,7 +157,8 @@ async function boot(): Promise<void> {
         <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 ${WAVES_CH1.length} 波攻勢。</p>
         <div class="hero-pick">
 ${pickCards(save.hero)}
-          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">弩手</div><div class="pick-desc">M2 開放</div></div>
+          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">祭司</div><div class="pick-desc">M2 開放</div></div>
+          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">攻箭手</div><div class="pick-desc">M2 開放</div></div>
         </div>
         <div class="start-buttons">
           <button class="btn-start" type="button">開始守護</button>
