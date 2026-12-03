@@ -30,6 +30,8 @@ export const SPRITES = {
   knightLeonWalk: { url: packUrl('human', 'heroes', 'knight_leon_walk.webp'), height: 3.22, footY: 0.04, shadow: 0.75, frames: 4 },
   // 攻擊／施法（AI 畫圖，scripts/action-sheet.py 切格對齊）；height 以「和待機圖同一個人一樣大」換算
   knightLeonAttack: { url: packUrl('human', 'heroes', 'knight_leon_attack.webp'), height: 2.75, footY: 0.04, shadow: 0.75, frames: 4 },
+  /** 2026-12-03 新定稿「騎士指揮官四連戰鬥姿態」：舉盾怒吼（挑釁、盾牌衝鋒用）。高度讓第 1 格站姿和待機圖一樣大 */
+  knightLeonShield: { url: packUrl('human', 'heroes', 'knight_leon_shield.webp'), height: 2.78, footY: 0.043, shadow: 0.75, frames: 4 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
   fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
@@ -94,7 +96,7 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
     { id: 'classic', name: '簡易替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
   ],
   knightLeon: [
-    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', attack: 'knightLeonAttack', cast: 'knightLeonCast', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
 };
 
@@ -106,11 +108,11 @@ export function heroSkin(kind: HeroKind, id: string | undefined): HeroSkin {
 
 /** 技能圖示（正方形） */
 export const ICONS = {
-  fireball: packUrl('human', 'skills', 'fireball.svg'),
-  fireArrow: packUrl('human', 'skills', 'fire_arrow.svg'),
+  fireball: packUrl('human', 'skills', 'fireball_icon.webp'),
+  fireArrow: packUrl('human', 'skills', 'fire_arrow_icon.webp'),
   holySlash: packUrl('human', 'skills', 'holy_slash.svg'),
   shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
-  fireStorm: packUrl('human', 'skills', 'fire_storm.svg'),
+  fireStorm: packUrl('human', 'skills', 'fire_storm_icon.webp'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
   phoenix: packUrl('human', 'skills', 'phoenix_icon.webp'),
   // 替代圖（SVG），之後換 GPT 畫的
@@ -130,6 +132,15 @@ export const FX = {
   phoenixRebirth: { url: packUrl('human', 'skills', 'fx_phoenix_rebirth.webp'), aspect: 1, frames: 4 },
   /** 旋風迴旋斬劍氣圈 4 格循環（斜 30 度看的橢圓，中心在格子由下往上 54.6% 處，寬約佔 90%） */
   whirlwind: { url: packUrl('human', 'skills', 'fx_whirlwind.webp'), aspect: 1, frames: 4, centerY: 0.546, ringW: 0.9 },
+  /** 火焰法師總表（scripts/skill-sheet-mage.py 切）：火球飛行 4 格循環（朝右）、命中爆炸 4 格 */
+  fireball: { url: packUrl('human', 'skills', 'fx_fireball.webp'), aspect: 1, frames: 4 },
+  fireballHit: { url: packUrl('human', 'skills', 'fx_fireball_hit.webp'), aspect: 1, frames: 4 },
+  /** 火焰箭本體（箭頭朝下）、落地衝擊 3 格、施法法陣（已拉回正圓，平貼用） */
+  fireArrow: { url: packUrl('human', 'skills', 'fx_fire_arrow.webp'), aspect: 0.3815, frames: 1 },
+  fireArrowImpact: { url: packUrl('human', 'skills', 'fx_fire_arrow_impact.webp'), aspect: 1, frames: 3 },
+  fireCircle: { url: packUrl('human', 'skills', 'fx_fire_circle.webp'), aspect: 1, frames: 1 },
+  /** 火鳳凰火焰吐息 4 格（從左邊嘴巴往右下噴） */
+  phoenixBreath: { url: packUrl('human', 'skills', 'fx_phoenix_breath.webp'), aspect: 1, frames: 4 },
   /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;

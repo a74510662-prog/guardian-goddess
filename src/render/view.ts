@@ -127,6 +127,12 @@ export class GameView {
     burnGround: loadFxTexture(FX.burnGround.url),
     phoenixRebirth: loadFxTexture(FX.phoenixRebirth.url),
     whirlwind: loadFxTexture(FX.whirlwind.url),
+    fireball: loadFxTexture(FX.fireball.url),
+    fireballHit: loadFxTexture(FX.fireballHit.url),
+    fireArrow: loadFxTexture(FX.fireArrow.url),
+    fireArrowImpact: loadFxTexture(FX.fireArrowImpact.url),
+    fireCircle: loadFxTexture(FX.fireCircle.url),
+    phoenixBreath: loadFxTexture(FX.phoenixBreath.url),
   };
   private world!: WorldRefs;
   private effects: Effect[] = [];
@@ -590,7 +596,16 @@ export class GameView {
       alive.add(p.id);
       let v = this.projVis.get(p.id);
       if (!v) {
-        if (p.kind === 'fireball' || p.kind === 'holyBolt' || p.kind === 'fireBomb') {
+        if (p.kind === 'fireball') {
+          // 手繪火球 4 格循環，依飛行方向旋轉
+          const t = this.tex.fireball.clone();
+          t.repeat.set(1 / FX.fireball.frames, 1);
+          const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+          spr.scale.set(1.7, 1.7, 1);
+          spr.renderOrder = 6;
+          spr.userData.tex = t;
+          v = { obj: spr, kind: 'fireball' };
+        } else if (p.kind === 'holyBolt' || p.kind === 'fireBomb') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
             map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : p.kind === 'fireBomb' ? 0xff5a18 : 0xffa040,
             transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -637,7 +652,14 @@ export class GameView {
         this.smoke.emit({ x, y, z, vy: 0.6, life: 0.6, size: 0.4, sizeEnd: 0.9, color: 0x302826, colorEnd: 0x181414, alpha: 0.5 });
       } else if (v.kind === 'fireball') {
         v.obj.position.set(x, 1.3, z);
-        for (let i = 0; i < 2; i++) {
+        const spr = v.obj as THREE.Sprite;
+        const t = spr.userData.tex as THREE.Texture;
+        t.offset.x = (Math.floor(this.vt / 0.08) % FX.fireball.frames) / FX.fireball.frames;
+        // 圖上火球朝右飛：轉到畫面上的飛行方向（往鏡頭方向的位移在畫面上會被壓扁）
+        const dx = p.x - p.px;
+        const dz = p.y - p.py;
+        if (Math.abs(dx) + Math.abs(dz) > 1e-4) spr.material.rotation = Math.atan2(-dz * Math.sin(CAMERA_PITCH), dx);
+        for (let i = 0; i < 1; i++) {
           this.additive.emit({
             x: x + (Math.random() - 0.5) * 0.2, y: 1.3 + (Math.random() - 0.5) * 0.2, z,
             vy: 0.6, life: 0.3, size: 0.6, sizeEnd: 0.1, color: 0xffb040, colorEnd: 0xc02000,
@@ -668,7 +690,10 @@ export class GameView {
       v.obj.removeFromParent();
       const unit = v.obj.userData.unit as BillboardUnit | undefined;
       if (unit) unit.dispose();
-      else ((v.obj as THREE.Sprite).material as THREE.Material).dispose();
+      else {
+        ((v.obj as THREE.Sprite).material as THREE.Material).dispose();
+        (v.obj.userData.tex as THREE.Texture | undefined)?.dispose();
+      }
       this.projVis.delete(id);
     }
     void dt;
@@ -1122,12 +1147,12 @@ export class GameView {
         const heroPos = () => (hv ? hv.pos : null);
         // 腳下法陣（跟著法師移動）
         this.effects.push(new MagicCircle(
-          this.scene, this.tex.circle, 0xff7a2a, new THREE.Vector3(hv?.pos.x ?? 0, 0.04, hv?.pos.z ?? 0),
-          1.5, vt, ev.castTime + (fa.count - 1) * fa.interval + 0.25, 0.22, heroPos,
+          this.scene, this.tex.fireCircle, 0xffffff, new THREE.Vector3(hv?.pos.x ?? 0, 0.04, hv?.pos.z ?? 0),
+          1.5, vt, ev.castTime + (fa.count - 1) * fa.interval + 0.25, 0.22, heroPos, false,
         ));
         // 目標上空法陣
         const sky = new THREE.Vector3(ev.tx, fa.skyHeight, ev.ty);
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff5018, sky, 2.3, vt, total + 0.3, ev.castTime * 0.9));
+        this.effects.push(new MagicCircle(this.scene, this.tex.fireCircle, 0xffffff, sky, 2.3, vt, total + 0.3, ev.castTime * 0.9, undefined, false));
         // 目標地面預警圈
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x80200a, new THREE.Vector3(ev.tx, 0.05, ev.ty), 1.3, vt, total + 0.1, ev.castTime));
         // 聚氣：火星往法陣中心吸
@@ -1165,6 +1190,7 @@ export class GameView {
               life: 0.3, size: 0.55, sizeEnd: 0.05, color: 0xffd060, colorEnd: 0xd02000,
             });
           },
+          this.tex.fireArrow,
         ));
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, from, 1.8, vt, 0.15));
         break;
@@ -1237,8 +1263,9 @@ export class GameView {
           this.lights.flash(p.x, 1.6, p.z, 0xff6a20, 38, vt, 0.3);
           this.shake(0.3);
         } else if (ev.kind === 'fireball') {
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8a30, p, 2.2, vt, 0.18));
-          this.burst(p, 10, 5, 0xffd070, 0xff3000, 0.45);
+          this.effects.push(new SheetFx(this.scene, this.tex.fireballHit, FX.fireballHit.frames, p.clone().setZ(p.z + 0.2), 2.4, 2.4, vt, 0.32));
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8a30, p, 1.8, vt, 0.15));
+          this.burst(p, 5, 4, 0xffd070, 0xff3000, 0.4);
           this.lights.flash(p.x, 1.5, p.z, 0xff7020, 12, vt, 0.18);
         } else {
           this.burst(p, 6, 3, 0xd8d0c0, 0x605040, 0.3, false);
@@ -1339,10 +1366,25 @@ export class GameView {
         const sv = this.summonVis.get(ev.summonId);
         const from = sv ? sv.bird.root.position : null;
         if (!from) break;
+        // 手繪吐息：從嘴巴朝目標群的平均位置噴（目標在左邊就左右翻轉）
+        {
+          let ax = 0;
+          let az = 0;
+          for (const t of ev.targets) {
+            ax += t.x / ev.targets.length;
+            az += t.y / ev.targets.length;
+          }
+          const side = ax >= from.x ? 1 : -1;
+          const w = Math.min(5.5, Math.max(3, Math.hypot(ax - from.x, az - from.z) * 1.2));
+          const fx = new SheetFx(this.scene, this.tex.phoenixBreath, FX.phoenixBreath.frames,
+            new THREE.Vector3(from.x + side * w * 0.42, from.y + 0.2 - w * 0.12, (from.z + az) / 2 + 0.3), w, w, vt, 0.55);
+          fx.mesh.scale.x = side;
+          this.effects.push(fx);
+        }
         for (const t of ev.targets) {
           const dx = t.x - from.x;
           const dz = t.y - from.z;
-          for (let i = 0; i < 14; i++) {
+          for (let i = 0; i < 5; i++) {
             const k = Math.random();
             this.additive.emit({
               x: from.x + dx * k * 0.3, y: from.y + 0.6 - k * 0.5, z: from.z + dz * k * 0.3,
@@ -1550,9 +1592,11 @@ export class GameView {
   impactFireArrow(x: number, z: number, hit: boolean): void {
     const vt = this.vt;
     const p = new THREE.Vector3(x, hit ? 0.9 : 0.3, z);
-    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, hit ? 3.4 : 2.2, vt, 0.25));
+    // 手繪落地衝擊 3 格（底部貼地）
+    this.effects.push(new SheetFx(this.scene, this.tex.fireArrowImpact, FX.fireArrowImpact.frames, new THREE.Vector3(x, 1.0, z + 0.2), 3, 3, vt, 0.42));
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, hit ? 2.6 : 1.8, vt, 0.2));
     this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffffff, p, hit ? 1.6 : 1, vt, 0.1));
-    this.burst(p, 18, 7, 0xfff0a0, 0xff2a00, 0.5);
+    this.burst(p, 8, 7, 0xfff0a0, 0xff2a00, 0.45);
     this.burst(new THREE.Vector3(x, 0.4, z), 4, 1.5, 0x3a3030, 0x202020, 0.9, false, -0.5);
     this.effects.push(new Decal(this.scene, this.tex.scorch, x, z, 2.2, vt, 2.2));
     this.lights.flash(x, 1.6, z, 0xff7020, 35, vt, 0.22);

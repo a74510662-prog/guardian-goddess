@@ -34,6 +34,8 @@ export class MagicCircle implements Effect {
     scene: THREE.Scene, tex: THREE.Texture, color: THREE.ColorRepresentation,
     pos: THREE.Vector3, radius: number, start: number, duration: number, grow: number,
     follow?: () => THREE.Vector3 | null,
+    /** 加一個反向旋轉的小內圈（程式法陣用；手繪法陣不要） */
+    withInner = true,
   ) {
     this.mat = new THREE.MeshBasicMaterial({
       map: tex, color, transparent: true, blending: THREE.AdditiveBlending,
@@ -46,7 +48,7 @@ export class MagicCircle implements Effect {
     // 內圈反向旋轉，層次比較豐富
     this.inner = new THREE.Mesh(new THREE.PlaneGeometry(radius * 1.2, radius * 1.2), this.mat);
     this.inner.position.z = 0.01;
-    this.mesh.add(this.inner);
+    if (withInner) this.mesh.add(this.inner);
     this.y = pos.y;
     this.start = start;
     this.end = start + duration;
@@ -117,7 +119,7 @@ export class GlowBurst implements Effect {
 
 /** 多格特效貼圖：面向鏡頭的平面，依時間播放橫向長圖的每一格（發光疊加） */
 export class SheetFx implements Effect {
-  private readonly mesh: THREE.Mesh;
+  readonly mesh: THREE.Mesh;
   private readonly mat: THREE.MeshBasicMaterial;
   private readonly tex: THREE.Texture;
   private readonly start: number;
@@ -224,12 +226,16 @@ export class FireArrowStreak implements Effect {
   private readonly dir = new THREE.Vector3();
   private readonly side = new THREE.Vector3();
   private readonly camDir = new THREE.Vector3();
+  private readonly art: boolean;
 
   constructor(
     scene: THREE.Scene, tex: THREE.Texture, camera: THREE.Camera,
     from: THREE.Vector3, target: () => THREE.Vector3, startTime: number, flight: number,
     onTrail: (p: THREE.Vector3, dir: THREE.Vector3) => void,
+    /** 手繪的火焰箭（箭頭朝下）；沒有就用程式光束 */
+    art?: THREE.Texture,
   ) {
+    this.art = !!art;
     this.camera = camera;
     this.from = from.clone();
     this.target = target;
@@ -239,9 +245,12 @@ export class FireArrowStreak implements Effect {
     this.geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(4 * 3);
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2));
+    // 手繪圖的箭頭在圖片下方，所以上下顛倒取樣
+    this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(art ? [0, 1, 1, 1, 0, 0, 1, 0] : [0, 0, 1, 0, 0, 1, 1, 1]), 2));
     this.geo.setIndex([0, 1, 2, 2, 1, 3]);
-    const mat = new THREE.ShaderMaterial({
+    const mat = art ? new THREE.MeshBasicMaterial({
+      map: art, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    }) : new THREE.ShaderMaterial({
       uniforms: {},
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -287,10 +296,10 @@ export class FireArrowStreak implements Effect {
     this.dir.subVectors(to, this.from).normalize();
     this.head.position.copy(this.tmp);
     // 尾巴長度：前段較短，加速後拉長
-    const tailLen = 1.2 + 2.2 * k;
+    const tailLen = this.art ? 2.0 : 1.2 + 2.2 * k;
     const tail = this.tmp.clone().addScaledVector(this.dir, -tailLen);
     this.camera.getWorldDirection(this.camDir);
-    this.side.crossVectors(this.dir, this.camDir).normalize().multiplyScalar(0.28);
+    this.side.crossVectors(this.dir, this.camDir).normalize().multiplyScalar(this.art ? 0.4 : 0.28);
     const p = this.pos;
     const set = (i: number, v: THREE.Vector3) => {
       p[i * 3] = v.x;

@@ -2,17 +2,17 @@
 
 | 檔案 | 內容 | 狀態 | 備註 |
 | --- | --- | --- | --- |
-| heroes/knight_leon.webp | 騎士團長・雷歐恩（坦） | ✅ 已有替代圖 | AI 畫圖（GPT）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、大招旋風迴旋斬 |
+| heroes/knight_leon.webp | 騎士團長・雷歐恩（坦） | ✅ 已有替代圖 | AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬 |
 | heroes/priest_mira.svg | 祭司・米拉（補） | ⬜ 待製作 |  |
 | heroes/fire_mage.svg | 火焰法師・艾琳（打） | ✅ 已有替代圖 |  |
-| heroes/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）（打） | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊 |
+| heroes/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）（打） | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切） |
 | heroes/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | heroes/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | heroes/crossbow_carter.svg | 弩手・卡特（打） | ⬜ 待製作 |  |
-| portraits/knight_leon.webp | 騎士團長・雷歐恩頭像 | ✅ 已有替代圖 | AI 畫圖（GPT）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、大招旋風迴旋斬 |
+| portraits/knight_leon.webp | 騎士團長・雷歐恩頭像 | ✅ 已有替代圖 | AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬 |
 | portraits/priest_mira.svg | 祭司・米拉頭像 | ⬜ 待製作 |  |
 | portraits/fire_mage.svg | 火焰法師・艾琳頭像 | ✅ 已有替代圖 |  |
-| portraits/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）頭像 | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊 |
+| portraits/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）頭像 | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切） |
 | portraits/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | portraits/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | portraits/crossbow_carter.svg | 弩手・卡特頭像 | ⬜ 待製作 |  |
