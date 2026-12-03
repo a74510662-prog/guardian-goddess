@@ -689,6 +689,17 @@ export class GameView {
         this.additive.emit({
           x, y: 1.1, z, vy: 0, life: 0.22, size: 0.7, sizeEnd: 0.1, color: 0xe0f0ff, colorEnd: 0x4080ff,
         });
+        // 範圍傷害：盾牌兩側往外擴散的衝擊氣流（標示整條路線的打擊寬度）
+        const sp = Math.hypot(p.vx, p.vy) || 1;
+        const nx = -p.vy / sp;
+        const nz = p.vx / sp;
+        const w = KNIGHT_LEON.shieldThrow.hitRadius;
+        for (const side of [1, -1]) {
+          this.additive.emit({
+            x, y: 0.5, z, vx: nx * side * w * 4, vz: nz * side * w * 4, vy: 0.2,
+            life: 0.25, size: 0.55, sizeEnd: 0.9, color: 0xc8e4ff, colorEnd: 0x3060c0, alpha: 0.6,
+          });
+        }
       } else {
         const unit = v.obj.userData.unit as BillboardUnit;
         unit.root.position.set(x, 0.9, z);

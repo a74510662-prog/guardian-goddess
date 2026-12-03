@@ -68,7 +68,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       },
       {
         key: 'shieldThrow', icon: ICONS.shieldThrow, name: KNIGHT_LEON.shieldThrow.name, tag: '技能・自動',
-        desc: () => { const st = KNIGHT_LEON.shieldThrow; return `${st.range} 公尺內有敵人時，朝「一直線上敵人最多」的方向丟出盾牌。盾牌飛到 ${st.range} 公尺遠再飛回來，去程和回程各打一次路徑上的所有敵人；去程會擊退並讓敵人僵直 ${st.stun} 秒。<br>傷害：攻擊力 × ${st.damageMult}（每趟）　冷卻 ${st.cooldown} 秒`; },
+        desc: () => { const st = KNIGHT_LEON.shieldThrow; return `${st.range} 公尺內有敵人時，朝「一直線上敵人最多」的方向丟出盾牌。盾牌飛到 ${st.range} 公尺遠再飛回來，造成直線範圍傷害：路線左右各 ${st.hitRadius} 公尺內的敵人都會被打到，去程和回程各打一次；去程會擊退並讓敵人僵直 ${st.stun} 秒。<br>傷害：攻擊力 × ${st.damageMult}（每趟）　冷卻 ${st.cooldown} 秒`; },
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldThrow ?? 0) - now), KNIGHT_LEON.shieldThrow.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.shieldThrow ?? 1)],
       },
       {

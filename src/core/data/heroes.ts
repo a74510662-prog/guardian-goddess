@@ -227,8 +227,8 @@ export const KNIGHT_LEON = {
     cooldown: 7,
     range: 9,
     speed: 17,
-    /** 盾牌碰到敵人的判定半徑 */
-    hitRadius: 0.9,
+    /** 範圍傷害（2026-12-03 使用者定）：飛行直線左右各這麼寬內的敵人都會被打到（整條路線約 3.6 公尺寬） */
+    hitRadius: 1.8,
     damageMult: 1.1,
     /** 去程擊退＋僵直 */
     knockback: 4,
