@@ -549,8 +549,14 @@ html, body {
   background-size: auto, 12em auto;
   box-shadow: inset 0 0.25em 0.8em rgba(0, 0, 0, 0.8), 0 0.1em 0 rgba(255, 255, 255, 0.1);
 }
-/* 2026-12-04 使用者：資訊欄太寬、不對稱 → 資訊欄最寬 34em，各區塊平均分散 */
-.c-main > .c-info { flex: 1 1 auto; width: auto; min-width: 22em; max-width: 34em; }
+/* 2026-12-04 使用者：UI 要平均、不要露出磚牆空格
+   → 區塊之間固定小間距；多出來的寬度依比例分給資訊欄、裝備欄、技能欄（內容在框裡置中） */
+@media (min-width: 601px) {
+  .c-main { justify-content: flex-start; gap: 0.7em; }
+  .c-main > .c-info { flex: 3 1 22em; width: auto; min-width: 22em; max-width: none; }
+  .c-main > .c-inv { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; }
+  .c-main > .c-cmd { flex: 1.6 1 auto; justify-content: center; }
+}
 /* 左右裝飾面板 */
 .c-deco {
   margin: 0 0.6em;
