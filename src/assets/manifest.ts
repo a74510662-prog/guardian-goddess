@@ -43,7 +43,7 @@ export const SPRITES = {
   statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 4.59, footY: 0.04, shadow: 0, frames: 4 },
   // 技能召喚物／投射物（GPT 畫的總表，scripts/skill-sheet-phoenix.py 切格；舊的 SVG 替代圖留著備用）
   /** 火鳳凰拍翅 4 格：鳥身約佔格子 43%、下緣在 28.5% 處 */
-  phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 3.3, footY: 0.285, shadow: 0.7, frames: 4 },
+  phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 4.2, footY: 0.285, shadow: 0.9, frames: 4 },
   /** 鳳凰蛋 4 格（越來越亮→裂開），依孵化進度播放 */
   phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.webp'), height: 3.0, footY: 0.289, shadow: 0.5, frames: 4 },
   flyingShield: { url: packUrl('human', 'skills', 'flying_shield.webp'), height: 1.0, footY: 0.5, shadow: 0.3 },
