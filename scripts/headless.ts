@@ -18,6 +18,8 @@ let fireArrowChecked = false;
 
 // 波次之間的補給：請女神回血、換更好的武器、空格買飾品防具（測試用：直接瞬移到 NPC 旁邊）
 const shopMode = process.argv[5] !== 'noshop';
+/** stack：裝備欄全部疊武器（買得起最貴的那把，滿了就把最便宜的賣掉換） */
+const stackMode = process.argv[5] === 'stack';
 type Act = { at: 'goddess' | 'item' | 'weapon' | 'armor' | 'accessory'; cmd: Omit<Command, 'tick'> };
 let acts: Act[] = [];
 let plannedFor = -1;
@@ -45,6 +47,29 @@ function planShopping(): void {
     }
     acts.push({ at: 'weapon', cmd: { type: 'buy', playerId: 1, shop: 'weapon', itemId: better.id } });
     gold -= better.price;
+  }
+  if (stackMode) {
+    const mine = SHOP_STOCK.weapon.map((id) => ITEMS[id]).filter((d) => d.heroes?.includes(h.kind)).sort((a, b) => b.price - a.price);
+    // 模擬賣買後的裝備欄（只看價格）
+    const slots = h.items.map((x, i) => ({ i, price: x ? ITEMS[x.id].price : 0 }));
+    if (better) {
+      const w = slots.find((x) => x.i === ws) ?? slots.find((x) => x.price === 0);
+      if (w) w.price = better.price;
+    }
+    for (let n = 0; n < 6; n++) {
+      slots.sort((a, b) => a.price - b.price);
+      const low = slots[0];
+      const pick = mine.find((d) => d.price <= gold + low.price / 2 && d.price > low.price);
+      if (!pick) break;
+      if (low.price > 0) {
+        acts.push({ at: 'weapon', cmd: { type: 'sell', playerId: 1, slot: low.i } });
+        gold += low.price / 2;
+      }
+      acts.push({ at: 'weapon', cmd: { type: 'buy', playerId: 1, shop: 'weapon', itemId: pick.id } });
+      gold -= pick.price;
+      low.price = pick.price;
+    }
+    return;
   }
   let empty = h.items.filter((x) => x === null).length - (better && ws < 0 ? 1 : 0);
   for (const id of BUY_ORDER) {
