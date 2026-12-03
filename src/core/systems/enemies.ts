@@ -1,4 +1,4 @@
-import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE } from '../constants';
+import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_MULT } from '../constants';
 import { BOSS_SKILL, ELITE, ENEMIES } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
@@ -92,7 +92,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (wp) {
       const d = dist(e.x, e.y, wp.x, wp.y);
       if (Math.abs(wp.x - e.x) > 0.05) e.facing = wp.x > e.x ? 1 : -1;
-      const step = Math.min(e.speed * DT, d);
+      const step = Math.min(e.speed * ENEMY_MARCH_MULT * DT, d);
       e.x += ((wp.x - e.x) / (d || 1)) * step;
       e.y += ((wp.y - e.y) / (d || 1)) * step;
       e.moving = true;
@@ -117,7 +117,8 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (Math.abs(tx - e.x) > 0.05) e.facing = tx > e.x ? 1 : -1;
 
     if (gap > e.range) {
-      const step = Math.min(e.speed * DT, gap - e.range * 0.8);
+      // 走向女神是行軍速度，追英雄是原本速度
+      const step = Math.min(e.speed * (hero ? 1 : ENEMY_MARCH_MULT) * DT, gap - e.range * 0.8);
       e.x += ((tx - e.x) / d) * step;
       e.y += ((ty - e.y) / d) * step;
       e.moving = true;
