@@ -1,4 +1,5 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
+import { WAVES_CH1 } from './core/data/waves';
 import './style.css';
 import './trade.css';
 import './bag.css';
@@ -153,7 +154,7 @@ async function boot(): Promise<void> {
         <div class="title-sub">守護女神（暫名）</div>
         <h1 class="title">守護女神</h1>
         <div class="chapter">第一章・人類　王都城鎮</div>
-        <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 6 波攻勢。</p>
+        <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 ${WAVES_CH1.length} 波攻勢。</p>
         <div class="hero-pick">
 ${pickCards(save.hero)}
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">弩手</div><div class="pick-desc">M2 開放</div></div>
@@ -163,7 +164,6 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角　點小地圖：前往該處　F：全螢幕<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
