@@ -110,6 +110,10 @@ class CallbackEffect implements Effect {
 
 /** 鳳凰金色吐息持續秒數（2026-12-03 使用者：約 1.5 秒，先試試看） */
 const BREATH_TIME = 1.5;
+/** 鳳凰吐息每次固定幾道火焰流（目標不夠就散開補滿，只是畫面） */
+const BREATH_STREAMS = 3;
+/** 散開的火焰流與主要目標方向的夾角 */
+const BREATH_SPREAD = (25 * Math.PI) / 180;
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -139,6 +143,8 @@ export class GameView {
   };
   private world!: WorldRefs;
   private effects: Effect[] = [];
+  /** 延遲執行的特效（例如火焰流到達目標才爆炸）；時間到才產生，避免在 effects 迴圈中途加東西 */
+  private timed: { at: number; fn: () => void }[] = [];
   private heroVis = new Map<number, UnitVis>();
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
@@ -225,6 +231,8 @@ export class GameView {
     this.summonVis.clear();
     for (const e of this.effects) e.dispose();
     this.effects = [];
+    this.timed = [];
+    this.breaths.clear();
     this.queue = [];
     this.additive.clear();
     this.smoke.clear();
@@ -316,6 +324,13 @@ export class GameView {
     this.updateCamera(dt);
 
     // 4. 特效
+    if (this.timed.length > 0) {
+      const due = this.timed.filter((t) => t.at <= this.vt);
+      if (due.length > 0) {
+        this.timed = this.timed.filter((t) => t.at > this.vt);
+        for (const t of due) t.fn();
+      }
+    }
     this.effects = this.effects.filter((e) => {
       const keep = e.update(this.vt, dt);
       if (!keep) e.dispose();
@@ -1409,7 +1424,8 @@ export class GameView {
         break;
       }
       case 'phoenixBreath': {
-        // 金色液態火焰流（2026-12-03 使用者定）：持續約 1.5 秒，跟著鳳凰嘴邊流向每個目標，不用粒子
+        // 金色液態火焰流（2026-12-03 使用者定）：持續約 1.5 秒，跟著鳳凰嘴邊流向目標，不用粒子
+        // 2026-12-04 使用者：每次固定噴三道；碰到怪物要有爆炸
         for (const old of this.breaths.get(ev.summonId) ?? []) {
           const i = this.effects.indexOf(old);
           if (i >= 0) this.effects.splice(i, 1);
@@ -1419,12 +1435,41 @@ export class GameView {
           const v = this.summonVis.get(ev.summonId);
           return v ? this.tmpMouth.copy(v.bird.root.position).setY(v.bird.root.position.y + 0.4) : null;
         };
-        const streams = ev.targets.map((t) => new LiquidStream(this.scene, mouth, new THREE.Vector3(t.x, 0.9, t.y), vt, BREATH_TIME));
+        // 有打到怪的火焰流（規則層送來的目標都是實際受傷的敵人）
+        const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: true }));
+        // 目標不足三個：以主要目標方向為中心往左右散開補滿三道（只是畫面，沒有傷害）
+        const bird = this.summonVis.get(ev.summonId)?.bird.root.position;
+        if (bird && ev.targets.length > 0 && ev.targets.length < BREATH_STREAMS) {
+          const main = ev.targets[0];
+          const base = Math.atan2(main.y - bird.z, main.x - bird.x);
+          // 第二個目標在哪一側，散開的那道就往另一側
+          let side = 1;
+          if (ev.targets.length > 1) {
+            const sec = ev.targets[1];
+            const d = Math.atan2(sec.y - bird.z, sec.x - bird.x) - base;
+            side = Math.sin(d) > 0 ? -1 : 1;
+          }
+          const spreads = ev.targets.length === 1 ? [1, -1] : [side];
+          const len = FIRE_MAGE.phoenix.breathRange;
+          for (const sgn of spreads) {
+            const a = base + sgn * BREATH_SPREAD;
+            ends.push({ to: new THREE.Vector3(bird.x + Math.cos(a) * len, 0.9, bird.z + Math.sin(a) * len), hit: false });
+          }
+        }
+        const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME));
         this.breaths.set(ev.summonId, streams);
         this.effects.push(...streams);
-        for (const t of ev.targets) {
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffc840, new THREE.Vector3(t.x, 1, t.y), 2.2, vt + 0.15, 0.3));
-        }
+        // 火焰流前端到達的那一刻才爆（LiquidStream 伸出去要 LiquidStream.GROW 秒）
+        this.later(vt + LiquidStream.GROW, () => {
+          let first = true;
+          for (const e of ends) {
+            if (e.hit) this.spawnBreathExplosion(e.to, first);
+            else this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffc040, e.to, 0.9, this.vt, 0.18));
+            first = false;
+          }
+          // 多隻同時爆只震一次，而且很輕
+          if (ev.targets.length > 0) this.shake(0.08);
+        });
         break;
       }
       case 'phoenixDeath': {
@@ -1617,6 +1662,26 @@ export class GameView {
         color: c0, colorEnd: c1, gravity, drag: 2, alpha: additive ? 1 : 0.6,
       });
     }
+  }
+
+  /** 排一個延遲執行的特效 */
+  private later(at: number, fn: () => void): void {
+    this.timed.push({ at, fn });
+  }
+
+  /**
+   * 鳳凰吐息的火焰流前端打到怪物的那一刻呼叫（2026-12-04 使用者：碰到怪物要有爆炸）。
+   * 目前是暫時效果：小光暈＋少量火星＋一盞點光源。
+   * 之後霓虹的「鳳凰金色爆炸特效總表」定稿後：manifest.ts 的 FX 加一筆、tex 載入，
+   * 在這裡加一行 SheetFx 播那張圖即可（觸發時機不用動）。
+   * withLight：同一次吐息只閃一盞點光源，避免多隻鳳凰把光源池搶光
+   */
+  private spawnBreathExplosion(p: THREE.Vector3, withLight: boolean): void {
+    const vt = this.vt;
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa030, p, 2.2, vt, 0.22));
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff4d0, p, 1.1, vt, 0.12));
+    this.burst(p, 6, 5, 0xfff0a0, 0xff3000, 0.4);
+    if (withLight) this.lights.flash(p.x, 1.5, p.z, 0xff8020, 20, vt, 0.2);
   }
 
   /** 火焰箭命中：閃光＋火花＋焦痕＋光源＋震動 */

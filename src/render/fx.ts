@@ -368,6 +368,8 @@ export class LiquidStream implements Effect {
   private readonly mat: THREE.ShaderMaterial;
   private readonly seed = Math.random() * 10;
   private static readonly SEG = 28;
+  /** 火焰流從嘴邊伸到目標所需秒數（畫面層用來對時爆炸） */
+  static readonly GROW = 0.12;
 
   private readonly scene: THREE.Scene;
   private readonly from: () => THREE.Vector3 | null;
@@ -443,8 +445,8 @@ export class LiquidStream implements Effect {
     if (!a) return false;
     const b = this.to;
     this.mat.uniforms.uTime.value = vt;
-    // 前 0.12 秒伸出去、最後 0.3 秒變淡
-    const grow = Math.min(1, t / 0.12);
+    // 前 GROW 秒伸出去、最後 0.3 秒變淡
+    const grow = Math.min(1, t / LiquidStream.GROW);
     this.mat.uniforms.uAlpha.value = Math.min(1, (this.dur - t) / 0.3);
     const dx = b.x - a.x;
     const dz = b.z - a.z;
