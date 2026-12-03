@@ -513,8 +513,8 @@ html, body {
 .c-body {
   /* 2026-12-03 使用者：橫向七等分，左右裝飾面板各一分，中間五分是功能區 */
   display: grid;
-  /* 2026-12-04 使用者：兩側裝飾不是重點，不要比技能欄、小地圖大 → 最多 1/7、且不超過 7em 寬 */
-  grid-template-columns: min(14.2857%, 7em) 1fr min(14.2857%, 7em);
+  /* 2026-12-04 使用者：兩側裝飾不是重點，不要比技能欄、小地圖大 → 最多 1/7、且不超過 10.5em 寬（2026-12-04 再放大一點） */
+  grid-template-columns: min(14.2857%, 10.5em) 1fr min(14.2857%, 10.5em);
   align-items: stretch;
   gap: 0;
   padding: 0.7em 0 calc(0.7em + env(safe-area-inset-bottom));
@@ -582,7 +582,7 @@ html, body {
   justify-content: center;
   overflow: hidden;
 }
-.c-deco svg { width: min(72%, 4.6em); height: auto; filter: drop-shadow(0 0 0.5em rgba(255, 200, 90, 0.35)); }
+.c-deco svg { width: min(72%, 6em); height: auto; filter: drop-shadow(0 0 0.5em rgba(255, 200, 90, 0.35)); }
 
 /* 小地圖 */
 .c-map { height: auto; align-self: stretch; width: auto; padding: 0.4em; flex: none; box-sizing: border-box; }
