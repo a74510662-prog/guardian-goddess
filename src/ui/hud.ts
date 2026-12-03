@@ -161,6 +161,18 @@ function brickTexture(): string {
   return c.toDataURL();
 }
 
+/** 操作台左右裝飾面板：原創女神徽記（光環＋雙翼＋菱形寶石） */
+const DECO_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true">
+<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#9a6a1e"/></linearGradient></defs>
+<circle cx="60" cy="52" r="30" fill="none" stroke="url(#dg)" stroke-width="3"/>
+<circle cx="60" cy="52" r="22" fill="none" stroke="#c9a24a" stroke-width="1.2" stroke-dasharray="3 4"/>
+<path d="M54 52 C40 40 22 40 8 50 C24 50 34 56 40 64 C30 62 20 66 14 72 C30 70 42 68 54 60Z" fill="url(#dg)"/>
+<path d="M66 52 C80 40 98 40 112 50 C96 50 86 56 80 64 C90 62 100 66 106 72 C90 70 78 68 66 60Z" fill="url(#dg)"/>
+<path d="M60 32 L72 52 L60 74 L48 52Z" fill="#7fd8ff" stroke="url(#dg)" stroke-width="3"/>
+<path d="M60 38 L66 52 L60 50 Z" fill="#e8fbff" opacity=".8"/>
+<path d="M60 82 L60 112 M48 96 L72 96" stroke="url(#dg)" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
 export class Hud {
   readonly root: HTMLDivElement;
   readonly console: HTMLDivElement;
@@ -293,15 +305,18 @@ export class Hud {
     this.console = h('div', 'console', this.root);
     this.console.style.setProperty('--brick', `url(${brickTexture()})`);
     h('div', 'c-merlons', this.console);
+    // 2026-12-03 使用者：操作台橫向切七等分，左右裝飾面板各佔一分，中間五分放功能區
     const body = h('div', 'c-body', this.console);
+    h('div', 'c-deco left', body, DECO_SVG);
+    const main = h('div', 'c-main', body);
 
     // 小地圖＋側邊按鈕
-    const mapWrap = h('div', 'c-map c-recess', body);
+    const mapWrap = h('div', 'c-map c-recess', main);
     this.minimap = h('canvas', 'minimap', mapWrap);
     this.minimap.width = 240;
     this.minimap.height = 240;
     this.mm = this.minimap.getContext('2d')!;
-    const side = h('div', 'c-side', body);
+    const side = h('div', 'c-side', main);
     const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
     pauseBtn.type = 'button';
     pauseBtn.setAttribute('aria-label', '暫停');
@@ -316,10 +331,10 @@ export class Hud {
     helpBtn.type = 'button';
     helpBtn.setAttribute('aria-label', '操作說明');
     helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">按住滑鼠左鍵朝游標移動（或方向鍵）。滾輪縮放視角。<br>點女神或商人交易；Q／W／E／R 施放技能；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角。<br>點女神或商人交易；Q／W／E／R 施放技能；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
 
     // 頭像
-    const pWrap = h('div', 'c-portrait', body);
+    const pWrap = h('div', 'c-portrait', main);
     const frame = h('div', 'portrait-frame', pWrap);
     this.portrait = h('div', 'portrait-img', frame);
     this.portrait.style.backgroundImage = `url(${PORTRAITS.fireMage})`;
@@ -328,7 +343,7 @@ export class Hud {
     this.hpText = h('span', 'c-bar-text', hpTrack);
 
     // 角色資訊
-    const info = h('div', 'c-info c-recess', body);
+    const info = h('div', 'c-info c-recess', main);
     this.infoName = h('div', 'info-name', info);
     // 角色名下面：經驗條（升級時閃一下）
     this.expBar = h('div', 'info-exp', info);
@@ -363,10 +378,10 @@ export class Hud {
         : '<b>目前沒有武器</b><div class="tip-desc">武器和道具、防具共用 6 格裝備欄，可以裝好幾把、效果疊加</div>';
     });
 
-    h('div', 'c-break', body);
+    h('div', 'c-break', main);
 
     // 物品欄（M2 商店開放）
-    const inv = h('div', 'c-inv c-recess', body);
+    const inv = h('div', 'c-inv c-recess', main);
     h('div', 'c-title', inv, '裝備');
     const invGrid = h('div', 'inv-grid', inv);
     for (let i = 0; i < 6; i++) {
@@ -392,9 +407,10 @@ export class Hud {
     }
 
     // 技能格 4×3
-    const cmd = h('div', 'c-cmd c-recess', body);
+    const cmd = h('div', 'c-cmd c-recess', main);
     const cmdGrid = h('div', 'cmd-grid', cmd);
     this.cmdGrid = cmdGrid;
+    h('div', 'c-deco right', body, DECO_SVG);
     this.setHero('fireMage');
 
     this.tooltip = h('div', 'c-tooltip', this.root);

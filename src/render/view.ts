@@ -21,7 +21,7 @@ const NPC_SPRITE: Record<ShopId, SpriteKey> = { item: 'npcItem', weapon: 'npcWea
 
 const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
-const BASE_DISTANCE = 24;
+const BASE_DISTANCE = 20; // 2026-12-03 使用者：視角不要拉太遠（原 24）
 
 const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
@@ -1092,7 +1092,7 @@ export class GameView {
 
   /** 滑鼠滾輪縮放視角；delta > 0 拉遠 */
   zoomBy(delta: number): void {
-    this.zoomTarget = Math.max(0.55, Math.min(1.6, this.zoomTarget * Math.exp(delta * 0.0012)));
+    this.zoomTarget = Math.max(0.55, Math.min(1.15, this.zoomTarget * Math.exp(delta * 0.0012)));
   }
 
   /** 點選判定：游標下是女神、道具商人、武器鍛造師，或什麼都沒有 */
@@ -1103,8 +1103,12 @@ export class GameView {
     const targets: [THREE.Object3D, PickTarget][] = this.npcUnits.map((n) => [n.unit.body, n.shop]);
     if (this.statueUnit) targets.push([this.statueUnit.body, 'goddess']);
     const hits = this.raycaster.intersectObjects(targets.map((t) => t[0]), false);
-    if (hits.length === 0) return null;
-    return targets.find((t) => t[0] === hits[0].object)?.[1] ?? null;
+    // 2026-12-03 使用者：只有指在角色本身（不透明的像素）上才算，圖片四周的透明區不算
+    for (const h of hits) {
+      if (!h.uv || !opaqueAt(h.object as THREE.Mesh, h.uv)) continue;
+      return targets.find((t) => t[0] === h.object)?.[1] ?? null;
+    }
+    return null;
   }
 
   setHover(t: PickTarget): void {
@@ -1629,4 +1633,37 @@ export class GameView {
     this.lights.flash(x, 1.6, z, 0xff7020, 35, vt, 0.22);
     this.shake(hit ? 0.28 : 0.15);
   }
+}
+
+// ---- 點選判定用：讀角色圖某一點的透明度 ----
+const alphaCache = new WeakMap<object, { w: number; h: number; data: Uint8ClampedArray } | null>();
+function alphaData(img: CanvasImageSource & { width: number; height: number }) {
+  if (alphaCache.has(img)) return alphaCache.get(img)!;
+  let out: { w: number; h: number; data: Uint8ClampedArray } | null = null;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = img.width;
+    cv.height = img.height;
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    out = { w: cv.width, h: cv.height, data: g.getImageData(0, 0, cv.width, cv.height).data };
+  } catch {
+    out = null; // 讀不到就當整張都可以點
+  }
+  alphaCache.set(img, out);
+  return out;
+}
+/** 和 billboard 著色器一樣換算 uv（翻轉、橫向多格），看那一點是不是角色本身 */
+function opaqueAt(mesh: THREE.Mesh, uv: THREE.Vector2): boolean {
+  const mat = mesh.material as THREE.ShaderMaterial;
+  const u = mat.uniforms;
+  const img = u?.map?.value?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+  if (!img || !img.width) return true;
+  const a = alphaData(img);
+  if (!a) return true;
+  const x = u.flip.value > 0.5 ? 1 - uv.x : uv.x;
+  const fu = (Math.min(0.998, Math.max(0.002, x)) + u.frame.value) / u.frames.value;
+  const px = Math.min(a.w - 1, Math.floor(fu * a.w));
+  const py = Math.min(a.h - 1, Math.floor((1 - uv.y) * a.h));
+  return a.data[(py * a.w + px) * 4 + 3] > 60;
 }

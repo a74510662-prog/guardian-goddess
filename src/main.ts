@@ -57,7 +57,11 @@ async function boot(): Promise<void> {
   /** 下一個 tick 要送出的交易指令 */
   let pendingCmds: Command[] = [];
   /** 點了遠處的商人／女神：自動走過去 */
-  let autoTarget: { x: number; y: number; range: number } | null = null;
+  let autoTarget: { x: number; y: number; range: number; marker?: boolean } | null = null;
+  // 滑鼠點地面：放開後英雄繼續走到最後點的位置（不必一直按住）
+  let clickTarget: [number, number] | null = null;
+  let autoBest = Infinity;
+  let autoStuck = 0;
   let mouseX = -1;
   let mouseY = -1;
 
@@ -123,7 +127,7 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">按住滑鼠左鍵朝游標移動（或方向鍵）　滾輪：縮放視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
+        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -253,7 +257,7 @@ ${pickCards(save.hero)}
   pauseScreen.innerHTML = `
     <div class="end-card pause-card">
       <div class="end-title">暫停</div>
-      <div class="end-sub">電腦：按住滑鼠左鍵，或方向鍵<br>手機：按住畫面左側拖曳搖桿</div>
+      <div class="end-sub">電腦：點地面移動（可按住跟著游標），或方向鍵<br>手機：按住畫面左側拖曳搖桿</div>
       <div class="end-buttons vertical">
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
@@ -383,6 +387,8 @@ ${pickCards(save.hero)}
     const [tx, ty] = view.targetPosition(t);
     const range = t === 'goddess' ? GODDESS_RANGE : SHOP_RANGE;
     autoTarget = hero && !dialog.inRange(hero, t) ? { x: tx, y: ty, range: range - 0.8 } : null;
+    autoBest = Infinity;
+    autoStuck = 0;
   }
   input.pickHandler = (x, y) => {
     if (!canPause() || paused) return false;
@@ -411,11 +417,23 @@ ${pickCards(save.hero)}
 
   /** 滑鼠按住時：英雄朝游標在地面上的位置移動；游標靠近英雄時放慢、太近就停 */
   function mouseDirection(): [number, number] | null {
+    const click = input.takeClick();
+    if (click) clickTarget = view.groundPoint(click[0], click[1]) ?? clickTarget;
     const ms = input.mouseScreen();
-    if (!ms) return null;
+    if (!ms) {
+      // 放開滑鼠：改成自動走到最後點的位置
+      if (clickTarget) {
+        autoTarget = { x: clickTarget[0], y: clickTarget[1], range: 0.25, marker: true };
+        autoBest = Infinity;
+        autoStuck = 0;
+        clickTarget = null;
+      }
+      return null;
+    }
     const g = view.groundPoint(ms[0], ms[1]);
     const hp = view.localHeroPos();
     if (!g || !hp) return null;
+    clickTarget = g;
     view.setMoveMarker(g);
     const dx = g[0] - hp[0];
     const dy = g[1] - hp[1];
@@ -426,17 +444,24 @@ ${pickCards(save.hero)}
   }
 
   /** 自動走向目標；到達交易距離就停 */
-  function autoDirection(t: { x: number; y: number; range: number }): [number, number] {
+  function autoDirection(t: { x: number; y: number; range: number; marker?: boolean }): [number, number] {
     const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
     if (!hero || !hero.alive) return [0, 0];
     const dx = t.x - hero.x;
     const dy = t.y - hero.y;
     const len = Math.hypot(dx, dy);
-    if (len <= t.range) {
+    // 被城牆等擋住、一直走不近（約 0.6 秒沒進展）就停下
+    if (len < autoBest - 0.02) {
+      autoBest = len;
+      autoStuck = 0;
+    } else autoStuck += DT;
+    if (len <= t.range || autoStuck > 0.6) {
       autoTarget = null;
       return [0, 0];
     }
-    return [dx / len, dy / len];
+    // 點地面移動：快到時放慢，避免走過頭來回抖
+    const mag = t.marker ? Math.min(1, 0.35 + len / 0.8) : 1;
+    return [(dx / len) * mag, (dy / len) * mag];
   }
 
   function frame(now: number): void {
@@ -450,7 +475,7 @@ ${pickCards(save.hero)}
     }
     if (running) {
       const mouseDir = mouseDirection();
-      if (!mouseDir) view.setMoveMarker(null);
+      if (!mouseDir) view.setMoveMarker(autoTarget?.marker ? [autoTarget.x, autoTarget.y] : null);
       acc += dt;
       let steps = 0;
       while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {

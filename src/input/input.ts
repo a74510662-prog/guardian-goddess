@@ -19,6 +19,14 @@ export class InputManager {
   /** 滑鼠左鍵按下時先問：是否點到可互動物件（回傳 true 就不移動） */
   pickHandler: (x: number, y: number) => boolean = () => false;
 
+  private clickPos: [number, number] | null = null;
+  /** 取出最近一次左鍵點地面的螢幕座標（快速點一下、同一格畫面內就放開也抓得到） */
+  takeClick(): [number, number] | null {
+    const c = this.clickPos;
+    this.clickPos = null;
+    return this.enabled ? c : null;
+  }
+
   /** 滑鼠左鍵按住時的螢幕座標；沒按住回傳 null */
   mouseScreen(): [number, number] | null {
     return this.enabled && this.mouseHeld ? [this.mouseX, this.mouseY] : null;
@@ -28,6 +36,7 @@ export class InputManager {
   release(): void {
     this.keys.clear();
     this.mouseHeld = false;
+    this.clickPos = null;
   }
 
   constructor(surface: HTMLElement) {
@@ -55,6 +64,7 @@ export class InputManager {
       // 點到商人、女神等可互動物件時，不當作移動
       if (this.pickHandler(e.clientX, e.clientY)) return;
       this.mouseHeld = true;
+      this.clickPos = [e.clientX, e.clientY];
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
       try {
