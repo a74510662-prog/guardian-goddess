@@ -553,32 +553,32 @@ html, body {
    → 區塊之間固定小間距；多出來的寬度依比例分給資訊欄、裝備欄、技能欄（內容在框裡置中） */
 @media (min-width: 601px) {
   .c-main { justify-content: flex-start; gap: 0.7em; }
-  .c-main > .c-info { flex: 2 1 22em; width: auto; min-width: 22em; max-width: none; }
-  .c-main > .c-inv { flex: 1 1 9em; display: flex; flex-direction: column; align-items: center; }
-  .c-main > .c-cmd { flex: 1.7 1 15em; justify-content: center; }
+  .c-main > .c-info { flex: 4.5 1 22em; width: auto; min-width: 22em; max-width: none; }
   /* 2026-12-04 使用者：格子圖案太小、拉成長方形又怪
      → 格子維持正方形，排法改成配合寬框：裝備 3×2、技能 6×2；格子取「框裡放得下的最大正方形」 */
   .c-main > .c-inv { align-items: stretch; }
   .c-main > .c-cmd { align-items: stretch; }
-  .c-main > .c-inv .inv-grid, .c-main > .c-cmd .cmd-grid {
-    flex: 1; min-height: 0; container-type: size;
-    --g: 0.5em; gap: var(--g);
-    justify-content: center; align-content: center;
+  /* 裝備 3×2、技能 4×2、天賦 2×2 三個框：寬度照欄數比例分，格子取框內最大正方形 → 三框格子一樣大 */
+  .c-main > .c-inv, .c-main > .c-cmd, .c-main > .c-talent {
+    container-type: size; --g: 0.5em; padding: 0.4em 0.7em 0.6em; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
-  .c-main > .c-inv .inv-grid {
-    --s: min(calc((100cqw - 2 * var(--g)) / 3), calc((100cqh - var(--g)) / 2));
-    grid-template-columns: repeat(3, max-content); grid-template-rows: repeat(2, max-content);
+  .c-main > .c-inv { flex: 3 1 0; --n: 3; }
+  .c-main > .c-cmd { flex: 4 1 0; --n: 4; }
+  .c-main > .c-talent { flex: 2 1 0; --n: 2; }
+  .c-main > .c-inv .inv-grid, .c-main > .c-cmd .cmd-grid, .c-main > .c-talent .talent-grid {
+    display: grid; gap: var(--g); flex: none;
+    grid-template-columns: repeat(var(--n), max-content); grid-template-rows: repeat(2, max-content); grid-auto-rows: max-content;
   }
-  .c-main > .c-cmd .cmd-grid {
-    --s: min(calc((100cqw - 5 * var(--g)) / 6), calc((100cqh - var(--g)) / 2));
-    grid-template-columns: repeat(6, max-content); grid-template-rows: repeat(2, max-content); grid-auto-rows: max-content;
+  /* 1.4em＝上方標題高度 */
+  .c-main > .c-inv .slot, .c-main > .c-cmd .slot, .c-main > .c-talent .slot {
+    --s: min(calc((100cqw - (var(--n) - 1) * var(--g)) / var(--n)), calc((100cqh - 1.4em - var(--g)) / 2));
   }
-  /* 技能位置：第一列 Q W E R；普攻第二列第一格；配點第二列最後一格 */
-  .c-main > .c-cmd .cmd-grid > :nth-child(-n+4) { grid-row: 1; }
-  .c-main > .c-cmd .cmd-grid > :nth-child(5) { grid-row: 2; grid-column: 1; }
-  .c-main > .c-cmd .cmd-grid > :nth-child(8) { grid-row: 2; grid-column: 6; }
+  .c-main > .c-inv > .c-title, .c-main > .c-cmd .c-title, .c-main > .c-talent > .c-title { font-size: 0.9em; height: 1.555em; line-height: 1.555em; margin: 0; }
+  .c-main > .c-cmd .cmd-sec { display: contents; }
+  .c-main > .c-talent .slot.talent { border-style: dashed; border-color: #4a3e2c; cursor: help; }
   /* --s 用到 cqw/cqh，要在格子上換算才會以 grid 為容器 */
-  .c-main > .c-inv .slot, .c-main > .c-cmd .slot { width: var(--s); height: var(--s); }
+  .c-main > .c-inv .slot, .c-main > .c-cmd .slot, .c-main > .c-talent .slot { width: var(--s); height: var(--s); }
 }
 /* 左右裝飾面板 */
 .c-deco {
@@ -944,3 +944,7 @@ html, body {
 }
 .fs-btn:hover { border-color: var(--gold); background: rgba(40, 30, 45, 0.9); }
 .fs-btn svg { width: 100%; height: 100%; fill: none; stroke: #f0d8a0; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 小螢幕：天賦欄先不顯示（2026-12-04） */
+.c-talent { display: none; }
+@media (min-width: 601px) { .c-main > .c-talent { display: flex; } }

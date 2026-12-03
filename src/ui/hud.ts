@@ -424,10 +424,22 @@ export class Hud {
       this.invSlots.push({ el: slot, charges });
     }
 
-    // 技能格 4×3
+    // 技能格 4×2＋天賦 2×2
     const cmd = h('div', 'c-cmd c-recess', main);
-    const cmdGrid = h('div', 'cmd-grid', cmd);
+    // 2026-12-04 使用者：跟裝備欄一樣上方標示「技能」「天賦」
+    const skillSec = h('div', 'cmd-sec', cmd);
+    h('div', 'c-title', skillSec, '技能');
+    const cmdGrid = h('div', 'cmd-grid', skillSec);
     this.cmdGrid = cmdGrid;
+    // 2026-12-04 使用者：技能框右邊切出 2×2 天賦欄（天賦內容等人類四英雄完成後再定，先放空格）
+    // 天賦：獨立一個框，和技能框之間留間隔（同裝備與技能）
+    const talentSec = h('div', 'c-talent c-recess', main);
+    h('div', 'c-title', talentSec, '天賦');
+    const talentGrid = h('div', 'talent-grid', talentSec);
+    for (let i = 0; i < 4; i++) {
+      const t = h('div', 'slot empty talent', talentGrid);
+      this.bindTip(t, () => '<b>天賦</b><span class="tip-tag">未開放</span><div class="tip-desc">天賦欄位。內容等人類四位英雄完成後再設計。</div>');
+    }
     h('div', 'c-deco right', body, DECO_SVG);
     this.setHero('fireMage');
 
@@ -492,7 +504,8 @@ export class Hud {
     // 第一列：3 個普通技能＋大招；普攻往下移到第二列第一格（2026-12-03 使用者要求）
     const basic = skills[0];
     const others = skills.slice(1);
-    for (let i = 0; i < 12; i++) {
+    // 2026-12-04 使用者：技能區改 4×2（右邊另外切 2×2 天賦欄）
+    for (let i = 0; i < 8; i++) {
       const def = i < 4 ? others[i] : i === 4 ? basic : undefined;
       if (i === ALLOCATE_SLOT) {
         // 配點：第二列最後一格
