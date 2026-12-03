@@ -71,7 +71,15 @@ export interface LearnSkillCommand {
   playerId: number;
   skill: string;
 }
-export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand;
+/** 測試模式（2026-12-03 使用者要求）：手動加角色等級、金幣 */
+export interface CheatCommand {
+  type: 'cheat';
+  tick: number;
+  playerId: number;
+  levels?: number;
+  gold?: number;
+}
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand | CheatCommand;
 
 // ---- 狀態 ----
 export interface Player {

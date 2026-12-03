@@ -789,3 +789,16 @@ html, body {
   .c-cmd { padding: 0.4em 0.5em; }
   .slot-tag { display: none; }
 }
+
+/* ---------- 測試模式面板 ---------- */
+.test-panel {
+  position: absolute; top: 8px; right: 8px; z-index: 30; pointer-events: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px;
+  background: rgba(20, 14, 30, 0.82); border: 1px solid #c8a04a; border-radius: 6px;
+}
+.test-panel .test-title { grid-column: 1 / -1; text-align: center; color: #ffd86a; font-size: 12px; font-weight: bold; }
+.test-panel button {
+  font-size: 12px; padding: 4px 8px; border-radius: 4px; cursor: pointer;
+  background: linear-gradient(#4a3a6a, #2a1e40); color: #fff; border: 1px solid #8a70c0; box-shadow: none;
+}
+.test-panel button:active { transform: translateY(1px); }

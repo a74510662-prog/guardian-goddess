@@ -256,6 +256,7 @@ ${pickCards(save.hero)}
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
         <button type="button" class="btn-quit btn-sub">回到標題</button>
+        <button type="button" class="btn-test btn-sub">測試模式：關</button>
       </div>
       <div class="pause-hint">按 Esc 或 P 也可以繼續</div>
     </div>`;
@@ -276,6 +277,34 @@ ${pickCards(save.hero)}
   }
 
   hud.onPause = () => setPaused(true);
+
+  // ---- 測試模式（2026-12-03 使用者要求）：畫面右上角出現小面板，可以加等級、加金幣 ----
+  let testMode = localStorage.getItem('gg-test-mode') === '1';
+  const testBtn = pauseScreen.querySelector('.btn-test') as HTMLButtonElement;
+  const testPanel = document.createElement('div');
+  testPanel.className = 'test-panel';
+  testPanel.innerHTML = `<div class="test-title">測試</div>
+    <button type="button" data-lv="1">等級 +1</button><button type="button" data-lv="5">等級 +5</button>
+    <button type="button" data-gold="100">金幣 +100</button><button type="button" data-gold="1000">金幣 +1000</button>`;
+  hud.root.appendChild(testPanel);
+  function applyTestMode(): void {
+    testBtn.textContent = `測試模式：${testMode ? '開' : '關'}`;
+    testPanel.style.display = testMode ? '' : 'none';
+  }
+  applyTestMode();
+  testBtn.addEventListener('click', () => {
+    testMode = !testMode;
+    localStorage.setItem('gg-test-mode', testMode ? '1' : '0');
+    applyTestMode();
+  });
+  testPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
+  testPanel.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || !sim || !canPause()) return;
+    const levels = Number(b.dataset.lv ?? 0);
+    const gold = Number(b.dataset.gold ?? 0);
+    pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, levels, gold });
+  });
   pauseScreen.querySelector('.btn-resume')!.addEventListener('click', () => setPaused(false));
   pauseScreen.querySelector('.btn-restart')!.addEventListener('click', () => {
     setPaused(false);

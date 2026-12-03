@@ -10,7 +10,8 @@ import type {
   BuyCommand, Command, EquipCommand, ShopId, GoddessCommand, Hero, ItemStack, SellCommand, UnequipCommand, UseItemCommand,
 } from '../types';
 import type { Ctx } from './combat';
-import { learnSkill } from './leveling';
+import { checkLevelUp, learnSkill } from './leveling';
+import { expForLevel } from '../data/heroes';
 
 /** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
 export function recomputeStats(ctx: Ctx, h: Hero): void {
@@ -41,6 +42,16 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
   const ok: Say = (message) => {
     ctx.events.push({ type: 'trade', time: s.time, heroId: h.id, ok: true, message });
   };
+  // 測試模式：加等級（補足經驗，照正常升級流程給技能點）、加金幣；倒地時也可以用
+  if (c.type === 'cheat') {
+    if (c.gold) h.gold += c.gold;
+    if (c.levels) {
+      h.exp = Math.max(h.exp, expForLevel(h.level + c.levels));
+      checkLevelUp(ctx, h);
+    }
+    ok(`測試模式：${c.levels ? `等級 +${c.levels}` : ''}${c.gold ? `金幣 +${c.gold}` : ''}`);
+    return;
+  }
   // 配點：倒地時也可以點
   if (c.type === 'learnSkill') {
     const err = learnSkill(h, c);
