@@ -147,7 +147,7 @@ while (tick < 20 * 60 * 30) {
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }
   const events: GameEvent[] = sim.step(cmds);
-  if (process.env.DBG && tick % 150 === 0 && s.time > 70 && s.time < 130) console.log(`t=${s.time.toFixed(0)} hero=(${h.x.toFixed(1)},${h.y.toFixed(1)}) alive=${h.alive} statue=${s.statue.hp} near=${s.enemies.filter((e) => Math.hypot(e.x - s.statue.x, e.y - s.statue.y) < 5).length} inside=${s.enemies.filter((e) => e.inside).length} total=${s.enemies.length}`);
+  if (process.env.DBG && tick % 900 === 0 && s.time > Number(process.env.DBG)) console.log(`t=${s.time.toFixed(0)} hero=(${h.x.toFixed(1)},${h.y.toFixed(1)}) alive=${h.alive} statue=${s.statue.hp} near=${s.enemies.filter((e) => Math.hypot(e.x - s.statue.x, e.y - s.statue.y) < 5).length} inside=${s.enemies.filter((e) => e.inside).length} total=${s.enemies.length} ${s.enemies.slice(0, 4).map((e) => `${e.kind}(${e.x.toFixed(1)},${e.y.toFixed(1)}) wp${e.wp} lane${e.lane}`).join(" ")}`);
   tick++;
   for (const ev of events) {
     if (ev.type === 'damage' && ev.targetKind === 'enemy') {

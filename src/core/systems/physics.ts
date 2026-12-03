@@ -60,17 +60,9 @@ function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number
   return true;
 }
 
-/** 不讓單位走出扇形地圖（左邊、下邊、外圍弧線） */
+/** 不讓單位走出長方形地圖 */
 export function clampArena(map: MapDef, b: Body, radius: number): void {
-  const c = map.corner;
-  b.x = Math.max(c.x + radius, b.x);
-  b.y = Math.min(c.y - radius, b.y);
-  const dx = b.x - c.x;
-  const dy = b.y - c.y;
-  const d = Math.hypot(dx, dy);
-  const max = map.outerR - radius;
-  if (d > max) {
-    b.x = c.x + (dx / d) * max;
-    b.y = c.y + (dy / d) * max;
-  }
+  const r = map.bounds;
+  b.x = Math.max(r.x0 + radius, Math.min(r.x1 - radius, b.x));
+  b.y = Math.max(r.y0 + radius, Math.min(r.y1 - radius, b.y));
 }

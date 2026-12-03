@@ -1,10 +1,10 @@
 // 人類第一關「王都城鎮」的地圖資料。規則層用它做碰撞，畫面層用它擺模型。
-// 2026-12-03 改版（使用者定）：
-// - 整張地圖是以左下角為中心的扇形；左下角是王都：溫泉（英雄出生、復活、回血）、旁邊的商人、靠近溫泉的女神
-// - 王都外圍是一道以左下角為中心的弧形城牆，三路各有一個城門；牆外全部是森林（之後要放野怪）
-// - 三路：上路從上方直直往下、中路從右上斜衝、下路從右方直直往左；
-//   上路和下路走到女神的時間一樣，中路快約 3 秒（以獸人戰士的速度 2.7 計算，約短 8 公尺）
-// - 目前除了城牆，沒有任何阻礙物
+// 2026-12-03 改版（照使用者手繪草圖，第 3 版）：
+// - 長方形地圖（寬 60、高 76）。右上角是獸人敵營，三路都從這裡出發：
+//   上路沿上緣往左再沿左側往下、中路斜衝、下路沿右緣往下再沿下緣往左；上路和下路一樣長
+// - 左下角是王都：以左下角為中心的弧形城牆（三個城門）、城內偏中間的女神、最左下角的溫泉（出生、復活、回血）、
+//   沿左邊城牆排成一列的商人
+// - 牆外全部是森林（之後放野怪）；目前除了城牆沒有任何阻礙物
 // 座標：x 往右、y 往畫面下方。
 
 import type { ShopId } from '../types';
@@ -30,9 +30,10 @@ export interface Point {
 
 export interface MapDef {
   name: string;
-  /** 地圖的左下角（扇形中心）；可活動範圍：x ≥ corner.x、y ≤ corner.y、離 corner 不超過 outerR */
+  /** 地圖範圍（長方形） */
+  bounds: { x0: number; x1: number; y0: number; y1: number };
+  /** 弧形城牆的圓心（地圖左下角） */
   corner: Point;
-  outerR: number;
   /** 弧形城牆：離 corner 的半徑與半厚度 */
   wallR: number;
   wallHalf: number;
@@ -65,34 +66,29 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
 
-const C: Point = { x: -30, y: 30 };
-const OUTER_R = 68;
-const WALL_R = 27;
-const STATUE: Point = { x: -15.5, y: 15.5 };
-const SPRING = { x: -25.5, y: 25.5, r: 3.4, healPerSec: 0.12 };
-/** 上、下路出生處：離左下角 64、偏離邊緣 10 度 */
-const SIDE_R = 64;
-const SIDE_ANGLE = (10 * Math.PI) / 180;
-/** 中路比上下路短這麼多（約 3 秒的路程） */
-const MID_SHORTER = 8;
+const BOUNDS = { x0: -30, x1: 30, y0: -38, y1: 38 };
+const C: Point = { x: BOUNDS.x0, y: BOUNDS.y1 };
+const WALL_R = 33;
+const STATUE: Point = { x: -10.5, y: 18 };
+const SPRING = { x: -24, y: 32, r: 3.4, healPerSec: 0.12 };
+/** 敵營（右上角）：三路的出生處 */
+const BASE: Point = { x: 24, y: -32 };
+/** 上路沿上緣走的高度、下路沿右緣走的位置 */
+const TOP_Y = -32;
+const RIGHT_X = 24;
+/** 下路沿下緣往左走的高度（城門在弧上這個高度） */
+const BOT_Y = 31;
 
-/** 從左下角量的方向：angle 0＝正上方，90 度＝正右方 */
-function fromCorner(r: number, angle: number): Point {
-  return { x: C.x + Math.sin(angle) * r, y: C.y - Math.cos(angle) * r };
+/** 弧上 x 固定（往下走）的城門 */
+function gateAtX(x: number): Point {
+  return { x, y: C.y - Math.sqrt(WALL_R * WALL_R - (x - C.x) ** 2) };
 }
-
-const TOP_SPAWN = fromCorner(SIDE_R, SIDE_ANGLE);
-const BOT_SPAWN = fromCorner(SIDE_R, Math.PI / 2 - SIDE_ANGLE);
-const SIDE_LEN = Math.hypot(TOP_SPAWN.x - STATUE.x, TOP_SPAWN.y - STATUE.y);
-// 中路出生處：在對角線上，離女神「上下路長度 − 8」
-const MID_SPAWN = {
-  x: STATUE.x + (SIDE_LEN - MID_SHORTER) / Math.SQRT2,
-  y: STATUE.y - (SIDE_LEN - MID_SHORTER) / Math.SQRT2,
-};
-const SPAWNS = [TOP_SPAWN, MID_SPAWN, BOT_SPAWN];
-
-/** 出生處→女神這條直線和城牆的交點（城門位置） */
-function gateOn(from: Point): Point {
+/** 弧上 y 固定（往左走）的城門 */
+function gateAtY(y: number): Point {
+  return { x: C.x + Math.sqrt(WALL_R * WALL_R - (C.y - y) ** 2), y };
+}
+/** 出生處→女神這條直線和城牆的交點 */
+function gateOnLine(from: Point): Point {
   const dx = from.x - STATUE.x;
   const dy = from.y - STATUE.y;
   let lo = 0;
@@ -105,20 +101,44 @@ function gateOn(from: Point): Point {
   }
   return { x: STATUE.x + dx * lo, y: STATUE.y + dy * lo };
 }
-const GATES = SPAWNS.map(gateOn);
+function pathLen(pts: Point[]): number {
+  let len = 0;
+  for (let i = 0; i < pts.length - 1; i++) len += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+  return len;
+}
+
+const BOT_LANE = [{ x: RIGHT_X, y: BOT_Y }, gateAtY(BOT_Y)];
+const BOT_LEN = pathLen([BASE, ...BOT_LANE, STATUE]);
+// 上路往下走的那一條線放在哪裡：調到和下路一樣長
+function topLane(x: number): Point[] {
+  return [{ x, y: TOP_Y }, gateAtX(x)];
+}
+let lo = C.x + 2;
+let hi = STATUE.x;
+for (let i = 0; i < 40; i++) {
+  const m = (lo + hi) / 2;
+  // x 越靠左（越小），路越長
+  if (pathLen([BASE, ...topLane(m), STATUE]) > BOT_LEN) lo = m;
+  else hi = m;
+}
+const TOP_LANE = topLane((lo + hi) / 2);
+const MID_GATE = gateOnLine(BASE);
+const LANES = [TOP_LANE, [MID_GATE], BOT_LANE];
+const GATES = [TOP_LANE[1], MID_GATE, BOT_LANE[1]];
+const SPAWNS = [BASE, BASE, BASE];
 
 const NPCS: NpcDef[] = [
   // 靠左邊城牆排成一列（2026-12-03 使用者定），由溫泉往上：道具、武器、防具、飾品
-  { shop: 'item', x: -28.2, y: 19.5, r: 0.6 },
-  { shop: 'weapon', x: -28.2, y: 15.5, r: 0.6 },
-  { shop: 'armor', x: -28.2, y: 11.5, r: 0.6 },
-  { shop: 'accessory', x: -28.2, y: 7.5, r: 0.6 },
+  { shop: 'item', x: -28.2, y: 26.5, r: 0.6 },
+  { shop: 'weapon', x: -28.2, y: 22.5, r: 0.6 },
+  { shop: 'armor', x: -28.2, y: 18.5, r: 0.6 },
+  { shop: 'accessory', x: -28.2, y: 14.5, r: 0.6 },
 ];
 
 export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂前線',
+  bounds: BOUNDS,
   corner: C,
-  outerR: OUTER_R,
   wallR: WALL_R,
   wallHalf: 0.7,
   gates: GATES,
@@ -127,18 +147,17 @@ export const MAP_ROYAL_CITY: MapDef = {
   statueRadius: 2.2,
   spring: SPRING,
   spawns: SPAWNS,
-  spawnSpread: 2,
-  // 每路只有一個路徑點：城門
-  lanes: GATES.map((g) => [g]),
+  spawnSpread: 1.5,
+  lanes: LANES,
   laneWidth: 5,
   npcs: NPCS,
   obstacles: [],
 };
 
-/** 是否在地圖（扇形）範圍內 */
+/** 是否在地圖範圍內 */
 export function insideArena(map: MapDef, x: number, y: number, margin = 0): boolean {
-  const c = map.corner;
-  return x >= c.x + margin && y <= c.y - margin && Math.hypot(x - c.x, y - c.y) <= map.outerR - margin;
+  const b = map.bounds;
+  return x >= b.x0 + margin && x <= b.x1 - margin && y >= b.y0 + margin && y <= b.y1 - margin;
 }
 
 /** 是否在城牆內（王都） */
@@ -154,7 +173,8 @@ export function atGate(map: MapDef, x: number, y: number, extra = 0): boolean {
 /** 從 (x,y) 要走到 (tx,ty)：如果中間隔著城牆，先走到最近的城門；不用繞就回傳 null */
 export function gateDetour(map: MapDef, x: number, y: number, tx: number, ty: number): Point | null {
   if (insideWall(map, x, y) === insideWall(map, tx, ty)) return null;
-  if (atGate(map, x, y, 0.3)) return null;
+  // 走到城門中心附近才算穿過（只碰到開口邊緣會被旁邊的牆擋住）
+  if (map.gates.some((g) => Math.hypot(g.x - x, g.y - y) < 1)) return null;
   let best: Point | null = null;
   let bestD = Infinity;
   for (const g of map.gates) {

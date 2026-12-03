@@ -689,11 +689,12 @@ export class Hud {
     const g = this.mm;
     const size = this.minimap.width;
     const map = MAP_ROYAL_CITY;
-    // 地圖範圍：左下角往右上的扇形
+    // 地圖範圍：長方形（取長邊塞進小地圖）
     const C = map.corner;
-    const R = map.outerR / 2 + 4;
-    const cx = C.x + map.outerR / 2;
-    const cy = C.y - map.outerR / 2;
+    const B = map.bounds;
+    const R = Math.max(B.x1 - B.x0, B.y1 - B.y0) / 2 + 2;
+    const cx = (B.x0 + B.x1) / 2;
+    const cy = (B.y0 + B.y1) / 2;
     const k = size / 2 / R;
     const X = (x: number) => size / 2 + (x - cx) * k;
     const Y = (y: number) => size / 2 + (y - cy) * k;
@@ -703,13 +704,9 @@ export class Hud {
     g.clearRect(0, 0, size, size);
     g.fillStyle = '#34482a';
     g.fillRect(0, 0, size, size);
-    // 森林（扇形）
+    // 森林
     g.fillStyle = '#24401e';
-    g.beginPath();
-    g.moveTo(X(C.x), Y(C.y));
-    g.arc(X(C.x), Y(C.y), map.outerR * k, A(0), A(Math.PI / 2));
-    g.closePath();
-    g.fill();
+    g.fillRect(X(B.x0), Y(B.y0), (B.x1 - B.x0) * k, (B.y1 - B.y0) * k);
     // 三條路（出怪中的路閃紅）
     const active = s.wave.phase === 'spawning' ? new Set(s.wave.queue.map((q) => q.gate)) : new Set<number>();
     const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;

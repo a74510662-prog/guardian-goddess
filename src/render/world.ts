@@ -53,15 +53,17 @@ export function buildWorld(map: MapDef): WorldRefs {
   grass.position.y = -0.02;
   grass.receiveShadow = true;
   root.add(grass);
-  // CircleGeometry 的 0～90 度躺平後剛好是左下角往右上的扇形
+  const B = map.bounds;
+  const bw = B.x1 - B.x0;
+  const bh = B.y1 - B.y0;
   const forestTex = grassTexture();
-  forestTex.repeat.set(20, 20);
+  forestTex.repeat.set(bw / 3, bh / 3);
   const forest = new THREE.Mesh(
-    new THREE.CircleGeometry(map.outerR + 1, 96, 0, Math.PI / 2),
+    new THREE.PlaneGeometry(bw + 1, bh + 1),
     new THREE.MeshLambertMaterial({ map: forestTex, color: 0x8fb070 }),
   );
   forest.rotation.x = -Math.PI / 2;
-  forest.position.set(C.x, -0.01, C.y);
+  forest.position.set((B.x0 + B.x1) / 2, -0.01, (B.y0 + B.y1) / 2);
   forest.receiveShadow = true;
   root.add(forest);
   const cityTex = cobblestoneTexture();
@@ -198,12 +200,12 @@ export function buildWorld(map: MapDef): WorldRefs {
 
   // ---- 森林邊緣（地圖外圍，只是裝飾；鏡頭在南方，南邊只放矮灌木）----
   const leafDark = new THREE.MeshLambertMaterial({ color: 0x3e6a2a });
-  const addTree = (x: number, z: number, s: number) => {
+  const addTree = (x: number, z: number, sc: number) => {
     const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * s, 0.4 * s, 1.8 * s), timber);
-    trunk.position.y = 0.9 * s;
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7 * s, 0), rnd() < 0.5 ? leaf : leafDark);
-    crown.position.y = 2.8 * s;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * sc, 0.4 * sc, 1.8 * sc), timber);
+    trunk.position.y = 0.9 * sc;
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7 * sc, 0), rnd() < 0.5 ? leaf : leafDark);
+    crown.position.y = 2.8 * sc;
     crown.rotation.y = rnd() * 3;
     tree.add(trunk, crown);
     tree.position.set(x, 0, z);
@@ -216,35 +218,31 @@ export function buildWorld(map: MapDef): WorldRefs {
     bush.scale.y = 0.7;
     root.add(bush);
   };
-  // 外圍弧線外側
-  for (let i = 0; i < 160; i++) {
-    const a = rnd() * (Math.PI / 2);
-    const p = fromCorner(map.outerR + 2 + rnd() * 14, a);
-    if (map.spawns.some((s) => Math.hypot(s.x - p.x, s.y - p.z) < 9)) continue;
-    if (p.z > C.y - 8) addBush(p.x, p.z);
-    else addTree(p.x, p.z, 0.9 + rnd() * 0.6);
+  // 上緣外側、右緣外側：樹林；下緣外側：矮灌木
+  for (let i = 0; i < 70; i++) addTree(B.x0 - 4 + rnd() * (bw + 8), B.y0 - 2.5 - rnd() * 12, 0.9 + rnd() * 0.6);
+  for (let i = 0; i < 70; i++) {
+    const z = B.y0 + rnd() * bh;
+    if (z > B.y1 - 10) addBush(B.x1 + 2 + rnd() * 10, z);
+    else addTree(B.x1 + 2.5 + rnd() * 12, z, 0.9 + rnd() * 0.6);
   }
-  // 左邊緣外側（王都以北是森林）
-  for (let i = 0; i < 50; i++) {
-    const z = C.y - map.wallR - rnd() * (map.outerR - map.wallR);
-    addTree(C.x - 2.5 - rnd() * 10, z, 0.9 + rnd() * 0.5);
-  }
-  // 下邊緣外側（王都以東）：矮灌木
-  for (let i = 0; i < 40; i++) addBush(C.x + map.wallR + rnd() * (map.outerR - map.wallR), C.y + 2 + rnd() * 6);
+  for (let i = 0; i < 40; i++) addBush(C.x + map.wallR + rnd() * (bw - map.wallR), C.y + 2 + rnd() * 6);
+  // 左緣外側（王都以北）：樹林
+  for (let i = 0; i < 40; i++) addTree(C.x - 2.5 - rnd() * 10, B.y0 + rnd() * (bh - map.wallR), 0.9 + rnd() * 0.5);
 
   // ---- 敵營：每條路的出生處後方（帳篷、圖騰、火堆）----
   const hide = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
   const hideDark = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
   const bone = new THREE.MeshLambertMaterial({ color: 0xe8dcc0 });
   const ember = new THREE.MeshLambertMaterial({ color: 0xff7a20, emissive: 0xc04000 });
-  for (const spn of map.spawns) {
+  const camps = map.spawns.filter((p, i) => map.spawns.findIndex((q) => q.x === p.x && q.y === p.y) === i);
+  for (const spn of camps) {
     const ox = spn.x - C.x;
     const oz = spn.y - C.y;
     const ol = Math.hypot(ox, oz) || 1;
     const ux = ox / ol;
     const uz = oz / ol;
-    const cx = spn.x + ux * 6;
-    const cz = spn.y + uz * 6;
+    const cx = spn.x + ux * 3;
+    const cz = spn.y + uz * 3;
     for (let i = 0; i < 4; i++) {
       const a = Math.atan2(uz, ux) + (i - 1.5) * 0.7;
       const r = 3.5 + rnd() * 3;
