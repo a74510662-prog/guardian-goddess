@@ -238,10 +238,11 @@ export class GameView {
         map: this.tex.glow, color: 0xffe08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
       }));
       this.statueGlow.scale.set(9, 9, 1);
-      this.statueGlow.position.set(0, this.world.pedestalTop + 4.2, -0.2);
+      const stp = sim.state.statue;
+      this.statueGlow.position.set(stp.x, this.world.pedestalTop + 4.2, stp.y - 0.2);
       this.scene.add(this.statueGlow);
       const statueLight = new THREE.PointLight(0xffe0a0, 30, 14, 1.5);
-      statueLight.position.set(0, this.world.pedestalTop + 4, 1);
+      statueLight.position.set(stp.x, this.world.pedestalTop + 4, stp.y + 1);
       this.scene.add(statueLight);
       // 聖像旁的商人
       for (const n of sim.map.npcs) {
@@ -890,6 +891,18 @@ export class GameView {
   }
 
   private updateStatue(dt: number): void {
+    // 溫泉熱氣與水面光點
+    const sp = this.sim?.map.spring;
+    if (sp) {
+      for (let n = Math.random() < dt * 18 ? 1 : 0; n > 0; n--) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * sp.r * 0.9;
+        this.smoke.emit({
+          x: sp.x + Math.cos(a) * r, y: 0.3, z: sp.y + Math.sin(a) * r, vy: 0.9, vx: 0.15,
+          life: 2.2, size: 0.8, sizeEnd: 2.2, color: 0xffffff, colorEnd: 0xe8f4f8, alpha: 0.35,
+        });
+      }
+    }
     this.statueUnit.face(this.camera);
     // 活體女神：緩緩漂浮
     this.statueUnit.body.position.y = 0.15 + Math.sin(this.vt * 1.4) * 0.12;
@@ -987,7 +1000,7 @@ export class GameView {
       const [lx, ly, lv] = this.toScreen(p.x, n.unit.height + 0.35, p.z);
       ov.setLabel(`npc-${n.shop}`, SHOP_NAMES[n.shop], lx, ly, lv, this.hover === n.shop);
     }
-    const [gx, gy, gv] = this.toScreen(0, this.world.pedestalTop + 6, 0);
+    const [gx, gy, gv] = this.toScreen(st.x, this.world.pedestalTop + 6, st.y);
     ov.setLabel('goddess', '光輝女神', gx, gy, gv && this.hover === 'goddess', true);
     ov.update(this.vt);
   }
@@ -1210,9 +1223,10 @@ export class GameView {
         // 女神雙手聚光、播施法動作，並轉向目標
         this.statueCastAt = vt;
         const tv = this.enemyVis.get(ev.targetId);
-        const face = tv && tv.pos.x < 0 ? -1 : 1;
+        const stp = this.sim?.state.statue;
+        const face = tv && stp && tv.pos.x < stp.x ? -1 : 1;
         this.statueUnit.material.uniforms.flip.value = face < 0 ? 1 : 0;
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(face * 0.9, this.world.pedestalTop + 2.4, 0.3), 2.4, vt, 0.25));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3((stp?.x ?? 0) + face * 0.9, this.world.pedestalTop + 2.4, (stp?.y ?? 0) + 0.3), 2.4, vt, 0.25));
         break;
       }
       case 'fireStormCast': {

@@ -6,7 +6,8 @@ import { dist } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, SpawnEntry } from '../types';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
-import { resolveObstacles } from './physics';
+import { clampArena, resolveObstacles } from './physics';
+import { insideArena } from '../data/map';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
   const s = ctx.s;
@@ -19,10 +20,11 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   const atkMult = boss ? 1 : (wave?.atkMult ?? 1) * (elite ? ELITE.atk : 1);
   const hp = Math.round(def.maxHp * hpMult);
   const atk = Math.round(def.atk * atkMult);
-  const a = map.gateAngles[gate] + randRange(s, -map.gateHalfWidth * 0.7, map.gateHalfWidth * 0.7);
-  const r = map.spawnRadius + randRange(s, 0, 2);
-  const x = Math.cos(a) * r;
-  const y = Math.sin(a) * r;
+  // 從城外右上角的敵營出發（gate＝走哪一路）
+  const sp = map.enemySpawn;
+  const x = sp.x + randRange(s, -sp.spread, sp.spread);
+  const y = sp.y + randRange(s, -sp.spread, sp.spread);
+  const lane = Math.max(0, Math.min(map.lanes.length - 1, gate));
   const e: Enemy = {
     id: s.nextId++, kind, x, y, px: x, py: y,
     facing: x > 0 ? -1 : 1, moving: true,
@@ -32,7 +34,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     knockResist: elite ? Math.max(def.knockResist, ELITE.knockResist) : def.knockResist,
     stunResist: elite ? Math.max(def.stunResist, ELITE.stunResist) : def.stunResist,
     stunUntil: 0, kvx: 0, kvy: 0,
-    targetHeroId: null, inside: false, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
+    targetHeroId: null, inside: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
   };
   s.enemies.push(e);
@@ -85,6 +87,17 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (!hero && (e.inside || e.boss)) hero = nearestAliveHero(s.heroes, e.x, e.y, e.boss ? 999 : ENEMY_AGGRO_RANGE);
     e.targetHeroId = hero ? hero.id : null;
 
+    // 沒有英雄目標時沿著自己那一路走：先走完路徑點，最後才走向女神
+    const wp = hero ? null : nextWaypoint(map, e);
+    if (wp) {
+      const d = dist(e.x, e.y, wp.x, wp.y);
+      if (Math.abs(wp.x - e.x) > 0.05) e.facing = wp.x > e.x ? 1 : -1;
+      const step = Math.min(e.speed * DT, d);
+      e.x += ((wp.x - e.x) / (d || 1)) * step;
+      e.y += ((wp.y - e.y) / (d || 1)) * step;
+      e.moving = true;
+      continue;
+    }
     const tx = hero ? hero.x : st.x;
     const ty = hero ? hero.y : st.y;
     const tr = hero ? hero.radius : st.radius;
@@ -105,6 +118,29 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
   }
 
   separate(ctx, map);
+}
+
+/** 路徑點到達判定距離 */
+const WP_REACH = 1.6;
+
+/** 敵人目前要走向的路徑點；路徑走完（該打女神了）回傳 null */
+function nextWaypoint(map: MapDef, e: Enemy): { x: number; y: number } | null {
+  const pts = map.lanes[e.lane];
+  while (e.wp < pts.length) {
+    const p = pts[e.wp];
+    if (dist(e.x, e.y, p.x, p.y) <= WP_REACH) {
+      e.wp++;
+      continue;
+    }
+    // 追完英雄回來時，如果已經走過這個點（離下一個點比較近），就直接往下一個點走
+    const n = e.wp + 1 < pts.length ? pts[e.wp + 1] : map.statue;
+    if (e.wp > 0 && dist(e.x, e.y, n.x, n.y) < dist(p.x, p.y, n.x, n.y)) {
+      e.wp++;
+      continue;
+    }
+    return p;
+  }
+  return null;
 }
 
 /** Boss：狂暴（血越少攻擊越高）＋旋風斧。回傳 true 代表這個 tick 由 Boss 技能接管移動 */
@@ -215,12 +251,7 @@ function separate(ctx: Ctx, map: MapDef): void {
       }
     }
     resolveObstacles(s, map, e, e.radius, e.id % 2 === 0 ? 0.08 : -0.08);
-    const r = Math.hypot(e.x, e.y);
-    if (!e.inside && r < map.arenaRadius - 1) e.inside = true;
-    if (e.inside && r > map.arenaRadius - e.radius) {
-      const max = map.arenaRadius - e.radius;
-      e.x = (e.x / r) * max;
-      e.y = (e.y / r) * max;
-    }
+    if (!e.inside && insideArena(map, e.x, e.y, 1)) e.inside = true;
+    if (e.inside) clampArena(map, e, e.radius);
   }
 }

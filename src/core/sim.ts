@@ -107,15 +107,16 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
   let nextId = 1;
   const statueHp = cfg.statueHp ?? GUARDIAN.maxHp;
   const statue = {
-    id: nextId++, x: 0, y: 0, radius: map.statueRadius, hp: statueHp, maxHp: statueHp,
+    id: nextId++, x: map.statue.x, y: map.statue.y, radius: map.statueRadius, hp: statueHp, maxHp: statueHp,
     atk: GUARDIAN.atk, range: GUARDIAN.range, attackInterval: GUARDIAN.attackInterval, attackReadyAt: 2,
   };
   const heroes: Hero[] = [];
   const players = cfg.players.map((ps, i) => {
     const def = HEROES[ps.hero];
     const a = (i / Math.max(1, cfg.players.length)) * Math.PI * 2 + Math.PI / 2;
-    const x = Math.cos(a) * (map.statueRadius + 1.5);
-    const y = Math.sin(a) * (map.statueRadius + 1.5);
+    // 從溫泉出發
+    const x = map.spring.x + Math.cos(a) * 1.2;
+    const y = map.spring.y + Math.sin(a) * 1.2;
     const hero: Hero = {
       id: nextId++, kind: ps.hero, playerId: ps.id, x, y, px: x, py: y,
       facing: 1, moving: false, hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
@@ -123,7 +124,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
       bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
-      regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
+      regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
     };

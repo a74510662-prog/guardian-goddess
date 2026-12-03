@@ -5,7 +5,7 @@ export interface WaveDef {
   units: Partial<Record<EnemyKind, number>>;
   /** 從第幾秒開始出怪、在幾秒內出完 */
   spawnDuration: number;
-  /** 本波開放的城門（索引對應 map.gateAngles） */
+  /** 本波開放的路（索引對應 map.lanes：0 上、1 中、2 下） */
   gates: number[];
   /** 這一波敵人的血量、攻擊力倍率 */
   hpMult: number;
@@ -19,8 +19,9 @@ export interface WaveDef {
 export const PREPARE_SECONDS = 5;
 export const BREAK_SECONDS = 10;
 
-/** 城門索引：0 右、1 下、2 左、3 上（y 軸朝畫面下方，所以角度 3π/2 是最上方） */
-export const GATE_TOP = 3;
+/** 路的索引（map.lanes）：0 上路、1 中路、2 下路。Boss 走中路 */
+export const GATE_TOP = 0;
+export const LANE_MID = 1;
 
 /** 波次規則（人類第一關） */
 export const WAVE_RULES = {
@@ -56,10 +57,10 @@ function makeWaves(): WaveDef[] {
     if (elemental > 0) units.earthElemental = elemental;
     const spawnDuration = 40 + 5 * n;
     out.push({
-      units, spawnDuration, gates: [0, 1, 2, 3],
+      units, spawnDuration, gates: [0, 1, 2],
       hpMult: Math.pow(r.hpGrowth, n - 1), atkMult: Math.pow(r.atkGrowth, n - 1),
       elitesPerGate: n === r.eliteWave ? r.elitesPerGate : undefined,
-      boss: n === r.count ? { kind: 'orcBerserker', gate: GATE_TOP, at: spawnDuration * 0.3 } : undefined,
+      boss: n === r.count ? { kind: 'orcBerserker', gate: LANE_MID, at: spawnDuration * 0.3 } : undefined,
     });
   }
   return out;

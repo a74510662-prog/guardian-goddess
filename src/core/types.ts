@@ -129,6 +129,9 @@ export interface Hero extends Positioned {
   blessUntil: number;
   /** 普攻計數（騎士：每第 3 下擊退） */
   swingCount: number;
+  /** 溫泉回血：累積量（每秒顯示一次數字） */
+  springAcc: number;
+  springNextAt: number;
   /** 盾牌衝鋒中（騎士）：目標點、最晚結束時間、已撞過的敵人；null＝沒有在衝鋒 */
   charge: { tx: number; ty: number; endAt: number; hit: EntityId[] } | null;
   /** 旋風迴旋斬結束時間（騎士大招） */
@@ -175,6 +178,9 @@ export interface Enemy extends Positioned {
   kvy: number;
   targetHeroId: EntityId | null;
   inside: boolean; // 進入城牆後就不能再出去
+  /** 走哪一路（0 上、1 中、2 下）、目前要走向第幾個路徑點 */
+  lane: number;
+  wp: number;
   attackAnimUntil: number;
   /** 被嘲諷：這段時間內只會追打 tauntBy 這位英雄 */
   tauntUntil: number;

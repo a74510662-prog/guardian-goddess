@@ -91,23 +91,25 @@ while (tick < 20 * 60 * 30) {
     // 找最靠近神像的敵人，站在它和神像之間、保持 5 單位距離
     let target = null as null | { x: number; y: number };
     let best = Infinity;
+    const SX = s.statue.x;
+    const SY = s.statue.y;
     for (const e of s.enemies) {
       if (!e.inside) continue;
-      const d = Math.hypot(e.x, e.y);
+      const d = Math.hypot(e.x - SX, e.y - SY);
       if (d < best) {
         best = d;
         target = e;
       }
     }
-    let gx = 0;
-    let gy = 3.5;
+    let gx = SX + 3;
+    let gy = SY - 3;
     if (target) {
-      const d = Math.hypot(target.x, target.y) || 1;
+      const d = Math.hypot(target.x - SX, target.y - SY) || 1;
       // 遠程保持 5 單位；近戰貼上去打
       const keep = heroKind === 'knightLeon' ? 1.0 : 5;
       const k = Math.max(heroKind === 'knightLeon' ? 0 : 3.5, d - keep) / d;
-      gx = target.x * k;
-      gy = target.y * k;
+      gx = SX + (target.x - SX) * k;
+      gy = SY + (target.y - SY) * k;
     }
     const mx = gx - h.x;
     const my = gy - h.y;
@@ -125,7 +127,7 @@ while (tick < 20 * 60 * 30) {
     }
     const a = acts.shift();
     if (a) {
-      const n = a.at === 'goddess' ? { x: 0, y: 4 } : sim.map.npcs.find((x) => x.shop === a.at)!;
+      const n = a.at === 'goddess' ? { x: s.statue.x + 3, y: s.statue.y - 3 } : sim.map.npcs.find((x) => x.shop === a.at)!;
       h.x = h.px = n.x;
       h.y = h.py = n.y + (a.at === 'goddess' ? 0 : 1.5);
       cmds.push({ ...a.cmd, tick } as Command);

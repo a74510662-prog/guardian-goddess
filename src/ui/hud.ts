@@ -689,7 +689,7 @@ export class Hud {
     const g = this.mm;
     const size = this.minimap.width;
     const map = MAP_ROYAL_CITY;
-    const R = map.spawnRadius + 2;
+    const R = map.half + 4;
     const k = size / 2 / R;
     const X = (x: number) => size / 2 + x * k;
     const Y = (y: number) => size / 2 + y * k;
@@ -698,49 +698,54 @@ export class Hud {
     // 城外草地
     g.fillStyle = '#34482a';
     g.fillRect(0, 0, size, size);
-    // 廣場
+    // 城內樹林
+    g.fillStyle = '#2c4a24';
+    g.fillRect(X(-map.half), Y(-map.half), map.half * 2 * k, map.half * 2 * k);
+    // 三條路（出怪中的路閃紅）
+    const active = s.wave.phase === 'spawning' ? new Set(s.wave.queue.map((q) => q.gate)) : new Set<number>();
+    const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    map.lanes.forEach((lane, li) => {
+      g.strokeStyle = active.has(li) ? `rgba(255,${120 - pulse * 60},80,1)` : '#a09276';
+      g.lineWidth = map.laneWidth * k;
+      g.beginPath();
+      g.moveTo(X(map.enemySpawn.x), Y(map.enemySpawn.y));
+      for (const p of lane) g.lineTo(X(p.x), Y(p.y));
+      g.lineTo(X(map.statue.x), Y(map.statue.y));
+      g.stroke();
+    });
+    // 基地
     g.fillStyle = '#7a705e';
     g.beginPath();
-    g.arc(X(0), Y(0), (map.arenaRadius + 1) * k, 0, Math.PI * 2);
+    g.arc(X((map.statue.x + map.spring.x) / 2), Y((map.statue.y + map.spring.y) / 2), 9 * k, 0, Math.PI * 2);
     g.fill();
-    // 大道
-    g.strokeStyle = '#a09276';
-    g.lineWidth = 4.2 * k;
-    for (const a of map.gateAngles) {
-      g.beginPath();
-      g.moveTo(X(0), Y(0));
-      g.lineTo(X(Math.cos(a) * R), Y(Math.sin(a) * R));
-      g.stroke();
-    }
-    // 城牆（城門留空）
+    // 溫泉
+    g.fillStyle = '#6ad8e8';
+    g.beginPath();
+    g.arc(X(map.spring.x), Y(map.spring.y), map.spring.r * k, 0, Math.PI * 2);
+    g.fill();
+    // 城牆（右上角城門留空）
     g.strokeStyle = '#d8d0c0';
     g.lineWidth = 3;
-    const wr = (map.arenaRadius + 0.9) * k;
-    const gates = [...map.gateAngles].sort((a, b) => a - b);
-    for (let i = 0; i < gates.length; i++) {
-      const a0 = gates[i] + map.gateHalfWidth;
-      const a1 = (gates[(i + 1) % gates.length] + (i === gates.length - 1 ? Math.PI * 2 : 0)) - map.gateHalfWidth;
-      g.beginPath();
-      g.arc(X(0), Y(0), wr, a0, a1);
-      g.stroke();
-    }
-    // 出怪中的城門閃紅
-    if (s.wave.phase === 'spawning') {
-      const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;
-      g.fillStyle = `rgba(255,60,40,${0.4 + pulse * 0.5})`;
-      const active = new Set(s.wave.queue.map((q) => q.gate));
-      for (const gi of active) {
-        const a = map.gateAngles[gi];
-        g.beginPath();
-        g.arc(X(Math.cos(a) * wr / k), Y(Math.sin(a) * wr / k), 6, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    // 柱子
-    g.fillStyle = '#c8c0b0';
+    const w = map.half + 0.9;
+    g.beginPath();
+    g.moveTo(X(w - 5), Y(-w));
+    g.lineTo(X(-w), Y(-w));
+    g.lineTo(X(-w), Y(w));
+    g.lineTo(X(w), Y(w));
+    g.lineTo(X(w), Y(-w + 5));
+    g.stroke();
+    // 敵營
+    g.fillStyle = `rgba(200,60,40,${s.wave.phase === 'spawning' ? 0.5 + pulse * 0.5 : 0.7})`;
+    g.beginPath();
+    g.arc(X(map.enemySpawn.x), Y(map.enemySpawn.y), 6, 0, Math.PI * 2);
+    g.fill();
+    // 樹林、石柱
     for (const o of map.obstacles) {
+      g.fillStyle = o.kind === 'tree' ? '#1e3418' : '#c8c0b0';
       g.beginPath();
-      g.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, Math.PI * 2);
+      g.arc(X(o.x), Y(o.y), Math.max(1.5, o.r * k), 0, Math.PI * 2);
       g.fill();
     }
     // 商人

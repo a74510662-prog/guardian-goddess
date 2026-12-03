@@ -43,11 +43,9 @@ function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number
   return true;
 }
 
+/** 不讓單位走出正方形城牆 */
 export function clampArena(map: MapDef, b: Body, radius: number): void {
-  const max = map.arenaRadius - radius;
-  const d = Math.hypot(b.x, b.y);
-  if (d > max) {
-    b.x = (b.x / d) * max;
-    b.y = (b.y / d) * max;
-  }
+  const max = map.half - radius;
+  b.x = Math.max(-max, Math.min(max, b.x));
+  b.y = Math.max(-max, Math.min(max, b.y));
 }

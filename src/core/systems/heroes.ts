@@ -14,12 +14,24 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const now = s.time;
   for (const h of s.heroes) {
     if (!h.alive) {
-      if (now >= h.respawnAt) respawn(ctx, h);
+      if (now >= h.respawnAt) respawn(ctx, map, h);
       continue;
     }
     // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
     recomputeStats(ctx, h);
     if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
+    // 溫泉：站在裡面快速回血
+    const sp = map.spring;
+    if (dist(h.x, h.y, sp.x, sp.y) <= sp.r && h.hp < h.maxHp) {
+      const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT);
+      h.hp += amt;
+      h.springAcc += amt;
+    }
+    if (now >= h.springNextAt) {
+      h.springNextAt = now + 1;
+      if (h.springAcc >= 1) ctx.events.push({ type: 'heal', time: now, heroId: h.id, amount: Math.round(h.springAcc) });
+      h.springAcc = 0;
+    }
     if (h.charge) {
       // 盾牌衝鋒中：不吃玩家移動，直線衝向目標點
       updateCharge(ctx, h);
@@ -41,12 +53,12 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
   }
 }
 
-function respawn(ctx: Ctx, h: Hero): void {
-  const st = ctx.s.statue;
+/** 在溫泉復活 */
+function respawn(ctx: Ctx, map: MapDef, h: Hero): void {
   h.alive = true;
   h.hp = h.maxHp;
-  h.x = h.px = st.x;
-  h.y = h.py = st.y + st.radius + 1.2;
+  h.x = h.px = map.spring.x;
+  h.y = h.py = map.spring.y;
   h.casting = null;
   h.charge = null;
   ctx.events.push({ type: 'heroRespawn', time: ctx.s.time, heroId: h.id });
