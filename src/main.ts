@@ -58,7 +58,10 @@ async function boot(): Promise<void> {
   /** 下一個 tick 要送出的交易指令 */
   let pendingCmds: Command[] = [];
   /** 點了遠處的商人／女神：自動走過去 */
-  let autoTarget: { x: number; y: number; range: number; marker?: boolean } | null = null;
+  /** detour：要繞城門（點小地圖的長距離移動） */
+  let autoTarget: { x: number; y: number; range: number; marker?: boolean; detour?: boolean } | null = null;
+  /** 自動移動目前瞄準的點（繞城門時是城門），換點時重算卡住判斷 */
+  let autoAim = '';
   // 滑鼠點地面：放開後英雄繼續走到最後點的位置（不必一直按住）
   let clickTarget: [number, number] | null = null;
   let autoBest = Infinity;
@@ -73,6 +76,15 @@ async function boot(): Promise<void> {
   }
   hud.setAutoHunt(autoHunt);
   hud.onToggleAutoHunt = () => setAutoHunt(!autoHunt);
+  // 2026-12-04 使用者：點小地圖直接前往該處（會經城門繞行）
+  hud.onMinimapClick = (x, y) => {
+    if (!running || paused) return;
+    clickTarget = null;
+    autoTarget = { x, y, range: 0.4, marker: true, detour: true };
+    autoBest = Infinity;
+    autoStuck = 0;
+    autoAim = '';
+  };
   let autoStuck = 0;
   let mouseX = -1;
   let mouseY = -1;
@@ -139,7 +151,7 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角　F：全螢幕<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
+        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角　點小地圖：前往該處　F：全螢幕<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -339,24 +351,12 @@ ${pickCards(save.hero)}
     startScreen.style.display = '';
   });
   // 2026-12-04 使用者：全螢幕模式（F 鍵或右上角按鈕；Esc 由瀏覽器退出）
-  const fsBtn = document.createElement('button');
-  fsBtn.type = 'button';
-  fsBtn.className = 'fs-btn';
-  document.body.appendChild(fsBtn);
-  const syncFs = () => {
-    const on = !!document.fullscreenElement;
-    fsBtn.title = on ? '離開全螢幕（F）' : '全螢幕（F）';
-    fsBtn.innerHTML = on
-      ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
-      : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-  };
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
-  fsBtn.addEventListener('click', toggleFullscreen);
-  document.addEventListener('fullscreenchange', syncFs);
-  syncFs();
+  hud.onToggleFullscreen = toggleFullscreen;
+  document.addEventListener('fullscreenchange', () => hud.setFullscreen(!!document.fullscreenElement));
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
     if (e.code === 'Escape' && character.isOpen) return character.close();
@@ -496,23 +496,33 @@ ${pickCards(save.hero)}
   }
 
   /** 自動走向目標；到達交易距離就停 */
-  function autoDirection(t: { x: number; y: number; range: number; marker?: boolean }): [number, number] {
+  function autoDirection(t: { x: number; y: number; range: number; marker?: boolean; detour?: boolean }): [number, number] {
     const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
-    if (!hero || !hero.alive) return [0, 0];
-    const dx = t.x - hero.x;
-    const dy = t.y - hero.y;
+    if (!hero || !hero.alive || !sim) return [0, 0];
+    // 長距離移動：目的地在城牆另一邊時先走到城門
+    const via = t.detour ? gateDetour(sim.map, hero.x, hero.y, t.x, t.y) : null;
+    const ax = via ? via.x : t.x;
+    const ay = via ? via.y : t.y;
+    const aim = `${ax.toFixed(1)},${ay.toFixed(1)}`;
+    if (aim !== autoAim) {
+      autoAim = aim;
+      autoBest = Infinity;
+      autoStuck = 0;
+    }
+    const dx = ax - hero.x;
+    const dy = ay - hero.y;
     const len = Math.hypot(dx, dy);
     // 被城牆等擋住、一直走不近（約 0.6 秒沒進展）就停下
     if (len < autoBest - 0.02) {
       autoBest = len;
       autoStuck = 0;
     } else autoStuck += DT;
-    if (len <= t.range || autoStuck > 0.6) {
+    if ((!via && len <= t.range) || autoStuck > 0.6) {
       autoTarget = null;
       return [0, 0];
     }
-    // 點地面移動：快到時放慢，避免走過頭來回抖
-    const mag = t.marker ? Math.min(1, 0.35 + len / 0.8) : 1;
+    // 點地面移動：快到時放慢，避免走過頭來回抖（繞城門途中不放慢）
+    const mag = t.marker && !via ? Math.min(1, 0.35 + len / 0.8) : 1;
     return [(dx / len) * mag, (dy / len) * mag];
   }
 
@@ -567,6 +577,7 @@ ${pickCards(save.hero)}
     if (running) {
       const mouseDir = mouseDirection();
       if (!mouseDir) view.setMoveMarker(autoTarget?.marker ? [autoTarget.x, autoTarget.y] : null);
+      hud.minimapTarget = autoTarget?.detour ? [autoTarget.x, autoTarget.y] : null;
       acc += dt;
       let steps = 0;
       while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {

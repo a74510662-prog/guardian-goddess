@@ -30,7 +30,8 @@ const SVG = {
   armor: '<svg viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#9aa8b8" stroke="#222" stroke-width="1.5"/><path d="M16 7v18" stroke="#5a6878" stroke-width="2"/></svg>',
   bag: '<svg viewBox="0 0 32 32"><path d="M8 12h16l2 15H6z" fill="#a8743a" stroke="#f2c25a" stroke-width="1.5"/><path d="M12 12V9a4 4 0 0 1 8 0v3" fill="none" stroke="#f2c25a" stroke-width="2"/><path d="M10 18h12" stroke="#5a3a1c" stroke-width="2"/></svg>',
   pause: '<svg viewBox="0 0 32 32"><rect x="9" y="7" width="5" height="18" rx="1" fill="#f2c25a"/><rect x="18" y="7" width="5" height="18" rx="1" fill="#f2c25a"/></svg>',
-  help: '<svg viewBox="0 0 32 32"><text x="16" y="24" text-anchor="middle" font-size="22" font-weight="900" fill="#f2c25a" font-family="serif">?</text></svg>',
+  fullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V6h6M26 12V6h-6M6 20v6h6M26 20v6h-6"/></svg>',
+  exitFullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v6H6M20 6v6h6M12 26v-6H6M20 26v-6h6"/></svg>',
   cast: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff8a30" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ffd060"/></svg>',
   bless: '<svg viewBox="0 0 32 32"><path d="M16 2l3 10 10 4-10 4-3 10-3-10-10-4 10-4z" fill="#ffe680" stroke="#a07010" stroke-width="1.5"/></svg>',
   down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
@@ -234,6 +235,17 @@ export class Hud {
   onToggleBag: () => void = () => {};
   /** 開關自動尋敵戰鬥 */
   onToggleAutoHunt: () => void = () => {};
+  /** 點小地圖：前往該地圖座標（2026-12-04 使用者要求） */
+  onMinimapClick: (x: number, y: number) => void = () => {};
+  onToggleFullscreen: () => void = () => {};
+  private fsBtn!: HTMLButtonElement;
+  /** 全螢幕狀態改變時換圖示 */
+  setFullscreen(on: boolean): void {
+    this.fsBtn.innerHTML = on ? SVG.exitFullscreen : SVG.fullscreen;
+    this.fsBtn.classList.toggle('on', on);
+  }
+  /** 小地圖上要標示的目的地 */
+  minimapTarget: [number, number] | null = null;
   private autoBtn!: HTMLButtonElement;
   /** 手動施放某個技能 */
   onCast: (skill: string) => void = () => {};
@@ -328,6 +340,16 @@ export class Hud {
       mapWrap.style.aspectRatio = `${this.minimap.width} / ${this.minimap.height}`;
     }
     this.mm = this.minimap.getContext('2d')!;
+    this.minimap.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const r = this.minimap.getBoundingClientRect();
+      const [x, y] = this.minimapToWorld(
+        ((e.clientX - r.left) / r.width) * this.minimap.width,
+        ((e.clientY - r.top) / r.height) * this.minimap.height,
+      );
+      this.onMinimapClick(x, y);
+    });
     const side = h('div', 'c-side', main);
     const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
     pauseBtn.type = 'button';
@@ -345,11 +367,13 @@ export class Hud {
     autoBtn.addEventListener('click', () => this.onToggleAutoHunt());
     this.bindTip(autoBtn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A<br>開啟後，英雄會自己走向最近的敵人並攻擊；沒有敵人時回到女神身邊。<br>點地面或按方向鍵可以暫時接手，放開後繼續自動。</div>');
     this.autoBtn = autoBtn;
-    const helpBtn = h('button', 'c-sidebtn', side, SVG.help);
-    helpBtn.type = 'button';
-    helpBtn.setAttribute('aria-label', '操作說明');
-    helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角，右鍵拖曳轉動視角（右鍵點一下轉回）；F 全螢幕。<br>點女神或商人交易；Q／W／E／R 施放技能；A 自動戰鬥；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
+    // 2026-12-04 使用者：移除操作說明按鈕，原位置改成全螢幕切換
+    const fsBtn = h('button', 'c-sidebtn', side, SVG.fullscreen);
+    fsBtn.type = 'button';
+    fsBtn.setAttribute('aria-label', '全螢幕');
+    fsBtn.addEventListener('click', () => this.onToggleFullscreen());
+    this.bindTip(fsBtn, () => `<b>${document.fullscreenElement ? '離開全螢幕' : '全螢幕'}</b><div class="tip-desc">快捷鍵：F</div>`);
+    this.fsBtn = fsBtn;
 
     // 頭像
     const pWrap = h('div', 'c-portrait', main);
@@ -869,6 +893,24 @@ export class Hud {
   }
 
   // ------------------------------------------------------------
+  /** 小地圖畫布座標 ↔ 地圖座標（drawMinimap 用同一組換算） */
+  private minimapScale(): { k: number; cx: number; cy: number; W: number; H: number } {
+    const B = MAP_ROYAL_CITY.bounds;
+    const W = this.minimap.width;
+    const H = this.minimap.height;
+    return {
+      W, H, cx: (B.x0 + B.x1) / 2, cy: (B.y0 + B.y1) / 2,
+      k: Math.min(W / (B.x1 - B.x0 + 3), H / (B.y1 - B.y0 + 3)),
+    };
+  }
+  private minimapToWorld(px: number, py: number): [number, number] {
+    const { k, cx, cy, W, H } = this.minimapScale();
+    const B = MAP_ROYAL_CITY.bounds;
+    const x = Math.max(B.x0 + 0.5, Math.min(B.x1 - 0.5, cx + (px - W / 2) / k));
+    const y = Math.max(B.y0 + 0.5, Math.min(B.y1 - 0.5, cy + (py - H / 2) / k));
+    return [x, y];
+  }
+
   private drawMinimap(s: GameState, view: GameView, localHeroId: number): void {
     const g = this.mm;
     const W = this.minimap.width;
@@ -972,6 +1014,20 @@ export class Hud {
       g.beginPath();
       g.arc(X(hh.x), Y(hh.y), 5, 0, Math.PI * 2);
       g.fill();
+      g.stroke();
+    }
+    // 點小地圖設定的目的地：閃動的金色圈
+    if (this.minimapTarget) {
+      const [tx, ty] = this.minimapTarget;
+      const r = 6 + Math.sin(view.vt * 6) * 1.5;
+      g.strokeStyle = '#ffd84a';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.arc(X(tx), Y(ty), r, 0, Math.PI * 2);
+      g.moveTo(X(tx) - r - 3, Y(ty));
+      g.lineTo(X(tx) + r + 3, Y(ty));
+      g.moveTo(X(tx), Y(ty) - r - 3);
+      g.lineTo(X(tx), Y(ty) + r + 3);
       g.stroke();
     }
   }

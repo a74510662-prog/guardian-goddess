@@ -935,16 +935,3 @@ html, body {
 .slot.skill.manual.ready { box-shadow: inset 0 0 0 0.12em rgba(160, 210, 255, 0.5), 0 0 0.6em rgba(80, 160, 255, 0.9); }
 .slot.skill.manual .slot-tag { color: #9ad0ff; }
 
-/* 全螢幕按鈕（右上角） */
-.fs-btn {
-  position: fixed; top: 10px; right: 10px; z-index: 50;
-  width: 36px; height: 36px; padding: 6px; border-radius: 8px; cursor: pointer;
-  background: rgba(20, 15, 25, 0.75); border: 1px solid var(--gold-dim);
-  pointer-events: auto;
-}
-.fs-btn:hover { border-color: var(--gold); background: rgba(40, 30, 45, 0.9); }
-.fs-btn svg { width: 100%; height: 100%; fill: none; stroke: #f0d8a0; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* 小螢幕：天賦欄先不顯示（2026-12-04） */
-.c-talent { display: none; }
-@media (min-width: 601px) { .c-main > .c-talent { display: flex; } }

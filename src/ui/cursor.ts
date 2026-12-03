@@ -83,6 +83,11 @@ export class GameCursor {
       .game-cursor .gc-talk { display: none; position: relative; width: ${BUBBLE.w}px; height: ${BUBBLE.h}px;
         background: ${BUBBLE.url}; filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.45)); }
       .game-cursor.talk .gc-hand { display: none; }
+      /* 2026-12-04 使用者：滑鼠在小地圖上時顯示「移動」游標 */
+      .game-cursor .gc-move { display: none; width: 34px; height: 34px; background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Cg stroke='%232a1608' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='%232a1608'%3E%3Ccircle cx='17' cy='17' r='6' fill='none'/%3E%3Cpath d='M17 3l-3 4h6zM17 31l-3-4h6zM3 17l4-3v6zM31 17l-4-3v6z'/%3E%3C/g%3E%3Cg stroke='%23ffd84a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='%23ffd84a'%3E%3Ccircle cx='17' cy='17' r='6' fill='none'/%3E%3Cpath d='M17 3l-3 4h6zM17 31l-3-4h6zM3 17l4-3v6zM31 17l-4-3v6z'/%3E%3C/g%3E%3Ccircle cx='17' cy='17' r='2' fill='%23fff8e8'/%3E%3C/svg%3E\");
+        filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.45)); }
+      .game-cursor.move .gc-hand, .game-cursor.move .gc-talk { display: none; }
+      .game-cursor.move .gc-move { display: block; }
       .game-cursor.talk .gc-talk { display: block; }
       .gc-talk i { position: absolute; top: ${4 * PX}px; width: ${2 * PX}px; height: ${2 * PX}px; background: #2a1608;
         animation: gc-dot 1s steps(1) infinite; }
@@ -94,12 +99,16 @@ export class GameCursor {
     `;
     document.head.appendChild(style);
     this.el.className = 'game-cursor';
-    this.el.innerHTML = '<div class="gc-hand"></div><div class="gc-talk"><i></i><i></i><i></i></div>';
+    this.el.innerHTML = '<div class="gc-hand"></div><div class="gc-talk"><i></i><i></i><i></i></div><div class="gc-move"></div>';
     document.body.appendChild(this.el);
 
     const move = (e: PointerEvent | MouseEvent) => {
-      // 熱點：手指＝指尖；對話框＝尾巴尖端（左下）
-      const [hx, hy] = this.mode === 'talk' ? [4 * PX, 12 * PX] : [4 * PX, 0];
+      // 熱點：手指＝指尖；對話框＝尾巴尖端（左下）；移動＝中心
+      // 小地圖上：移動游標（熱點在中心）
+      const t = e.target as Element | null;
+      const overMap = !!t?.closest?.('.minimap');
+      this.el.classList.toggle('move', overMap);
+      const [hx, hy] = overMap ? [17, 17] : this.mode === 'talk' ? [4 * PX, 12 * PX] : [4 * PX, 0];
       this.el.style.transform = `translate(${e.clientX - hx}px, ${e.clientY - hy}px)`;
       this.el.classList.add('show');
     };
