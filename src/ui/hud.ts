@@ -365,7 +365,7 @@ export class Hud {
     autoBtn.type = 'button';
     autoBtn.setAttribute('aria-label', '自動戰鬥');
     autoBtn.addEventListener('click', () => this.onToggleAutoHunt());
-    this.bindTip(autoBtn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A<br>開啟後，英雄會自己走向最近的敵人並攻擊；沒有敵人時回到女神身邊。<br>點地面或按方向鍵可以暫時接手，放開後繼續自動。</div>');
+    this.bindTip(autoBtn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A</div>');
     this.autoBtn = autoBtn;
     // 2026-12-04 使用者：移除操作說明按鈕，原位置改成全螢幕切換
     const fsBtn = h('button', 'c-sidebtn', side, SVG.fullscreen);
