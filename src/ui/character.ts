@@ -195,8 +195,8 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${FIRE_MAGE.basic.name}</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
             <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>（自動）被包圍時爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，消失後冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
+            <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>（自動）周圍有敵人就爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${BAG_SIZE}・放著不生效</small></div>

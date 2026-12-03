@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, KNIGHT_LEON, skillLevelMult, tauntAt } from '../data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -97,7 +97,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
       let target = candidates[0];
       for (const e of candidates) if (e.hp > target.hp) target = e;
       h.casting = { startTime: now, targetId: target.id, tx: target.x, ty: target.y };
-      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - h.cdr);
+      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireArrow ?? 1);
       h.facing = target.x >= h.x ? 1 : -1;
       ctx.events.push({
         type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
@@ -163,7 +163,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     radius: fs.radius, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
     damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: target.id,
   });
-  h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr);
+  h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireStorm ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
   return true;
@@ -176,8 +176,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
   const lv = h.skillLevels.fireNova ?? 0;
   if (lv <= 0 || now < (h.skillReadyAt.fireNova ?? 0)) return false;
   const near = enemiesInRange(ctx, h.x, h.y, fn.radius);
-  const close = near.some((e) => dist(h.x, h.y, e.x, e.y) - e.radius <= fn.closeRange);
-  if (near.length < fn.minEnemies && !close) return false;
+  if (near.length === 0) return false;
   for (const e of near) {
     const { amount, crit } = rollDamage(ctx, h.atk, fn.damageMult * skillLevelMult(lv));
     damageEnemy(ctx, e, amount, crit, {
@@ -185,7 +184,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
       knock: { dx: e.x - h.x, dy: e.y - h.y, speed: fn.knockback }, stun: fn.stun,
     });
   }
-  h.skillReadyAt.fireNova = now + fn.cooldown * (1 - h.cdr);
+  h.skillReadyAt.fireNova = now + fn.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireNova ?? 1);
   ctx.events.push({ type: 'fireNova', time: now, heroId: h.id, x: h.x, y: h.y, radius: fn.radius });
   return true;
 }
@@ -195,12 +194,11 @@ function castPhoenix(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const ph = FIRE_MAGE.phoenix;
   if ((h.skillLevels.phoenix ?? 0) <= 0 || now < (h.skillReadyAt.phoenix ?? 0)) return false;
-  if (ctx.s.summons.some((m) => m.ownerId === h.id)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, ph.range);
   if (!target) return false;
   h.facing = target.x >= h.x ? 1 : -1;
-  // 鳳凰在場上時不會再召喚；真正的冷卻在鳳凰消失時設定
-  h.skillReadyAt.phoenix = Infinity;
+  // 召喚完就開始冷卻，場上可以同時有多隻鳳凰
+  h.skillReadyAt.phoenix = now + ph.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.phoenix ?? 1);
   summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y);
   return true;
 }
@@ -226,7 +224,7 @@ export function castFireBomb(ctx: Ctx, h: Hero): boolean {
     vx: (dx / len) * fb.projectileSpeed, vy: (dy / len) * fb.projectileSpeed,
     damageMult: fb.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 2.5,
   });
-  h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - h.cdr);
+  h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireBomb ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'fireBombLaunch', time: now, projectileId: id, heroId: h.id });
   return true;
@@ -251,7 +249,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
       }
       h.guardUntil = now + ta.duration;
       h.guardReduce = ta.reduce;
-      h.skillReadyAt.taunt = now + tt.cooldown * (1 - h.cdr);
+      h.skillReadyAt.taunt = now + tt.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.taunt ?? 1);
       ctx.events.push({
         type: 'shieldTaunt', time: now, heroId: h.id, x: h.x, y: h.y,
         radius: tt.radius, duration: ta.duration, count: near.length,
@@ -313,7 +311,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
     if (near.length >= ww.minEnemies || near.some((e) => e.boss)) {
       h.spinUntil = now + ww.duration;
       h.spinTickAt = now;
-      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr);
+      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.whirlwind ?? 1);
       ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius, duration: ww.duration });
     }
   }
@@ -357,7 +355,7 @@ function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const tx = h.x + (dx / len) * stop;
   const ty = h.y + (dy / len) * stop;
   h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [] };
-  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - h.cdr);
+  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.shieldCharge ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
   h.moving = true;
   ctx.events.push({ type: 'shieldChargeStart', time: now, heroId: h.id, tx, ty });
@@ -448,7 +446,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
     damageMult: st.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 4,
     returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
   });
-  h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - h.cdr);
+  h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.shieldThrow ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: dx / len, dirY: dy / len });
 }

@@ -1383,37 +1383,29 @@ export class GameView {
         break;
       }
       case 'phoenixBreath': {
-        // 火焰吐息：從鳳凰嘴邊噴出三道火焰到各個目標（之後換 GPT 畫的吐息特效）
+        // 金色火焰吐息（2026-12-03 使用者定）：從鳳凰嘴邊流向每個目標的一道金色火焰流
         const sv = this.summonVis.get(ev.summonId);
         const from = sv ? sv.bird.root.position : null;
         if (!from) break;
-        // 手繪吐息：從嘴巴朝目標群的平均位置噴（目標在左邊就左右翻轉）
-        {
-          let ax = 0;
-          let az = 0;
-          for (const t of ev.targets) {
-            ax += t.x / ev.targets.length;
-            az += t.y / ev.targets.length;
-          }
-          const side = ax >= from.x ? 1 : -1;
-          const w = Math.min(5.5, Math.max(3, Math.hypot(ax - from.x, az - from.z) * 1.2));
-          const fx = new SheetFx(this.scene, this.tex.phoenixBreath, FX.phoenixBreath.frames,
-            new THREE.Vector3(from.x + side * w * 0.42, from.y + 0.2 - w * 0.12, (from.z + az) / 2 + 0.3), w, w, vt, 0.55);
-          fx.mesh.scale.x = side;
-          this.effects.push(fx);
-        }
+        const mouthY = from.y + 0.4;
         for (const t of ev.targets) {
           const dx = t.x - from.x;
           const dz = t.y - from.z;
-          for (let i = 0; i < 5; i++) {
-            const k = Math.random();
+          const dy = 0.9 - mouthY;
+          // 沿著路線分批放出粒子，看起來像一條持續流動的火焰
+          for (let i = 0; i < 22; i++) {
+            const delay = (i / 22) * 0.35;
+            const k = Math.random() * 0.25;
+            const life = 0.28 + Math.random() * 0.1;
+            const wob = (Math.random() - 0.5) * 0.5;
             this.additive.emit({
-              x: from.x + dx * k * 0.3, y: from.y + 0.6 - k * 0.5, z: from.z + dz * k * 0.3,
-              vx: dx * (2.4 + Math.random()), vy: -(from.y - 0.8) * 2.2, vz: dz * (2.4 + Math.random()),
-              life: 0.32, size: 0.75 - k * 0.3, sizeEnd: 0.15, color: 0xfff0a0, colorEnd: 0xd02000,
+              x: from.x + dx * k - dz * wob * 0.15, y: mouthY + dy * k, z: from.z + dz * k + dx * wob * 0.15,
+              vx: dx / life, vy: dy / life, vz: dz / life,
+              life, delay, size: 1.15 - i * 0.015, sizeEnd: 0.45,
+              color: i % 3 === 0 ? 0xfffbe0 : 0xffe070, colorEnd: 0xff9a10,
             });
           }
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff7020, new THREE.Vector3(t.x, 1, t.y), 2, vt + 0.12, 0.2));
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffc840, new THREE.Vector3(t.x, 1, t.y), 2.2, vt + 0.15, 0.3));
         }
         break;
       }

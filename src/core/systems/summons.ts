@@ -1,7 +1,7 @@
 // 召喚物：火焰法師的大招「祕法★火鳳凰」。
 // 鳳凰持續 15 秒，飛得比法師慢，自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人在攻擊距離內會反擊它。
 // 被打死會變成鳳凰蛋（不會被攻擊），5 秒後復活並爆炸，持續時間重新計算，可以無限次復活。
-// 持續時間走完才真正消失，這時法師的大招才開始冷卻。
+// 持續時間走完才真正消失。大招召喚完就開始冷卻，場上可以同時有多隻鳳凰（2026-12-03 使用者定）。
 import { DT } from '../constants';
 import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
@@ -41,9 +41,8 @@ export function updateSummons(ctx: Ctx): void {
       continue;
     }
     if (now >= m.phaseEndsAt) {
-      // 持續時間結束：消失，法師大招開始冷卻
+      // 持續時間結束：消失（冷卻在召喚時就開始算了）
       ctx.events.push({ type: 'phoenixExpire', time: now, summonId: m.id, x: m.x, y: m.y });
-      if (owner) owner.skillReadyAt.phoenix = now + P.cooldown * (1 - owner.cdr);
       continue;
     }
     fly(ctx, m, owner);

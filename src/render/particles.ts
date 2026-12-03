@@ -16,6 +16,8 @@ export interface ParticleSpec {
   gravity?: number;
   drag?: number;
   alpha?: number;
+  /** 延遲幾秒才出現（用來做連續流動的效果） */
+  delay?: number;
 }
 
 const vertexShader = /* glsl */ `
@@ -63,6 +65,7 @@ export class ParticleSystem {
   private readonly c1: Float32Array;
   private readonly grav: Float32Array;
   private readonly drag: Float32Array;
+  private readonly wait: Float32Array;
   private readonly a0: Float32Array;
   private cursor = 0;
   private readonly material: THREE.ShaderMaterial;
@@ -84,6 +87,7 @@ export class ParticleSystem {
     this.c1 = new Float32Array(max * 3);
     this.grav = new Float32Array(max);
     this.drag = new Float32Array(max);
+    this.wait = new Float32Array(max);
     this.a0 = new Float32Array(max);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -132,12 +136,18 @@ export class ParticleSystem {
     this.grav[i] = p.gravity ?? 0;
     this.drag[i] = p.drag ?? 0;
     this.a0[i] = p.alpha ?? 1;
+    this.wait[i] = p.delay ?? 0;
   }
 
   update(dt: number): void {
     const { pos, vel, life, maxLife, size, alpha, col } = this;
     for (let i = 0; i < this.max; i++) {
       if (life[i] <= 0) {
+        alpha[i] = 0;
+        continue;
+      }
+      if (this.wait[i] > 0) {
+        this.wait[i] -= dt;
         alpha[i] = 0;
         continue;
       }

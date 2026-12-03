@@ -28,7 +28,7 @@ export class SkillPanel {
     this.el.innerHTML = `
       <div class="sp-head"></div>
       <button type="button" class="trade-close sp-close" aria-label="關閉">×</button>
-      <div class="sp-tip">每升 1 級得到 1 技能點。技能每升 1 級，效果增強，等級沒有上限；點數要投在哪個技能，決定你的流派。</div>
+      <div class="sp-tip">每升 1 級得到 1 技能點。技能每升 1 級，傷害 +15%、冷卻縮短 6%（最多縮到一半），等級沒有上限；點數要投在哪個技能，決定你的流派。</div>
       <div class="sp-body"></div>`;
     parent.appendChild(this.el);
     this.head = this.el.querySelector('.sp-head')!;

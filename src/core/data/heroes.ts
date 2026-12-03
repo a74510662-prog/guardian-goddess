@@ -18,6 +18,9 @@ export const LEVELING = {
   /** 關卡內等級沒有上限；技能等級也沒有上限 */
   /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍、10 級＝2.35 倍） */
   dmgPerSkillLevel: 0.15,
+  /** 技能每升 1 級，冷卻再縮短 6%（2026-12-03 使用者定；5 級＝冷卻 × 0.76，最多縮到一半） */
+  cdPerSkillLevel: 0.06,
+  cdMinMult: 0.5,
 };
 
 /** 從 level 升到下一級需要的經驗：30 + 30 × level */
@@ -35,6 +38,11 @@ export function expForLevel(level: number): number {
 /** 技能等級帶來的傷害倍率 */
 export function skillLevelMult(level: number): number {
   return 1 + LEVELING.dmgPerSkillLevel * Math.max(0, level - 1);
+}
+
+/** 技能等級帶來的冷卻倍率（1 級＝1） */
+export function skillCdMult(level: number): number {
+  return Math.max(LEVELING.cdMinMult, 1 - LEVELING.cdPerSkillLevel * Math.max(0, level - 1));
 }
 
 export interface SkillSlotDef {
@@ -89,7 +97,8 @@ export const FIRE_MAGE = {
   basic: {
     name: '火球術',
     interval: 0.6,
-    range: 9,
+    // 2026-12-03 使用者：攻擊距離都調低一點
+    range: 7.5,
     damageMult: 0.7,
     projectileSpeed: 16,
     splash: 1.4,
@@ -97,7 +106,7 @@ export const FIRE_MAGE = {
   fireArrow: {
     name: '火焰箭',
     cooldown: 6,
-    range: 11,
+    range: 9.5,
     castTime: 0.55, // 詠唱
     count: 5,
     interval: 0.09, // 每發間隔
@@ -110,8 +119,8 @@ export const FIRE_MAGE = {
   fireStorm: {
     name: '火風暴',
     cooldown: 15,
-    /** 附近要有敵人才會施放 */
-    range: 9,
+    /** 判斷距離（2026-12-03 使用者定 11） */
+    range: 11,
     duration: 6,
     radius: 1.7,
     /** 龍捲風移動速度（比法師走路 6 還快，換目標時很快就撲過去） */
@@ -123,14 +132,12 @@ export const FIRE_MAGE = {
     /** 把周圍敵人往中心吸的力道 */
     pull: 1.6,
   },
-  /** 烈焰新星（2026-12-03 使用者選定）：以自己為中心爆出一圈火焰，擊退並燒傷周圍敵人（被包圍時自保） */
+  /** 烈焰新星（2026-12-03 使用者選定）：以自己為中心爆出一圈火焰，擊退並燒傷周圍敵人。
+   *  2026-12-03 取消施放條件：冷卻好、範圍內有敵人就放 */
   fireNova: {
     name: '烈焰新星',
     cooldown: 9,
     radius: 3.2,
-    /** 周圍有這麼多隻敵人才施放；或有敵人貼得比 closeRange 還近 */
-    minEnemies: 2,
-    closeRange: 1.8,
     damageMult: 1.3,
     knockback: 8,
     stun: 0.3,
@@ -138,10 +145,9 @@ export const FIRE_MAGE = {
   /** 大招：祕法★火鳳凰（2026-12-03 取代燃燒彈；燃燒彈的數值留著，之後可能當裝備或其他英雄的技能） */
   phoenix: {
     name: '祕法★火鳳凰',
-    /** 鳳凰「完全消失」後才開始算冷卻 */
+    /** 2026-12-03 使用者：召喚完就開始冷卻，場上可以同時有多隻鳳凰 */
     cooldown: 25,
-    /** 附近要有敵人才會召喚 */
-    range: 10,
+    range: 9,
     duration: 15,
     /** 死亡後變成鳳凰蛋，幾秒後復活（復活後持續時間重新計算，無限次） */
     eggTime: 5,
