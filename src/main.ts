@@ -139,7 +139,7 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
+        <div class="controls">點地面移動、按住左鍵跟著游標走（或方向鍵）　滾輪：縮放視角　右鍵拖曳：轉動視角　F：全螢幕<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -338,7 +338,27 @@ ${pickCards(save.hero)}
     renderStart();
     startScreen.style.display = '';
   });
+  // 2026-12-04 使用者：全螢幕模式（F 鍵或右上角按鈕；Esc 由瀏覽器退出）
+  const fsBtn = document.createElement('button');
+  fsBtn.type = 'button';
+  fsBtn.className = 'fs-btn';
+  document.body.appendChild(fsBtn);
+  const syncFs = () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.title = on ? '離開全螢幕（F）' : '全螢幕（F）';
+    fsBtn.innerHTML = on
+      ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  };
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+  fsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFs);
+  syncFs();
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
     if (e.code === 'Escape' && character.isOpen) return character.close();
     // 1～6：使用物品欄
     const m = /^(Digit|Numpad)([1-6])$/.exec(e.code);

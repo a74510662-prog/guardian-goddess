@@ -556,15 +556,29 @@ html, body {
   .c-main > .c-info { flex: 2 1 22em; width: auto; min-width: 22em; max-width: none; }
   .c-main > .c-inv { flex: 1 1 9em; display: flex; flex-direction: column; align-items: center; }
   .c-main > .c-cmd { flex: 1.7 1 15em; justify-content: center; }
-  /* 2026-12-04 使用者：裝備格、技能格太小 → 格子填滿外框、留間隙；圖示保持原比例置中不裁切 */
+  /* 2026-12-04 使用者：格子圖案太小、拉成長方形又怪
+     → 格子維持正方形，排法改成配合寬框：裝備 3×2、技能 6×2；格子取「框裡放得下的最大正方形」 */
   .c-main > .c-inv { align-items: stretch; }
-  .c-main > .c-inv .inv-grid { flex: 1; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); gap: 0.45em; }
   .c-main > .c-cmd { align-items: stretch; }
-  .c-main > .c-cmd .cmd-grid { flex: 1; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); grid-auto-rows: auto; gap: 0.45em; }
-  .c-main > .c-inv .slot, .c-main > .c-cmd .slot {
-    width: auto; height: auto; min-width: 0; min-height: 0;
-    background-size: contain; background-color: #0a080c;
+  .c-main > .c-inv .inv-grid, .c-main > .c-cmd .cmd-grid {
+    flex: 1; min-height: 0; container-type: size;
+    --g: 0.5em; gap: var(--g);
+    justify-content: center; align-content: center;
   }
+  .c-main > .c-inv .inv-grid {
+    --s: min(calc((100cqw - 2 * var(--g)) / 3), calc((100cqh - var(--g)) / 2));
+    grid-template-columns: repeat(3, max-content); grid-template-rows: repeat(2, max-content);
+  }
+  .c-main > .c-cmd .cmd-grid {
+    --s: min(calc((100cqw - 5 * var(--g)) / 6), calc((100cqh - var(--g)) / 2));
+    grid-template-columns: repeat(6, max-content); grid-template-rows: repeat(2, max-content); grid-auto-rows: max-content;
+  }
+  /* 技能位置：第一列 Q W E R；普攻第二列第一格；配點第二列最後一格 */
+  .c-main > .c-cmd .cmd-grid > :nth-child(-n+4) { grid-row: 1; }
+  .c-main > .c-cmd .cmd-grid > :nth-child(5) { grid-row: 2; grid-column: 1; }
+  .c-main > .c-cmd .cmd-grid > :nth-child(8) { grid-row: 2; grid-column: 6; }
+  /* --s 用到 cqw/cqh，要在格子上換算才會以 grid 為容器 */
+  .c-main > .c-inv .slot, .c-main > .c-cmd .slot { width: var(--s); height: var(--s); }
 }
 /* 左右裝飾面板 */
 .c-deco {
@@ -920,3 +934,13 @@ html, body {
 .slot.skill.manual { border-color: #6ab8ff; }
 .slot.skill.manual.ready { box-shadow: inset 0 0 0 0.12em rgba(160, 210, 255, 0.5), 0 0 0.6em rgba(80, 160, 255, 0.9); }
 .slot.skill.manual .slot-tag { color: #9ad0ff; }
+
+/* 全螢幕按鈕（右上角） */
+.fs-btn {
+  position: fixed; top: 10px; right: 10px; z-index: 50;
+  width: 36px; height: 36px; padding: 6px; border-radius: 8px; cursor: pointer;
+  background: rgba(20, 15, 25, 0.75); border: 1px solid var(--gold-dim);
+  pointer-events: auto;
+}
+.fs-btn:hover { border-color: var(--gold); background: rgba(40, 30, 45, 0.9); }
+.fs-btn svg { width: 100%; height: 100%; fill: none; stroke: #f0d8a0; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

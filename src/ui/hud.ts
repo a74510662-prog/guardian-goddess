@@ -349,7 +349,7 @@ export class Hud {
     helpBtn.type = 'button';
     helpBtn.setAttribute('aria-label', '操作說明');
     helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角，右鍵拖曳轉動視角（右鍵點一下轉回）。<br>點女神或商人交易；Q／W／E／R 施放技能；A 自動戰鬥；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角，右鍵拖曳轉動視角（右鍵點一下轉回）；F 全螢幕。<br>點女神或商人交易；Q／W／E／R 施放技能；A 自動戰鬥；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
 
     // 頭像
     const pWrap = h('div', 'c-portrait', main);
