@@ -541,6 +541,13 @@ export class GameView {
       }
       if (v.deadAt >= 0) continue;
       v.pos.set(e.px + (e.x - e.px) * a, 0, e.py + (e.y - e.py) * a);
+      // 行軍衝刺：腳下揚起塵土
+      if (e.sprinting && Math.random() < dt * 8) {
+        this.smoke.emit({
+          x: v.pos.x + (Math.random() - 0.5) * 0.6, y: 0.2, z: v.pos.z + (Math.random() - 0.5) * 0.3, vy: 0.4,
+          life: 0.6, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.45,
+        });
+      }
       // 僵直時抖動
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;

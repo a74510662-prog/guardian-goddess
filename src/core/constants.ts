@@ -14,9 +14,11 @@ export const HERO_RESPAWN_SECONDS = 5;
 export const ENEMY_AGGRO_RANGE = 5;
 /** 追英雄超過這個距離就放棄，回頭打神像 */
 export const ENEMY_LEASH_RANGE = 9;
-/** 行軍速度倍率：敵人沒有在追英雄時（沿路前進、走向女神）用這個倍率移動，追打英雄時恢復原本速度。
- *  2026-12-03 使用者：地圖加大後，怪物約 20 秒抵達女神（獸人戰士走上下路 135 公尺約 20 秒，中路約 12.6 秒） */
+/** 敵人被動「行軍衝刺」（2026-12-03 使用者定）：附近沒有英雄、而且不在城牆領地內時，移動速度 × 這個倍率。
+ *  倍率取「獸人戰士走上下路約 20 秒抵達女神」的速度。進城或有英雄靠近就恢復原速 */
 export const ENEMY_MARCH_MULT = 2.5;
+/** 行軍衝刺：這個距離內有英雄就不衝刺 */
+export const ENEMY_MARCH_HERO_RANGE = 8;
 
 /** 護甲減傷：受到的傷害 × ARMOR_K / (ARMOR_K + 護甲) */
 export const ARMOR_K = 60;

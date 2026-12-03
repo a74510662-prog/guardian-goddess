@@ -1,4 +1,4 @@
-import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_MULT } from '../constants';
+import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_HERO_RANGE, ENEMY_MARCH_MULT } from '../constants';
 import { BOSS_SKILL, ELITE, ENEMIES } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
@@ -7,7 +7,7 @@ import { randRange } from '../rng';
 import type { Enemy, Hero, SpawnEntry } from '../types';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
-import { gateDetour, insideArena } from '../data/map';
+import { gateDetour, insideArena, insideWall } from '../data/map';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
   const s = ctx.s;
@@ -34,7 +34,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     knockResist: elite ? Math.max(def.knockResist, ELITE.knockResist) : def.knockResist,
     stunResist: elite ? Math.max(def.stunResist, ELITE.stunResist) : def.stunResist,
     stunUntil: 0, kvx: 0, kvy: 0,
-    targetHeroId: null, inside: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
+    targetHeroId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
   };
   s.enemies.push(e);
@@ -63,6 +63,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
 
   for (const e of s.enemies) {
     if (e.hp <= 0) continue;
+    e.sprinting = false;
 
     // 擊退：速度逐 tick 衰減
     if (e.kvx !== 0 || e.kvy !== 0) {
@@ -92,7 +93,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (wp) {
       const d = dist(e.x, e.y, wp.x, wp.y);
       if (Math.abs(wp.x - e.x) > 0.05) e.facing = wp.x > e.x ? 1 : -1;
-      const step = Math.min(e.speed * ENEMY_MARCH_MULT * DT, d);
+      const step = Math.min(e.speed * marchMult(ctx, map, e) * DT, d);
       e.x += ((wp.x - e.x) / (d || 1)) * step;
       e.y += ((wp.y - e.y) / (d || 1)) * step;
       e.moving = true;
@@ -117,8 +118,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (Math.abs(tx - e.x) > 0.05) e.facing = tx > e.x ? 1 : -1;
 
     if (gap > e.range) {
-      // 走向女神是行軍速度，追英雄是原本速度
-      const step = Math.min(e.speed * (hero ? 1 : ENEMY_MARCH_MULT) * DT, gap - e.range * 0.8);
+      const step = Math.min(e.speed * (hero ? 1 : marchMult(ctx, map, e)) * DT, gap - e.range * 0.8);
       e.x += ((tx - e.x) / d) * step;
       e.y += ((ty - e.y) / d) * step;
       e.moving = true;
@@ -129,6 +129,13 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
   }
 
   separate(ctx, map);
+}
+
+/** 被動「行軍衝刺」：附近沒有英雄、而且在城牆外時加速 */
+function marchMult(ctx: Ctx, map: MapDef, e: Enemy): number {
+  const sprint = !insideWall(map, e.x, e.y) && !nearestAliveHero(ctx.s.heroes, e.x, e.y, ENEMY_MARCH_HERO_RANGE);
+  e.sprinting = sprint;
+  return sprint ? ENEMY_MARCH_MULT : 1;
 }
 
 /** 路徑點到達判定距離 */

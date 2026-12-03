@@ -178,6 +178,8 @@ export interface Enemy extends Positioned {
   kvy: number;
   targetHeroId: EntityId | null;
   inside: boolean; // 進入城牆後就不能再出去
+  /** 被動「行軍衝刺」中（附近沒英雄、在城牆外） */
+  sprinting: boolean;
   /** 走哪一路（0 上、1 中、2 下）、目前要走向第幾個路徑點 */
   lane: number;
   wp: number;
