@@ -73,7 +73,19 @@ async function boot(): Promise<void> {
     huntTargetId = null;
     localStorage.setItem('gg-auto-hunt', on ? '1' : '0');
     hud.setAutoHunt(on);
+    if (on && guardAnchor) setGuard(false);
   }
+  // 2026-12-04 使用者：原地警戒——以開啟時的位置為中心，只在 10 公尺內迎擊，沒有敵人就回原地（和自動戰鬥二選一）
+  const GUARD_RADIUS = 10;
+  let guardAnchor: { x: number; y: number } | null = null;
+  function setGuard(on: boolean): void {
+    const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
+    guardAnchor = on && hero ? { x: hero.x, y: hero.y } : null;
+    huntTargetId = null;
+    hud.setGuard(!!guardAnchor);
+    if (guardAnchor && autoHunt) setAutoHunt(false);
+  }
+  hud.onToggleGuard = () => setGuard(!guardAnchor);
   hud.setAutoHunt(autoHunt);
   hud.onToggleAutoHunt = () => setAutoHunt(!autoHunt);
   // 2026-12-04 使用者：點小地圖直接前往該處（會經城門繞行）
@@ -185,6 +197,8 @@ ${pickCards(save.hero)}
       players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: save.gold, items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
+    // 新的一場：原地警戒的位置不沿用
+    if (guardAnchor) setGuard(false);
     // 測試用（只在本機開發版）：自動截圖腳本可以直接改等級、技能
     if (import.meta.env.DEV) (window as unknown as { __sim: Simulation }).__sim = sim;
     if (!dialog) {
@@ -530,6 +544,39 @@ ${pickCards(save.hero)}
    * 自動尋敵：先打城牆內的敵人，其次打快到城門的，鎖定離英雄最近的一隻，走到攻擊距離內就停下讓普攻與技能自動打；
    * 敵人都還在遠方時回到女神身邊待命。只產生「移動方向」，攻擊本身照規則層原本的自動施放。
    */
+  /** 原地警戒：只打警戒範圍附近的敵人，英雄最遠離開原地 GUARD_RADIUS；沒有敵人就走回原地 */
+  function guardDirection(a: { x: number; y: number }): [number, number] {
+    const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
+    if (!sim || !hero || !hero.alive) return [0, 0];
+    const stopAt = hero.kind === 'knightLeon' ? KNIGHT_LEON.slash.range * 0.7 + hero.radius : FIRE_MAGE.basic.range * 0.85;
+    // 站到範圍邊緣還打得到的敵人才算
+    const pool = sim.state.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - a.x, e.y - a.y) - e.radius <= GUARD_RADIUS + stopAt);
+    const near = (e: { x: number; y: number }) => Math.hypot(e.x - hero.x, e.y - hero.y);
+    let target = huntTargetId != null ? pool.find((e) => e.id === huntTargetId) : undefined;
+    for (const e of pool) if (!target || near(e) < near(target) - 3) target = e;
+    huntTargetId = target?.id ?? null;
+    let gx = a.x;
+    let gy = a.y;
+    let stop = 0.3;
+    if (target) {
+      const reach = stopAt + (hero.kind === 'knightLeon' ? target.radius : 0);
+      if (near(target) <= reach) return [0, 0];
+      gx = target.x;
+      gy = target.y;
+      stop = reach;
+      // 不離開原地超過 GUARD_RADIUS：目標點拉回圈內
+      const d = Math.hypot(gx - a.x, gy - a.y);
+      if (d > GUARD_RADIUS) {
+        gx = a.x + ((gx - a.x) / d) * GUARD_RADIUS;
+        gy = a.y + ((gy - a.y) / d) * GUARD_RADIUS;
+        stop = 0.3;
+      }
+    }
+    const d = Math.hypot(gx - hero.x, gy - hero.y);
+    if (d <= stop) return [0, 0];
+    return [(gx - hero.x) / d, (gy - hero.y) / d];
+  }
+
   function huntDirection(): [number, number] {
     const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
     if (!sim || !hero || !hero.alive) return [0, 0];
@@ -595,7 +642,7 @@ ${pickCards(save.hero)}
         if (dx !== 0 || dy !== 0) autoTarget = null;
         else if (autoTarget) [dx, dy] = autoDirection(autoTarget);
         // 沒有任何手動操作或指定目標時，自動尋敵
-        else if (autoHunt && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = huntDirection();
+        else if ((autoHunt || guardAnchor) && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = guardAnchor ? guardDirection(guardAnchor) : huntDirection();
         // 玩家輸入 → 指令 → 規則層
         const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
         pendingCmds = [];

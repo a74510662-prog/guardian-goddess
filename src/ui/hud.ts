@@ -21,6 +21,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: 
 
 // 介面用的小圖示（原創）
 const SVG = {
+  guard: '<svg viewBox="0 0 32 32"><circle cx="16" cy="24" rx="10" r="0"/><ellipse cx="16" cy="25" rx="11" ry="4" fill="none" stroke="#ffd84a" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M11 25V5" stroke="#d8dce4" stroke-width="2.4" stroke-linecap="round"/><path d="M12 6h13l-3.5 4.5L25 15H12z" fill="#d84a3a" stroke="#222" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   auto: '<svg viewBox="0 0 32 32"><path d="M6 25L22 9l3 3L9 28z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><path d="M26 25L10 9l-3 3 16 16z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><circle cx="16" cy="18.5" r="3" fill="#ffd84a" stroke="#222" stroke-width="1.2"/></svg>',
   atk: '<svg viewBox="0 0 32 32"><path d="M26 3l3 3-15 15-3-3z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M8 17l7 7-3 3-2-2-4 4-2-2 4-4-2-2z" fill="#c9962e" stroke="#222" stroke-width="1.5"/></svg>',
   speed: '<svg viewBox="0 0 32 32"><path d="M8 4h9l-1 12 9 5v6H6l2-6z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M6 27h19" stroke="#c9962e" stroke-width="3"/></svg>',
@@ -246,7 +247,12 @@ export class Hud {
   }
   /** 小地圖上要標示的目的地 */
   minimapTarget: [number, number] | null = null;
-  private autoBtn!: HTMLButtonElement;
+  /** 自動戰鬥／原地警戒按鈕（在技能格普攻旁邊，換英雄時重建） */
+  private autoBtn: HTMLDivElement | null = null;
+  private guardBtn: HTMLDivElement | null = null;
+  private autoOn = false;
+  private guardOn = false;
+  onToggleGuard: () => void = () => {};
   /** 手動施放某個技能 */
   onCast: (skill: string) => void = () => {};
   /** 切換某個技能自動／手動 */
@@ -361,12 +367,6 @@ export class Hud {
     bagBtn.setAttribute('aria-label', '倉庫');
     bagBtn.addEventListener('click', () => this.onToggleBag());
     this.bindTip(bagBtn, () => '<b>倉庫</b><div class="tip-desc">快捷鍵：B<br>放在倉庫的東西不生效，要拖到裝備欄才會生效</div>');
-    const autoBtn = h('button', 'c-sidebtn auto', side, SVG.auto);
-    autoBtn.type = 'button';
-    autoBtn.setAttribute('aria-label', '自動戰鬥');
-    autoBtn.addEventListener('click', () => this.onToggleAutoHunt());
-    this.bindTip(autoBtn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A</div>');
-    this.autoBtn = autoBtn;
     // 2026-12-04 使用者：移除操作說明按鈕，原位置改成全螢幕切換
     const fsBtn = h('button', 'c-sidebtn', side, SVG.fullscreen);
     fsBtn.type = 'button';
@@ -543,6 +543,25 @@ export class Hud {
           : '<b>技能配點</b><span class="tip-tag">按 K</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>');
         continue;
       }
+      // 2026-12-04 使用者：自動戰鬥移到普攻旁邊，再旁邊是原地警戒
+      if (i === 5 || i === 6) {
+        const auto = i === 5;
+        const btn = h('div', `slot mode ${auto ? 'auto' : 'guard'}`, this.cmdGrid, auto ? SVG.auto : SVG.guard);
+        btn.dataset.label = auto ? '自動' : '警戒';
+        if (auto) {
+          h('span', 'slot-key', btn, 'A');
+          btn.addEventListener('click', () => this.onToggleAutoHunt());
+          this.bindTip(btn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A</div>');
+          this.autoBtn = btn;
+          btn.classList.toggle('on', this.autoOn);
+        } else {
+          btn.addEventListener('click', () => this.onToggleGuard());
+          this.bindTip(btn, () => '<b>原地警戒</b><div class="tip-desc">以開啟時的位置為中心，只在 10 公尺內迎擊敵人；沒有敵人就回到原地。</div>');
+          this.guardBtn = btn;
+          btn.classList.toggle('on', this.guardOn);
+        }
+        continue;
+      }
       const btn = h('div', def ? 'slot skill' : 'slot empty', this.cmdGrid);
       if (!def) continue;
       btn.style.backgroundImage = `url(${def.icon})`;
@@ -628,7 +647,13 @@ export class Hud {
   /** 底部操作台高度（px），畫面層用來把鏡頭中心往上移 */
   /** 自動戰鬥按鈕亮／暗 */
   setAutoHunt(on: boolean): void {
-    this.autoBtn.classList.toggle('on', on);
+    this.autoOn = on;
+    this.autoBtn?.classList.toggle('on', on);
+  }
+  /** 原地警戒按鈕亮／暗 */
+  setGuard(on: boolean): void {
+    this.guardOn = on;
+    this.guardBtn?.classList.toggle('on', on);
   }
 
   consoleHeight(): number {
