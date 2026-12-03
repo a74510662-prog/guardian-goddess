@@ -52,8 +52,8 @@ export interface SkillDef {
 /** 各英雄在操作台顯示的技能 */
 /** 配點按鈕在技能格的位置（4 欄：第二列最後一格） */
 const ALLOCATE_SLOT = 7;
-/** 第一列技能的快捷鍵（避開 WASD 移動） */
-const SKILL_KEYS = ['Q', 'E', 'R', 'F'];
+/** 第一列技能的快捷鍵（2026-12-03 取消 WASD 移動後改成 QWER） */
+const SKILL_KEYS = ['Q', 'W', 'E', 'R'];
 const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
@@ -231,7 +231,7 @@ export class Hud {
     this.onSetAuto(key, auto);
   }
 
-  /** 快捷鍵 Q/E/R/F 對應第一列第 i 格 */
+  /** 快捷鍵 Q/W/E/R 對應第一列第 i 格 */
   castSlot(i: number): void {
     const s = this.skillEls.find((x) => x.leveled && x.btn === this.cmdGrid.children[i]);
     if (s) this.onCast(s.def.key);
@@ -316,7 +316,7 @@ export class Hud {
     helpBtn.type = 'button';
     helpBtn.setAttribute('aria-label', '操作說明');
     helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">WASD／方向鍵，或按住滑鼠左鍵朝游標移動。滾輪縮放視角。<br>點女神或商人交易；B 開倉庫；1～6 使用物品。<br>攻擊與技能都會自動施放。</div>');
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">按住滑鼠左鍵朝游標移動（或方向鍵）。滾輪縮放視角。<br>點女神或商人交易；Q／W／E／R 施放技能；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
 
     // 頭像
     const pWrap = h('div', 'c-portrait', body);

@@ -206,7 +206,7 @@ export class TradeDialog {
 
     const rangeMsg = !h.alive
       ? '<span class="t-warn">倒地中，無法交易</span>'
-      : near ? '<span class="t-ok">✓ 在交易範圍內</span>' : '<span class="t-warn">距離太遠，正在走過去…（按 WASD 可取消）</span>';
+      : near ? '<span class="t-ok">✓ 在交易範圍內</span>' : '<span class="t-warn">距離太遠，正在走過去…（按方向鍵可取消）</span>';
     this.foot.innerHTML = `<span class="t-gold"><i></i>${h.gold}</span>${rangeMsg}<span class="t-hint">${isShop ? `賣出價格為原價 ${50}%　` : ''}Esc 關閉</span>`;
   }
 }

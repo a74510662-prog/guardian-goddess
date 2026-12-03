@@ -123,7 +123,7 @@ ${pickCards(save.hero)}
           <button class="btn-char" type="button">角色</button>
         </div>
         <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
-        <div class="controls">WASD／方向鍵，或按住滑鼠左鍵朝游標移動　滾輪：縮放視角<br>點女神或商人：對話與交易　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能都會自動施放</div>
+        <div class="controls">按住滑鼠左鍵朝游標移動（或方向鍵）　滾輪：縮放視角<br>點女神或商人：對話與交易　Q／W／E／R：施放技能　B：倉庫　1～6：使用物品　Esc／P：暫停<br>攻擊和技能預設自動施放（右鍵技能格切換手動）</div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -253,7 +253,7 @@ ${pickCards(save.hero)}
   pauseScreen.innerHTML = `
     <div class="end-card pause-card">
       <div class="end-title">暫停</div>
-      <div class="end-sub">電腦：WASD／方向鍵，或按住滑鼠左鍵<br>手機：按住畫面左側拖曳搖桿</div>
+      <div class="end-sub">電腦：按住滑鼠左鍵，或方向鍵<br>手機：按住畫面左側拖曳搖桿</div>
       <div class="end-buttons vertical">
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
@@ -332,8 +332,8 @@ ${pickCards(save.hero)}
     }
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
-    // Q／E／R／F：手動施放第一列的技能
-    const sk = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code);
+    // Q／W／E／R：手動施放第一列的技能
+    const sk = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
     if (sk >= 0 && canPause() && !paused) return hud.castSlot(sk);
     if (e.code === 'Escape' && hud.learnMode && !paused) return hud.toggleLearn(false);
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;

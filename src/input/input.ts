@@ -1,4 +1,4 @@
-// 輸入層：鍵盤（WASD／方向鍵）＋手機虛擬搖桿，只輸出「移動方向」，
+// 輸入層：鍵盤（方向鍵；2026-12-03 取消 WASD，讓 QWER 給技能用）＋手機虛擬搖桿，只輸出「移動方向」，
 // 再由主迴圈包成指令交給規則層。畫面座標：x 往右、y 往下（對應地圖的 +y）。
 
 export class InputManager {
@@ -125,14 +125,14 @@ export class InputManager {
     if (this.joyActive && (this.joyX !== 0 || this.joyY !== 0)) return [this.joyX, this.joyY];
     let x = 0;
     let y = 0;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y += 1;
+    if (this.keys.has('ArrowLeft')) x -= 1;
+    if (this.keys.has('ArrowRight')) x += 1;
+    if (this.keys.has('ArrowUp')) y -= 1;
+    if (this.keys.has('ArrowDown')) y += 1;
     return [x, y];
   }
 }
 
 function isMoveKey(code: string): boolean {
-  return ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code);
+  return ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code);
 }
