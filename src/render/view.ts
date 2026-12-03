@@ -1400,8 +1400,10 @@ export class GameView {
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff6a20, at.clone(), ev.radius, vt, 0.45, 0.1));
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, new THREE.Vector3(at.x, 1, at.z), ev.radius * 2, vt, 0.3));
         // 一圈往外噴的火焰
-        for (let i = 0; i < 40; i++) {
-          const ang = (i / 40) * Math.PI * 2;
+        // 範圍變大時火焰數量跟著增加，圈才不會稀疏（2026-12-04 半徑 3.2→6.5）
+        const nFlames = Math.min(90, Math.round(40 * ev.radius / 3.2));
+        for (let i = 0; i < nFlames; i++) {
+          const ang = (i / nFlames) * Math.PI * 2;
           this.additive.emit({
             x: at.x + Math.cos(ang) * 0.5, y: 0.5 + Math.random() * 0.5, z: at.z + Math.sin(ang) * 0.5,
             vx: Math.cos(ang) * ev.radius * 2.6, vz: Math.sin(ang) * ev.radius * 2.6, vy: 0.6,

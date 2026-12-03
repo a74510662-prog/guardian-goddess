@@ -137,7 +137,8 @@ export const FIRE_MAGE = {
   fireNova: {
     name: '烈焰新星',
     cooldown: 9,
-    radius: 3.2,
+    // 2026-12-04 使用者：3.2 時法師站位碰不到敵人、幾乎不觸發 → 6.5（蓋住法師平常的站位距離）
+    radius: 6.5,
     damageMult: 1.3,
     knockback: 8,
     stun: 0.3,
