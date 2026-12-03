@@ -68,6 +68,15 @@ export const SPRITES = {
 
 export type SpriteKey = keyof typeof SPRITES;
 
+/** 2026-12-03 使用者：人物縮小一些。英雄、商人、怪物一起縮（比例不變）；女神與技能物件（鳳凰、飛盾）不變 */
+export const CHARACTER_SCALE = 0.8;
+for (const [key, asset] of Object.entries(SPRITES) as [string, SpriteAsset][]) {
+  if (/^(fireMage|knightLeon|npc|orc|earthElemental)/.test(key)) {
+    asset.height *= CHARACTER_SCALE;
+    asset.shadow *= CHARACTER_SCALE;
+  }
+}
+
 /** 英雄頭像（正方形） */
 export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),

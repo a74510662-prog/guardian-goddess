@@ -12,7 +12,8 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { getLoadout, loadSave, recordResult, writeSave } from './save/storage';
-import { HEROES, PLAYABLE_HEROES } from './core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, PLAYABLE_HEROES } from './core/data/heroes';
+import { gateDetour } from './core/data/map';
 import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
 import { SkillPanel } from './ui/skills-panel';
@@ -61,6 +62,17 @@ async function boot(): Promise<void> {
   // 滑鼠點地面：放開後英雄繼續走到最後點的位置（不必一直按住）
   let clickTarget: [number, number] | null = null;
   let autoBest = Infinity;
+  // 自動尋敵戰鬥（2026-12-03 使用者要求）：開關記在 localStorage，下一場沿用
+  let autoHunt = localStorage.getItem('gg-auto-hunt') === '1';
+  let huntTargetId: number | null = null;
+  function setAutoHunt(on: boolean): void {
+    autoHunt = on;
+    huntTargetId = null;
+    localStorage.setItem('gg-auto-hunt', on ? '1' : '0');
+    hud.setAutoHunt(on);
+  }
+  hud.setAutoHunt(autoHunt);
+  hud.onToggleAutoHunt = () => setAutoHunt(!autoHunt);
   let autoStuck = 0;
   let mouseX = -1;
   let mouseY = -1;
@@ -335,6 +347,7 @@ ${pickCards(save.hero)}
       return;
     }
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
+    if (e.code === 'KeyA' && canPause() && !paused) return setAutoHunt(!autoHunt);
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
     // Q／W／E／R：手動施放第一列的技能
     const sk = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
@@ -464,6 +477,45 @@ ${pickCards(save.hero)}
     return [(dx / len) * mag, (dy / len) * mag];
   }
 
+  /**
+   * 自動尋敵：先打城牆內的敵人，其次打快到城門的，鎖定離英雄最近的一隻，走到攻擊距離內就停下讓普攻與技能自動打；
+   * 敵人都還在遠方時回到女神身邊待命。只產生「移動方向」，攻擊本身照規則層原本的自動施放。
+   */
+  function huntDirection(): [number, number] {
+    const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
+    if (!sim || !hero || !hero.alive) return [0, 0];
+    const map = sim.map;
+    const enemies = sim.state.enemies;
+    // 只追「威脅女神」的敵人：城牆內的優先；其次是離城牆 HUNT_OUTSIDE 以內、快到城門的。
+    // 敵人都還在遠方行軍時不出城追（2026-12-03 測試：追到敵營時別路敵人直接打女神）
+    const HUNT_OUTSIDE = 10;
+    const fromWall = (e: { x: number; y: number }) => Math.hypot(e.x - map.wallC.x, e.y - map.wallC.y) - map.wallR;
+    const inside = enemies.filter((e) => fromWall(e) < 0);
+    const pool = inside.length ? inside : enemies.filter((e) => fromWall(e) < HUNT_OUTSIDE);
+    const near = (e: { x: number; y: number }) => Math.hypot(e.x - hero.x, e.y - hero.y);
+    let target = huntTargetId != null ? pool.find((e) => e.id === huntTargetId) : undefined;
+    let best = target;
+    for (const e of pool) if (!best || near(e) < near(best) - 3) best = e; // 有明顯更近的才換，避免左右搖擺
+    target = best;
+    huntTargetId = target?.id ?? null;
+    /** 走向某點；中間隔著城牆就先走到城門 */
+    const goTo = (tx: number, ty: number, stopAt: number): [number, number] => {
+      const via = gateDetour(map, hero.x, hero.y, tx, ty);
+      const gx = via ? via.x : tx;
+      const gy = via ? via.y : ty;
+      const d = Math.hypot(gx - hero.x, gy - hero.y);
+      if (!via && d <= stopAt) return [0, 0];
+      return d > 0.01 ? [(gx - hero.x) / d, (gy - hero.y) / d] : [0, 0];
+    };
+    // 沒有敵人：回女神身邊待命
+    if (!target) return goTo(map.statue.x, map.statue.y, map.statueRadius + 4);
+    // 停下的距離：法師在火球射程內（留一點餘裕）；騎士要貼近到橫斬距離
+    const stopAt = hero.kind === 'knightLeon'
+      ? KNIGHT_LEON.slash.range * 0.7 + hero.radius + target.radius
+      : FIRE_MAGE.basic.range * 0.85;
+    return goTo(target.x, target.y, stopAt);
+  }
+
   function frame(now: number): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -485,6 +537,8 @@ ${pickCards(save.hero)}
         // 有手動操作就取消自動走向商人；沒有的話往目標走
         if (dx !== 0 || dy !== 0) autoTarget = null;
         else if (autoTarget) [dx, dy] = autoDirection(autoTarget);
+        // 沒有任何手動操作或指定目標時，自動尋敵
+        else if (autoHunt && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = huntDirection();
         // 玩家輸入 → 指令 → 規則層
         const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
         pendingCmds = [];

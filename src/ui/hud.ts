@@ -21,6 +21,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: 
 
 // 介面用的小圖示（原創）
 const SVG = {
+  auto: '<svg viewBox="0 0 32 32"><path d="M6 25L22 9l3 3L9 28z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><path d="M26 25L10 9l-3 3 16 16z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><circle cx="16" cy="18.5" r="3" fill="#ffd84a" stroke="#222" stroke-width="1.2"/></svg>',
   atk: '<svg viewBox="0 0 32 32"><path d="M26 3l3 3-15 15-3-3z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M8 17l7 7-3 3-2-2-4 4-2-2 4-4-2-2z" fill="#c9962e" stroke="#222" stroke-width="1.5"/></svg>',
   speed: '<svg viewBox="0 0 32 32"><path d="M8 4h9l-1 12 9 5v6H6l2-6z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M6 27h19" stroke="#c9962e" stroke-width="3"/></svg>',
   gold: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="22" rx="11" ry="5" fill="#b8860b" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="17" rx="11" ry="5" fill="#e0b030" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="12" rx="11" ry="5" fill="#ffd84a" stroke="#222" stroke-width="1.5"/></svg>',
@@ -228,6 +229,9 @@ export class Hud {
   onUnequip: (slot: number) => void = () => {};
   /** 開關倉庫面板 */
   onToggleBag: () => void = () => {};
+  /** 開關自動尋敵戰鬥 */
+  onToggleAutoHunt: () => void = () => {};
+  private autoBtn!: HTMLButtonElement;
   /** 手動施放某個技能 */
   onCast: (skill: string) => void = () => {};
   /** 切換某個技能自動／手動 */
@@ -327,11 +331,17 @@ export class Hud {
     bagBtn.setAttribute('aria-label', '倉庫');
     bagBtn.addEventListener('click', () => this.onToggleBag());
     this.bindTip(bagBtn, () => '<b>倉庫</b><div class="tip-desc">快捷鍵：B<br>放在倉庫的東西不生效，要拖到裝備欄才會生效</div>');
+    const autoBtn = h('button', 'c-sidebtn auto', side, SVG.auto);
+    autoBtn.type = 'button';
+    autoBtn.setAttribute('aria-label', '自動戰鬥');
+    autoBtn.addEventListener('click', () => this.onToggleAutoHunt());
+    this.bindTip(autoBtn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A<br>開啟後，英雄會自己走向最近的敵人並攻擊；沒有敵人時回到女神身邊。<br>點地面或按方向鍵可以暫時接手，放開後繼續自動。</div>');
+    this.autoBtn = autoBtn;
     const helpBtn = h('button', 'c-sidebtn', side, SVG.help);
     helpBtn.type = 'button';
     helpBtn.setAttribute('aria-label', '操作說明');
     helpBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角。<br>點女神或商人交易；Q／W／E／R 施放技能；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
+    this.bindTip(helpBtn, () => '<b>操作說明</b><div class="tip-desc">點地面移動、按住左鍵可跟著游標走（或方向鍵）。滾輪縮放視角。<br>點女神或商人交易；Q／W／E／R 施放技能；A 自動戰鬥；B 開倉庫；1～6 使用物品。<br>攻擊與技能預設自動施放，右鍵技能格可切換成手動。</div>');
 
     // 頭像
     const pWrap = h('div', 'c-portrait', main);
@@ -570,6 +580,11 @@ export class Hud {
   }
 
   /** 底部操作台高度（px），畫面層用來把鏡頭中心往上移 */
+  /** 自動戰鬥按鈕亮／暗 */
+  setAutoHunt(on: boolean): void {
+    this.autoBtn.classList.toggle('on', on);
+  }
+
   consoleHeight(): number {
     return this.root.style.display === 'none' ? 0 : this.console.offsetHeight;
   }
