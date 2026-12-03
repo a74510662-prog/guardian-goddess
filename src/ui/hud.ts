@@ -451,7 +451,7 @@ export class Hud {
       h('span', 'slot-key', slot, String(i + 1));
       const charges = h('span', 'slot-charges', slot);
       slot.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(slot, this.itemTip(i));
+        if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(slot, () => this.itemTip(i));
       });
       slot.addEventListener('pointerleave', () => this.hideTip());
       slot.addEventListener('click', () => {
@@ -508,20 +508,27 @@ export class Hud {
   private bindTip(el: HTMLElement, html: () => string): void {
     el.addEventListener('pointerenter', (e) => {
       // 只有真的能懸停的裝置（滑鼠）才用移上去顯示；觸控裝置改用點一下
-      if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(el, html());
+      if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(el, html);
     });
     el.addEventListener('pointerleave', (e) => {
       if (e.pointerType === 'mouse') this.hideTip();
     });
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
+      // 滑鼠點擊是操作（配點、施放），提示保留並在 update 裡即時更新；觸控才用點一下開關提示
+      if ((e as PointerEvent).pointerType === 'mouse') return;
       if (this.tipOwner === el) this.hideTip();
-      else this.showTip(el, html());
+      else this.showTip(el, html);
     });
   }
 
-  private showTip(el: HTMLElement, html: string): void {
+  /** 提示內容的產生函式：每幀重算，內容變了（配點升級、冷卻、換裝）就更新（2026-12-04 使用者回報配點後提示沒變） */
+  private tipFn: (() => string) | null = null;
+  private tipHtml = '';
+  private showTip(el: HTMLElement, html: string | (() => string)): void {
     this.tipOwner = el;
-    this.tooltip.innerHTML = html;
+    this.tipFn = typeof html === 'function' ? html : null;
+    this.tipHtml = typeof html === 'function' ? html() : html;
+    this.tooltip.innerHTML = this.tipHtml;
     this.tooltip.style.display = 'block';
     const r = el.getBoundingClientRect();
     const tw = this.tooltip.offsetWidth;
@@ -531,8 +538,18 @@ export class Hud {
     this.tooltip.style.bottom = `${window.innerHeight - Math.min(r.top, consoleTop) + 8}px`;
   }
 
+  private refreshTip(): void {
+    if (!this.tipOwner || !this.tipFn) return;
+    if (!this.tipOwner.isConnected) return this.hideTip();
+    const html = this.tipFn();
+    if (html === this.tipHtml) return;
+    this.tipHtml = html;
+    this.tooltip.innerHTML = html;
+  }
+
   private hideTip(): void {
     this.tipOwner = null;
+    this.tipFn = null;
     this.tooltip.style.display = 'none';
   }
 
@@ -620,7 +637,7 @@ export class Hud {
       } else {
         // 技能：點一下＝施放（配點模式＝升級）；右鍵或長按＝切換自動／手動；滑鼠移上去看說明
         btn.addEventListener('pointerenter', (e) => {
-          if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(btn, tipHtml());
+          if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(btn, tipHtml);
         });
         btn.addEventListener('pointerleave', () => this.hideTip());
         let pressTimer = 0;
@@ -631,7 +648,7 @@ export class Hud {
           pressTimer = window.setTimeout(() => {
             longPressed = true;
             this.toggleAuto(def.key);
-            this.showTip(btn, tipHtml());
+            this.showTip(btn, tipHtml);
           }, 450);
         });
         const cancel = () => window.clearTimeout(pressTimer);
@@ -641,7 +658,7 @@ export class Hud {
           e.preventDefault();
           if (this.learnMode) return;
           this.toggleAuto(def.key);
-          this.showTip(btn, tipHtml());
+          this.showTip(btn, tipHtml);
         });
         btn.addEventListener('click', () => {
           if (longPressed) {
@@ -777,6 +794,7 @@ export class Hud {
 
     const hero = s.heroes.find((x) => x.id === localHeroId);
     if (hero) this.updateConsole(hero, view);
+    this.refreshTip();
     if (now - this.lastMinimap > 0.08) {
       this.lastMinimap = now;
       this.drawMinimap(s, view, localHeroId);
@@ -932,7 +950,7 @@ export class Hud {
       : '<span class="weapon-none">未裝備武器</span>';
     if (this.tipOwner && this.invSlots.some((s) => s.el === this.tipOwner)) {
       const i = this.invSlots.findIndex((s) => s.el === this.tipOwner);
-      this.showTip(this.tipOwner, this.itemTip(i));
+      this.showTip(this.tipOwner, () => this.itemTip(i));
     }
   }
 
