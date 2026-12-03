@@ -329,8 +329,8 @@ ${pickCards(save.hero)}
       return;
     }
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
-    if (e.code === 'KeyK' && canPause() && !paused) return skillPanel.toggle();
-    if (e.code === 'Escape' && skillPanel.isOpen && !paused) return skillPanel.toggle(false);
+    if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
+    if (e.code === 'Escape' && hud.learnMode && !paused) return hud.toggleLearn(false);
     if (e.code !== 'Escape' && e.code !== 'KeyP') return;
     if (e.code === 'Escape' && bag.isOpen && !paused) return bag.toggle(false);
     // Esc 先關交易框，再處理暫停
@@ -344,10 +344,7 @@ ${pickCards(save.hero)}
   hud.onUnequip = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };
-  hud.onAllocate = () => {
-    if (canPause()) skillPanel.toggle();
-  };
-  skillPanel.onLearn = (skill) => {
+  hud.onLearn = (skill) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
   };
   hud.onToggleBag = () => {

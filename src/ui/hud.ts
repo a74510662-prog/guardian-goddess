@@ -6,7 +6,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, skillCdMult, skillLevelMult } from '../core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -40,6 +40,9 @@ export interface SkillDef {
   icon: string;
   name: string;
   tag: string;
+  /** 置頂的目前數值（傷害、冷卻）；lv＝要顯示的技能等級 */
+  stats: (hero: Hero, lv: number) => string;
+  /** 簡短說明 */
   desc: () => string;
   cooldown: (hero: Hero, now: number) => [number, number]; // [剩餘, 總長]
   /** 招牌技：頭像下方的充能條顯示它的冷卻 */
@@ -52,67 +55,77 @@ const ALLOCATE_SLOT = 7;
 const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
+  // 2026-12-03 使用者：說明簡化，最上面標示目前傷害與冷卻
+  const n = (hero: Hero, mult: number, lv: number) => Math.round(hero.atk * mult * skillLevelMult(Math.max(1, lv)));
+  const cdOf = (base: number) => (hero: Hero, lv: number) => +(base * (1 - hero.cdr) * skillCdMult(Math.max(1, lv))).toFixed(1);
+  const ready = (key: string, base: number) => (hero: Hero, now: number): [number, number] =>
+    [Math.max(0, (hero.skillReadyAt[key] ?? 0) - now), base * (1 - hero.cdr) * skillCdMult(hero.skillLevels[key] ?? 1)];
   if (kind === 'knightLeon') {
-    const sl = KNIGHT_LEON.slash;
-    const tt = KNIGHT_LEON.taunt;
+    const K = KNIGHT_LEON;
     return [
       {
-        key: 'slash', icon: ICONS.holySlash, name: sl.name, tag: '普攻・自動',
-        desc: () => `自動朝身邊最近的敵人揮出扇形斬擊，${sl.range} 公尺內、前方扇形範圍的敵人都會被砍中。每第 ${sl.heavyEvery} 下是重擊：傷害 ×${sl.heavyMult}，並擊退＋${sl.stun} 秒僵直。<br>傷害：攻擊力 × ${sl.damageMult}　間隔 ${sl.interval} 秒`,
-        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), sl.interval],
+        key: 'slash', icon: ICONS.holySlash, name: K.slash.name, tag: '普攻',
+        stats: (hero) => `傷害 <b>${n(hero, K.slash.damageMult, 1)}</b>｜重擊 <b>${n(hero, K.slash.damageMult * K.slash.heavyMult, 1)}</b>｜間隔 <b>${K.slash.interval}</b> 秒`,
+        desc: () => `朝最近的敵人揮出扇形斬擊，每第 ${K.slash.heavyEvery} 下是重擊並擊退。`,
+        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), K.slash.interval],
       },
       {
-        key: 'taunt', icon: ICONS.shieldTaunt, name: tt.name, tag: '招牌技・自動', signature: true,
-        desc: () => `${tt.radius} 公尺內有敵人時自動舉盾：嘲諷範圍內所有敵人 ${tt.duration} 秒（只會追打你），期間自己受到的傷害減少 ${tt.reduce * 100}%。<br>用來把敵人從女神身邊拉開。冷卻 ${tt.cooldown} 秒`,
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.taunt ?? 0) - now), tt.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.taunt ?? 1)],
+        key: 'taunt', icon: ICONS.shieldTaunt, name: K.taunt.name, tag: '招牌技', signature: true,
+        stats: (hero, lv) => { const t = tauntAt(Math.max(1, lv)); return `嘲諷 <b>${t.duration}</b> 秒｜減傷 <b>${Math.round(t.reduce * 100)}%</b>｜冷卻 <b>${cdOf(K.taunt.cooldown)(hero, lv)}</b> 秒`; },
+        desc: () => `舉盾嘲諷周圍 ${K.taunt.radius} 公尺的敵人，讓牠們只打你。`,
+        cooldown: ready('taunt', K.taunt.cooldown),
       },
       {
-        key: 'shieldThrow', icon: ICONS.shieldThrow, name: KNIGHT_LEON.shieldThrow.name, tag: '技能・自動',
-        desc: () => { const st = KNIGHT_LEON.shieldThrow; return `${st.range} 公尺內有敵人時，朝「一直線上敵人最多」的方向丟出盾牌。盾牌飛到 ${st.range} 公尺遠再飛回來，造成直線範圍傷害：路線左右各 ${st.hitRadius} 公尺內的敵人都會被打到，去程和回程各打一次；去程會擊退並讓敵人僵直 ${st.stun} 秒。<br>傷害：攻擊力 × ${st.damageMult}（每趟）　冷卻 ${st.cooldown} 秒`; },
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldThrow ?? 0) - now), KNIGHT_LEON.shieldThrow.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.shieldThrow ?? 1)],
+        key: 'shieldThrow', icon: ICONS.shieldThrow, name: K.shieldThrow.name, tag: '技能',
+        stats: (hero, lv) => `傷害 <b>${n(hero, K.shieldThrow.damageMult, lv)}</b>（去回各一次）｜冷卻 <b>${cdOf(K.shieldThrow.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `盾牌直線飛出 ${K.shieldThrow.range} 公尺再飛回，路線寬 ${K.shieldThrow.hitRadius * 2} 公尺內的敵人都受傷，去程擊退。`,
+        cooldown: ready('shieldThrow', K.shieldThrow.cooldown),
       },
       {
-        key: 'shieldCharge', icon: ICONS.shieldCharge, name: KNIGHT_LEON.shieldCharge.name, tag: '技能・自動',
-        desc: () => { const c = KNIGHT_LEON.shieldCharge; return `${c.range} 公尺內有敵人時，舉盾朝敵人最密集的地方高速衝撞，路線上的敵人被撞開（攻擊力 × ${c.pathMult}）。抵達時落地衝擊，周圍 ${c.impactRadius} 公尺的敵人受到攻擊力 × ${c.impactMult} 的傷害並暈眩 ${c.impactStun} 秒。<br>冷卻 ${c.cooldown} 秒`; },
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.shieldCharge ?? 0) - now), KNIGHT_LEON.shieldCharge.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.shieldCharge ?? 1)],
+        key: 'shieldCharge', icon: ICONS.shieldCharge, name: K.shieldCharge.name, tag: '技能',
+        stats: (hero, lv) => `衝撞 <b>${n(hero, K.shieldCharge.pathMult, lv)}</b>｜落地 <b>${n(hero, K.shieldCharge.impactMult, lv)}</b>｜冷卻 <b>${cdOf(K.shieldCharge.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `衝向敵群撞開路上的敵人，落地範圍傷害並暈眩 ${K.shieldCharge.impactStun} 秒。`,
+        cooldown: ready('shieldCharge', K.shieldCharge.cooldown),
       },
       {
-        key: 'whirlwind', icon: ICONS.whirlwind, name: KNIGHT_LEON.whirlwind.name, tag: '大招・自動',
-        desc: () => { const w = KNIGHT_LEON.whirlwind; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。周圍 ${w.radius} 公尺內有敵人就施放：以自己為中心揮劍旋轉 ${w.duration} 秒，可以邊轉邊走。每 ${w.tick} 秒打中周圍所有敵人並往外推。旋轉中不普攻。<br>每次傷害：攻擊力 × ${w.damageMult}　冷卻 ${w.cooldown} 秒`; },
-        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.whirlwind ?? 0) - now), KNIGHT_LEON.whirlwind.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.whirlwind ?? 1)],
+        key: 'whirlwind', icon: ICONS.whirlwind, name: K.whirlwind.name, tag: '大招',
+        stats: (hero, lv) => `每下 <b>${n(hero, K.whirlwind.damageMult, lv)}</b>（${K.whirlwind.duration} 秒內每 ${K.whirlwind.tick} 秒）｜冷卻 <b>${cdOf(K.whirlwind.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `邊走邊旋轉，打周圍 ${K.whirlwind.radius} 公尺所有敵人。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        cooldown: ready('whirlwind', K.whirlwind.cooldown),
       },
     ];
   }
   const fm = FIRE_MAGE;
   return [
     {
-      key: 'fireball', icon: ICONS.fireball, name: fm.basic.name, tag: '普攻・自動',
-      desc: () => `自動向 ${fm.basic.range} 公尺內最近的敵人發射火球，命中後爆炸，周圍 ${fm.basic.splash} 公尺的敵人受到 60% 濺射傷害。<br>傷害：攻擊力 × ${fm.basic.damageMult}　間隔 ${fm.basic.interval} 秒`,
+      key: 'fireball', icon: ICONS.fireball, name: fm.basic.name, tag: '普攻',
+      stats: (hero) => `傷害 <b>${n(hero, fm.basic.damageMult, 1)}</b>｜間隔 <b>${fm.basic.interval}</b> 秒`,
+      desc: () => `射向 ${fm.basic.range} 公尺內最近的敵人，命中小範圍爆炸。`,
       cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), fm.basic.interval],
     },
     {
-      key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技・自動',
-      desc: () => `詠唱 ${fm.fireArrow.castTime} 秒，在 ${fm.fireArrow.range} 公尺內血量最多的敵人上空展開法陣，降下 ${fm.fireArrow.count} 發火焰箭。每發獨立計算傷害，並造成擊退與 ${fm.fireArrow.stun} 秒僵直。<br>每發傷害：攻擊力 × ${fm.fireArrow.damageMult}　冷卻 ${fm.fireArrow.cooldown} 秒`,
-      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireArrow ?? 0) - now), fm.fireArrow.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.fireArrow ?? 1)],
-      signature: true,
+      key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技', signature: true,
+      stats: (hero, lv) => `每支 <b>${n(hero, fm.fireArrow.damageMult, lv)}</b> × ${fm.fireArrow.count}｜冷卻 <b>${cdOf(fm.fireArrow.cooldown)(hero, lv)}</b> 秒`,
+      desc: () => `在 ${fm.fireArrow.range} 公尺內血最多的敵人頭上降下 ${fm.fireArrow.count} 支火焰箭，擊退並僵直。`,
+      cooldown: ready('fireArrow', fm.fireArrow.cooldown),
     },
     {
-      key: 'fireStorm', icon: ICONS.fireStorm, name: fm.fireStorm.name, tag: '技能・自動',
-      desc: () => `${fm.fireStorm.range} 公尺內有敵人時，在身前捲起火焰龍捲風，持續 ${fm.fireStorm.duration} 秒。龍捲風會自己追向附近的敵人，把周圍的敵人往中心吸，每 ${fm.fireStorm.tickInterval} 秒燒傷範圍內所有敵人。<br>每次傷害：攻擊力 × ${fm.fireStorm.damageMult}　冷卻 ${fm.fireStorm.cooldown} 秒`,
-      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireStorm ?? 0) - now), fm.fireStorm.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.fireStorm ?? 1)],
+      key: 'fireStorm', icon: ICONS.fireStorm, name: fm.fireStorm.name, tag: '技能',
+      stats: (hero, lv) => `每下 <b>${n(hero, fm.fireStorm.damageMult, lv)}</b>（${fm.fireStorm.duration} 秒內每 ${fm.fireStorm.tickInterval} 秒）｜冷卻 <b>${cdOf(fm.fireStorm.cooldown)(hero, lv)}</b> 秒`,
+      desc: () => `召喚追著敵人跑的火焰龍捲風，把敵人往中心吸。`,
+      cooldown: ready('fireStorm', fm.fireStorm.cooldown),
     },
     {
-      key: 'fireNova', icon: ICONS.fireNova, name: fm.fireNova.name, tag: '技能・自動',
-      desc: () => { const n = fm.fireNova; return `周圍 ${n.radius} 公尺內有敵人就施放：以自己為中心爆出一圈火焰，燒傷並擊退周圍所有敵人，讓牠們僵直 ${n.stun} 秒。<br>傷害：攻擊力 × ${n.damageMult}　冷卻 ${n.cooldown} 秒`; },
-      cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.fireNova ?? 0) - now), fm.fireNova.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.fireNova ?? 1)],
+      key: 'fireNova', icon: ICONS.fireNova, name: fm.fireNova.name, tag: '技能',
+      stats: (hero, lv) => `傷害 <b>${n(hero, fm.fireNova.damageMult, lv)}</b>｜冷卻 <b>${cdOf(fm.fireNova.cooldown)(hero, lv)}</b> 秒`,
+      desc: () => `以自己為中心爆出火焰圈，擊退周圍 ${fm.fireNova.radius} 公尺的敵人。`,
+      cooldown: ready('fireNova', fm.fireNova.cooldown),
     },
     {
-      key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招・自動',
-      desc: () => { const p = fm.phoenix; return `角色 ${ULT_UNLOCK_LEVEL} 級才能學，之後每 ${ULT_UNLOCK_LEVEL} 級（${ULT_UNLOCK_LEVEL * 2}、${ULT_UNLOCK_LEVEL * 3}……）才能再升 1 級。${p.range} 公尺內有敵人時召喚火鳳凰，持續 ${p.duration} 秒。鳳凰飛得比法師慢一些，會自己飛向敵群，每 ${p.breathInterval} 秒噴出金色火焰吐息，燒傷 ${p.breathRange} 公尺內最多 ${p.breathTargets} 個敵人。攻擊距離內的敵人會反擊它。<br>被打倒會變成鳳凰蛋，${p.eggTime} 秒後破殼復活（周圍爆炸），持續時間重新計算 ${p.duration} 秒，可以無限次復活。召喚完就開始冷卻，場上可以同時有多隻鳳凰。<br>吐息：每個敵人攻擊力 × ${p.breathMult}　復活爆炸：攻擊力 × ${p.rebirthMult}　冷卻 ${p.cooldown} 秒`; },
-      cooldown: (hero, now) => {
-        const ready = hero.skillReadyAt.phoenix ?? 0;
-        return [Math.max(0, ready - now), fm.phoenix.cooldown * (1 - hero.cdr) * skillCdMult(hero.skillLevels.phoenix ?? 1)];
-      },
+      key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招',
+      stats: (hero, lv) => `吐息 <b>${n(hero, fm.phoenix.breathMult, lv)}</b> × ${fm.phoenix.breathTargets} 隻／秒｜復活爆炸 <b>${n(hero, fm.phoenix.rebirthMult, lv)}</b>｜冷卻 <b>${cdOf(fm.phoenix.cooldown)(hero, lv)}</b> 秒`,
+      desc: () => `召喚火鳳凰 ${fm.phoenix.duration} 秒，可同時多隻；被打倒變蛋，${fm.phoenix.eggTime} 秒後復活。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+      cooldown: ready('phoenix', fm.phoenix.cooldown),
     },
   ];
 }
@@ -168,7 +181,7 @@ export class Hud {
   private readonly statExp: HTMLSpanElement;
   private readonly statKill: HTMLSpanElement;
   private readonly statusIcons: HTMLDivElement;
-  private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement; tag: HTMLSpanElement; leveled: boolean }[] = [];
+  private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement; tag: HTMLSpanElement; plus: HTMLSpanElement; leveled: boolean }[] = [];
   private cmdGrid!: HTMLDivElement;
   private infoName!: HTMLDivElement;
   private readonly expBar: HTMLDivElement;
@@ -201,9 +214,20 @@ export class Hud {
   onUnequip: (slot: number) => void = () => {};
   /** 開關倉庫面板 */
   onToggleBag: () => void = () => {};
-  /** 點配點按鈕 */
-  onAllocate: () => void = () => {};
+  /** 配點模式按下某個技能（2026-12-03 使用者：配點改成技能欄切換，不另外跳視窗） */
+  onLearn: (skill: string) => void = () => {};
   private allocBadge: HTMLElement | null = null;
+  private allocBtn: HTMLElement | null = null;
+  /** 配點模式：技能欄切換成「點技能升級」 */
+  learnMode = false;
+
+  toggleLearn(on = !this.learnMode): void {
+    if (on && (this.curHero?.skillPoints ?? 0) <= 0) on = false;
+    this.learnMode = on;
+    this.cmdGrid.classList.toggle('learning', on);
+    this.allocBtn?.classList.toggle('active', on);
+    this.hideTip();
+  }
 
   /** 配點按鈕右上角的未分配點數（0 就隱藏） */
   setUnspentPoints(n: number): void {
@@ -417,8 +441,11 @@ export class Hud {
         const btn = h('div', 'slot skill alloc', this.cmdGrid);
         btn.style.backgroundImage = `url(${ALLOCATE_ICON})`;
         this.allocBadge = h('span', 'alloc-badge', btn);
-        btn.addEventListener('click', () => this.onAllocate());
-        this.bindTip(btn, () => `<b>技能配點</b><span class="tip-tag">按 K</span><div class="tip-desc">每升 1 級得到 1 技能點，點這裡分配。有點數時按鈕會發光並顯示剩餘點數。</div>`);
+        this.allocBtn = btn;
+        btn.addEventListener('click', () => this.toggleLearn());
+        this.bindTip(btn, () => this.learnMode
+          ? '<b>配點中</b><span class="tip-tag">按 K</span><div class="tip-desc">點有「＋」的技能升級；再點一次這裡結束配點。</div>'
+          : '<b>技能配點</b><span class="tip-tag">按 K</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>');
         continue;
       }
       const btn = h('div', def ? 'slot skill' : 'slot empty', this.cmdGrid);
@@ -427,13 +454,29 @@ export class Hud {
       const cd = h('div', 'slot-cd', btn);
       const text = h('span', 'slot-cd-text', btn);
       const tag = h('span', 'slot-tag', btn, '自動');
-      const leveled = HERO_SKILLS[kind].some((sk) => sk.key === def.key);
-      this.bindTip(btn, () => {
-        const lv = this.curHero?.skillLevels[def.key] ?? 0;
-        const lvLine = leveled ? `<div class="tip-key">${lv > 0 ? `技能等級 ${lv}（傷害等效果 ×${skillLevelMult(lv).toFixed(2)}）` : '還沒學：用配點按鈕學習'}</div>` : '';
-        return `<b>${def.name}</b><span class="tip-tag">${def.tag}</span><div class="tip-desc">${def.desc()}</div>${lvLine}`;
+      const plus = h('span', 'slot-plus', btn, '＋');
+      const slotDef = HERO_SKILLS[kind].find((sk) => sk.key === def.key);
+      const leveled = slotDef !== undefined;
+      btn.addEventListener('click', () => {
+        if (this.learnMode && leveled && btn.classList.contains('learnable')) this.onLearn(def.key);
       });
-      this.skillEls.push({ def, cd, text, btn, tag, leveled });
+      this.bindTip(btn, () => {
+        const hero = this.curHero;
+        if (!hero) return '';
+        const lv = hero.skillLevels[def.key] ?? 0;
+        const lvText = leveled ? (lv > 0 ? `Lv ${lv}` : '未學') : '';
+        // 置頂：目前傷害與冷卻（還沒學就顯示學了之後的數值）
+        // 配點模式下還沒學的技能，只顯示「升到 Lv 1」那行（避免重複）
+        let top = this.learnMode && leveled && lv === 0 ? '' : `<div class="tip-now">${lv === 0 && leveled ? '學習後：' : ''}${def.stats(hero, lv)}</div>`;
+        if (this.learnMode && leveled && slotDef) {
+          const need = levelNeededFor(slotDef, lv);
+          top += hero.level < need
+            ? `<div class="tip-key">角色 ${need} 級才能${lv > 0 ? '升級' : '學'}</div>`
+            : `<div class="tip-next">升到 Lv ${lv + 1}：${def.stats(hero, lv + 1)}</div>`;
+        }
+        return `<b>${def.name}</b><span class="tip-tag">${def.tag}${lvText ? `・${lvText}` : ''}</span>${top}<div class="tip-desc">${def.desc()}</div>`;
+      });
+      this.skillEls.push({ def, cd, text, btn, tag, plus, leveled });
     }
   }
 
@@ -603,7 +646,13 @@ export class Hud {
       s.btn.classList.toggle('disabled', !hero.alive || lv === 0);
       const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `Lv${lv}`;
       if (s.tag.textContent !== tagText) s.tag.textContent = tagText;
+      // 配點模式：可以升級的技能顯示「＋」
+      const sd = s.leveled ? HERO_SKILLS[hero.kind].find((x) => x.key === s.def.key) : undefined;
+      const canLearn = this.learnMode && !!sd && hero.skillPoints > 0 && hero.level >= levelNeededFor(sd, Math.max(0, lv))
+        && (sd.maxLevel === undefined || lv < sd.maxLevel);
+      s.btn.classList.toggle('learnable', canLearn);
     }
+    if (this.learnMode && hero.skillPoints <= 0) this.toggleLearn(false);
     this.setUnspentPoints(hero.skillPoints);
 
     // 狀態圖示

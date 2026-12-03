@@ -802,3 +802,19 @@ html, body {
   background: linear-gradient(#4a3a6a, #2a1e40); color: #fff; border: 1px solid #8a70c0; box-shadow: none;
 }
 .test-panel button:active { transform: translateY(1px); }
+
+/* ---------- 配點模式（技能欄切換） ---------- */
+.slot-plus {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  font-size: 1.6em; font-weight: 900; color: #fff; text-shadow: 0 0 0.3em #ff9a20, 0 0.05em 0.15em #000;
+  background: rgba(255, 170, 40, 0.25); border-radius: 0.15em; pointer-events: none;
+}
+.cmd-grid.learning .slot.skill:not(.alloc):not(.learnable) { filter: grayscale(1) brightness(0.4); }
+.cmd-grid.learning .slot.skill.learnable { filter: none; cursor: pointer; animation: alloc-glow 0.8s ease-in-out infinite alternate; }
+.cmd-grid.learning .slot.skill.learnable .slot-plus { display: flex; }
+.cmd-grid.learning .slot.skill.learnable .slot-cd, .cmd-grid.learning .slot.skill.learnable .slot-cd-text { display: none; }
+.slot.alloc.active { border-color: #fff; filter: brightness(1.3); box-shadow: 0 0 0.8em #ffd060; }
+.tip-now { margin: 4px 0; padding: 3px 6px; border-radius: 4px; background: rgba(255, 200, 80, 0.15); color: #ffe6a0; font-size: 13px; }
+.tip-now b { color: #fff; font-size: 14px; }
+.tip-next { margin: 2px 0 4px; color: #8ad08a; font-size: 12px; }
+.tip-next b { color: #b8ffb8; }
