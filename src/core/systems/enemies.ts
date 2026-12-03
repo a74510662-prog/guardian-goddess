@@ -7,7 +7,7 @@ import { randRange } from '../rng';
 import type { Enemy, Hero, SpawnEntry } from '../types';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
-import { insideArena } from '../data/map';
+import { gateDetour, insideArena } from '../data/map';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
   const s = ctx.s;
@@ -101,6 +101,16 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     const tx = hero ? hero.x : st.x;
     const ty = hero ? hero.y : st.y;
     const tr = hero ? hero.radius : st.radius;
+    // 追的英雄在城牆另一側：先走到最近的城門
+    const via = gateDetour(map, e.x, e.y, tx, ty);
+    if (via) {
+      const dv = dist(e.x, e.y, via.x, via.y) || 1;
+      if (Math.abs(via.x - e.x) > 0.05) e.facing = via.x > e.x ? 1 : -1;
+      e.x += ((via.x - e.x) / dv) * Math.min(e.speed * DT, dv);
+      e.y += ((via.y - e.y) / dv) * Math.min(e.speed * DT, dv);
+      e.moving = true;
+      continue;
+    }
     const d = dist(e.x, e.y, tx, ty);
     const gap = d - e.radius - tr;
 

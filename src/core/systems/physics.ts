@@ -20,7 +20,24 @@ export function resolveObstacles(s: GameState, map: MapDef, b: Body, radius: num
   for (const n of map.npcs) {
     hit = pushOut(b, n.x, n.y, n.r + radius, slide) || hit;
   }
+  hit = resolveWall(map, b, radius) || hit;
   return hit;
+}
+
+/** 弧形城牆：城門以外的地方不能穿過，依目前在牆的哪一側推回去 */
+export function resolveWall(map: MapDef, b: Body, radius: number): boolean {
+  const c = map.corner;
+  const dx = b.x - c.x;
+  const dy = b.y - c.y;
+  const d = Math.hypot(dx, dy);
+  const t = map.wallHalf + radius;
+  if (d < 1e-4 || Math.abs(d - map.wallR) >= t) return false;
+  // 城門開口：開口中心兩側 gateHalf 以內可以通過（扣掉身體寬度）
+  if (map.gates.some((g) => Math.hypot(g.x - b.x, g.y - b.y) < map.gateHalf - radius)) return false;
+  const target = d < map.wallR ? map.wallR - t : map.wallR + t;
+  b.x = c.x + (dx / d) * target;
+  b.y = c.y + (dy / d) * target;
+  return true;
 }
 
 function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number): boolean {
@@ -43,9 +60,17 @@ function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number
   return true;
 }
 
-/** 不讓單位走出正方形城牆 */
+/** 不讓單位走出扇形地圖（左邊、下邊、外圍弧線） */
 export function clampArena(map: MapDef, b: Body, radius: number): void {
-  const max = map.half - radius;
-  b.x = Math.max(-max, Math.min(max, b.x));
-  b.y = Math.max(-max, Math.min(max, b.y));
+  const c = map.corner;
+  b.x = Math.max(c.x + radius, b.x);
+  b.y = Math.min(c.y - radius, b.y);
+  const dx = b.x - c.x;
+  const dy = b.y - c.y;
+  const d = Math.hypot(dx, dy);
+  const max = map.outerR - radius;
+  if (d > max) {
+    b.x = c.x + (dx / d) * max;
+    b.y = c.y + (dy / d) * max;
+  }
 }

@@ -689,18 +689,27 @@ export class Hud {
     const g = this.mm;
     const size = this.minimap.width;
     const map = MAP_ROYAL_CITY;
-    const R = map.half + 5;
+    // 地圖範圍：左下角往右上的扇形
+    const C = map.corner;
+    const R = map.outerR / 2 + 4;
+    const cx = C.x + map.outerR / 2;
+    const cy = C.y - map.outerR / 2;
     const k = size / 2 / R;
-    const X = (x: number) => size / 2 + x * k;
-    const Y = (y: number) => size / 2 + y * k;
+    const X = (x: number) => size / 2 + (x - cx) * k;
+    const Y = (y: number) => size / 2 + (y - cy) * k;
+    // 從左下角量的角度（0＝正上方）換成畫布的角度
+    const A = (a: number) => a - Math.PI / 2;
 
     g.clearRect(0, 0, size, size);
-    // 城外草地
     g.fillStyle = '#34482a';
     g.fillRect(0, 0, size, size);
-    // 城內樹林
-    g.fillStyle = '#2c4a24';
-    g.fillRect(X(-map.half), Y(-map.half), map.half * 2 * k, map.half * 2 * k);
+    // 森林（扇形）
+    g.fillStyle = '#24401e';
+    g.beginPath();
+    g.moveTo(X(C.x), Y(C.y));
+    g.arc(X(C.x), Y(C.y), map.outerR * k, A(0), A(Math.PI / 2));
+    g.closePath();
+    g.fill();
     // 三條路（出怪中的路閃紅）
     const active = s.wave.phase === 'spawning' ? new Set(s.wave.queue.map((q) => q.gate)) : new Set<number>();
     const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;
@@ -715,51 +724,35 @@ export class Hud {
       g.lineTo(X(map.statue.x), Y(map.statue.y));
       g.stroke();
     });
-    // 女神廣場、溫泉區
+    // 王都
     g.fillStyle = '#7a705e';
     g.beginPath();
-    g.arc(X(map.statue.x), Y(map.statue.y), 8.5 * k, 0, Math.PI * 2);
+    g.moveTo(X(C.x), Y(C.y));
+    g.arc(X(C.x), Y(C.y), map.wallR * k, A(0), A(Math.PI / 2));
+    g.closePath();
     g.fill();
-    g.fillRect(X(-map.half), Y(map.springYard.y0), (map.springYard.x1 + map.half) * k, (map.half - map.springYard.y0) * k);
     // 溫泉
     g.fillStyle = '#6ad8e8';
     g.beginPath();
     g.arc(X(map.spring.x), Y(map.spring.y), map.spring.r * k, 0, Math.PI * 2);
     g.fill();
-    // 城牆（右上角城門留空）
+    // 弧形城牆（城門留空）
     g.strokeStyle = '#d8d0c0';
     g.lineWidth = 3;
-    const w = map.half + 0.9;
-    // 沿著城牆一小段一小段畫，城門處留空
-    const corners = [[-w, -w], [w, -w], [w, w], [-w, w], [-w, -w]];
-    for (let c = 0; c < 4; c++) {
-      const [ax, ay] = corners[c];
-      const [bx, by] = corners[c + 1];
-      for (let t = 0; t < 1; t += 0.02) {
-        const x0 = ax + (bx - ax) * t;
-        const y0 = ay + (by - ay) * t;
-        const x1 = ax + (bx - ax) * (t + 0.02);
-        const y1 = ay + (by - ay) * (t + 0.02);
-        if (map.gates.some((gt) => Math.hypot(gt.x - (x0 + x1) / 2, gt.y - (y0 + y1) / 2) < map.gateHalf + 1)) continue;
-        g.beginPath();
-        g.moveTo(X(x0), Y(y0));
-        g.lineTo(X(x1), Y(y1));
-        g.stroke();
-      }
+    const gateAng = map.gates.map((gt) => Math.atan2(gt.x - C.x, C.y - gt.y)).sort((a, b) => a - b);
+    const gw = map.gateHalf / map.wallR;
+    let a0 = 0;
+    for (const ga of [...gateAng, Math.PI / 2 + gw]) {
+      g.beginPath();
+      g.arc(X(C.x), Y(C.y), map.wallR * k, A(a0), A(Math.min(Math.PI / 2, ga - gw)));
+      g.stroke();
+      a0 = ga + gw;
     }
     // 三個敵營
     g.fillStyle = `rgba(200,60,40,${s.wave.phase === 'spawning' ? 0.5 + pulse * 0.5 : 0.7})`;
     for (const sp of map.spawns) {
       g.beginPath();
       g.arc(X(sp.x), Y(sp.y), 5, 0, Math.PI * 2);
-      g.fill();
-    }
-    // 樹林、石柱
-    for (const o of map.obstacles) {
-      if (o.kind === 'fence') continue;
-      g.fillStyle = o.kind === 'tree' ? '#1e3418' : '#c8c0b0';
-      g.beginPath();
-      g.arc(X(o.x), Y(o.y), Math.max(1.5, o.r * k), 0, Math.PI * 2);
       g.fill();
     }
     // 商人

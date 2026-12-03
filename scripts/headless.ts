@@ -2,6 +2,7 @@
 // 用法：npx tsx scripts/headless.ts [bot|idle] [seed]
 import { HERO_SKILLS, levelNeededFor } from '../src/core/data/heroes';
 import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
+import { gateDetour } from '../src/core/data/map';
 import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
 
@@ -111,11 +112,11 @@ while (tick < 20 * 60 * 30) {
       gx = SX + (target.x - SX) * k;
       gy = SY + (target.y - SY) * k;
     }
-    // 在溫泉區裡（有石欄圍著）：先走到右上角的出口
-    const yd = sim.map.springYard;
-    if (h.x < yd.x1 + 0.5 && h.y > yd.y0 - 0.5 && !(gx < yd.x1 && gy > yd.y0)) {
-      gx = yd.x1 - yd.gate / 2;
-      gy = yd.y0 - 1.5;
+    // 目標在城牆另一側：先走到最近的城門
+    const via = gateDetour(sim.map, h.x, h.y, gx, gy);
+    if (via) {
+      gx = via.x;
+      gy = via.y;
     }
     const mx = gx - h.x;
     const my = gy - h.y;
