@@ -1,6 +1,6 @@
 // 人類第一關「王都城鎮」的地圖資料。規則層用它做碰撞，畫面層用它擺模型。
 // 2026-12-03 改版（照使用者手繪草圖，第 3 版）：
-// - 長方形地圖（寬 60、高 76）。右上角是獸人敵營，三路都從這裡出發：
+// - 長方形地圖（寬 75、高 95）。右上角是獸人敵營，三路都從這裡出發：
 //   上路沿上緣往左再沿左側往下、中路斜衝、下路沿右緣往下再沿下緣往左；上路和下路一樣長
 // - 左下角是王都：以左下角為中心的弧形城牆（三個城門）、城內偏中間的女神、最左下角的溫泉（出生、復活、回血）、
 //   沿左邊城牆排成一列的商人
@@ -66,16 +66,17 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
 
-const BOUNDS = { x0: -30, x1: 30, y0: -38, y1: 38 };
+// 2026-12-03 使用者：地圖再大一些、城牆再往外，女神與溫泉不動（左下角固定，往右、往上加大約 25%）
+const BOUNDS = { x0: -30, x1: 45, y0: -57, y1: 38 };
 const C: Point = { x: BOUNDS.x0, y: BOUNDS.y1 };
-const WALL_R = 33;
+const WALL_R = 40;
 const STATUE: Point = { x: -10.5, y: 18 };
 const SPRING = { x: -24, y: 32, r: 3.4, healPerSec: 0.12 };
 /** 敵營（右上角）：三路的出生處 */
-const BASE: Point = { x: 24, y: -32 };
+const BASE: Point = { x: BOUNDS.x1 - 6, y: BOUNDS.y0 + 6 };
 /** 上路沿上緣走的高度、下路沿右緣走的位置 */
-const TOP_Y = -32;
-const RIGHT_X = 24;
+const TOP_Y = BOUNDS.y0 + 6;
+const RIGHT_X = BOUNDS.x1 - 6;
 /** 下路沿下緣往左走的高度（城門在弧上這個高度） */
 const BOT_Y = 31;
 
