@@ -108,6 +108,7 @@ export class BillboardUnit {
   constructor(key: SpriteKey, shadowTex: THREE.Texture) {
     this.sprite = getSprite(key);
     this.material = createBillboardMaterial(this.sprite.texture);
+    this.material.uniforms.frames.value = this.sprite.asset.frames ?? 1;
     this.body = new THREE.Mesh(this.sprite.geometry, this.material);
     this.body.renderOrder = 2;
     const r = this.sprite.asset.shadow;
@@ -158,7 +159,8 @@ export class BillboardUnit {
       m.map.value = s.texture;
       m.frames.value = s.asset.frames ?? 1;
     }
-    m.frame.value = want === 'idle' ? 0 : frame % (s.asset.frames ?? 1);
+    // 待機圖也可以是多格（呼吸循環）
+    m.frame.value = frame % (s.asset.frames ?? 1);
   }
 
   /** 讓身體面向鏡頭（只轉身體，影子保持貼地） */

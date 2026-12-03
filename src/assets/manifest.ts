@@ -36,17 +36,26 @@ export const SPRITES = {
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   /** 守護對象：光輝女神的化身（活體） */
-  statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess.svg'), height: 4.4, footY: 0.02, shadow: 0 },
+  // 待機 4 格（呼吸循環）＋施法 4 格（AI 畫圖，一張總表用 scripts/action-sheet.py 切格）；舊的 SVG 留著當備用
+  statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 4.38, footY: 0.04, shadow: 0, frames: 4 },
+  statueRadianceCast: { url: packUrl('human', 'guardian', 'radiance_goddess_cast.webp'), height: 4.59, footY: 0.04, shadow: 0, frames: 4 },
   npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
   npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
   npcArmor: { url: packUrl('human', 'npcs', 'npc_armor.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
   npcAccessory: { url: packUrl('human', 'npcs', 'npc_accessory.svg'), height: 2.05, footY: 0.06, shadow: 0.6 },
   // 獸人族模組包（第 1 章的敵人）
-  orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt.svg'), height: 1.9, footY: 0.06, shadow: 0.6 },
-  orcAxe: { url: packUrl('orc', 'monsters', 'orc_axe.svg'), height: 1.8, footY: 0.06, shadow: 0.5 },
+  // 怪物：待機／走路／攻擊各 4 格（AI 畫圖，一隻一張總表切格）；height 依同一張總表的像素比例換算，三種動作的角色一樣大
+  orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt_idle.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcGruntWalk: { url: packUrl('orc', 'monsters', 'orc_grunt_walk.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcGruntAttack: { url: packUrl('orc', 'monsters', 'orc_grunt_attack.webp'), height: 2.4, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcAxe: { url: packUrl('orc', 'monsters', 'orc_axe_idle.webp'), height: 2.0, footY: 0.04, shadow: 0.5, frames: 4 },
+  orcAxeWalk: { url: packUrl('orc', 'monsters', 'orc_axe_walk.webp'), height: 2.03, footY: 0.04, shadow: 0.5, frames: 4 },
+  orcAxeAttack: { url: packUrl('orc', 'monsters', 'orc_axe_attack.webp'), height: 2.43, footY: 0.04, shadow: 0.5, frames: 4 },
   throwAxe: { url: packUrl('orc', 'monsters', 'throw_axe.svg'), height: 0.7, footY: 0.5, shadow: 0.2 },
   // 元素精靈模組包（第 1 章的敵人）
-  earthElemental: { url: packUrl('elemental', 'monsters', 'earth_elemental.svg'), height: 3.0, footY: 0.05, shadow: 1.1 },
+  earthElemental: { url: packUrl('elemental', 'monsters', 'earth_elemental_idle.webp'), height: 3.71, footY: 0.04, shadow: 1.1, frames: 4 },
+  earthElementalWalk: { url: packUrl('elemental', 'monsters', 'earth_elemental_walk.webp'), height: 3.38, footY: 0.04, shadow: 1.1, frames: 4 },
+  earthElementalAttack: { url: packUrl('elemental', 'monsters', 'earth_elemental_attack.webp'), height: 3.82, footY: 0.04, shadow: 1.1, frames: 4 },
 } satisfies Record<string, SpriteAsset>;
 
 export type SpriteKey = keyof typeof SPRITES;

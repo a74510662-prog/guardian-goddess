@@ -31,6 +31,8 @@ export const heroAnimOverride: Partial<Record<HeroKind, Partial<Record<UnitAnim,
 
 /** 動作長度（秒） */
 const ACT_DUR = { attack: 0.32, cast: 0.42 };
+/** 女神施法動作長度（秒） */
+const STATUE_CAST_DUR = 0.5;
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
@@ -38,6 +40,15 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   // Boss 還沒有專用圖：先用放大、染紅的獸人戰士代替
   orcBerserker: 'orcGrunt',
 };
+/** 怪物的動作圖（走路、攻擊） */
+const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
+  orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack' },
+  orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack' },
+  earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack' },
+  orcBerserker: { walk: 'orcGruntWalk', attack: 'orcGruntAttack' },
+};
+/** 待機呼吸循環：每格秒數 */
+const IDLE_FRAME_SEC = 0.4;
 
 interface UnitVis {
   unit: BillboardUnit;
@@ -51,6 +62,8 @@ interface UnitVis {
   actX: number;
   actZ: number;
   bob: number;
+  /** 待機動畫的起始相位（讓一群怪不要同步呼吸） */
+  idlePhase: number;
   stunUntil: number;
   deadAt: number; // -1 = 活著
   /** 從規則層消失、但還沒收到死亡事件的時間（-1 = 沒有消失） */
@@ -120,6 +133,8 @@ export class GameView {
   private projVis = new Map<number, ProjVis>();
   private zoneVis = new Map<number, ZoneVis>();
   private statueUnit!: BillboardUnit;
+  /** 女神上次施法（射聖光彈）的時間 */
+  private statueCastAt = -99;
   private statueGlow!: THREE.Sprite;
   private statueFlash = 0;
   private queue: GameEvent[] = [];
@@ -203,6 +218,7 @@ export class GameView {
       this.world = buildWorld(sim.map);
       this.scene.add(this.world.root);
       this.statueUnit = new BillboardUnit('statueRadiance', this.tex.shadow);
+      this.statueUnit.setSheets({ cast: 'statueRadianceCast' });
       this.statueUnit.root.position.set(sim.state.statue.x, this.world.pedestalTop, sim.state.statue.y);
       this.statueUnit.shadow.visible = false;
       this.scene.add(this.statueUnit.root);
@@ -304,7 +320,7 @@ export class GameView {
     this.scene.add(unit.root);
     return {
       unit, pos: new THREE.Vector3(), missingSince: -1, flashUntil: 0, act: null, actStart: 0, actDur: 0, actX: 0, actZ: 0,
-      bob: Math.random() * 10, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
+      bob: Math.random() * 10, idlePhase: Math.random() * 4, stunUntil: 0, deadAt: -1, isHero, tint: new THREE.Color(1, 1, 1),
       baseTint: new THREE.Color(1, 1, 1), scale: 1,
     };
   }
@@ -347,7 +363,7 @@ export class GameView {
     let sy = 1;
     let anim: UnitAnim = walking ? 'walk' : 'idle';
     // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
-    let frame = Math.floor(v.bob / 1.7);
+    let frame = walking ? Math.floor(v.bob / 1.7) : Math.floor(this.vt / IDLE_FRAME_SEC + v.idlePhase);
     if (v.act && lie === 0 && this.vt < v.actStart + v.actDur) {
       const t = (this.vt - v.actStart) / v.actDur;
       const frames = u.sheetFrames(v.act);
@@ -474,6 +490,7 @@ export class GameView {
       let v = this.enemyVis.get(e.id);
       if (!v) {
         v = this.makeUnit(SPRITE_OF_ENEMY[e.kind], false);
+        v.unit.setSheets(ENEMY_ANIMS[e.kind]);
         // 菁英放大＋金紅色；Boss 更大＋深紅色
         if (e.boss) {
           v.scale = 2.3;
@@ -743,6 +760,10 @@ export class GameView {
     this.statueUnit.face(this.camera);
     // 活體女神：緩緩漂浮
     this.statueUnit.body.position.y = 0.15 + Math.sin(this.vt * 1.4) * 0.12;
+    // 待機呼吸循環；射聖光彈時播施法 4 格
+    const castT = (this.vt - this.statueCastAt) / STATUE_CAST_DUR;
+    if (castT >= 0 && castT < 1) this.statueUnit.show('cast', Math.floor(castT * 4));
+    else this.statueUnit.show('idle', Math.floor(this.vt / IDLE_FRAME_SEC));
     this.statueFlash = Math.max(0, this.statueFlash - dt * 5);
     const m = this.statueUnit.material.uniforms;
     m.flash.value = this.statueFlash * 0.6;
@@ -1049,8 +1070,12 @@ export class GameView {
     const vt = this.vt;
     switch (ev.type) {
       case 'guardianAttack': {
-        // 女神雙手聚光
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(0, this.world.pedestalTop + 3.6, 0.3), 2.4, vt, 0.25));
+        // 女神雙手聚光、播施法動作，並轉向目標
+        this.statueCastAt = vt;
+        const tv = this.enemyVis.get(ev.targetId);
+        const face = tv && tv.pos.x < 0 ? -1 : 1;
+        this.statueUnit.material.uniforms.flip.value = face < 0 ? 1 : 0;
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(face * 0.9, this.world.pedestalTop + 2.4, 0.3), 2.4, vt, 0.25));
         break;
       }
       case 'fireStormCast': {
