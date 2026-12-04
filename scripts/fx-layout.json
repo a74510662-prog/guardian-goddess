@@ -1,0 +1,122 @@
+{
+ "fx_fire_storm_spin": {
+  "frames": 6,
+  "aspect": 0.888
+ },
+ "fx_fire_storm_ground": {
+  "frames": 4,
+  "aspect": 2.2344
+ },
+ "fx_fire_nova": {
+  "frames": 4,
+  "aspect": 1.8229
+ },
+ "fire_storm_icon": "icon",
+ "fx_phoenix_gold_breath": {
+  "frames": 4,
+  "aspect": 12.4583
+ },
+ "fx_phoenix_breath_hit": {
+  "frames": 4,
+  "aspect": 1.4896
+ },
+ "fx_phoenix_summon": {
+  "frames": 4,
+  "aspect": 1.3073
+ },
+ "fx_holy_bolt": {
+  "frames": 4,
+  "aspect": 1.9505
+ },
+ "fx_holy_bolt_hit": {
+  "frames": 4,
+  "aspect": 1.5755
+ },
+ "fx_goddess_rest": {
+  "frames": 4,
+  "aspect": 1.1745
+ },
+ "fx_bless_cast": {
+  "frames": 4,
+  "aspect": 0.6016
+ },
+ "fx_bless_aura": {
+  "frames": 4,
+  "aspect": 0.8333
+ },
+ "fx_level_up": {
+  "frames": 4,
+  "aspect": 1.3073
+ },
+ "fx_revive": {
+  "frames": 4,
+  "aspect": 1.1927
+ },
+ "fx_heal": {
+  "frames": 4,
+  "aspect": 1.4323
+ },
+ "fx_haste": {
+  "frames": 4,
+  "aspect": 0.7891
+ },
+ "fx_rage": {
+  "frames": 4,
+  "aspect": 0.7083
+ },
+ "archer_arrow_icon": "icon",
+ "eagle_eye_icon": "icon",
+ "frenzy_icon": "icon",
+ "tumble_icon": "icon",
+ "death_arrow_icon": "icon",
+ "item:stoneFire": "icon",
+ "item:stoneIce": "icon",
+ "fx_arrow": {
+  "frames": 1,
+  "aspect": 6.5521
+ },
+ "fx_arrow_fire": {
+  "frames": 4,
+  "aspect": 2.7292
+ },
+ "fx_arrow_ice": {
+  "frames": 4,
+  "aspect": 2.9583
+ },
+ "fx_arrow_death": {
+  "frames": 4,
+  "aspect": 2.4688
+ },
+ "fx_arrow_hit": {
+  "frames": 4,
+  "aspect": 1.3333
+ },
+ "fx_burn": {
+  "frames": 4,
+  "aspect": 1.0703
+ },
+ "fx_frozen": {
+  "frames": 1,
+  "aspect": 0.9583
+ },
+ "fx_shatter": {
+  "frames": 4,
+  "aspect": 1.1589
+ },
+ "fx_death_hit": {
+  "frames": 4,
+  "aspect": 1.3646
+ },
+ "fx_frenzy_aura": {
+  "frames": 4,
+  "aspect": 0.9245
+ },
+ "fx_roll_dust": {
+  "frames": 4,
+  "aspect": 1.9453
+ },
+ "fx_death_mark": {
+  "frames": 4,
+  "aspect": 0.9661
+ }
+}

@@ -413,7 +413,7 @@ export type GameEvent =
   | { type: 'victory'; time: number }
   | { type: 'defeat'; time: number }
   | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
-  | { type: 'heal'; time: number; heroId: EntityId; amount: number }
+  | { type: 'heal'; time: number; heroId: EntityId; amount: number; /** potion＝喝藥水（畫面放回復特效）；沒有＝噴泉慢慢回 */ source?: 'potion' }
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }

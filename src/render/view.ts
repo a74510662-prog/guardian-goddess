@@ -55,7 +55,9 @@ interface UnitVis {
   pos: THREE.Vector3;
   flashUntil: number;
   /** 正在做的動作（攻擊／施法）；null＝沒有 */
-  act: 'attack' | 'cast' | null;
+  act: 'attack' | 'cast' | 'roll' | null;
+  /** 身上的狀態特效（燃燒、凍結）：名稱 → 面向鏡頭的貼片 */
+  status?: Record<string, THREE.Sprite>;
   actStart: number;
   actDur: number;
   /** 攻擊方向（地面座標，已正規化） */
@@ -81,24 +83,6 @@ interface ProjVis {
   kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield' | 'arrow' | 'deathArrow';
 }
 
-/** 攻箭手的箭（程式畫的替代圖，GPT 箭矢圖交來後換掉）：朝右，128×32 */
-function makeArrowTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 32;
-  const g = c.getContext('2d')!;
-  g.lineCap = 'round';
-  g.strokeStyle = '#c8a060';
-  g.lineWidth = 4;
-  g.beginPath(); g.moveTo(14, 16); g.lineTo(108, 16); g.stroke();
-  g.fillStyle = '#eef0f4';
-  g.beginPath(); g.moveTo(126, 16); g.lineTo(104, 7); g.lineTo(108, 16); g.lineTo(104, 25); g.closePath(); g.fill();
-  g.fillStyle = '#e8e4d8';
-  for (const dy of [-1, 1]) { g.beginPath(); g.moveTo(10, 16); g.lineTo(30, 16); g.lineTo(22, 16 + dy * 10); g.lineTo(4, 16 + dy * 10); g.closePath(); g.fill(); }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 /** 持續範圍效果的畫面：地面光圈＋每幀噴的粒子 */
 interface ZoneVis {
@@ -161,6 +145,35 @@ export class GameView {
     chargeFront: loadFxTexture(FX.chargeFront.url),
     chargeImpact: loadFxTexture(FX.chargeImpact.url),
   };
+  /** 批次002／003 的特效貼圖：第一次用到才載入 */
+  private readonly fxTex = new Map<string, THREE.Texture>();
+  private fxt(key: keyof typeof FX): THREE.Texture {
+    let t = this.fxTex.get(key);
+    if (!t) { t = loadFxTexture(FX[key].url); this.fxTex.set(key, t); }
+    return t;
+  }
+  /** 依時間取第幾格 */
+  private fxFrame(key: keyof typeof FX, fps = 12, phase = 0): number {
+    return Math.floor(this.vt * fps + phase) % FX[key].frames;
+  }
+  /** 面向鏡頭的多格貼片（Sprite），自己控制位置與格數；回傳後由呼叫端加入場景 */
+  private fxSprite(key: keyof typeof FX, height: number): THREE.Sprite {
+    const t = this.fxt(key).clone();
+    t.repeat.set(1 / FX[key].frames, 1);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+    spr.scale.set(height * FX[key].aspect, height, 1);
+    spr.renderOrder = 6;
+    spr.userData.tex = t;
+    return spr;
+  }
+  private setFxFrame(spr: THREE.Sprite, key: keyof typeof FX, frame: number): void {
+    (spr.userData.tex as THREE.Texture).offset.x = frame / FX[key].frames;
+  }
+  /** 一次性的手繪特效：寬度 w，時間 dur，可跟隨 */
+  private fx(key: keyof typeof FX, pos: THREE.Vector3, w: number, dur: number, loop = 0,
+    follow?: () => THREE.Vector3 | null, followY = 0, flip = false): SheetFx {
+    return this.sheetFx(this.fxt(key), key, pos, w, dur, loop, follow, followY, flip);
+  }
   private world!: WorldRefs;
   private effects: Effect[] = [];
   /** 延遲執行的特效（例如火焰流到達目標才爆炸）；時間到才產生，避免在 effects 迴圈中途加東西 */
@@ -175,7 +188,6 @@ export class GameView {
   private breaths = new Map<number, LiquidStream[]>();
   private readonly tmpMouth = new THREE.Vector3();
   private statueUnit!: BillboardUnit;
-  private arrowTex: THREE.Texture | null = null;
 
   /** 手繪特效貼片：面向鏡頭；flip＝左右翻轉（劍光、衝撞光依方向） */
   private sheetFx(tex: THREE.Texture, key: keyof typeof FX, pos: THREE.Vector3, width: number, dur: number,
@@ -186,6 +198,13 @@ export class GameView {
     if (flip) fx.mesh.scale.x = -1;
     this.effects.push(fx);
     return fx;
+  }
+  /** 地面方向 (dx,dz) 在畫面上的角度（圖朝右畫的貼片用）；方向是 0 就維持原角度 */
+  private screenAngle(dx: number, dz: number, keep: number): number {
+    if (Math.abs(dx) + Math.abs(dz) < 1e-5) return keep;
+    const c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw);
+    return Math.atan2(-(dx * s + dz * c) * Math.sin(CAMERA_PITCH), dx * c - dz * s);
   }
   /** 地面方向 (dx,dz) 在畫面上是不是朝左 */
   private screenLeft(dx: number, dz: number): boolean {
@@ -400,7 +419,7 @@ export class GameView {
   }
 
   /** 開始一個攻擊／施法動作（正在做的會被打斷重來） */
-  private playAct(v: UnitVis, act: 'attack' | 'cast', dur: number, dx = 0, dz = 0): void {
+  private playAct(v: UnitVis, act: 'attack' | 'cast' | 'roll', dur: number, dx = 0, dz = 0): void {
     v.act = act;
     v.actStart = this.vt;
     v.actDur = dur;
@@ -408,7 +427,30 @@ export class GameView {
     v.actZ = dz;
   }
 
+  /** 身上的持續狀態特效（燃燒、凍結、祝福、藥水狂熱）：on 時顯示並循環播放 */
+  private statusFx(v: UnitVis, key: keyof typeof FX, on: boolean, height: number, y: number, fps = 10, dz = 0.05): void {
+    v.status ??= {};
+    let spr = v.status[key];
+    if (!on) {
+      if (spr) spr.visible = false;
+      return;
+    }
+    if (!spr) {
+      spr = this.fxSprite(key, height);
+      this.scene.add(spr);
+      v.status[key] = spr;
+    }
+    spr.visible = true;
+    spr.position.set(v.pos.x, y, v.pos.z + dz);
+    this.setFxFrame(spr, key, this.fxFrame(key, fps, v.idlePhase * 3));
+  }
+
   private disposeUnit(v: UnitVis): void {
+    for (const spr of Object.values(v.status ?? {})) {
+      spr.removeFromParent();
+      spr.material.dispose();
+      (spr.userData.tex as THREE.Texture).dispose();
+    }
     v.unit.root.removeFromParent();
     v.unit.dispose();
   }
@@ -529,18 +571,14 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       // 翻滾射擊中：整個人轉一圈（翻滾時間約 0.3 秒）
-      const rollSpin = h.alive && h.roll ? -(h.facing > 0 ? 1 : -1) * ((this.vt * 21) % (Math.PI * 2)) : 0;
-      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? rollSpin : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
+      this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
+      this.statusFx(v, 'blessAura', h.alive && s.time < h.blessUntil, 2.3, 1.05, 8, -0.06);
       if (h.alive && h.roll && Math.random() < 0.7) {
         this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.4, life: 0.5, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5 });
       }
-      // 藥水狂熱：身上冒粉紫色泡泡；索命箭開啟中：暗紅紫色氣息
-      if (h.alive && s.time < h.frenzyUntil && Math.random() < 0.45) {
-        this.additive.emit({
-          x: v.pos.x + (Math.random() - 0.5) * 0.8, y: 0.3 + Math.random() * 1.5, z: v.pos.z + (Math.random() - 0.5) * 0.4,
-          vy: 1.4, life: 0.6, size: 0.3, sizeEnd: 0.05, color: 0xffa0f0, colorEnd: 0xd040c0,
-        });
-      }
+      // 索命箭開啟中：暗紅紫色氣息
       if (h.alive && s.time < h.deathMarkUntil && Math.random() < 0.5) {
         const ang = Math.random() * Math.PI * 2;
         this.additive.emit({
@@ -576,13 +614,6 @@ export class GameView {
         this.additive.emit({
           x: v.pos.x + Math.cos(ang) * 0.75, y: 0.15 + Math.random() * 0.3, z: v.pos.z + Math.sin(ang) * 0.75,
           vy: 1.6, life: 0.5, size: 0.3, sizeEnd: 0.05, color: 0xfff0a0, colorEnd: 0x60c060,
-        });
-      }
-      // 女神祝福中：身上飄金光
-      if (h.alive && s.time < h.blessUntil && Math.random() < 0.35) {
-        this.additive.emit({
-          x: v.pos.x + (Math.random() - 0.5) * 0.9, y: 0.2 + Math.random() * 1.6, z: v.pos.z + (Math.random() - 0.5) * 0.4,
-          vy: 1.2, life: 0.7, size: 0.28, sizeEnd: 0.05, color: 0xfff6c0, colorEnd: 0xffb020,
         });
       }
       if (h.casting && h.alive) {
@@ -631,12 +662,9 @@ export class GameView {
       if (s.time < e.frozenUntil) v.tint.setRGB(0.55, 0.85, 1.35);
       else if (s.time < e.slowUntil) v.tint.setRGB(v.baseTint.r * 0.75, v.baseTint.g * 0.9, v.baseTint.b * 1.2);
       else v.tint.copy(v.baseTint);
-      if (s.time < e.burnUntil && Math.random() < dt * 14) {
-        this.additive.emit({
-          x: v.pos.x + (Math.random() - 0.5) * e.radius * 1.4, y: 0.4 + Math.random() * 1.2 * v.scale, z: v.pos.z + 0.1,
-          vy: 1.5, life: 0.45, size: 0.45, sizeEnd: 0.05, color: 0xffc040, colorEnd: 0xc02000,
-        });
-      }
+      // 燃燒、凍結（批次003 HUM-S09）
+      this.statusFx(v, 'burn', s.time < e.burnUntil, 1.3 * v.scale, 0.55 * v.scale, 12);
+      this.statusFx(v, 'frozen', s.time < e.frozenUntil, 1.9 * v.scale, 0.85 * v.scale, 1, 0.12);
       // 僵直時抖動
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
@@ -703,16 +731,22 @@ export class GameView {
           spr.userData.tex = t;
           v = { obj: spr, kind: 'fireball' };
         } else if (p.kind === 'arrow' || p.kind === 'deathArrow') {
-          this.arrowTex ??= makeArrowTexture();
-          const spr = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: this.arrowTex, color: p.kind === 'deathArrow' ? 0xff8aa8 : 0xffffff, transparent: true, depthWrite: false,
-          }));
-          spr.scale.set(1.5, 0.375, 1);
-          spr.renderOrder = 6;
+          // 手繪箭矢（批次003 HUM-S08）：索命箭／火／冰／普通；火＋冰兩顆都帶時輪流
+          const owner = s.heroes.find((h) => h.id === p.ownerId);
+          const both = owner?.elemFire && owner?.elemIce;
+          const key: keyof typeof FX = p.kind === 'deathArrow' ? 'arrowDeath'
+            : both ? (p.id % 2 ? 'arrowFire' : 'arrowIce') : owner?.elemFire ? 'arrowFire' : owner?.elemIce ? 'arrowIce' : 'arrow';
+          const spr = this.fxSprite(key, key === 'arrow' ? 0.27 : 0.72);
+          spr.userData.fxKey = key;
           v = { obj: spr, kind: p.kind };
-        } else if (p.kind === 'holyBolt' || p.kind === 'fireBomb') {
+        } else if (p.kind === 'holyBolt') {
+          // 女神聖光彈（批次002 HUM-S06）4 格循環，依飛行方向旋轉
+          const spr = this.fxSprite('holyBolt', 0.85);
+          spr.userData.fxKey = 'holyBolt';
+          v = { obj: spr, kind: 'holyBolt' };
+        } else if (p.kind === 'fireBomb') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : p.kind === 'fireBomb' ? 0xff5a18 : 0xffa040,
+            map: this.tex.glow, color: 0xff5a18,
             transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
           }));
           spr.scale.set(1.1, 1.1, 1);
@@ -734,6 +768,9 @@ export class GameView {
         // 女神的聖光彈：從手上的高度往下飛
         const d = Math.hypot(x - s.statue.x, z - s.statue.y);
         v.obj.position.set(x, Math.max(1.1, 3.9 - d * 0.45), z);
+        const bolt = v.obj as THREE.Sprite;
+        this.setFxFrame(bolt, 'holyBolt', this.fxFrame('holyBolt', 12, p.id));
+        bolt.material.rotation = this.screenAngle(p.x - p.px, p.y - p.py, bolt.material.rotation);
         this.additive.emit({
           x, y: v.obj.position.y, z, vy: 0.4, life: 0.35, size: 0.45, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffc040,
         });
@@ -777,20 +814,9 @@ export class GameView {
       } else if (v.kind === 'arrow' || v.kind === 'deathArrow') {
         v.obj.position.set(x, 1.25, z);
         const spr = v.obj as THREE.Sprite;
-        const dx = p.vx;
-        const dz = p.vy;
-        if (Math.abs(dx) + Math.abs(dz) > 1e-4) {
-          const c = Math.cos(this.yaw);
-          const s2 = Math.sin(this.yaw);
-          spr.material.rotation = Math.atan2(-(dx * s2 + dz * c) * Math.sin(CAMERA_PITCH), dx * c - dz * s2);
-        }
-        // 元素石的拖尾：火＝橘紅火星、冰＝冰藍霜屑；索命箭＝暗紅紫拖尾
-        const owner = s.heroes.find((h) => h.id === p.ownerId);
-        if (v.kind === 'deathArrow') {
-          this.additive.emit({ x, y: 1.25, z, life: 0.35, size: 0.55, sizeEnd: 0.05, color: 0xff4070, colorEnd: 0x400060 });
-        }
-        if (owner?.elemFire) this.additive.emit({ x, y: 1.25, z, vy: 0.5, life: 0.25, size: 0.4, sizeEnd: 0.05, color: 0xffb040, colorEnd: 0xc02000 });
-        if (owner?.elemIce) this.additive.emit({ x, y: 1.25, z, vy: -0.2, life: 0.3, size: 0.35, sizeEnd: 0.05, color: 0xe8faff, colorEnd: 0x3a9ad8 });
+        const key = spr.userData.fxKey as keyof typeof FX;
+        this.setFxFrame(spr, key, this.fxFrame(key, 14, p.id));
+        spr.material.rotation = this.screenAngle(p.vx, p.vy, spr.material.rotation);
       } else if (v.kind === 'shield') {
         // 飛盾：高速旋轉，拖著藍白光
         const unit = v.obj.userData.unit as BillboardUnit;
@@ -934,20 +960,24 @@ export class GameView {
           this.scene.add(art);
           v.art.push(art);
         } else {
-          // 龍捲風本體：直立面向鏡頭，底部貼地；第二片左右鏡像，兩片交錯淡入淡出看起來在轉
-          const h = 4.4;
-          const w = h * FX.fireStorm.aspect;
-          for (let i = 0; i < 2; i++) {
-            const geo = new THREE.PlaneGeometry(w, h);
-            geo.translate(0, h / 2, 0);
-            const art = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-              map: this.tex.fireStorm, transparent: true, depthWrite: false, opacity: 0,
-            }));
-            art.renderOrder = 5;
-            if (i === 1) art.scale.x = -1;
+          // 2026-12-04 換成手繪旋轉 6 格（批次002 HUM-S04）＋腳下火焰漩渦 4 格：直立面向鏡頭，底部貼地
+          const h = 4.6;
+          const keys = ['fireStormSpin', 'fireStormGround'] as const;
+          const zv = v;
+          keys.forEach((key, i) => {
+            const ww = i === 0 ? h * FX[key].aspect : zn.radius * 2.4;
+            const hh = i === 0 ? h : ww / FX[key].aspect;
+            const geo = new THREE.PlaneGeometry(ww, hh);
+            geo.translate(0, i === 0 ? hh / 2 : 0, 0);
+            const t = this.fxt(key).clone();
+            t.repeat.set(1 / FX[key].frames, 1);
+            const art = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 }));
+            art.renderOrder = i === 0 ? 5 : 4;
+            art.userData.tex = t;
+            art.userData.fxKey = key;
             this.scene.add(art);
-            v.art.push(art);
-          }
+            zv.art.push(art);
+          });
         }
       }
       const x = zn.px + (zn.x - zn.px) * a;
@@ -961,17 +991,19 @@ export class GameView {
       if (zn.kind === 'fireStorm') {
         // 火焰龍捲風：螺旋上升的火焰柱，越往上越寬
         mat.opacity = fade * (0.45 + Math.sin(this.vt * 12) * 0.1);
-        // 本體：兩片交錯（一正一鏡像）＋輕微搖擺、呼吸縮放
+        // 本體旋轉 6 格＋腳下漩渦 4 格（面向鏡頭，輕微呼吸縮放）
         const t = this.vt - v.born;
-        const mix = 0.5 + 0.5 * Math.sin(t * 9);
         const grow = Math.min(1, t / 0.3);
         v.art.forEach((art, i) => {
           const m = art.material as THREE.MeshBasicMaterial;
-          m.opacity = fade * (i === 0 ? 0.55 + 0.45 * mix : 0.55 + 0.45 * (1 - mix));
-          const sx = (1 + Math.sin(t * 13 + i * 2) * 0.05) * grow;
-          art.scale.set(i === 1 ? -sx : sx, grow * (1 + Math.sin(t * 7) * 0.03), 1);
-          art.rotation.z = Math.sin(t * 5 + i) * 0.05;
-          art.position.set(x, 0.02, z + 0.05 * i);
+          m.opacity = fade;
+          const key = art.userData.fxKey as keyof typeof FX | undefined;
+          if (key) (art.userData.tex as THREE.Texture).offset.x = this.fxFrame(key, i === 0 ? 14 : 10) / FX[key].frames;
+          const sx = (1 + Math.sin(t * 13 + i * 2) * 0.04) * grow;
+          art.scale.set(sx, grow, 1);
+          art.quaternion.copy(this.camera.quaternion);
+          if (i === 0) art.position.set(x, 0.02, z + 0.05);
+          else art.position.set(x, 0.3, z - 0.05);
         });
         // 螺旋火星：從本體甩出去（數量比之前少，本體已經是主角）
         const n = Math.ceil(rate * 1.5 * fade);
@@ -1021,6 +1053,7 @@ export class GameView {
         m.removeFromParent();
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
+        (m.userData.tex as THREE.Texture | undefined)?.dispose();
       }
       this.zoneVis.delete(id);
     }
@@ -1410,36 +1443,25 @@ export class GameView {
         break;
       }
       case 'arrowHit': {
-        const p = new THREE.Vector3(ev.x, 1.2, ev.y);
-        if (ev.death) {
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff3070, p, 1.6, vt, 0.15));
-          this.burst(p, 5, 3, 0xffa0c0, 0x600040, 0.35);
-        } else {
-          this.burst(p, 4, 2.5, 0xf0e8d0, 0x806040, 0.25, false);
-        }
+        this.fx(ev.death ? 'deathHit' : 'arrowHit', new THREE.Vector3(ev.x, 1.2, ev.y + 0.1), ev.death ? 1.6 : 1.2, 0.3);
         break;
       }
       case 'archerRoll': {
-        const p = new THREE.Vector3(ev.fromX, 0.3, ev.fromY);
-        this.burst(p, 8, 2, 0xc8b490, 0x806a50, 0.6, false, -0.5);
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'roll', Math.max(0.2, ev.endAt - ev.time));
+        this.fx('rollDust', new THREE.Vector3(ev.fromX, 0.45, ev.fromY), 2.4, 0.45, 0, undefined, 0, this.screenLeft(ev.tx - ev.fromX, ev.ty - ev.fromY));
         break;
       }
       case 'frenzy': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) {
-          const p = new THREE.Vector3(hv.pos.x, 1.2, hv.pos.z);
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff70e0, p, 3, vt, 0.3));
-          this.burst(p, 14, 3, 0xffc0f8, 0xc030b0, 0.6);
-        }
+        if (hv) this.playAct(hv, 'cast', 0.8);
         break;
       }
       case 'deathMark': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) {
-          const p = new THREE.Vector3(hv.pos.x, 1.2, hv.pos.z);
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff2050, p, 4.5, vt, 0.4));
-          this.burst(p, 24, 6, 0xffa0b0, 0x500060, 0.7);
-          this.lights.flash(p.x, 1.6, p.z, 0xff2060, 30, vt, 0.35);
+          this.fx('deathMark', new THREE.Vector3(hv.pos.x, 1.3, hv.pos.z), 3.0, 0.7, 0, () => hv.pos, 1.3);
+          this.lights.flash(hv.pos.x, 1.6, hv.pos.z, 0xff2060, 30, vt, 0.35);
           this.shake(0.25);
         }
         break;
@@ -1452,9 +1474,7 @@ export class GameView {
         break;
       }
       case 'shatter': {
-        const p = new THREE.Vector3(ev.x, 1, ev.y);
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0e8ff, p, 2.2, vt, 0.2));
-        this.burst(p, 12, 5, 0xffffff, 0x3a9ad8, 0.5);
+        this.fx('shatter', new THREE.Vector3(ev.x, 1.0, ev.y + 0.15), 1.9, 0.4);
         break;
       }
       case 'fireballLaunch': {
@@ -1470,8 +1490,7 @@ export class GameView {
       case 'explode': {
         const p = new THREE.Vector3(ev.x, ev.kind === 'axe' ? 0.8 : 1.1, ev.y);
         if (ev.kind === 'holyBolt') {
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2, vt, 0.2));
-          this.burst(p, 10, 4, 0xffffff, 0xffc040, 0.45);
+          this.fx('holyBoltHit', p.clone().setZ(p.z + 0.1), 2.2, 0.35);
         } else if (ev.kind === 'fireBomb') {
           // 燃燒彈爆炸：大火球＋黑煙＋光＋震動
           // 手繪爆炸 6 格（0.5 秒播完）＋光暈與火星
@@ -1519,11 +1538,11 @@ export class GameView {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
         const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff6a20, at.clone(), ev.radius, vt, 0.45, 0.1));
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, new THREE.Vector3(at.x, 1, at.z), ev.radius * 2, vt, 0.3));
+        // 手繪烈焰新星（批次002 HUM-S04），寬度對齊範圍
+        this.fx('fireNova', new THREE.Vector3(at.x, 0.7, at.z), ev.radius * 2.3, 0.45);
         // 一圈往外噴的火焰
         // 範圍變大時火焰數量跟著增加，圈才不會稀疏（2026-12-04 半徑 3.2→6.5）
-        const nFlames = Math.min(90, Math.round(40 * ev.radius / 3.2));
+        const nFlames = Math.min(40, Math.round(16 * ev.radius / 3.2));
         for (let i = 0; i < nFlames; i++) {
           const ang = (i / nFlames) * Math.PI * 2;
           this.additive.emit({
@@ -1581,9 +1600,8 @@ export class GameView {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
         const p = new THREE.Vector3(ev.x, 1.8, ev.y);
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff6a20, new THREE.Vector3(ev.x, 0.05, ev.y), 2.6, vt, 0.8, 0.3));
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, 5, vt, 0.4));
-        this.burst(p, 26, 7, 0xfff0a0, 0xff3000, 0.7);
+        // 手繪召喚現身（批次002 HUM-S05）
+        this.fx('phoenixSummon', new THREE.Vector3(ev.x, 1.5, ev.y), 3.4, 0.7);
         this.lights.flash(p.x, 2, p.z, 0xff7020, 40, vt, 0.5);
         this.shake(0.25);
         break;
@@ -1602,6 +1620,7 @@ export class GameView {
         };
         // 三道火焰流的落點由規則層決定（每道各自有傷害；hit＝末端有打到敵人）
         const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: t.hit }));
+        LiquidStream.breathTex ??= this.fxt('phoenixGoldBreath');
         const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME));
         this.breaths.set(ev.summonId, streams);
         this.effects.push(...streams);
@@ -1701,15 +1720,7 @@ export class GameView {
       case 'heroRespawn': {
         const h = this.sim?.state.heroes.find((x) => x.id === ev.heroId);
         if (h) {
-          const p = new THREE.Vector3(h.x, 1, h.y);
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 5, vt, 0.5));
-          for (let i = 0; i < 40; i++) {
-            const ang = Math.random() * Math.PI * 2;
-            this.additive.emit({
-              x: h.x + Math.cos(ang) * 0.8, y: 0.1, z: h.y + Math.sin(ang) * 0.8,
-              vy: 3 + Math.random() * 4, life: 0.9, size: 0.4, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffd060,
-            });
-          }
+          this.fx('revive', new THREE.Vector3(h.x, 1.3, h.y), 3.2, 1.0);
         }
         this.onUiEvent(ev);
         break;
@@ -1718,7 +1729,9 @@ export class GameView {
         const v = this.heroVis.get(ev.heroId);
         if (v) {
           this.overlay.spawnNumber(ev.heroId, ev.amount, 'heal', this.vt);
-          for (let i = 0; i < 24; i++) {
+          // 喝藥水：手繪回復光（批次002 HUM-S07）；噴泉慢慢回只冒少量光點
+          if (ev.source === 'potion') this.fx('heal', new THREE.Vector3(v.pos.x, 0.9, v.pos.z), 2.6, 0.8, 0, () => v.pos, 0.9);
+          for (let i = 0; i < (ev.source === 'potion' ? 0 : 24); i++) {
             const ang = Math.random() * Math.PI * 2;
             this.additive.emit({
               x: v.pos.x + Math.cos(ang) * 0.6, y: 0.2 + Math.random(), z: v.pos.z + Math.sin(ang) * 0.6,
@@ -1733,9 +1746,9 @@ export class GameView {
         if (v) {
           const p = new THREE.Vector3(v.pos.x, 1.2, v.pos.z);
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffe080, p, 5, this.vt, 0.6));
-          this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd040, new THREE.Vector3(v.pos.x, 0.05, v.pos.z), 1.8, this.vt, 0.8, 0.15, () => v.pos));
-          for (let i = 0; i < 24; i++) {
-            const ang = (i / 24) * Math.PI * 2;
+          this.fx('levelUp', new THREE.Vector3(v.pos.x, 1.15, v.pos.z), 3.0, 1.0, 0, () => v.pos, 1.15);
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
             this.additive.emit({
               x: v.pos.x + Math.cos(ang) * 0.8, y: 0.2, z: v.pos.z + Math.sin(ang) * 0.8,
               vy: 3 + Math.random() * 2, life: 0.8, size: 0.4, sizeEnd: 0.05, color: 0xfff6c0, colorEnd: 0xffb020,
@@ -1749,29 +1762,24 @@ export class GameView {
         if (v) {
           const color = ev.kind === 'haste' ? 0x9ae8ff : 0xff6040;
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, color, new THREE.Vector3(v.pos.x, 1.2, v.pos.z), 3.5, this.vt, 0.4));
-          this.burst(new THREE.Vector3(v.pos.x, 0.8, v.pos.z), 14, 3, 0xffffff, color, 0.6);
+          this.fx(ev.kind === 'haste' ? 'haste' : 'rage', new THREE.Vector3(v.pos.x, 1.1, v.pos.z), 1.9, 0.8, 0, () => v.pos, 1.1);
         }
         break;
       }
       case 'statueRepair': {
         const st = this.sim?.state.statue;
         if (st) this.overlay.spawnNumber(st.id, ev.amount, 'heal', this.vt);
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0ffb0, new THREE.Vector3(0, this.world.pedestalTop + 2.5, 0), 9, this.vt, 0.8));
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0ffb0, new THREE.Vector3(st?.x ?? 0, this.world.pedestalTop + 2.5, st?.y ?? 0), 9, this.vt, 0.8));
+        // 女神的休憩（批次002 HUM-S06）
+        this.fx('goddessRest', new THREE.Vector3(st?.x ?? 0, this.world.pedestalTop + 1.6, (st?.y ?? 0) + 0.6), 6.5, 1.1);
         this.onUiEvent(ev);
         break;
       }
       case 'bless': {
         const v = this.heroVis.get(ev.heroId);
         if (v) {
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(v.pos.x, 1.2, v.pos.z), 5, this.vt, 0.6));
-          for (let i = 0; i < 50; i++) {
-            const ang = Math.random() * Math.PI * 2;
-            this.additive.emit({
-              x: v.pos.x + Math.cos(ang) * 1.2, y: 4 + Math.random() * 2, z: v.pos.z + Math.sin(ang) * 1.2,
-              vx: -Math.cos(ang) * 1.5, vy: -4, vz: -Math.sin(ang) * 1.5,
-              life: 0.9, size: 0.4, sizeEnd: 0.1, color: 0xffffff, colorEnd: 0xffc030,
-            });
-          }
+          // 光輝祝福降下（批次002 HUM-S06）；之後腳下持續光環在 syncHeroes
+          this.fx('blessCast', new THREE.Vector3(v.pos.x, 1.6, v.pos.z), 1.9, 0.8, 0, () => v.pos, 1.6);
         }
         this.onUiEvent(ev);
         break;
@@ -1824,9 +1832,8 @@ export class GameView {
    */
   private spawnBreathExplosion(p: THREE.Vector3, withLight: boolean): void {
     const vt = this.vt;
-    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa030, p, 2.2, vt, 0.22));
-    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff4d0, p, 1.1, vt, 0.12));
-    this.burst(p, 6, 5, 0xfff0a0, 0xff3000, 0.4);
+    // 手繪吐息命中爆炸（批次002 HUM-S05）
+    this.fx('phoenixBreathHit', p.clone().setZ(p.z + 0.1), 2.0, 0.35);
     if (withLight) this.lights.flash(p.x, 1.5, p.z, 0xff8020, 20, vt, 0.2);
   }
 

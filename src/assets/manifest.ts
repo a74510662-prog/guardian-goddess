@@ -34,7 +34,10 @@ export const SPRITES = {
   knightLeonShield: { url: packUrl('human', 'heroes', 'knight_leon_shield.webp'), height: 2.78, footY: 0.043, shadow: 0.75, frames: 4 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
   // 攻箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
-  archer: { url: packUrl('human', 'heroes', 'archer.webp'), height: 2.4, footY: 0.04, shadow: 0.6 },
+  /** 攻箭手待機 4 格（批次003 HUM-H03-A1）；喝藥水、翻滾各 4 格 */
+  archer: { url: packUrl('human', 'heroes', 'archer_idle.webp'), height: 2.46, footY: 0.04, shadow: 0.6, frames: 4 },
+  archerPotion: { url: packUrl('human', 'heroes', 'archer_potion.webp'), height: 2.45, footY: 0.04, shadow: 0.6, frames: 4 },
+  archerRoll: { url: packUrl('human', 'heroes', 'archer_roll.webp'), height: 2.78, footY: 0.04, shadow: 0.6, frames: 4 },
   archerWalk: { url: packUrl('human', 'heroes', 'archer_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 6 },
   archerAttack: { url: packUrl('human', 'heroes', 'archer_draw_attack.webp'), height: 2.57, footY: 0.04, shadow: 0.6, frames: 6 },
   archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
@@ -100,6 +103,8 @@ export interface HeroSkin {
   attack?: SpriteKey;
   /** 施法動畫（橫向多格，播一次）；沒有就用程式做舉手＋前推 */
   cast?: SpriteKey;
+  /** 翻滾動畫（攻箭手） */
+  roll?: SpriteKey;
   portrait: string;
 }
 
@@ -114,7 +119,7 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
     { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
   archer: [
-    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', attack: 'archerAttack', portrait: packUrl('human', 'portraits', 'archer.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
   ],
 };
 
@@ -138,12 +143,12 @@ export const ICONS = {
   shieldCharge: packUrl('human', 'skills', 'shield_charge_icon.webp'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
-  // 攻箭手（替代圖 SVG，批次003 GPT 圖交來後換掉）
-  archerArrow: packUrl('human', 'skills', 'archer_arrow.svg'),
-  eagleEye: packUrl('human', 'skills', 'eagle_eye.svg'),
-  frenzy: packUrl('human', 'skills', 'frenzy.svg'),
-  tumble: packUrl('human', 'skills', 'tumble.svg'),
-  deathArrow: packUrl('human', 'skills', 'death_arrow.svg'),
+  // 攻箭手（批次003 HUM-S08）
+  archerArrow: packUrl('human', 'skills', 'archer_arrow_icon.webp'),
+  eagleEye: packUrl('human', 'skills', 'eagle_eye_icon.webp'),
+  frenzy: packUrl('human', 'skills', 'frenzy_icon.webp'),
+  tumble: packUrl('human', 'skills', 'tumble_icon.webp'),
+  deathArrow: packUrl('human', 'skills', 'death_arrow_icon.webp'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */
@@ -173,10 +178,40 @@ export const FX = {
   guardRing: { url: packUrl('human', 'skills', 'fx_guard_ring.webp'), aspect: 1.5755, frames: 4 },
   chargeFront: { url: packUrl('human', 'skills', 'fx_charge_front.webp'), aspect: 1.2604, frames: 4 },
   chargeImpact: { url: packUrl('human', 'skills', 'fx_charge_impact.webp'), aspect: 2.1484, frames: 4 },
+  /** 批次002／003 GPT 特效（scripts/fx-layout.py 切；鍵名＝檔名去掉 fx_ 轉小駝峰） */
+  fireStormSpin: { url: packUrl('human', 'skills', 'fx_fire_storm_spin.webp'), aspect: 0.888, frames: 6 },
+  fireStormGround: { url: packUrl('human', 'skills', 'fx_fire_storm_ground.webp'), aspect: 2.2344, frames: 4 },
+  fireNova: { url: packUrl('human', 'skills', 'fx_fire_nova.webp'), aspect: 1.8229, frames: 4 },
+  phoenixGoldBreath: { url: packUrl('human', 'skills', 'fx_phoenix_gold_breath.webp'), aspect: 12.4583, frames: 4 },
+  phoenixBreathHit: { url: packUrl('human', 'skills', 'fx_phoenix_breath_hit.webp'), aspect: 1.4896, frames: 4 },
+  phoenixSummon: { url: packUrl('human', 'skills', 'fx_phoenix_summon.webp'), aspect: 1.3073, frames: 4 },
+  holyBolt: { url: packUrl('human', 'skills', 'fx_holy_bolt.webp'), aspect: 1.9505, frames: 4 },
+  holyBoltHit: { url: packUrl('human', 'skills', 'fx_holy_bolt_hit.webp'), aspect: 1.5755, frames: 4 },
+  goddessRest: { url: packUrl('human', 'skills', 'fx_goddess_rest.webp'), aspect: 1.1745, frames: 4 },
+  blessCast: { url: packUrl('human', 'skills', 'fx_bless_cast.webp'), aspect: 0.6016, frames: 4 },
+  blessAura: { url: packUrl('human', 'skills', 'fx_bless_aura.webp'), aspect: 0.8333, frames: 4 },
+  levelUp: { url: packUrl('human', 'skills', 'fx_level_up.webp'), aspect: 1.3073, frames: 4 },
+  revive: { url: packUrl('human', 'skills', 'fx_revive.webp'), aspect: 1.1927, frames: 4 },
+  heal: { url: packUrl('human', 'skills', 'fx_heal.webp'), aspect: 1.4323, frames: 4 },
+  haste: { url: packUrl('human', 'skills', 'fx_haste.webp'), aspect: 0.7891, frames: 4 },
+  rage: { url: packUrl('human', 'skills', 'fx_rage.webp'), aspect: 0.7083, frames: 4 },
+  arrow: { url: packUrl('human', 'skills', 'fx_arrow.webp'), aspect: 6.5521, frames: 1 },
+  arrowFire: { url: packUrl('human', 'skills', 'fx_arrow_fire.webp'), aspect: 2.7292, frames: 4 },
+  arrowIce: { url: packUrl('human', 'skills', 'fx_arrow_ice.webp'), aspect: 2.9583, frames: 4 },
+  arrowDeath: { url: packUrl('human', 'skills', 'fx_arrow_death.webp'), aspect: 2.4688, frames: 4 },
+  arrowHit: { url: packUrl('human', 'skills', 'fx_arrow_hit.webp'), aspect: 1.3333, frames: 4 },
+  burn: { url: packUrl('human', 'skills', 'fx_burn.webp'), aspect: 1.0703, frames: 4 },
+  frozen: { url: packUrl('human', 'skills', 'fx_frozen.webp'), aspect: 0.9583, frames: 1 },
+  shatter: { url: packUrl('human', 'skills', 'fx_shatter.webp'), aspect: 1.1589, frames: 4 },
+  deathHit: { url: packUrl('human', 'skills', 'fx_death_hit.webp'), aspect: 1.3646, frames: 4 },
+  frenzyAura: { url: packUrl('human', 'skills', 'fx_frenzy_aura.webp'), aspect: 0.9245, frames: 4 },
+  rollDust: { url: packUrl('human', 'skills', 'fx_roll_dust.webp'), aspect: 1.9453, frames: 4 },
+  deathMark: { url: packUrl('human', 'skills', 'fx_death_mark.webp'), aspect: 0.9661, frames: 4 },
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;
 
 /** 物品與女神服務圖示（各族共用，檔名＝物品 ID） */
+const ITEM_ICON_WEBP = new Set(['stoneFire', 'stoneIce']); // GPT 畫的（批次003 HUM-S08）
 export function itemIcon(id: string): string {
-  return `${base}assets/shared/items/${id}.svg`;
+  return `${base}assets/shared/items/${id}.${ITEM_ICON_WEBP.has(id) ? 'webp' : 'svg'}`;
 }

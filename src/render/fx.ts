@@ -362,6 +362,8 @@ export class LightPool {
  */
 export class LiquidStream implements Effect {
   private static mat: THREE.ShaderMaterial | null = null;
+  /** 手繪金色吐息（批次002 HUM-S05，4 格橫排、每格一條從左往右噴的火焰）；有設就用圖，沒設就用程式畫 */
+  static breathTex: THREE.Texture | null = null;
   private readonly mesh: THREE.Mesh;
   private readonly geo: THREE.BufferGeometry;
   private readonly pos: Float32Array;
@@ -401,14 +403,22 @@ export class LiquidStream implements Effect {
     this.geo.setIndex(idx);
     if (!LiquidStream.mat) {
       LiquidStream.mat = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uSeed: { value: 0 } },
+        uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uSeed: { value: 0 }, uMap: { value: null }, uUseMap: { value: 0 }, uFrame: { value: 0 } },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
           void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `
           uniform float uTime; uniform float uAlpha; uniform float uSeed;
+          uniform sampler2D uMap; uniform float uUseMap; uniform float uFrame;
           varying vec2 vUv;
           void main() {
+            if (uUseMap > 0.5) {
+              // 手繪吐息：沿著流動方向貼 1 格（4 格輪播），兩端淡出
+              vec4 t = texture2D(uMap, vec2((uFrame + clamp(vUv.x, 0.002, 0.998)) / 4.0, vUv.y));
+              float ends = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+              gl_FragColor = vec4(t.rgb, t.a * ends * uAlpha);
+              return;
+            }
             float across = 1.0 - abs(vUv.y - 0.5) * 2.0;           // 中間 1、邊緣 0
             float u = vUv.x;
             // 沿著流動方向往前跑的亮紋（兩組不同速度疊起來，像液體翻湧）
@@ -432,6 +442,10 @@ export class LiquidStream implements Effect {
     }
     this.mat = LiquidStream.mat.clone();
     this.mat.uniforms.uSeed.value = this.seed;
+    if (LiquidStream.breathTex) {
+      this.mat.uniforms.uMap.value = LiquidStream.breathTex;
+      this.mat.uniforms.uUseMap.value = 1;
+    }
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 8;
@@ -445,6 +459,7 @@ export class LiquidStream implements Effect {
     if (!a) return false;
     const b = this.to;
     this.mat.uniforms.uTime.value = vt;
+    this.mat.uniforms.uFrame.value = Math.floor(vt * 12 + this.seed) % 4;
     // 前 GROW 秒伸出去、最後 0.3 秒變淡
     const grow = Math.min(1, t / LiquidStream.GROW);
     this.mat.uniforms.uAlpha.value = Math.min(1, (this.dur - t) / 0.3);

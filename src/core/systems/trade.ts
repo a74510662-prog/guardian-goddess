@@ -239,7 +239,7 @@ function useItem(ctx: Ctx, h: Hero, c: UseItemCommand, fail: Say): void {
   h.hp += amount;
   stack.charges -= 1;
   if (stack.charges <= 0) h.items[c.slot] = null;
-  ctx.events.push({ type: 'heal', time: ctx.s.time, heroId: h.id, amount: Math.round(amount) });
+  ctx.events.push({ type: 'heal', time: ctx.s.time, heroId: h.id, amount: Math.round(amount), source: 'potion' });
 }
 
 function goddess(ctx: Ctx, h: Hero, c: GoddessCommand, ok: Say, fail: Say): void {

@@ -124,7 +124,7 @@ async function boot(): Promise<void> {
     for (const k of PLAYABLE_HEROES) {
       const sk = heroSkin(k, save.skins[k]);
       heroSpriteOverride[k] = sk.sprite;
-      heroAnimOverride[k] = { walk: sk.walk, attack: sk.attack, cast: sk.cast };
+      heroAnimOverride[k] = { walk: sk.walk, attack: sk.attack, cast: sk.cast, roll: sk.roll };
     }
     const skin = heroSkin(save.hero, save.skins[save.hero]);
     hud.setHero(save.hero);
