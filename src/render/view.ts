@@ -87,6 +87,12 @@ interface UnitVis {
   back?: boolean;
   lastX?: number;
   lastZ?: number;
+  /** 最後面向的地圖方向（左右翻轉依「目前視角」換算成畫面左右；2026-12-04 使用者） */
+  faceX?: number;
+  faceZ?: number;
+  lastFacing?: number;
+  /** 畫面上朝左（-1）或朝右（1） */
+  screenFace?: number;
 }
 
 interface ProjVis {
@@ -656,6 +662,8 @@ export class GameView {
       const dz = v.pos.z - v.lastZ;
       const len = Math.hypot(dx, dz);
       if (walking && len > 1e-4) {
+        v.faceX = dx / len;
+        v.faceZ = dz / len;
         // 畫面往上的分量（鏡頭在南方，yaw 旋轉）
         const up = -(dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / len;
         if (up > 0.55) v.back = true;
@@ -664,6 +672,19 @@ export class GameView {
     }
     v.lastX = v.pos.x;
     v.lastZ = v.pos.z;
+    // 原地轉身（攻擊、施法換方向）：規則層只給左右，當成地圖上的左右
+    if (v.lastFacing !== facing || v.faceX === undefined) {
+      if (!(walking && v.lastFacing !== undefined)) {
+        v.faceX = facing;
+        v.faceZ = 0;
+      }
+      v.lastFacing = facing;
+    }
+    // 換算成目前視角的畫面左右；幾乎正對上下時維持原本的左右，不會一直翻
+    {
+      const sx = v.faceX! * Math.cos(this.yaw) - (v.faceZ ?? 0) * Math.sin(this.yaw);
+      if (Math.abs(sx) > 0.2 || v.screenFace === undefined) v.screenFace = sx < 0 ? -1 : 1;
+    }
     const useBack = !!v.back && u.hasSheet(walking ? 'walkBack' : 'idleBack');
     let anim: UnitAnim = walking ? (useBack ? 'walkBack' : 'walk') : useBack ? 'idleBack' : 'idle';
     // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
@@ -736,11 +757,11 @@ export class GameView {
       u.body.quaternion.multiply(this.tmpQ);
     } else if (lean !== 0) {
       // 前傾：朝右時順時針（頭往右）
-      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (this.sf(facing) < 0 ? -1 : 1));
+      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (v.screenFace! < 0 ? -1 : 1));
       u.body.quaternion.multiply(this.tmpQ);
     }
     const m = u.material.uniforms;
-    m.flip.value = this.sf(facing) < 0 ? 1 : 0;
+    m.flip.value = v.screenFace! < 0 ? 1 : 0;
     m.flash.value = this.vt < v.flashUntil ? 1 : 0;
     m.tint.value.copy(v.tint);
   }

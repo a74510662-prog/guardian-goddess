@@ -113,14 +113,26 @@ export function buildWorld(map: MapDef): WorldRefs {
   const cityTex = tiled('tile_city_paving', 1 / 7, 1 / 7);
   const cityShape = new THREE.Shape();
   cityShape.moveTo(C.x, -C.y);
-  for (let i = 0; i <= 64; i++) {
-    const p = fromWall(map.wallR, map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 64);
+  // 城門口：石板往外鋪出一個半圓形的門前廣場，把城外的泥土路接起來（2026-12-04 使用者：三個出入口銜接處沒處理好）
+  const gateAngles = map.gates.map((g) => Math.atan2(g.x - WC.x, WC.y - g.y));
+  const APRON = 3.2;
+  const apronHalf = map.gateHalf + 2.2;
+  for (let i = 0; i <= 256; i++) {
+    const a = map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 256;
+    let r = map.wallR;
+    for (const ga of gateAngles) {
+      const d = Math.abs(a - ga) * map.wallR;
+      if (d < apronHalf) r = Math.max(r, map.wallR + APRON * Math.sqrt(1 - (d / apronHalf) ** 2));
+    }
+    const p = fromWall(r, a);
     cityShape.lineTo(p.x, -p.z);
   }
   cityShape.lineTo(C.x, -C.y);
   const city = new THREE.Mesh(new THREE.ShapeGeometry(cityShape), new THREE.MeshLambertMaterial({ map: cityTex }));
   city.rotation.x = -Math.PI / 2;
-  city.position.y = 0.004;
+  // 比泥土路高一點：路伸進城門的那一小段被石板蓋住
+  city.position.y = 0.009;
+  city.renderOrder = 1;
   city.receiveShadow = true;
   root.add(city);
 
