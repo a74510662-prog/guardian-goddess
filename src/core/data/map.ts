@@ -21,24 +21,24 @@ export interface CircleObstacle {
 }
 
 /**
- * 溫泉旁的場景物件（2026-12-04 批次007 定稿；2026-12-04 使用者：地圖物件加碰撞）
+ * 溫泉旁的場景物件（2026-12-04 批次007 定稿；2026-12-04 使用者：地圖物件加碰撞；溫泉縮小後位置 ×0.9）
  * 位置相對溫泉中心；r＝碰撞半徑（0＝花草，可以踩過去）。畫面層 render/spring.ts 用 art 找圖。
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  { art: 'spring_rock_big', dx: -1.0, dy: -7.6, r: 1.0 },
-  { art: 'spring_fern', dx: 0.9, dy: -7.4, r: 0 },
-  { art: 'spring_towel_rack', dx: 2.6, dy: -7.2, r: 0.4, half: 0.45 },
-  { art: 'spring_bench', dx: 5.4, dy: -6.6, r: 0.42, half: 0.4 },
-  { art: 'spring_herb_basket', dx: 3.9, dy: -7.9, r: 0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
-  { art: 'spring_brazier', dx: 7.0, dy: -1.6, r: 0.5 },
-  { art: 'spring_bucket', dx: 6.8, dy: 1.0, r: 0.4 },
-  { art: 'spring_jars', dx: 6.4, dy: 3.4, r: 0.45 },
-  { art: 'spring_rocks_flowers', dx: 8.4, dy: 4.2, r: 0.8 },
-  { art: 'spring_flowers', dx: 5.0, dy: 4.3, r: 0 },
-  { art: 'spring_rock_mushroom', dx: 10.6, dy: -1.2, r: 0.7 },
-  { art: 'spring_rock_spout', dx: 9.0, dy: 0.6, r: 0.85 },
-  { art: 'spring_fern', dx: 8.6, dy: -3.4, r: 0 },
+  { art: 'spring_rock_big', dx: -0.9, dy: -6.84, r: 1.0 },
+  { art: 'spring_fern', dx: 0.81, dy: -6.66, r: 0 },
+  { art: 'spring_towel_rack', dx: 2.34, dy: -6.48, r: 0.4, half: 0.45 },
+  { art: 'spring_bench', dx: 5.6, dy: -5.6, r: 0.42, half: 0.4 },
+  { art: 'spring_herb_basket', dx: 3.51, dy: -7.11, r: 0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
+  { art: 'spring_brazier', dx: 6.3, dy: -1.44, r: 0.5 },
+  { art: 'spring_bucket', dx: 6.12, dy: 0.9, r: 0.4 },
+  { art: 'spring_jars', dx: 5.76, dy: 3.06, r: 0.45 },
+  { art: 'spring_rocks_flowers', dx: 7.56, dy: 3.78, r: 0.8 },
+  { art: 'spring_flowers', dx: 4.5, dy: 3.87, r: 0 },
+  { art: 'spring_rock_mushroom', dx: 10.0, dy: -2.2, r: 0.7 },
+  { art: 'spring_rock_spout', dx: 8.1, dy: 0.54, r: 0.85 },
+  { art: 'spring_fern', dx: 7.74, dy: -3.06, r: 0 },
 ];
 
 export interface NpcDef {
@@ -120,7 +120,8 @@ const WALL_R = 36;
 /** 弧和地圖左緣、下緣的交點角度 */
 const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.x0 - W.x) ** 2));
 const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));
-const SPRING = { x: -24, y: 32, r: 3.4, healPerSec: 0.12 };
+// 2026-12-04 使用者：溫泉範圍縮小（使用者截圖：縮到原本水面約 0.72 處）→ 半徑 3.4→2.5，周圍裝飾位置 ×0.9（×0.82 物件之間太擠會卡人）
+const SPRING = { x: -24, y: 32, r: 2.5, healPerSec: 0.12 };
 /** 敵營（右上角）：三路的出生處 */
 const BASE: Point = { x: BOUNDS.x1 - 6, y: BOUNDS.y0 + 6 };
 /** 上路沿上緣走的高度、下路沿右緣走的位置 */

@@ -37,16 +37,16 @@ const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
 
 /** 地面貼片：相對位置、寬度（公尺）、寬高比、旋轉 */
 const DECALS: { f: string; dx: number; dy: number; w: number; aspect: number; rot: number }[] = [
-  { f: 'decal_wet_stone', dx: 1.0, dy: -6.6, w: 4.6, aspect: 1.1084, rot: 0.2 },
-  { f: 'decal_wet_stone', dx: 6.2, dy: 1.8, w: 4.2, aspect: 1.1084, rot: -0.4 },
-  { f: 'decal_moss', dx: -1.6, dy: -7.2, w: 4.0, aspect: 1.1185, rot: 0.5 },
-  { f: 'decal_leaf_grass', dx: 3.6, dy: -8.4, w: 3.4, aspect: 1.1376, rot: -0.3 },
+  { f: 'decal_wet_stone', dx: 0.82, dy: -5.41, w: 4.05, aspect: 1.1084, rot: 0.2 },
+  { f: 'decal_wet_stone', dx: 5.08, dy: 1.48, w: 3.7, aspect: 1.1084, rot: -0.4 },
+  { f: 'decal_moss', dx: -1.31, dy: -5.9, w: 3.52, aspect: 1.1185, rot: 0.5 },
+  { f: 'decal_leaf_grass', dx: 2.95, dy: -6.89, w: 2.99, aspect: 1.1376, rot: -0.3 },
   // 往女神（東北）的碎石小徑
-  { f: 'decal_stone_path', dx: 6.4, dy: -5.4, w: 3.6, aspect: 0.9191, rot: -0.75 },
-  { f: 'decal_stone_path', dx: 9.2, dy: -8.2, w: 3.4, aspect: 0.9191, rot: -0.8 },
-  { f: 'decal_puddle', dx: 5.0, dy: 5.2, w: 3.0, aspect: 1.1253, rot: 0.3 },
-  { f: 'decal_rock_ground', dx: 8.6, dy: 3.8, w: 3.8, aspect: 1.145, rot: 0.1 },
-  { f: 'decal_moss', dx: 8.8, dy: -2.6, w: 3.2, aspect: 1.1185, rot: 1.2 },
+  { f: 'decal_stone_path', dx: 5.25, dy: -4.43, w: 3.17, aspect: 0.9191, rot: -0.75 },
+  { f: 'decal_stone_path', dx: 7.54, dy: -6.72, w: 2.99, aspect: 0.9191, rot: -0.8 },
+  { f: 'decal_puddle', dx: 4.1, dy: 4.26, w: 2.64, aspect: 1.1253, rot: 0.3 },
+  { f: 'decal_rock_ground', dx: 7.05, dy: 3.12, w: 3.34, aspect: 1.145, rot: 0.1 },
+  { f: 'decal_moss', dx: 7.22, dy: -2.13, w: 2.82, aspect: 1.1185, rot: 1.2 },
 ];
 
 interface Loop {
@@ -109,11 +109,12 @@ export class SpringScene {
     // 出水口泉水流
     this.loop('springFlow', 1.5, left + POOL_SPOUT.u * size, 0.1, top + POOL_SPOUT.v * size, 8, 0, 0.03);
     // 水面波光 3 片
+    const k = sp.r / 3.4; // 環境特效的位置跟著溫泉大小縮放
     [[-1.2, 0.6], [1.0, -0.8], [0.6, 1.4]].forEach(([dx, dz], i) =>
-      this.loop('springShimmer', 1.0, sp.x + dx, 0.06, sp.y + dz, 5, i * 1.3, 0.5, false, 0.85));
+      this.loop('springShimmer', 1.0, sp.x + dx * k, 0.06, sp.y + dz * k, 5, i * 1.3, 0.5, false, 0.85));
     // 熱氣 3 團
     [[-0.8, -0.4], [1.3, 0.5], [0, 1.4]].forEach(([dx, dz], i) =>
-      this.loop('springSteam', 2.8, sp.x + dx, 0.1, sp.y + dz, 3, i * 1.7, 0.03, false, 0.85));
+      this.loop('springSteam', 2.8 * Math.sqrt(k), sp.x + dx * k, 0.1, sp.y + dz * k, 3, i * 1.7, 0.03, false, 0.85));
     // 冒泡 2 處（每輪換位置）
     for (let i = 0; i < 2; i++) this.loop('springBubbles', 0.8, sp.x, 0.08, sp.y, 5, i * 2, 0.03, true);
   }

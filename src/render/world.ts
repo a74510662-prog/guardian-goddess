@@ -24,31 +24,6 @@ function tiled(name: string, rx: number, ry: number): THREE.Texture {
   t.needsUpdate = true;
   return t;
 }
-/** 路的柔邊：橫向兩側淡出（加一點不規則），用在 alphaMap */
-let roadEdge: THREE.CanvasTexture | null = null;
-function roadEdgeTexture(): THREE.CanvasTexture {
-  if (roadEdge) return roadEdge;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const g = c.getContext('2d')!;
-  const img = g.createImageData(64, 256);
-  for (let y = 0; y < 256; y++) {
-    const wob = Math.sin(y * 0.21) * 3 + Math.sin(y * 0.077 + 1) * 4;
-    for (let x = 0; x < 64; x++) {
-      const e = Math.min(x + wob, 63 - x - wob);
-      const a = Math.max(0, Math.min(1, (e - 2) / 12));
-      const i = (y * 64 + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = a * 255;
-      img.data[i + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  roadEdge = new THREE.CanvasTexture(c);
-  roadEdge.wrapT = THREE.RepeatWrapping;
-  return roadEdge;
-}
-
 export interface WorldRefs {
   root: THREE.Group;
   statueBase: THREE.Group;
@@ -101,10 +76,41 @@ export function buildWorld(map: MapDef): WorldRefs {
   outer.position.y = -0.02;
   outer.receiveShadow = true;
   root.add(outer);
+  // 草地往外多鋪 FADE 公尺，邊緣慢慢淡出到外圍的森林地（2026-12-04 使用者：地圖邊緣一條硬線）
+  const FADE = 7;
+  const fieldEdge = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(256, 256);
+    const fx = FADE / (bw + FADE * 2);
+    const fy = FADE / (bh + FADE * 2);
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const u = x / 255;
+        const v = y / 255;
+        const wob = Math.sin(u * 47 + v * 13) * 0.25 + Math.sin(v * 61 - u * 7) * 0.25;
+        const e = Math.min(u / fx, (1 - u) / fx, v / fy, (1 - v) / fy) + wob;
+        const a = Math.max(0, Math.min(1, e - 0.15));
+        const k = (y * 256 + x) * 4;
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = a * a * (3 - 2 * a) * 255;
+        img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return new THREE.CanvasTexture(c);
+  })();
   const field = new THREE.Mesh(
-    new THREE.PlaneGeometry(bw + 1, bh + 1),
-    new THREE.MeshLambertMaterial({ map: tiled('tile_grass', (bw + 1) / 9, (bh + 1) / 9), color: 0xe4ecd8 }),
+    new THREE.PlaneGeometry(bw + FADE * 2, bh + FADE * 2),
+    new THREE.MeshLambertMaterial({
+      map: tiled('tile_grass', (bw + FADE * 2) / 9, (bh + FADE * 2) / 9),
+      color: 0xe4ecd8,
+      alphaMap: fieldEdge,
+      transparent: true,
+      depthWrite: false,
+    }),
   );
+  field.renderOrder = -2;
   field.rotation.x = -Math.PI / 2;
   field.position.set((B.x0 + B.x1) / 2, -0.01, (B.y0 + B.y1) / 2);
   field.receiveShadow = true;
@@ -136,36 +142,77 @@ export function buildWorld(map: MapDef): WorldRefs {
   city.receiveShadow = true;
   root.add(city);
 
-  // ---- 三條路（出生處 → 城門）：手繪泥土路，兩側柔邊淡出到草地 ----
-  const road = (ax: number, ay: number, bx: number, by: number, w: number) => {
-    const len = Math.hypot(bx - ax, by - ay) + w * 0.6;
-    const ww = w + 2;
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(ww, len),
-      new THREE.MeshLambertMaterial({
-        map: tiled('tile_dirt_road', ww / 7, len / 7),
-        alphaMap: (() => {
-          const a = roadEdgeTexture().clone();
-          a.repeat.set(1, len / 30);
-          a.needsUpdate = true;
-          return a;
-        })(),
-        transparent: true,
-        depthWrite: false,
-      }),
+  // ---- 三條路（出生處 → 城門）：手繪泥土路 ----
+  // 2026-12-04 使用者：轉彎處、銜接處有硬邊 → 三條路畫成同一張「路的形狀」遮罩（圓角轉彎、柔邊），
+  // 整張地圖一個平面，泥土貼圖照世界座標鋪，接縫就不見了
+  {
+    const PX = 12; // 每公尺幾像素
+    const M = 6; // 地圖外多留的邊
+    const w = Math.ceil((bw + M * 2) * PX);
+    const h = Math.ceil((bh + M * 2) * PX);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, w, h);
+    const tx = (x: number) => (x - B.x0 + M) * PX;
+    const ty = (y: number) => (y - B.y0 + M) * PX;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    const lanePaths = map.lanes.map((lane, li) => [map.spawns[li], ...lane]);
+    // 外圈淡、內圈實：疊幾層模糊的線，邊緣不規則一點
+    const strokes: [number, number, number][] = [
+      [map.laneWidth + 2.4, 0.35, 10],
+      [map.laneWidth + 1.2, 0.6, 6],
+      [map.laneWidth - 0.2, 1, 3],
+    ];
+    for (const [lw, alpha, blur] of strokes) {
+      g.filter = `blur(${blur}px)`;
+      g.strokeStyle = `rgba(255,255,255,${alpha})`;
+      g.lineWidth = lw * PX;
+      for (const pts of lanePaths) {
+        g.beginPath();
+        g.moveTo(tx(pts[0].x), ty(pts[0].y));
+        for (const q of pts.slice(1)) g.lineTo(tx(q.x), ty(q.y));
+        g.stroke();
+      }
+    }
+    // 敵營出生處：一塊踩平的大泥地
+    g.filter = 'blur(10px)';
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const sp of map.spawns) {
+      g.beginPath();
+      g.arc(tx(sp.x), ty(sp.y), 7 * PX, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.filter = 'none';
+    // 邊緣加一點雜訊，不要太整齊
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const a = d[k] / 255;
+      if (a > 0.02 && a < 0.98) {
+        const x = (k / 4) % w;
+        const y = Math.floor(k / 4 / w);
+        const n = Math.sin(x * 0.37 + Math.sin(y * 0.11) * 3) * Math.cos(y * 0.29 + Math.sin(x * 0.07) * 2);
+        const v = Math.max(0, Math.min(1, a + n * 0.18)) * 255;
+        d[k] = d[k + 1] = d[k + 2] = v;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const mask = new THREE.CanvasTexture(c);
+    const ww = w / PX;
+    const hh = h / PX;
+    const roads = new THREE.Mesh(
+      new THREE.PlaneGeometry(ww, hh),
+      new THREE.MeshLambertMaterial({ map: tiled('tile_dirt_road', ww / 7, hh / 7), alphaMap: mask, transparent: true, depthWrite: false }),
     );
-    m.rotation.x = -Math.PI / 2;
-    // 平面的長邊（本來在 y）轉到路的方向
-    m.rotation.z = -Math.atan2(by - ay, bx - ax) - Math.PI / 2;
-    m.position.set((ax + bx) / 2, 0.006, (ay + by) / 2);
-    m.renderOrder = 0;
-    m.receiveShadow = true;
-    root.add(m);
-  };
-  map.lanes.forEach((lane, li) => {
-    const pts = [map.spawns[li], ...lane];
-    for (let i = 0; i < pts.length - 1; i++) road(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, map.laneWidth);
-  });
+    roads.rotation.x = -Math.PI / 2;
+    roads.position.set(B.x0 - M + ww / 2, 0.006, B.y0 - M + hh / 2);
+    roads.receiveShadow = true;
+    root.add(roads);
+  }
 
   // 女神腳下的馬賽克
   const mosaic = new THREE.Mesh(new THREE.CircleGeometry(4.8, 64), new THREE.MeshLambertMaterial({ map: mosaicTexture() }));
