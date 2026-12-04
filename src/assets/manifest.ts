@@ -128,14 +128,14 @@ export function heroSkin(kind: HeroKind, id: string | undefined): HeroSkin {
 export const ICONS = {
   fireball: packUrl('human', 'skills', 'fireball_icon.webp'),
   fireArrow: packUrl('human', 'skills', 'fire_arrow_icon.webp'),
-  holySlash: packUrl('human', 'skills', 'holy_slash.svg'),
-  shieldTaunt: packUrl('human', 'skills', 'shield_taunt.svg'),
+  holySlash: packUrl('human', 'skills', 'holy_slash_icon.webp'),
+  shieldTaunt: packUrl('human', 'skills', 'shield_taunt_icon.webp'),
   fireStorm: packUrl('human', 'skills', 'fire_storm_icon.webp'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
   phoenix: packUrl('human', 'skills', 'phoenix_icon.webp'),
   // 替代圖（SVG），之後換 GPT 畫的
   fireNova: packUrl('human', 'skills', 'fire_nova.svg'),
-  shieldCharge: packUrl('human', 'skills', 'shield_charge.svg'),
+  shieldCharge: packUrl('human', 'skills', 'shield_charge_icon.webp'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
   // 攻箭手（替代圖 SVG，批次003 GPT 圖交來後換掉）
@@ -166,6 +166,13 @@ export const FX = {
   /** 火鳳凰火焰吐息 4 格（從左邊嘴巴往右下噴） */
   phoenixBreath: { url: packUrl('human', 'skills', 'fx_phoenix_breath.webp'), aspect: 1, frames: 4 },
   /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */
+  /** 騎士團長總表（GPT 批次002 HUM-S03，scripts/skill-sheet-knight.py 切）：
+   *  聖劍橫斬劍光 4 格（開口朝左、往右彎）、嘲諷光波 4 格、減傷護盾光環 4 格循環、衝鋒衝撞光 4 格循環（朝右）、落地衝擊 4 格 */
+  holySlash: { url: packUrl('human', 'skills', 'fx_holy_slash.webp'), aspect: 1.7917, frames: 4 },
+  tauntWave: { url: packUrl('human', 'skills', 'fx_taunt_wave.webp'), aspect: 2.2292, frames: 4 },
+  guardRing: { url: packUrl('human', 'skills', 'fx_guard_ring.webp'), aspect: 1.5755, frames: 4 },
+  chargeFront: { url: packUrl('human', 'skills', 'fx_charge_front.webp'), aspect: 1.2604, frames: 4 },
+  chargeImpact: { url: packUrl('human', 'skills', 'fx_charge_impact.webp'), aspect: 2.1484, frames: 4 },
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;
 

@@ -155,6 +155,11 @@ export class GameView {
     fireArrowImpact: loadFxTexture(FX.fireArrowImpact.url),
     fireCircle: loadFxTexture(FX.fireCircle.url),
     phoenixBreath: loadFxTexture(FX.phoenixBreath.url),
+    holySlash: loadFxTexture(FX.holySlash.url),
+    tauntWave: loadFxTexture(FX.tauntWave.url),
+    guardRing: loadFxTexture(FX.guardRing.url),
+    chargeFront: loadFxTexture(FX.chargeFront.url),
+    chargeImpact: loadFxTexture(FX.chargeImpact.url),
   };
   private world!: WorldRefs;
   private effects: Effect[] = [];
@@ -171,6 +176,21 @@ export class GameView {
   private readonly tmpMouth = new THREE.Vector3();
   private statueUnit!: BillboardUnit;
   private arrowTex: THREE.Texture | null = null;
+
+  /** 手繪特效貼片：面向鏡頭；flip＝左右翻轉（劍光、衝撞光依方向） */
+  private sheetFx(tex: THREE.Texture, key: keyof typeof FX, pos: THREE.Vector3, width: number, dur: number,
+    loop = 0, follow?: () => THREE.Vector3 | null, followY = 0, flip = false): SheetFx {
+    const f = FX[key];
+    const fx = new SheetFx(this.scene, tex, f.frames, pos, width, width / f.aspect, this.vt, dur, loop, follow, followY);
+    fx.mesh.quaternion.copy(this.camera.quaternion);
+    if (flip) fx.mesh.scale.x = -1;
+    this.effects.push(fx);
+    return fx;
+  }
+  /** 地面方向 (dx,dz) 在畫面上是不是朝左 */
+  private screenLeft(dx: number, dz: number): boolean {
+    return dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw) < 0;
+  }
   /** 女神上次施法（射聖光彈）的時間 */
   private statueCastAt = -99;
   private statueGlow!: THREE.Sprite;
@@ -1476,21 +1496,13 @@ export class GameView {
       case 'heroSlash': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'attack', ACT_DUR.attack, ev.dirX, ev.dirY);
-        // 扇形劍光：沿著弧線噴出光點
-        const base = Math.atan2(ev.dirY, ev.dirX);
-        const n = ev.heavy ? 22 : 14;
+        // 手繪聖劍劍光（HUM-S03）：放在騎士前方，依方向左右翻轉；重擊更大
         const r = ev.range * 0.8;
         const ox = hv ? hv.pos.x : ev.x;
         const oz = hv ? hv.pos.z : ev.y;
-        for (let i = 0; i < n; i++) {
-          const ang = base - 1.05 + (2.1 * i) / (n - 1);
-          const rr = r * (0.75 + Math.random() * 0.3);
-          this.additive.emit({
-            x: ox + Math.cos(ang) * rr, y: 0.9 + Math.random() * 0.4, z: oz + Math.sin(ang) * rr,
-            vx: -Math.sin(ang) * 3, vz: Math.cos(ang) * 3, life: 0.22, size: ev.heavy ? 0.55 : 0.4, sizeEnd: 0.05,
-            color: 0xffffff, colorEnd: ev.heavy ? 0xffc040 : 0xa0c8ff,
-          });
-        }
+        const sw = ev.range * (ev.heavy ? 2.3 : 1.9);
+        this.sheetFx(this.tex.holySlash, 'holySlash', new THREE.Vector3(ox + ev.dirX * r * 0.45, 1.0, oz + ev.dirY * r * 0.45),
+          sw, ev.heavy ? 0.3 : 0.24, 0, undefined, 0, this.screenLeft(ev.dirX, ev.dirY));
         if (ev.heavy) {
           const p = new THREE.Vector3(ox + ev.dirX * r * 0.7, 1, oz + ev.dirY * r * 0.7);
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, p, 2.6, vt, 0.16));
@@ -1526,12 +1538,24 @@ export class GameView {
       }
       case 'shieldChargeStart': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', 0.3);
+        if (hv) {
+          this.playAct(hv, 'cast', 0.3);
+          // 手繪衝撞光（朝右，往左衝就翻轉）：跟著騎士，衝到目標為止
+          const h = this.sim?.state.heroes.find((x) => x.id === ev.heroId);
+          const dx = ev.tx - (h?.x ?? hv.pos.x);
+          const dz = ev.ty - (h?.y ?? hv.pos.z);
+          const dur = Math.max(0.15, Math.hypot(dx, dz) / KNIGHT_LEON.shieldCharge.speed);
+          const left = this.screenLeft(dx, dz);
+          const off = new THREE.Vector3();
+          this.sheetFx(this.tex.chargeFront, 'chargeFront', new THREE.Vector3(hv.pos.x, 1.1, hv.pos.z), 2.4, dur + 0.05, 0.24,
+            () => off.copy(hv.pos).add(new THREE.Vector3((left ? -0.5 : 0.5) * Math.cos(this.yaw), 0, -(left ? -0.5 : 0.5) * Math.sin(this.yaw))), 1.1, left);
+        }
         break;
       }
       case 'shieldChargeImpact': {
         const at = new THREE.Vector3(ev.x, 0.05, ev.y);
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd070, at.clone(), ev.radius, vt, 0.5, 0.12));
+        // 手繪落地衝擊（HUM-S03）：寬度對齊衝擊範圍
+        this.sheetFx(this.tex.chargeImpact, 'chargeImpact', new THREE.Vector3(at.x, 0.7, at.z), ev.radius * 2.3, 0.45);
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0b0, new THREE.Vector3(ev.x, 1, ev.y), 4, vt, 0.25));
         this.burst(new THREE.Vector3(ev.x, 0.3, ev.y), 16, 5, 0xb8a888, 0x6a5a40, 0.6, false);
         this.burst(new THREE.Vector3(ev.x, 1, ev.y), 14, 6, 0xffffff, 0xffc040, 0.35);
@@ -1622,9 +1646,9 @@ export class GameView {
         if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
         const follow = () => (hv ? hv.pos : null);
         const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
-        // 擴散的嘲諷圈＋持續的護盾法陣
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffc040, at.clone(), ev.radius, vt, 0.45, 0.15));
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x7ad070, at.clone(), 1.4, vt, ev.duration, 0.2, follow));
+        // 手繪嘲諷光波（擴散到嘲諷範圍）＋持續的減傷護盾光環（HUM-S03）
+        this.sheetFx(this.tex.tauntWave, 'tauntWave', new THREE.Vector3(at.x, 0.5, at.z), ev.radius * 2.2, 0.5);
+        this.sheetFx(this.tex.guardRing, 'guardRing', new THREE.Vector3(at.x, 0.45, at.z), 2.6, ev.duration, 0.5, follow, 0.45);
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0a0, new THREE.Vector3(at.x, 1.3, at.z), 3.2, vt, 0.3));
         this.lights.flash(at.x, 1.5, at.z, 0xffd070, 14, vt, 0.3);
         this.shake(0.15);
