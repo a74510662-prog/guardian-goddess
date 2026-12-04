@@ -45,11 +45,12 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
 };
 /** 怪物的動作圖（走路、攻擊） */
 const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
-  orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack' },
-  orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack' },
-  earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack' },
+  orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack', walkBack: 'orcGruntBackWalk', idleBack: 'orcGruntBackIdle' },
+  orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack', walkBack: 'orcAxeBackWalk', idleBack: 'orcAxeBackIdle' },
+  earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack', walkBack: 'earthElementalBackWalk', idleBack: 'earthElementalBackIdle' },
   orcBerserker: {
     walk: 'orcWarriorRun', attack: 'orcWarriorAttack', throw: 'orcWarriorThrow', chain: 'orcWarriorChain',
+    walkBack: 'orcWarriorBackWalk', idleBack: 'orcWarriorBackIdle',
     jump: 'orcWarriorJump', spin: 'orcWarriorSpin', pickup: 'orcWarriorPickup', death: 'orcWarriorDeath',
   },
 };

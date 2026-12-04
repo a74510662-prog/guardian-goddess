@@ -86,6 +86,21 @@ export const SPRITES = {
   earthElemental: { url: packUrl('elemental', 'monsters', 'earth_elemental_idle.webp'), height: 3.71, footY: 0.04, shadow: 1.1, frames: 4 },
   earthElementalWalk: { url: packUrl('elemental', 'monsters', 'earth_elemental_walk.webp'), height: 3.38, footY: 0.04, shadow: 1.1, frames: 4 },
   earthElementalAttack: { url: packUrl('elemental', 'monsters', 'earth_elemental_attack.webp'), height: 3.82, footY: 0.04, shadow: 1.1, frames: 4 },
+  // 背面走路、背面待機（批次010，2026-12-04；高度對齊側面走路的身高）
+  fireMageBackWalk: { url: packUrl('human', 'heroes', 'fire_mage_back_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 4 },
+  fireMageBackIdle: { url: packUrl('human', 'heroes', 'fire_mage_back_idle.webp'), height: 2.42, footY: 0.04, shadow: 0.6, frames: 4 },
+  knightLeonBackWalk: { url: packUrl('human', 'heroes', 'knight_leon_back_walk.webp'), height: 2.7, footY: 0.04, shadow: 0.75, frames: 4 },
+  knightLeonBackIdle: { url: packUrl('human', 'heroes', 'knight_leon_back_idle.webp'), height: 2.61, footY: 0.04, shadow: 0.75, frames: 4 },
+  archerBackWalk: { url: packUrl('human', 'heroes', 'archer_back_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 4 },
+  archerBackIdle: { url: packUrl('human', 'heroes', 'archer_back_idle.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcGruntBackWalk: { url: packUrl('orc', 'monsters', 'orc_grunt_back_walk.webp'), height: 2.1, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcGruntBackIdle: { url: packUrl('orc', 'monsters', 'orc_grunt_back_idle.webp'), height: 2.06, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcAxeBackWalk: { url: packUrl('orc', 'monsters', 'orc_axe_back_walk.webp'), height: 2.05, footY: 0.04, shadow: 0.5, frames: 4 },
+  orcAxeBackIdle: { url: packUrl('orc', 'monsters', 'orc_axe_back_idle.webp'), height: 2.03, footY: 0.04, shadow: 0.5, frames: 4 },
+  earthElementalBackWalk: { url: packUrl('elemental', 'monsters', 'earth_elemental_back_walk.webp'), height: 3.71, footY: 0.04, shadow: 1.1, frames: 4 },
+  earthElementalBackIdle: { url: packUrl('elemental', 'monsters', 'earth_elemental_back_idle.webp'), height: 3.13, footY: 0.04, shadow: 1.1, frames: 4 },
+  orcWarriorBackWalk: { url: packUrl('orc', 'heroes', 'orc_warrior_back_walk.webp'), height: 3.94, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorBackIdle: { url: packUrl('orc', 'heroes', 'orc_warrior_back_idle.webp'), height: 3.88, footY: 0.04, shadow: 0.9, frames: 4 },
 } satisfies Record<string, SpriteAsset>;
 
 export type SpriteKey = keyof typeof SPRITES;
@@ -119,21 +134,24 @@ export interface HeroSkin {
   cast?: SpriteKey;
   /** 翻滾動畫（攻箭手） */
   roll?: SpriteKey;
+  /** 背面走路、背面待機（往畫面上方走時用；批次010） */
+  walkBack?: SpriteKey;
+  idleBack?: SpriteKey;
   portrait: string;
 }
 
 export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   fireMage: [
-    { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', cast: 'fireMagePaintedCast', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
     { id: 'flame', name: '火焰（3D）', sprite: 'fireMageFlame', portrait: packUrl('human', 'portraits', 'fire_mage_flame.webp') },
     { id: 'arcane', name: '秘法（3D）', sprite: 'fireMageArcane', portrait: packUrl('human', 'portraits', 'fire_mage_arcane.webp') },
     { id: 'classic', name: '簡易替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
   ],
   knightLeon: [
-    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', walkBack: 'knightLeonBackWalk', idleBack: 'knightLeonBackIdle', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
   archer: [
-    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', walkBack: 'archerBackWalk', idleBack: 'archerBackIdle', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
   ],
 };
 
