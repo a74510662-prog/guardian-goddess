@@ -1131,6 +1131,7 @@ export class Hud {
     star(g, X(st.x), Y(st.y), 9, 4.5);
     // 敵人
     for (const e of s.enemies) {
+      if (!view.isFogVisible(e.x, e.y)) continue; // 地圖迷霧：霧裡的敵人不顯示
       const big = e.kind === 'earthElemental';
       g.fillStyle = big ? '#ff8a3a' : '#ff3a2a';
       g.strokeStyle = '#000';

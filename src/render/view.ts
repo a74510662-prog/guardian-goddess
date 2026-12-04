@@ -8,6 +8,7 @@ import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
+import { FogOfWar } from './fog';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnZone, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
@@ -204,6 +205,23 @@ export class GameView {
     return this.sheetFx(this.fxt(key), key, pos, w, dur, loop, follow, followY, flip);
   }
   private world!: WorldRefs;
+  /** 地圖迷霧（2026-12-04 使用者；測試面板可開關） */
+  private fog: FogOfWar | null = null;
+  private fogOn = localStorage.getItem('gg-fog') !== '0';
+
+  setFog(on: boolean): void {
+    this.fogOn = on;
+    this.fog?.setEnabled(on);
+  }
+
+  get fogEnabled(): boolean {
+    return this.fogOn;
+  }
+
+  /** 迷霧下某點看不看得到（小地圖用） */
+  isFogVisible(x: number, y: number): boolean {
+    return !this.fog || this.fog.isVisible(x, y);
+  }
   private effects: Effect[] = [];
   /** 延遲執行的特效（例如火焰流到達目標才爆炸）；時間到才產生，避免在 effects 迴圈中途加東西 */
   private timed: { at: number; fn: () => void }[] = [];
@@ -343,10 +361,14 @@ export class GameView {
     this.overlay.clear();
     this.combo = 0;
     this.trauma = 0;
+    this.fog?.reset();
 
     if (!this.world) {
       this.world = buildWorld(sim.map);
       this.scene.add(this.world.root);
+      this.fog = new FogOfWar(sim.map);
+      this.fog.setEnabled(this.fogOn);
+      this.scene.add(this.fog.mesh);
       this.statueUnit = new BillboardUnit('statueRadiance', this.tex.shadow);
       this.statueUnit.setSheets({ cast: 'statueRadianceCast' });
       this.statueUnit.root.position.set(sim.state.statue.x, this.world.pedestalTop, sim.state.statue.y);
@@ -422,6 +444,7 @@ export class GameView {
     this.syncProjectiles(s, a, dt);
     this.syncZones(s, a, dt);
     this.syncSummons(s, a, dt);
+    this.fog?.update(s, dt, this.vt);
     this.updateStatue(dt);
     this.updateNpcs();
 
@@ -698,6 +721,10 @@ export class GameView {
       }
       if (v.deadAt >= 0) continue;
       v.pos.set(e.px + (e.x - e.px) * a, 0, e.py + (e.y - e.py) * a);
+      // 地圖迷霧：霧裡的敵人看不到（2026-12-04）
+      const inFog = !!this.fog && !this.fog.isVisible(v.pos.x, v.pos.z);
+      v.unit.root.visible = !inFog;
+      if (inFog) continue;
       // 行軍衝刺：腳下揚起塵土
       if (e.sprinting && Math.random() < dt * 8) {
         this.smoke.emit({
@@ -1239,7 +1266,8 @@ export class GameView {
     const byId = new Map(s.enemies.map((en) => [en.id, en]));
     for (const [id, v] of this.enemyVis) {
       const top = v.unit.height * 0.92 * v.scale;
-      const [sx, sy, vis] = this.toScreen(v.pos.x, top * 0.75, v.pos.z);
+      const [sx, sy, onScreen] = this.toScreen(v.pos.x, top * 0.75, v.pos.z);
+      const vis = onScreen && v.unit.root.visible;
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
       const e = v.deadAt < 0 ? byId.get(id) : undefined;

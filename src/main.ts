@@ -332,7 +332,9 @@ ${pickCards(save.hero)}
   testPanel.innerHTML = `<div class="test-title">測試</div>
     <button type="button" data-lv="1">等級 +1</button><button type="button" data-lv="5">等級 +5</button>
     <button type="button" data-gold="100">金幣 +100</button><button type="button" data-gold="1000">金幣 +1000</button>
-    <button type="button" data-test="boss">召喚 Boss</button><button type="button" data-test="pause" class="test-pause">暫停出怪：關</button>`;
+    <button type="button" data-test="boss">召喚 Boss</button><button type="button" data-test="pause" class="test-pause">暫停出怪：關</button>
+    <button type="button" data-test="fog" class="test-fog">迷霧：${view.fogEnabled ? '開' : '關'}</button>`;
+  const testFogBtn = testPanel.querySelector('.test-fog') as HTMLButtonElement;
   const testPauseBtn = testPanel.querySelector('.test-pause') as HTMLButtonElement;
   hud.root.appendChild(testPanel);
   function applyTestMode(): void {
@@ -351,6 +353,14 @@ ${pickCards(save.hero)}
     if (!b || !sim || !canPause()) return;
     if (b.dataset.test === 'boss') {
       pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, spawnBoss: true });
+      return;
+    }
+    if (b.dataset.test === 'fog') {
+      // 地圖迷霧只影響畫面，不經過規則層
+      const on = !view.fogEnabled;
+      view.setFog(on);
+      localStorage.setItem('gg-fog', on ? '1' : '0');
+      testFogBtn.textContent = `迷霧：${on ? '開' : '關'}`;
       return;
     }
     if (b.dataset.test === 'pause') {
