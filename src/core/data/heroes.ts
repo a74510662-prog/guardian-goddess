@@ -96,11 +96,12 @@ export const FIRE_MAGE = {
   name: '火焰法師',
   title: '人類・王立魔法學院',
   // 2026-12-04 使用者：火焰法師血量減半（基礎 320→160、每級成長 22→11）
-  maxHp: 160,
+  // 同日再減半：160→80、成長 11→6（逼玩家買裝備）
+  maxHp: 80,
   atk: 42,
   speed: 6,
   radius: 0.45,
-  growth: { atk: 3, maxHp: 11, armor: 0 },
+  growth: { atk: 3, maxHp: 6, armor: 0 },
   basic: {
     name: '火球術',
     interval: 0.6,

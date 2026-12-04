@@ -1,5 +1,5 @@
 import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_HERO_RANGE, ENEMY_MARCH_MULT } from '../constants';
-import { BOSS_SKILL, ELITE, ENEMIES } from '../data/enemies';
+import { BOSS_SKILL, ELITE, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -29,7 +29,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     id: s.nextId++, kind, x, y, px: x, py: y,
     facing: x > 0 ? -1 : 1, moving: true,
     hp, maxHp: hp, atk, speed: def.speed * (boss ? 1 : randRange(s, 0.92, 1.08)),
-    radius: def.radius * (elite ? ELITE.radius : 1), range: def.range, attackCd: def.attackCd,
+    radius: def.radius * (elite ? ELITE.radius : 1), range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
     attackReadyAt: s.time + randRange(s, 0, 0.5),
     knockResist: elite ? Math.max(def.knockResist, ELITE.knockResist) : def.knockResist,
     stunResist: elite ? Math.max(def.stunResist, ELITE.stunResist) : def.stunResist,

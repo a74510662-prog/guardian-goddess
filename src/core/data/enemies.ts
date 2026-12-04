@@ -40,6 +40,9 @@ export const BOSS_SKILL = {
   spinTrigger: 4,
 };
 
+/** 2026-12-04 使用者：怪物攻擊速度加快，逼玩家買裝備 → 所有敵人（含 Boss）的攻擊間隔 × 這個倍率 */
+export const ENEMY_ATTACK_CD_MULT = 0.7;
+
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   orcGrunt: {
     name: '獸人戰士',
