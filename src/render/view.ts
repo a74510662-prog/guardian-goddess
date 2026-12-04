@@ -1379,6 +1379,8 @@ export class GameView {
   private updateNpcs(): void {
     for (const n of this.npcUnits) {
       n.unit.face(this.camera);
+      // 待機 4 格（批次004 HUM-N01），每位商人錯開節奏
+      n.unit.show('idle', Math.floor(this.vt / 0.45 + n.unit.root.position.x * 0.37));
       const m = n.unit.material.uniforms;
       m.flip.value = this.sf(n.facing) < 0 ? 1 : 0;
       const hl = this.hover === n.shop ? 1.25 : 1;

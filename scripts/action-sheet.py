@@ -16,7 +16,8 @@ def background_mask(im):
     mx, mn = im.max(axis=2), im.min(axis=2)
     corner = im[2, 2]
     if corner[0] > 200 and corner[1] < 80 and corner[2] > 200:
-        cand = np.abs(im - np.array([255, 0, 255])).max(axis=2) < 90
+        # 環境變數 MAGENTA_TOL：衣服是紫色時要調小（2026-12-04 商人的紫色罩衫被挖掉，用 45）
+        cand = np.abs(im - np.array([255, 0, 255])).max(axis=2) < int(__import__('os').environ.get('MAGENTA_TOL', 90))
     elif corner.max() < 40:
         # 黑底（2026-12-04 攻箭手）：只從外框往內填「幾乎全黑」的像素，深色衣服、靴子不會被挖空
         cand = mx < 14
@@ -53,7 +54,7 @@ def background_mask(im):
     if n:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
         for i, sz in enumerate(sizes):
-            if sz > 400:
+            if sz > (30 if __import__('os').environ.get('MAGENTA_EDGE_ONLY') else 400):
                 bg |= lab == i + 1
     return bg
 
@@ -64,7 +65,11 @@ def cut_image(path):
     if im[2, 2, 0] > 200 and im[2, 2, 1] < 80 and im[2, 2, 2] > 200:
         # 洋紅底：混到洋紅的半透明殘影、霧氣、邊緣（紅和藍都明顯比綠高）一起去掉
         r, g, b = im[..., 0], im[..., 1], im[..., 2]
-        bg |= (np.minimum(r, b) - g > 45) & (np.abs(r - b) < 70)
+        spill = (np.minimum(r, b) - g > 45) & (np.abs(r - b) < 70)
+        if __import__('os').environ.get('MAGENTA_EDGE_ONLY'):
+            # 角色穿紫色衣服時（2026-12-04 防具／飾品商人）：只清背景旁邊 4 像素內的洋紅殘邊，衣服本身不動
+            spill &= ndimage.binary_dilation(bg, iterations=4)
+        bg |= spill
     # 邊緣：往內收 1 像素去掉色邊，再稍微柔化
     a = (~bg).astype(np.uint8) * 255
     a = Image.fromarray(a).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))

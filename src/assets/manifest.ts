@@ -55,10 +55,11 @@ export const SPRITES = {
   /** 鳳凰蛋 4 格（越來越亮→裂開），依孵化進度播放 */
   phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.webp'), height: 3.0, footY: 0.289, shadow: 0.5, frames: 4 },
   flyingShield: { url: packUrl('human', 'skills', 'flying_shield.webp'), height: 1.0, footY: 0.5, shadow: 0.3 },
-  npcItem: { url: packUrl('human', 'npcs', 'npc_item.svg'), height: 2.0, footY: 0.06, shadow: 0.6 },
-  npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
-  npcArmor: { url: packUrl('human', 'npcs', 'npc_armor.svg'), height: 2.1, footY: 0.06, shadow: 0.6 },
-  npcAccessory: { url: packUrl('human', 'npcs', 'npc_accessory.svg'), height: 2.05, footY: 0.06, shadow: 0.6 },
+  // 商人待機 4 格（批次004 HUM-N01，洋紅底用 MAGENTA_EDGE_ONLY=1 切）；舊 SVG 留著備用
+  npcItem: { url: packUrl('human', 'npcs', 'npc_item_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
+  npcWeapon: { url: packUrl('human', 'npcs', 'npc_weapon_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
+  npcArmor: { url: packUrl('human', 'npcs', 'npc_armor_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
+  npcAccessory: { url: packUrl('human', 'npcs', 'npc_accessory_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
   // 獸人族模組包（第 1 章的敵人）
   // 怪物：待機／走路／攻擊各 4 格（AI 畫圖，一隻一張總表切格）；height 依同一張總表的像素比例換算，三種動作的角色一樣大
   orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt_idle.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -138,8 +139,7 @@ export const ICONS = {
   fireStorm: packUrl('human', 'skills', 'fire_storm_icon.webp'),
   fireBomb: packUrl('human', 'skills', 'fire_bomb.svg'),
   phoenix: packUrl('human', 'skills', 'phoenix_icon.webp'),
-  // 替代圖（SVG），之後換 GPT 畫的
-  fireNova: packUrl('human', 'skills', 'fire_nova.svg'),
+  fireNova: packUrl('human', 'skills', 'fire_nova_icon.webp'), // 批次004 HUM-I03
   shieldCharge: packUrl('human', 'skills', 'shield_charge_icon.webp'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
@@ -211,9 +211,9 @@ export const FX = {
 } as const;
 
 /** 物品與女神服務圖示（各族共用，檔名＝物品 ID） */
-const ITEM_ICON_WEBP = new Set(['stoneFire', 'stoneIce']); // GPT 畫的（批次003 HUM-S08）
+// 全部改用 GPT 畫的 webp（原石：批次003 HUM-S08；武器、防具、飾品、藥水、女神服務：批次004 HUM-I01～I03）；舊 SVG 留著備用
 export function itemIcon(id: string): string {
-  return `${base}assets/shared/items/${id}.${ITEM_ICON_WEBP.has(id) ? 'webp' : 'svg'}`;
+  return `${base}assets/shared/items/${id}.webp`;
 }
 
 /** 角色縮圖的 CSS（選角卡、外觀選擇，contain 縮放）：多格動作圖改用單格縮圖檔（同名 _thumb.webp，切圖時產生） */

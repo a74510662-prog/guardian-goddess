@@ -89,7 +89,7 @@
   width: 64px; height: 64px; flex: none; border-radius: 50%;
   border: 2px solid var(--gold); background: #2a2030 center 20% / 150% no-repeat;
 }
-.trade-portrait.goddess { background-size: 220%; background-position: center 18%; background-color: #3a3448; }
+.trade-portrait.goddess { background-size: 200%; background-position: center 12%; background-color: #3a3448; }
 .trade-name { font-family: var(--serif); font-size: 18px; font-weight: 900; color: var(--gold); letter-spacing: 0.1em; }
 .trade-line { font-size: 14px; color: #e8dcc0; margin-top: 3px; line-height: 1.5; }
 .trade-close {

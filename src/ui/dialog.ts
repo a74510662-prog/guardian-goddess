@@ -131,7 +131,7 @@ export class TradeDialog {
   private render(s: GameState, h: Hero, near: boolean, blessLeft: number): void {
     const kind = this.kind!;
     const isShop = kind !== 'goddess';
-    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url : { item: SPRITES.npcItem.url, weapon: SPRITES.npcWeapon.url, armor: SPRITES.npcArmor.url, accessory: SPRITES.npcAccessory.url }[kind];
+    const portrait = kind === 'goddess' ? SPRITES.statueRadiance.url.replace('_idle.webp', '_thumb.webp') : { item: SPRITES.npcItem.url, weapon: SPRITES.npcWeapon.url, armor: SPRITES.npcArmor.url, accessory: SPRITES.npcAccessory.url }[kind].replace('_idle.webp', '_thumb.webp'); // 商人是 4 格待機圖，頭像用第 1 格
     const name = kind === 'goddess' ? '光輝女神・大地意志' : SHOP_NAMES[kind];
     const line = kind === 'goddess' ? GODDESS_LINES[this.lineIndex] : GREETING[kind];
     this.head.innerHTML = `
