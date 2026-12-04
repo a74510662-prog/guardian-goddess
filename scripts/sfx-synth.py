@@ -252,22 +252,22 @@ def make():
     # 二、騎士團長
     S['SFX-KNT-01'] = lambda: whoosh(0.2, 800, 4000, 0.3) * 1.0
     S['SFX-KNT-02'] = lambda: mix(punch(1.1, 160, 7000), whoosh(0.08, 3000, 1500, 0.2) * 0.4)
-    S['SFX-KNT-03'] = lambda: reverb(mix(metal(520, 0.8, decay=0.35) * 0.7, click(0.02, 4000) * 2, (horn(0.6, [N(50), N(57)]) * 0.5, 0.1)), 0.7, 0.3)
+    S['SFX-KNT-03'] = lambda: reverb(mix(clank(0.4, 400, 3000, 1.3), (rumble(0.5) * 0.6, 0.05), (swell(0.5, 1500, 0.3) * 0.5, 0.05)), 0.6, 0.25)
     S['SFX-KNT-04'] = lambda: mix(whoosh(0.6, 500, 1500, 0.5) * (1 + 0.6 * np.sin(2 * np.pi * 14 * t_(0.6))) * 0.8)
-    S['SFX-KNT-05'] = lambda: mix(punch(1.2, 130), metal(300, 0.2, decay=0.05) * 0.25)
+    S['SFX-KNT-05'] = lambda: mix(punch(1.2, 130), clank(0.15, 500, 2000, 0.6))
     S['SFX-KNT-06'] = lambda: mix(whoosh(0.5, 300, 1500, 0.7) * 0.9, footsteps(0.5, 4) * 0.6)
-    S['SFX-KNT-07'] = lambda: reverb(mix(boom(0.6, 80, 30, 700) * 1.2, metal(300, 0.4, decay=0.1) * 0.4, rubble(0.5) * 0.5), 0.6, 0.25)
+    S['SFX-KNT-07'] = lambda: reverb(mix(boom(0.6, 80, 30, 700) * 1.2, rubble(0.5) * 0.6, punch(1.0, 110)), 0.6, 0.25)
     S['SFX-KNT-08'] = lambda: reverb(mix(shimmer(0.8, 660) * 0.6, sweep_bp(noise(0.8), 300, 4000, 2) * hump(0.8, 0.3) * 1.8, boom(0.5, 100, 50, 600) * 0.5), 0.9, 0.35)
     S['SFX-KNT-09'] = lambda: loopable(lambda d: sweep_saw(d, 4) * 1.6, 1.0)
     S['SFX-KNT-10'] = lambda: reverb(mix(whoosh(0.4, 300, 5000, 0.5) * 1.2, (shimmer(0.6, 1320, up=False) * 0.4, 0.2), (thud(0.3, 110) * 0.5, 0.15)), 0.8, 0.3)
     # 三、攻箭手
-    S['SFX-ARC-01'] = lambda: mix(ks(180, 0.3, 0.990, 0.8) * env(0.3, 0.001, curve=5) * 0.9, (whoosh(0.18, 1500, 5000, 0.3) * 0.5, 0.02))
-    S['SFX-ARC-02'] = lambda: mix(kick(0.07, 240, 90, 0.025) * 0.8, snap(0.03, 2000, 7000) * 1.0)
+    S['SFX-ARC-01'] = lambda: thwip(0.2)
+    S['SFX-ARC-02'] = lambda: mix(kick(0.05, 110, 50, 0.018) * 0.5, snap(0.035, 1800, 7000) * 1.2, lp(noise(0.05), 900) * env(0.05, 0.0008, curve=8) * 0.6)
     S['SFX-ARC-03'] = lambda: reverb(mix(gulp(0.5, 3) * 0.9, (shimmer(0.6, 660) * 0.6, 0.4)), 0.6, 0.25)
     S['SFX-ARC-04'] = lambda: mix(lp(noise(0.4), 1200) * hump(0.4, 0.3) * 1.2, (thud(0.15, 90) * 0.5, 0.3))
-    S['SFX-ARC-05'] = lambda: mix(*[(mix(ks(190 + i * 12, 0.25, 0.988, 0.8) * env(0.25, 0.001, curve=6) * 0.8, whoosh(0.15, 1500, 5000) * 0.4), i * 0.1) for i in range(3)])
+    S['SFX-ARC-05'] = lambda: mix(*[(thwip(0.16), i * 0.1) for i in range(3)])
     S['SFX-ARC-06'] = lambda: reverb(mix(osc(1.2, 70, 55, 'saw') * env(1.2, 0.3, curve=2) * 0.25, bp(noise(1.2), 200, 800) * env(1.2, 0.4, curve=2) * 1.2, (shimmer(0.8, 330, up=False) * 0.5, 0.3)), 1.2, 0.4, 2500)
-    S['SFX-ARC-07'] = lambda: mix(whoosh(0.6, 2000, 600, 0.6) * 0.8, osc(0.6, 1400, 700, 'sine', vib=0.05, vibf=20) * hump(0.6, 0.3) * 0.25)
+    S['SFX-ARC-07'] = lambda: mix(whoosh(0.6, 2000, 600, 0.6) * 0.9, sweep_bp(noise(0.6), 3000, 1200, 8) * hump(0.6, 0.3) * 1.2)
     S['SFX-ARC-08'] = lambda: reverb(mix(thud(0.2, 100) * 0.7, bp(noise(0.3), 300, 1500) * env(0.3, 0.002, curve=5) * 0.9, osc(0.3, 300, 90, 'saw') * env(0.3, 0.002, curve=6) * 0.2), 0.4, 0.3)
     # 四、元素石
     S['SFX-ELM-01'] = lambda: mix(bp(noise(0.4), 2000, 7000) * hump(0.4, 0.15) * 0.9, crackle(0.4, 50) * 0.5)
@@ -276,7 +276,7 @@ def make():
     S['SFX-ELM-04'] = lambda: lp(noise(0.5), 900) * hump(0.5, 0.3) * 1.3
     # 五、女神
     S['SFX-GOD-01'] = lambda: reverb(mix(whoosh(0.3, 1500, 4000, 0.3) * 0.6, pad(0.4, [N(76), N(83)], 0.05) * 0.4), 0.5, 0.3)
-    S['SFX-GOD-02'] = lambda: reverb(mix(drum(0.35, 65) * 0.9, (drum(0.35, 65) * 0.8, 0.22)), 0.6, 0.25)
+    S['SFX-GOD-02'] = lambda: reverb(mix(rubble(0.3) * 0.7, punch(1.0, 100), rumble(0.4) * 0.5), 0.5, 0.25)
     S['SFX-GOD-03'] = lambda: reverb(mix(pad(1.0, [N(64), N(68), N(71)], 0.25) * 0.7, swell(1.0, 2500, 0.5) * 0.8), 1.0, 0.35)
     # 六、敵人
     S['SFX-ENM-01'] = lambda: mix(whoosh(0.2, 600, 3000, 0.3) * 0.9, (kick(0.08, 140, 60, 0.03) * 0.4, 0.15))
@@ -284,17 +284,17 @@ def make():
     S['SFX-ENM-03'] = lambda: mix(thud(0.4, 70) * 1.1, rubble(0.4) * 0.6)
     S['SFX-ENM-04'] = lambda: mix(growl(0.25, 140, 90, 0.4) * 0.45, (punch(0.9, 110), 0.12))
     S['SFX-ENM-05'] = lambda: mix(rubble(0.6) * 1.0, thud(0.3, 60) * 0.7)
-    S['SFX-ENM-06'] = lambda: reverb(mix(drum(0.4, 70) * 1.0, (drum(0.4, 70) * 1.0, 0.35)), 0.8, 0.3)
+    S['SFX-ENM-06'] = lambda: reverb(mix(growl(0.8, 110, 95, 0.8, (350, 900, 2100)) * 0.7, boom(0.7, 70, 30, 500) * 1.0), 0.8, 0.3)
     S['SFX-ENM-07'] = lambda: punch(1.0, 175)
     S['SFX-ENM-08'] = lambda: sat(mix(punch(1.3, 150, 8000), (snap(0.05, 2500, 9000) * 1.0, 0.035), (kick(0.16, 110, 40, 0.07) * 0.9, 0.035)), 1.5)
     # 七、Boss 獸人戰士
-    S['SFX-BOSS-01'] = lambda: reverb(mix(growl(1.4, 210, 150, 0.7, (600, 1200, 2600)) * 0.9, drum(0.5, 60) * 1.0, (drum(0.5, 60) * 1.0, 0.45), (drum(0.6, 55) * 1.1, 0.9)), 1.0, 0.3)
-    S['SFX-BOSS-02'] = lambda: mix(osc(0.18, 660, kind='square') * env(0.18, 0.003, curve=3) * 0.15, (osc(0.18, 660, kind='square') * env(0.18, 0.003, curve=3) * 0.15, 0.25))
-    S['SFX-BOSS-03'] = lambda: mix(whoosh(0.3, 400, 2000, 0.4) * 0.9, (whoosh(0.3, 500, 2600, 0.4) * 0.9, 0.12))
-    S['SFX-BOSS-04'] = lambda: whoosh(0.5, 300, 1200, 0.5) * (1 + 0.8 * np.sin(2 * np.pi * 16 * t_(0.5))) * 0.8
-    S['SFX-BOSS-05'] = lambda: mix(metal(260, 0.4, decay=0.12) * 0.7, thud(0.3, 90) * 0.9, rubble(0.3) * 0.3)
-    S['SFX-BOSS-06'] = lambda: loopable(lambda d: chain(d) * 0.8 + whoosh(d, 400, 1200, 0.5) * 0.5, 0.5)
-    S['SFX-BOSS-07'] = lambda: reverb(mix(boom(0.8, 70, 28, 600) * 1.3, rubble(0.7) * 0.8, metal(200, 0.5, decay=0.15) * 0.3), 0.8, 0.3)
+    S['SFX-BOSS-01'] = lambda: reverb(mix(growl(1.4, 210, 150, 0.7, (600, 1200, 2600)) * 0.9, boom(1.2, 60, 25, 500) * 1.1, (rumble(1.0) * 0.7, 0.3)), 1.0, 0.3)
+    S['SFX-BOSS-02'] = lambda: sting(0.45)
+    S['SFX-BOSS-03'] = lambda: mix(whoosh(0.25, 400, 2200, 0.4) * 1.0, (whoosh(0.25, 500, 2600, 0.4) * 1.0, 0.12), (punch(0.7, 120), 0.2))
+    S['SFX-BOSS-04'] = lambda: whoosh(0.5, 300, 1400, 0.5) * (1 + 0.8 * np.sin(2 * np.pi * 14 * t_(0.5))) * 0.9
+    S['SFX-BOSS-05'] = lambda: reverb(mix(clank(0.3, 300, 1800, 1.0), boom(0.4, 90, 35, 700) * 0.9, (rubble(0.3) * 0.5, 0.03)), 0.5, 0.2)
+    S['SFX-BOSS-06'] = lambda: loopable(lambda d: rattle(d) * 0.9 + whoosh(d, 400, 1200, 0.5) * 0.6, 0.5)
+    S['SFX-BOSS-07'] = lambda: reverb(mix(boom(0.8, 70, 28, 600) * 1.3, punch(1.2, 90), rubble(0.7) * 0.9, (rumble(0.6) * 0.7, 0.05)), 0.8, 0.3)
     S['SFX-BOSS-08'] = lambda: loopable(lambda d: sweep_saw(d, 2, 150, 1800) * 2.0 + lp(noise(d), 300) * 0.6, 2.0)
     S['SFX-BOSS-09'] = lambda: reverb(mix(growl(1.0, 180, 80, 0.7, (500, 1100, 2400)) * 0.8, (thud(0.5, 60) * 1.2, 0.9), (rubble(0.5) * 0.4, 0.9)), 1.0, 0.3)
     # 八、野區野怪
@@ -305,28 +305,54 @@ def make():
     S['SFX-WLD-05'] = lambda: growl(0.6, 100, 95, 0.8, (350, 900, 2100)) * 0.8
     S['SFX-WLD-06'] = lambda: reverb(mix(swell(0.8, 3000, 0.4) * 1.0, pad(0.8, [N(72), N(76), N(79)], 0.1) * 0.5), 0.8, 0.3)
     # 九、英雄通用
-    S['SFX-HERO-01'] = lambda: mix(kick(0.12, 130, 50, 0.04) * 1.0, lp(noise(0.08), 1400) * env(0.08, 0.001, curve=6) * 0.8)
-    S['SFX-HERO-02'] = lambda: reverb(mix(arp([N(67), N(63), N(60), N(55)], 0.18, 0.5, 'tri', 0.3) * 0.5, (thud(0.4, 80) * 0.8, 0.6)), 0.8, 0.3)
+    S['SFX-HERO-01'] = lambda: mix(kick(0.07, 100, 40, 0.025) * 0.6, lp(noise(0.09), 1400) * env(0.09, 0.0008, curve=7) * 1.2)
+    S['SFX-HERO-02'] = lambda: reverb(mix(sweep_bp(noise(0.8), 2000, 200, 2) * env(0.8, 0.02, curve=3) * 1.6, (punch(1.0, 90), 0.6), (rumble(0.5) * 0.6, 0.6)), 0.8, 0.3)
     S['SFX-HERO-03'] = lambda: reverb(mix(shimmer(1.0, 523) * 0.5, sweep_bp(noise(1.0), 300, 3000, 2) * hump(1.0, 0.6) * 1.2), 1.0, 0.3)
-    S['SFX-HERO-04'] = lambda: reverb(mix(arp([N(72), N(76), N(79), N(84)], 0.08, 0.5, 'tri', 0.3) * 0.55, (shimmer(0.7, 1046) * 0.35, 0.25)), 0.9, 0.3)
+    S['SFX-HERO-04'] = lambda: reverb(mix(sweep_bp(noise(0.8), 400, 5000, 2) * hump(0.8, 0.6) * 2.0, (pad(0.8, [N(72), N(76), N(79)], 0.1) * 0.4, 0.3)), 0.9, 0.3)
     S['SFX-HERO-05'] = lambda: mix(gulp(0.45, 2) * 0.9, (shimmer(0.4, 1320) * 0.3, 0.25))
-    S['SFX-HERO-06'] = lambda: osc(0.8, 400, 420, 'sine', vib=0.08, vibf=8) * hump(0.8, 0.2) * 0.4 + osc(0.8, 600, 630, 'tri', vib=0.1, vibf=6) * hump(0.8, 0.3) * 0.15
+    S['SFX-HERO-06'] = lambda: bp(noise(0.8), 300, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t_(0.8))) * hump(0.8, 0.2) * 1.6
     # 十、介面與戰況
-    S['SFX-UI-01'] = lambda: mix(click(0.02, 2200) * 1.2, kick(0.03, 400, 200, 0.008) * 0.4)
+    S['SFX-UI-01'] = lambda: click(0.02, 2200) * 1.3
     S['SFX-UI-02'] = lambda: mix(bp(noise(0.3), 600, 3000) * hump(0.3, 0.3) * 0.9, (thud(0.1, 150) * 0.3, 0.2))
     S['SFX-UI-03'] = lambda: pouch(0.35, 7) * 1.0
-    S['SFX-UI-04'] = lambda: mix(lp(osc(0.12, 180, kind='square'), 1200) * env(0.12, 0.003, curve=3) * 0.35, (lp(osc(0.15, 140, kind='square'), 1200) * env(0.15, 0.003, curve=3) * 0.35, 0.13))
-    S['SFX-UI-05'] = lambda: pouch(0.12, 3) * 0.8
+    S['SFX-UI-04'] = lambda: mix(lp(noise(0.12), 500) * env(0.12, 0.002, curve=5) * 1.4, kick(0.1, 110, 60, 0.04) * 0.6)
     S['SFX-UI-06'] = lambda: mix(bp(noise(0.2), 1000, 4000) * hump(0.2, 0.3) * 0.7, (swell(0.4, 3000, 0.4) * 0.6, 0.1))
-    S['SFX-UI-07'] = lambda: reverb(mix(horn(0.4, [N(55), N(62)]) * 0.5, (horn(0.8, [N(60), N(67), N(64)]) * 0.5, 0.35), (drum(0.4, 80) * 0.6, 0.35)), 0.9, 0.3)
-    S['SFX-UI-08'] = lambda: reverb(horn(0.6, [N(67), N(74)]) * 0.45, 0.9, 0.3)
-    S['SFX-UI-09'] = lambda: reverb(fanfare([N(72), N(72), N(72), N(76), N(79), N(84)], [0.15, 0.15, 0.15, 0.35, 0.35, 1.2]), 1.0, 0.3)
-    S['SFX-UI-10'] = lambda: reverb(fanfare([N(67), N(66), N(65), N(60)], [0.5, 0.5, 0.5, 1.4], kind='tri', bright=1500), 1.2, 0.35)
+    S['SFX-UI-07'] = lambda: reverb(mix(sting(0.6) * 0.8, (boom(0.6, 70, 30, 600) * 1.0, 0.55), (swell(0.5, 1500, 0.2) * 0.5, 0.55)), 0.9, 0.3)
+    S['SFX-UI-08'] = lambda: reverb(mix(swell(0.8, 2000, 0.35) * 0.9, pad(0.9, [N(60), N(64), N(67)], 0.15) * 0.35), 0.9, 0.3)
+    S['SFX-UI-09'] = lambda: reverb(mix(boom(0.8, 80, 30, 800) * 1.0, (boom(0.8, 80, 30, 800) * 1.0, 0.3), (swell(2.2, 2500, 0.3) * 1.0, 0.5), (pad(2.4, [N(60), N(64), N(67), N(72)], 0.3) * 0.6, 0.6)), 1.0, 0.3)
+    S['SFX-UI-10'] = lambda: reverb(mix(sweep_bp(noise(2.0), 1500, 150, 2) * env(2.0, 0.05, curve=2) * 1.6, rumble(2.2) * 0.8, (pad(2.4, [N(57), N(60), N(64)], 0.4) * 0.5, 0.3)), 1.2, 0.35)
     S['SFX-WLD-07'] = lambda: reverb(mix(snort(0.3) * 0.8, *[(kick(0.1, 120, 45, 0.035) * 0.9 + lp(noise(0.1), 700) * env(0.1, 0.001, curve=6) * 0.5, 0.25 + i * 0.11) for i in range(5)], (whoosh(0.6, 300, 1600, 0.6) * 0.9, 0.25), (growl(0.4, 120, 90, 0.8, (400, 1000, 2400)) * 0.5, 0.2)), 0.5, 0.2)
     return S
 
 
 # ---- 組合用的小零件 ----
+def clank(d=0.25, lo=600, hi=2500, w=1.0):
+    """（2026-12-05）金屬撞擊改成沒有餘音的「喀」：寬頻噪音很快收掉＋低頻，不會「丁」"""
+    return mix(bp(noise(d), lo, hi) * env(d, 0.0008, curve=10) * 1.4 * w, kick(0.12, 140, 50, 0.04) * 0.8)
+
+
+def rumble(d, lo=40, hi=220):
+    """低沉的地鳴（取代有音高的鼓）"""
+    return lp(hp(noise(d), lo), hi) * 2.2
+
+
+def rattle(d, rate=45):
+    """鐵鍊嘩啦：一串很短的噪音碰撞（沒有音高）"""
+    parts = [(bp(noise(0.015), 1500, 6000) * env(0.015, 0.0005, curve=9) * rng.uniform(0.4, 1), rng.uniform(0, d)) for _ in range(int(d * rate))]
+    return mix(*parts, d=d)[:int(d * SR)]
+
+
+def sting(d=0.5):
+    """危險預警：由小到大的噪音上衝＋地鳴（取代嗶嗶聲）"""
+    t = np.linspace(0, 1, int(d * SR))
+    return mix(sweep_bp(noise(d), 300, 2500, 2.5) * t ** 2 * 1.6, rumble(d) * t * 0.8)
+
+
+def thwip(d=0.18):
+    """弓弦放箭：短促的「咻」＋悶響（沒有弦的音高）"""
+    return mix(lp(noise(0.03), 1200) * env(0.03, 0.0005, curve=8) * 1.2, kick(0.06, 180, 90, 0.02) * 0.5, (whoosh(d - 0.02, 1500, 5000, 0.3) * 0.6, 0.02))
+
+
 def kick(d=0.12, f0=160, f1=45, decay=0.045):
     """打擊的低頻「咚」：音高快速下滑、很快收掉（打擊感的核心）"""
     t = t_(d)
@@ -339,8 +365,9 @@ def snap(d=0.035, lo=1200, hi=5500):
 
 
 def punch(w=1.0, f0=170, bright=5000):
-    """一般打擊：咚＋啪＋一點肉感，0.1 秒內結束"""
-    return mix(kick(0.11, f0, f0 * 0.3) * w, snap(0.035, 1000, bright) * 0.9, lp(noise(0.07), 900) * env(0.07, 0.001, curve=7) * 0.6)
+    """一般打擊：悶的「啪」＋肉感，0.1 秒內結束（2026-12-05 低頻改短改低，不要聽起來像「登」）"""
+    f0 = min(f0, 110)
+    return mix(kick(0.07, f0, 40, 0.022) * 0.7 * w, snap(0.04, 900, bright) * 1.1, lp(noise(0.08), 700) * env(0.08, 0.0008, curve=8) * 1.0 * w)
 
 
 def swell(d, lo=2500, peak=0.5):
@@ -413,8 +440,7 @@ def sweep_saw(d, cycles, lo=300, hi=3500):
 
 
 def chain(d):
-    parts = [(metal(rng.uniform(2000, 4000), 0.06, partials=(1, 1.5, 2.3), decay=0.02) * 0.4, rng.uniform(0, d)) for _ in range(int(d * 40))]
-    return mix(*parts, d=d)[:int(d * SR)]
+    return rattle(d)
 
 
 def snort(d):

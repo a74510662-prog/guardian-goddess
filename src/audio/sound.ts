@@ -138,7 +138,6 @@ const SAMPLES: Record<string, Sample> = {
   'SFX-UI-02': { vol: 0.35, gap: 0.1, max: 1 },
   'SFX-UI-03': { vol: 0.45, gap: 0.1, max: 1 },
   'SFX-UI-04': { vol: 0.45, gap: 0.2, max: 1 },
-  'SFX-UI-05': { vol: 0.2, gap: 0.07, max: 2, jit: true },
   'SFX-UI-06': { vol: 0.45, gap: 0.2, max: 1 },
   'SFX-UI-07': { vol: 0.55, gap: 1, max: 1 },
   'SFX-UI-08': { vol: 0.5, gap: 1, max: 1 },
@@ -462,7 +461,7 @@ export class Sound {
         else if (k === 'crystalBoar' || k === 'mossWolf' || k === 'boarKing') this.sfx('SFX-WLD-04', 'enemyDie', ev.x, ev.y);
         else if (k === 'earthElemental') this.sfx('SFX-ENM-05', 'enemyDie', ev.x, ev.y);
         else this.sfx('SFX-ENM-04', 'enemyDie', ev.x, ev.y);
-        if (ev.killerId === localHeroId && ev.gold > 0) this.sfx('SFX-UI-05', 'coin');
+        // 撿金幣不出聲（2026-12-05 使用者）
         break;
       }
       case 'enemySpawn': if (this.enemyInfo(ev.enemyId)?.elite && !this.enemyInfo(ev.enemyId)?.camp) this.sfx('SFX-ENM-06', null); break;
@@ -524,7 +523,7 @@ export class Sound {
       case 'bossThrow': this.sfx('SFX-BOSS-04', 'swing', ev.fx, ev.fy); break;
       case 'bossAxeLand': this.sfx('SFX-BOSS-05', 'thud', L.x, L.y); break;
       case 'bossChain': this.sfx('SFX-BOSS-06', 'spin', L.x, L.y, 1, Math.max(0.5, ev.until - ev.time)); break;
-      case 'bossSpin': this.sfx('SFX-BOSS-06', 'spin', L.x, L.y, 1, Math.max(0.5, ev.duration)); break;
+      case 'bossSpin': this.sfx('SFX-BOSS-08', 'spin', L.x, L.y, 0.7, Math.max(0.5, ev.duration)); break;
       case 'bossJumpLand': this.sfx('SFX-BOSS-07', 'thud', L.x, L.y); break;
       case 'bossTornado': this.sfx('SFX-BOSS-08', 'spin', L.x, L.y, 1, Math.max(0.5, ev.until - ev.time)); break;
       // 野區
