@@ -7,7 +7,7 @@ import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
@@ -99,6 +99,42 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
         stats: (hero, lv) => `每下 <b>${n(hero, K.whirlwind.damageMult, lv)}</b>（${K.whirlwind.duration} 秒內每 ${K.whirlwind.tick} 秒）｜冷卻 <b>${cdOf(K.whirlwind.cooldown)(hero, lv)}</b> 秒`,
         desc: () => `邊走邊旋轉，打周圍 ${K.whirlwind.radius} 公尺所有敵人。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
         cooldown: ready('whirlwind', K.whirlwind.cooldown),
+      },
+    ];
+  }
+  if (kind === 'archer') {
+    const A = ARCHER;
+    const rangeOf = (hero: Hero) => +archerRange(hero.skillLevels.eagleEye ?? 0).toFixed(1);
+    return [
+      {
+        key: 'arrow', icon: ICONS.archerArrow, name: A.basic.name, tag: '普攻',
+        stats: (hero) => `傷害 <b>${n(hero, A.basic.damageMult, 1)}</b>${hero.physBonus ? `＋${hero.physBonus}` : ''}｜間隔 <b>${A.basic.interval}</b> 秒｜射程 <b>${rangeOf(hero)}</b>`,
+        desc: (hero?: Hero) => `射向最近的敵人（單體）。裝備元素石時箭會帶火焰燃燒／冰霜凍結${hero && (hero.elemFire || hero.elemIce) ? `（目前：${[hero.elemFire ? '火' : '', hero.elemIce ? '冰' : ''].filter(Boolean).join('＋')}）` : ''}。`,
+        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), A.basic.interval],
+      },
+      {
+        key: 'eagleEye', icon: ICONS.eagleEye, name: A.eagleEye.name, tag: '被動',
+        stats: (hero, lv) => `射程 <b>${+archerRange(lv).toFixed(1)}</b>（每級 +${A.eagleEye.rangePerLevel}）｜目前 <b>${rangeOf(hero)}</b>`,
+        desc: () => `被動：提高攻擊範圍，最高 10 級。`,
+        cooldown: () => [0, 1],
+      },
+      {
+        key: 'frenzy', icon: ICONS.frenzy, name: A.frenzy.name, tag: '增益',
+        stats: (hero, lv) => `攻速 <b>+${Math.round(frenzyBonus(Math.max(1, lv)) * 100)}%</b>｜持續 <b>${A.frenzy.duration}</b> 秒｜冷卻 <b>${+(A.frenzy.cooldown * (1 - hero.cdr)).toFixed(1)}</b> 秒`,
+        desc: () => `喝下特製藥水提升攻擊速度（5／15／30／60／100%），最高 5 級。`,
+        cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.frenzy ?? 0) - now), A.frenzy.cooldown * (1 - hero.cdr)],
+      },
+      {
+        key: 'tumble', icon: ICONS.tumble, name: A.tumble.name, tag: '技能', signature: true,
+        stats: (hero, lv) => `每支 <b>${n(hero, A.tumble.damageMult, lv)}</b> × ${A.tumble.arrows}｜冷卻 <b>${cdOf(A.tumble.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `翻滾 ${A.tumble.distance} 公尺後射出 ${A.tumble.arrows} 支箭（敵人多就分散射）。自動施放時往遠離敵人的方向翻；按 E 往滑鼠位置翻。`,
+        cooldown: ready('tumble', A.tumble.cooldown),
+      },
+      {
+        key: 'deathArrow', icon: ICONS.deathArrow, name: A.deathArrow.name, tag: '大招',
+        stats: (hero, lv) => `每次 <b>${n(hero, A.deathArrow.damageMult, lv)}</b> × ${A.deathArrow.hits}｜持續 <b>${A.deathArrow.duration}</b> 秒｜冷卻 <b>${cdOf(A.deathArrow.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `${A.deathArrow.duration} 秒內射出的箭都會追蹤敵人並造成 ${A.deathArrow.hits} 次傷害（目標死了就找附近的敵人）。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        cooldown: ready('deathArrow', A.deathArrow.cooldown),
       },
     ];
   }

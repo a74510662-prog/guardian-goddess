@@ -1,5 +1,7 @@
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
 import { ELITE, ENEMIES } from '../data/enemies';
+import { ELEMENT_STONE, PHYSICAL_SKILLS } from '../data/items';
+import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
 import type { Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
@@ -37,6 +39,21 @@ export interface HitOptions {
 
 export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o: HitOptions): void {
   if (e.hp <= 0) return;
+  const E = ELEMENT_STONE;
+  // 元素石：只對物理技能有效，每顆 +5 傷害（可累加）
+  const src = findHero(ctx.s, o.sourceHeroId);
+  const phys = !!src && PHYSICAL_SKILLS.has(o.skill);
+  if (phys && src!.physBonus > 0) amount += src!.physBonus;
+  // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
+  let shattered = false;
+  if (e.frozenUntil > o.time) {
+    amount = Math.round(amount * E.shatterMult);
+    if (e.stunUntil <= e.frozenUntil) e.stunUntil = o.time;
+    e.frozenUntil = 0;
+    e.freezeReadyAt = o.time + E.freezeImmune;
+    shattered = true;
+    ctx.events.push({ type: 'shatter', time: o.time, enemyId: e.id, x: e.x, y: e.y });
+  }
   e.hp -= amount;
   ctx.events.push({
     type: 'damage', time: o.time, targetId: e.id, targetKind: 'enemy', amount, crit,
@@ -54,7 +71,44 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     e.stunUntil = Math.max(e.stunUntil, o.time + stun);
   }
   if (o.knock || stun > 0) ctx.events.push({ type: 'knock', time: o.time, targetId: e.id, stun });
-  if (e.hp <= 0) killEnemy(ctx, e, o.sourceHeroId, o.time);
+  if (e.hp <= 0) {
+    killEnemy(ctx, e, o.sourceHeroId, o.time);
+    return;
+  }
+  if (!phys) return;
+  // 火原石：燃燒（不疊加，只刷新時間；每次傷害取最新施放者的攻擊力）
+  if (src!.elemFire) {
+    if (e.burnUntil <= o.time) e.burnNextAt = o.time + E.burnTick;
+    e.burnUntil = o.time + E.burnDuration;
+    e.burnDmg = Math.max(1, Math.round(src!.atk * E.burnAtkRatio));
+    e.burnBy = src!.id;
+  }
+  // 冰原石：凍結（Boss 改成緩速）；剛被打碎的這一下不會馬上又凍住
+  if (src!.elemIce && !shattered && o.time >= e.freezeReadyAt) {
+    if (e.boss) {
+      e.slowUntil = o.time + E.bossSlowDuration;
+      e.freezeReadyAt = o.time + E.bossSlowDuration;
+      ctx.events.push({ type: 'freeze', time: o.time, enemyId: e.id, until: e.slowUntil, slow: true });
+    } else {
+      e.frozenUntil = o.time + E.freezeDuration;
+      e.freezeReadyAt = e.frozenUntil + E.freezeImmune;
+      e.stunUntil = Math.max(e.stunUntil, e.frozenUntil);
+      ctx.events.push({ type: 'freeze', time: o.time, enemyId: e.id, until: e.frozenUntil, slow: false });
+    }
+  }
+}
+
+/** 每 tick 更新敵人身上的狀態：燃燒跳傷害、緩速 */
+export function updateEnemyStatus(ctx: Ctx): void {
+  const now = ctx.s.time;
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0) continue;
+    e.speed = e.speedBase * (now < e.slowUntil ? ELEMENT_STONE.bossSlowMult : 1);
+    if (e.burnUntil > 0 && now >= e.burnNextAt && e.burnNextAt <= e.burnUntil + DT / 2) {
+      e.burnNextAt += ELEMENT_STONE.burnTick;
+      damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });
+    }
+  }
 }
 
 function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {

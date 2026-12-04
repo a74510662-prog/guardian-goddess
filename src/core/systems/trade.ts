@@ -27,6 +27,9 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.regen = st.regen;
   h.cdr = st.cdr;
   h.armor = st.armor;
+  h.physBonus = st.physBonus;
+  h.elemFire = st.fire;
+  h.elemIce = st.ice;
 }
 
 type Say = (m: string) => void;
@@ -66,6 +69,8 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
     if (left > 0) return fail(`冷卻中（${left.toFixed(1)} 秒）`);
     h.castQueue = c.skill;
     h.castQueueUntil = s.time + 0.6;
+    h.castTx = c.tx ?? null;
+    h.castTy = c.ty ?? null;
     return;
   }
   // 配點：倒地時也可以點

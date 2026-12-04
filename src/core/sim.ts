@@ -6,7 +6,7 @@ import { HERO_SKILLS, HEROES } from './data/heroes';
 import { BAG_SIZE, INVENTORY_SIZE } from './data/items';
 import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
-import type { Ctx } from './systems/combat';
+import { updateEnemyStatus, type Ctx } from './systems/combat';
 import { updateEnemies } from './systems/enemies';
 import { updateGuardian } from './systems/guardian';
 import { processScheduled, updateHeroes } from './systems/heroes';
@@ -87,6 +87,7 @@ export class Simulation {
     processScheduled(ctx);
     updateHeroes(ctx, this.map);
     updateGuardian(ctx);
+    updateEnemyStatus(ctx);
     updateEnemies(ctx, this.map);
     updateProjectiles(ctx);
     updateZones(ctx);
@@ -128,6 +129,8 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       regen: 0, cdr: 0, armor: 0, blessUntil: 0, swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
+      castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
+      frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null,
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };

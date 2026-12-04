@@ -33,6 +33,11 @@ export const SPRITES = {
   /** 2026-12-03 新定稿「騎士指揮官四連戰鬥姿態」：舉盾怒吼（挑釁、盾牌衝鋒用）。高度讓第 1 格站姿和待機圖一樣大 */
   knightLeonShield: { url: packUrl('human', 'heroes', 'knight_leon_shield.webp'), height: 2.78, footY: 0.043, shadow: 0.75, frames: 4 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
+  // 攻箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
+  archer: { url: packUrl('human', 'heroes', 'archer.webp'), height: 2.4, footY: 0.04, shadow: 0.6 },
+  archerWalk: { url: packUrl('human', 'heroes', 'archer_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 6 },
+  archerAttack: { url: packUrl('human', 'heroes', 'archer_draw_attack.webp'), height: 2.57, footY: 0.04, shadow: 0.6, frames: 6 },
+  archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
   fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
@@ -71,7 +76,7 @@ export type SpriteKey = keyof typeof SPRITES;
 /** 2026-12-03 使用者：人物縮小一些。英雄、商人、怪物一起縮（比例不變）；女神與技能物件（鳳凰、飛盾）不變 */
 export const CHARACTER_SCALE = 0.8;
 for (const [key, asset] of Object.entries(SPRITES) as [string, SpriteAsset][]) {
-  if (/^(fireMage|knightLeon|npc|orc|earthElemental)/.test(key)) {
+  if (/^(fireMage|knightLeon|archer|npc|orc|earthElemental)/.test(key)) {
     asset.height *= CHARACTER_SCALE;
     asset.shadow *= CHARACTER_SCALE;
   }
@@ -81,6 +86,7 @@ for (const [key, asset] of Object.entries(SPRITES) as [string, SpriteAsset][]) {
 export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),
   knightLeon: packUrl('human', 'portraits', 'knight_leon.webp'),
+  archer: packUrl('human', 'portraits', 'archer.webp'),
 } as const;
 
 /** 英雄外觀：同一位英雄可以換不同的圖（純外觀，不影響數值） */
@@ -107,6 +113,9 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   knightLeon: [
     { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
+  archer: [
+    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', attack: 'archerAttack', portrait: packUrl('human', 'portraits', 'archer.webp') },
+  ],
 };
 
 /** 依存檔的選擇取得外觀；找不到就用第一個 */
@@ -129,6 +138,12 @@ export const ICONS = {
   shieldCharge: packUrl('human', 'skills', 'shield_charge.svg'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
+  // 攻箭手（替代圖 SVG，批次003 GPT 圖交來後換掉）
+  archerArrow: packUrl('human', 'skills', 'archer_arrow.svg'),
+  eagleEye: packUrl('human', 'skills', 'eagle_eye.svg'),
+  frenzy: packUrl('human', 'skills', 'frenzy.svg'),
+  tumble: packUrl('human', 'skills', 'tumble.svg'),
+  deathArrow: packUrl('human', 'skills', 'death_arrow.svg'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */

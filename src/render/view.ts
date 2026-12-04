@@ -23,7 +23,7 @@ const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
 const BASE_DISTANCE = 20; // 2026-12-03 使用者：視角不要拉太遠（原 24）
 
-const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon' };
+const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon', archer: 'archer' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
 /** 英雄外觀的動作圖（走路、攻擊、施法） */
@@ -78,7 +78,26 @@ interface UnitVis {
 
 interface ProjVis {
   obj: THREE.Object3D;
-  kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield';
+  kind: 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield' | 'arrow' | 'deathArrow';
+}
+
+/** 攻箭手的箭（程式畫的替代圖，GPT 箭矢圖交來後換掉）：朝右，128×32 */
+function makeArrowTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 32;
+  const g = c.getContext('2d')!;
+  g.lineCap = 'round';
+  g.strokeStyle = '#c8a060';
+  g.lineWidth = 4;
+  g.beginPath(); g.moveTo(14, 16); g.lineTo(108, 16); g.stroke();
+  g.fillStyle = '#eef0f4';
+  g.beginPath(); g.moveTo(126, 16); g.lineTo(104, 7); g.lineTo(108, 16); g.lineTo(104, 25); g.closePath(); g.fill();
+  g.fillStyle = '#e8e4d8';
+  for (const dy of [-1, 1]) { g.beginPath(); g.moveTo(10, 16); g.lineTo(30, 16); g.lineTo(22, 16 + dy * 10); g.lineTo(4, 16 + dy * 10); g.closePath(); g.fill(); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** 持續範圍效果的畫面：地面光圈＋每幀噴的粒子 */
@@ -151,6 +170,7 @@ export class GameView {
   private breaths = new Map<number, LiquidStream[]>();
   private readonly tmpMouth = new THREE.Vector3();
   private statueUnit!: BillboardUnit;
+  private arrowTex: THREE.Texture | null = null;
   /** 女神上次施法（射聖光彈）的時間 */
   private statueCastAt = -99;
   private statueGlow!: THREE.Sprite;
@@ -488,7 +508,26 @@ export class GameView {
       const m = v.unit.material.uniforms;
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
-      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 翻滾射擊中：整個人轉一圈（翻滾時間約 0.3 秒）
+      const rollSpin = h.alive && h.roll ? -(h.facing > 0 ? 1 : -1) * ((this.vt * 21) % (Math.PI * 2)) : 0;
+      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? rollSpin : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      if (h.alive && h.roll && Math.random() < 0.7) {
+        this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.4, life: 0.5, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5 });
+      }
+      // 藥水狂熱：身上冒粉紫色泡泡；索命箭開啟中：暗紅紫色氣息
+      if (h.alive && s.time < h.frenzyUntil && Math.random() < 0.45) {
+        this.additive.emit({
+          x: v.pos.x + (Math.random() - 0.5) * 0.8, y: 0.3 + Math.random() * 1.5, z: v.pos.z + (Math.random() - 0.5) * 0.4,
+          vy: 1.4, life: 0.6, size: 0.3, sizeEnd: 0.05, color: 0xffa0f0, colorEnd: 0xd040c0,
+        });
+      }
+      if (h.alive && s.time < h.deathMarkUntil && Math.random() < 0.5) {
+        const ang = Math.random() * Math.PI * 2;
+        this.additive.emit({
+          x: v.pos.x + Math.cos(ang) * 0.7, y: 0.2 + Math.random() * 0.4, z: v.pos.z + Math.sin(ang) * 0.7,
+          vy: 1.8, life: 0.6, size: 0.4, sizeEnd: 0.05, color: 0xff3060, colorEnd: 0x400060,
+        });
+      }
       // 盾牌衝鋒中：身後拖著金色殘光與塵土
       if (h.alive && h.charge) {
         for (let i = 0; i < 3; i++) {
@@ -568,6 +607,16 @@ export class GameView {
           life: 0.6, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.45,
         });
       }
+      // 元素石狀態：凍結＝冰藍色、Boss 緩速＝偏藍；燃燒＝身上冒小火
+      if (s.time < e.frozenUntil) v.tint.setRGB(0.55, 0.85, 1.35);
+      else if (s.time < e.slowUntil) v.tint.setRGB(v.baseTint.r * 0.75, v.baseTint.g * 0.9, v.baseTint.b * 1.2);
+      else v.tint.copy(v.baseTint);
+      if (s.time < e.burnUntil && Math.random() < dt * 14) {
+        this.additive.emit({
+          x: v.pos.x + (Math.random() - 0.5) * e.radius * 1.4, y: 0.4 + Math.random() * 1.2 * v.scale, z: v.pos.z + 0.1,
+          vy: 1.5, life: 0.45, size: 0.45, sizeEnd: 0.05, color: 0xffc040, colorEnd: 0xc02000,
+        });
+      }
       // 僵直時抖動
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
@@ -633,6 +682,14 @@ export class GameView {
           spr.renderOrder = 6;
           spr.userData.tex = t;
           v = { obj: spr, kind: 'fireball' };
+        } else if (p.kind === 'arrow' || p.kind === 'deathArrow') {
+          this.arrowTex ??= makeArrowTexture();
+          const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: this.arrowTex, color: p.kind === 'deathArrow' ? 0xff8aa8 : 0xffffff, transparent: true, depthWrite: false,
+          }));
+          spr.scale.set(1.5, 0.375, 1);
+          spr.renderOrder = 6;
+          v = { obj: spr, kind: p.kind };
         } else if (p.kind === 'holyBolt' || p.kind === 'fireBomb') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
             map: this.tex.glow, color: p.kind === 'holyBolt' ? 0xfff0a0 : p.kind === 'fireBomb' ? 0xff5a18 : 0xffa040,
@@ -697,6 +754,23 @@ export class GameView {
             vy: 0.6, life: 0.3, size: 0.6, sizeEnd: 0.1, color: 0xffb040, colorEnd: 0xc02000,
           });
         }
+      } else if (v.kind === 'arrow' || v.kind === 'deathArrow') {
+        v.obj.position.set(x, 1.25, z);
+        const spr = v.obj as THREE.Sprite;
+        const dx = p.vx;
+        const dz = p.vy;
+        if (Math.abs(dx) + Math.abs(dz) > 1e-4) {
+          const c = Math.cos(this.yaw);
+          const s2 = Math.sin(this.yaw);
+          spr.material.rotation = Math.atan2(-(dx * s2 + dz * c) * Math.sin(CAMERA_PITCH), dx * c - dz * s2);
+        }
+        // 元素石的拖尾：火＝橘紅火星、冰＝冰藍霜屑；索命箭＝暗紅紫拖尾
+        const owner = s.heroes.find((h) => h.id === p.ownerId);
+        if (v.kind === 'deathArrow') {
+          this.additive.emit({ x, y: 1.25, z, life: 0.35, size: 0.55, sizeEnd: 0.05, color: 0xff4070, colorEnd: 0x400060 });
+        }
+        if (owner?.elemFire) this.additive.emit({ x, y: 1.25, z, vy: 0.5, life: 0.25, size: 0.4, sizeEnd: 0.05, color: 0xffb040, colorEnd: 0xc02000 });
+        if (owner?.elemIce) this.additive.emit({ x, y: 1.25, z, vy: -0.2, life: 0.3, size: 0.35, sizeEnd: 0.05, color: 0xe8faff, colorEnd: 0x3a9ad8 });
       } else if (v.kind === 'shield') {
         // 飛盾：高速旋轉，拖著藍白光
         const unit = v.obj.userData.unit as BillboardUnit;
@@ -1308,6 +1382,59 @@ export class GameView {
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020,
             new THREE.Vector3(hv.pos.x + flip * 0.5 * Math.cos(this.yaw), 1.8, hv.pos.z - flip * 0.5 * Math.sin(this.yaw)), 1.8, vt, 0.18));
         }
+        break;
+      }
+      case 'arrowLaunch': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv && ev.skill === 'arrow') this.playAct(hv, 'attack', ACT_DUR.attack);
+        break;
+      }
+      case 'arrowHit': {
+        const p = new THREE.Vector3(ev.x, 1.2, ev.y);
+        if (ev.death) {
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff3070, p, 1.6, vt, 0.15));
+          this.burst(p, 5, 3, 0xffa0c0, 0x600040, 0.35);
+        } else {
+          this.burst(p, 4, 2.5, 0xf0e8d0, 0x806040, 0.25, false);
+        }
+        break;
+      }
+      case 'archerRoll': {
+        const p = new THREE.Vector3(ev.fromX, 0.3, ev.fromY);
+        this.burst(p, 8, 2, 0xc8b490, 0x806a50, 0.6, false, -0.5);
+        break;
+      }
+      case 'frenzy': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) {
+          const p = new THREE.Vector3(hv.pos.x, 1.2, hv.pos.z);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff70e0, p, 3, vt, 0.3));
+          this.burst(p, 14, 3, 0xffc0f8, 0xc030b0, 0.6);
+        }
+        break;
+      }
+      case 'deathMark': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) {
+          const p = new THREE.Vector3(hv.pos.x, 1.2, hv.pos.z);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff2050, p, 4.5, vt, 0.4));
+          this.burst(p, 24, 6, 0xffa0b0, 0x500060, 0.7);
+          this.lights.flash(p.x, 1.6, p.z, 0xff2060, 30, vt, 0.35);
+          this.shake(0.25);
+        }
+        break;
+      }
+      case 'freeze': {
+        if (!ev.slow) {
+          const v = this.enemyVis.get(ev.enemyId);
+          if (v) this.burst(new THREE.Vector3(v.pos.x, 1, v.pos.z), 6, 2, 0xffffff, 0x60b8f0, 0.4);
+        }
+        break;
+      }
+      case 'shatter': {
+        const p = new THREE.Vector3(ev.x, 1, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0e8ff, p, 2.2, vt, 0.2));
+        this.burst(p, 12, 5, 0xffffff, 0x3a9ad8, 0.5);
         break;
       }
       case 'fireballLaunch': {

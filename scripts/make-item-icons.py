@@ -102,6 +102,13 @@ ICONS = {
     'svcBless': ('#5a4a10', '<circle cx="64" cy="64" r="40" fill="#ffd860" opacity="0.25"/>'
                  '<path d="M64 12 L74 52 L114 64 L74 76 L64 116 L54 76 L14 64 L54 52 Z" fill="#fff4c0" stroke="#c89a20" stroke-width="3"/>'
                  '<circle cx="64" cy="64" r="12" fill="#fff"/>'),
+    # 2026-12-04 攻箭手：弓（替代圖）與元素石（替代圖，GPT 圖交來後換掉）
+    'bowHunter': ('#2a2414', '<path d="M40 16 Q100 64 40 112" fill="none" stroke="#9a6a34" stroke-width="8" stroke-linecap="round"/><line x1="40" y1="16" x2="40" y2="112" stroke="#e8e0c8" stroke-width="2"/>'),
+    'bowLong': ('#24301a', '<path d="M36 8 Q108 64 36 120" fill="none" stroke="#7a4a24" stroke-width="9" stroke-linecap="round"/><line x1="36" y1="8" x2="36" y2="120" stroke="#e8e0c8" stroke-width="2"/><circle cx="70" cy="64" r="5" fill="#c89a40"/>'),
+    'bowComposite': ('#3a2414', '<path d="M38 10 Q60 30 64 50 Q96 64 64 78 Q60 98 38 118" fill="none" stroke="#c8a060" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><line x1="38" y1="10" x2="38" y2="118" stroke="#f0e8d0" stroke-width="2"/>'),
+    'bowWindsong': ('#14363a', '<path d="M30 24 Q74 34 90 64 Q74 94 30 104" fill="none" stroke="#7ae0d8" stroke-width="4" opacity="0.5"/><path d="M38 8 Q110 64 38 120" fill="none" stroke="#e8f4f0" stroke-width="9" stroke-linecap="round"/><line x1="38" y1="8" x2="38" y2="120" stroke="#9af0e8" stroke-width="2"/>'),
+    'stoneFire': ('#5a1a08', '<circle cx="64" cy="66" r="34" fill="#ff6a10" opacity="0.35"/><path d="M64 26 L92 50 L84 92 L44 92 L36 50 Z" fill="#e8401a" stroke="#ffd060" stroke-width="4" stroke-linejoin="round"/><path d="M58 44 L66 58 L56 72" stroke="#ffe8a0" stroke-width="5" fill="none" stroke-linecap="round"/>'),
+    'stoneIce': ('#0a2a4a', '<circle cx="64" cy="66" r="34" fill="#7ad8ff" opacity="0.3"/><path d="M64 26 L92 50 L84 92 L44 92 L36 50 Z" fill="#6ac8f0" stroke="#e8faff" stroke-width="4" stroke-linejoin="round"/><path d="M50 50 L64 40 L78 50 M64 40 V82" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
 }
 
 for key, (color, body) in ICONS.items():

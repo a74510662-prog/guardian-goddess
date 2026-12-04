@@ -1,7 +1,7 @@
 // 規則層的資料型別。這裡只描述「遊戲狀態」，不含任何畫面資訊。
 
 export type EntityId = number;
-export type HeroKind = 'fireMage' | 'knightLeon';
+export type HeroKind = 'fireMage' | 'knightLeon' | 'archer';
 export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker';
 export type Team = 'hero' | 'enemy';
 
@@ -85,6 +85,9 @@ export interface CastSkillCommand {
   tick: number;
   playerId: number;
   skill: string;
+  /** 指向型技能（攻箭手翻滾射擊）手動施放時的目標點：滑鼠在地面上的位置 */
+  tx?: number;
+  ty?: number;
 }
 /** 切換某個技能自動／手動 */
 export interface SetAutoCastCommand {
@@ -180,6 +183,20 @@ export interface Hero extends Positioned {
   skillPoints: number;
   /** 各技能等級（0＝還沒學） */
   skillLevels: Record<string, number>;
+  /** 手動施放指向型技能時的目標點（翻滾射擊往滑鼠方向） */
+  castTx: number | null;
+  castTy: number | null;
+  /** 元素石（裝備欄）：物理技能每次傷害的額外加成，以及是否帶燃燒／凍結 */
+  physBonus: number;
+  elemFire: boolean;
+  elemIce: boolean;
+  /** 攻箭手：藥水狂熱結束時間與攻速加成（0.05＝+5%） */
+  frenzyUntil: number;
+  frenzyBonus: number;
+  /** 攻箭手：索命箭（大招）結束時間 */
+  deathMarkUntil: number;
+  /** 攻箭手：翻滾中（目標點、結束時間）；null＝沒有在翻滾 */
+  roll: { tx: number; ty: number; endAt: number } | null;
 }
 
 export interface ItemStack {
@@ -225,9 +242,20 @@ export interface Enemy extends Positioned {
   spinReadyAt: number;
   spinUntil: number;
   spinTickAt: number;
+  /** 原本的移動速度（被冰原石緩速時用來還原） */
+  speedBase: number;
+  /** 火原石・燃燒：結束時間、下一次跳傷害的時間、每次傷害、施放者 */
+  burnUntil: number;
+  burnNextAt: number;
+  burnDmg: number;
+  burnBy: EntityId;
+  /** 冰原石・凍結：凍結結束時間（被打就解凍）、下一次可以再被凍結的時間、緩速結束時間（Boss 不會被凍結，改成緩速） */
+  frozenUntil: number;
+  freezeReadyAt: number;
+  slowUntil: number;
 }
 
-export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield';
+export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield' | 'arrow' | 'deathArrow';
 
 /** 持續性的範圍效果：火焰龍捲風（會移動追怪）、燃燒地面（不動） */
 export type ZoneKind = 'fireStorm' | 'burnGround';
@@ -265,6 +293,12 @@ export interface Projectile extends Positioned {
   ox?: number;
   oy?: number;
   maxDist?: number;
+  /** 箭矢：算哪個技能的傷害（arrow 普攻、tumble 翻滾射擊） */
+  skill?: string;
+  /** 索命箭：還剩幾次傷害、下一次可以造成傷害的時間、索敵範圍（角色攻擊範圍） */
+  hitsLeft?: number;
+  nextHitAt?: number;
+  seekRange?: number;
 }
 
 /** 召喚物：火焰法師的火鳳凰（死亡變成蛋，過一段時間復活） */
@@ -383,4 +417,11 @@ export type GameEvent =
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }
-  | { type: 'bless'; time: number; heroId: EntityId; until: number };
+  | { type: 'bless'; time: number; heroId: EntityId; until: number }
+  | { type: 'arrowLaunch'; time: number; heroId: EntityId; projectileId: EntityId; skill: string; death: boolean; fire: boolean; ice: boolean }
+  | { type: 'arrowHit'; time: number; x: number; y: number; death: boolean }
+  | { type: 'archerRoll'; time: number; heroId: EntityId; fromX: number; fromY: number; tx: number; ty: number; endAt: number }
+  | { type: 'frenzy'; time: number; heroId: EntityId; until: number; bonus: number }
+  | { type: 'deathMark'; time: number; heroId: EntityId; until: number }
+  | { type: 'freeze'; time: number; enemyId: EntityId; until: number; slow: boolean }
+  | { type: 'shatter'; time: number; enemyId: EntityId; x: number; y: number }

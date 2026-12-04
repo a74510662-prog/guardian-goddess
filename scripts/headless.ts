@@ -8,7 +8,7 @@ import type { Command, GameEvent } from '../src/core/types';
 
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
-const heroKind = (process.argv[4] ?? 'fireMage') as 'fireMage' | 'knightLeon';
+const heroKind = (process.argv[4] ?? 'fireMage') as 'fireMage' | 'knightLeon' | 'archer';
 const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind }] });
 
 let tick = 0;
@@ -24,7 +24,9 @@ const stackMode = process.argv[5] === 'stack';
 type Act = { at: 'goddess' | 'item' | 'weapon' | 'armor' | 'accessory'; cmd: Omit<Command, 'tick'> };
 let acts: Act[] = [];
 let plannedFor = -1;
-const BUY_ORDER = ['ringPower', 'hourglass', 'amuletGuard', 'necklaceRegen', 'ringGuard', 'armorChain', 'ringSwift'];
+// STONES=fire,ice：先買元素石（例：STONES=fire,ice 買火＋冰各一顆）
+const STONE_IDS: Record<string, string> = { fire: 'stoneFire', ice: 'stoneIce' };
+const BUY_ORDER = [...(process.env.STONES ?? '').split(',').filter(Boolean).map((k) => STONE_IDS[k]), 'ringPower', 'hourglass', 'amuletGuard', 'necklaceRegen', 'ringGuard', 'armorChain', 'ringSwift'];
 function planShopping(): void {
   const s = sim.state;
   const h = s.heroes[0];
@@ -107,7 +109,7 @@ while (tick < 20 * 60 * 30) {
     if (target) {
       const d = Math.hypot(target.x - SX, target.y - SY) || 1;
       // 遠程保持 5 單位；近戰貼上去打
-      const keep = heroKind === 'knightLeon' ? 1.0 : 5;
+      const keep = heroKind === 'knightLeon' ? 1.0 : heroKind === 'archer' ? 6.5 : 5;
       const k = Math.max(heroKind === 'knightLeon' ? 0 : 3.5, d - keep) / d;
       gx = SX + (target.x - SX) * k;
       gy = SY + (target.y - SY) * k;

@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, KNIGHT_LEON, fireArrowCount, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
+import { ARCHER, FIRE_MAGE, KNIGHT_LEON, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -32,6 +32,13 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
       if (h.springAcc >= 1) ctx.events.push({ type: 'heal', time: now, heroId: h.id, amount: Math.round(h.springAcc) });
       h.springAcc = 0;
     }
+    if (h.roll) {
+      // 翻滾射擊：翻滾中不吃玩家移動，翻完射出 3 支箭
+      updateRoll(ctx, h);
+      resolveObstacles(s, map, h, h.radius);
+      clampArena(map, h, h.radius);
+      continue;
+    }
     if (h.charge) {
       // 盾牌衝鋒中：不吃玩家移動，直線衝向目標點
       updateCharge(ctx, h);
@@ -49,6 +56,7 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     clampArena(map, h, h.radius);
 
     if (h.kind === 'knightLeon') updateKnight(ctx, h);
+    else if (h.kind === 'archer') updateArcher(ctx, h, map);
     else updateFireMage(ctx, h);
     resolveCastQueue(ctx, h);
   }
@@ -80,6 +88,7 @@ function respawn(ctx: Ctx, map: MapDef, h: Hero): void {
   h.y = h.py = map.spring.y;
   h.casting = null;
   h.charge = null;
+  h.roll = null;
   ctx.events.push({ type: 'heroRespawn', time: ctx.s.time, heroId: h.id });
 }
 
@@ -470,6 +479,133 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.shieldThrow ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: dx / len, dirY: dy / len });
+}
+
+// ================= 攻箭手 =================
+
+/** 攻箭手目前的攻擊範圍（鷹眼） */
+export function archerRangeOf(h: Hero): number {
+  return archerRange(h.skillLevels.eagleEye ?? 0);
+}
+
+function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
+  const now = ctx.s.time;
+  const A = ARCHER;
+  const range = archerRangeOf(h);
+  const near = () => enemiesInRange(ctx, h.x, h.y, range);
+
+  // 藥水狂熱：範圍內有敵人就喝，攻速提升
+  const flv = h.skillLevels.frenzy ?? 0;
+  if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && near().length > 0) {
+    h.frenzyUntil = now + A.frenzy.duration;
+    h.frenzyBonus = frenzyBonus(flv);
+    h.skillReadyAt.frenzy = now + A.frenzy.cooldown * (1 - h.cdr);
+    ctx.events.push({ type: 'frenzy', time: now, heroId: h.id, until: h.frenzyUntil, bonus: h.frenzyBonus });
+  }
+
+  // 大招・索命箭：範圍內有敵人就開啟，期間射出的箭都會追蹤、各打 3 次
+  const dlv = h.skillLevels.deathArrow ?? 0;
+  if (dlv > 0 && wants(h, 'deathArrow') && now >= (h.skillReadyAt.deathArrow ?? 0) && near().length > 0) {
+    h.deathMarkUntil = now + A.deathArrow.duration;
+    h.skillReadyAt.deathArrow = now + A.deathArrow.cooldown * (1 - h.cdr) * skillCdMult(dlv);
+    ctx.events.push({ type: 'deathMark', time: now, heroId: h.id, until: h.deathMarkUntil });
+  }
+
+  // 翻滾射擊
+  if (castTumble(ctx, h, map, range)) return;
+
+  // 普攻：元素箭矢（單體、追蹤）
+  if (now < h.attackReadyAt) return;
+  const target = nearestEnemy(ctx, h.x, h.y, range);
+  if (!target) return;
+  shootArrow(ctx, h, target, 'arrow', A.basic.damageMult, range);
+  const haste = now < h.frenzyUntil ? h.frenzyBonus : 0;
+  h.attackReadyAt = now + A.basic.interval / (1 + haste);
+}
+
+/** 射出一支箭（索命箭期間會變成追蹤 3 次的索命箭） */
+function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: number, range: number): void {
+  const s = ctx.s;
+  const now = s.time;
+  const A = ARCHER;
+  const death = now < h.deathMarkUntil;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const sp = A.basic.projectileSpeed;
+  const id = s.nextId++;
+  const dmg = death ? mult * A.deathArrow.damageMult * skillLevelMult(h.skillLevels.deathArrow ?? 1) : mult;
+  s.projectiles.push({
+    id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
+    x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
+    damageMult: dmg, baseAtk: h.atk, splash: 0, expireAt: now + (death ? 8 : 2),
+    skill, hitsLeft: death ? A.deathArrow.hits : 1, nextHitAt: 0, seekRange: range,
+  });
+  h.facing = dx >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire, ice: h.elemIce });
+}
+
+/** 翻滾射擊：自動施放往遠離最近敵人的方向翻；手動（按 E）往滑鼠位置翻。回傳 true＝開始翻滾 */
+function castTumble(ctx: Ctx, h: Hero, map: MapDef, range: number): boolean {
+  const now = ctx.s.time;
+  const T = ARCHER.tumble;
+  const lv = h.skillLevels.tumble ?? 0;
+  if (lv <= 0 || !wants(h, 'tumble') || now < (h.skillReadyAt.tumble ?? 0)) return false;
+  const manual = h.castQueue === 'tumble' && h.castTx !== null && h.castTy !== null;
+  let dx: number;
+  let dy: number;
+  if (manual) {
+    dx = h.castTx! - h.x;
+    dy = h.castTy! - h.y;
+  } else {
+    const e = nearestEnemy(ctx, h.x, h.y, range);
+    if (!e) return false;
+    dx = h.x - e.x;
+    dy = h.y - e.y;
+  }
+  const len = Math.hypot(dx, dy);
+  const d = manual ? Math.min(T.distance, len) : T.distance;
+  const ux = len > 0.01 ? dx / len : h.facing;
+  const uy = len > 0.01 ? dy / len : 0;
+  const tx = h.x + ux * d;
+  const ty = h.y + uy * d;
+  h.roll = { tx, ty, endAt: now + d / T.speed + 0.05 };
+  h.skillReadyAt.tumble = now + T.cooldown * (1 - h.cdr) * skillCdMult(lv);
+  h.castTx = h.castTy = null;
+  h.moving = true;
+  if (Math.abs(ux) > 0.1) h.facing = ux > 0 ? 1 : -1;
+  ctx.events.push({ type: 'archerRoll', time: now, heroId: h.id, fromX: h.x, fromY: h.y, tx, ty, endAt: h.roll.endAt });
+  void map;
+  return true;
+}
+
+/** 翻滾移動：到了（或時間到）就射出 3 支箭 */
+function updateRoll(ctx: Ctx, h: Hero): void {
+  const now = ctx.s.time;
+  const T = ARCHER.tumble;
+  const r = h.roll!;
+  const dx = r.tx - h.x;
+  const dy = r.ty - h.y;
+  const len = Math.hypot(dx, dy);
+  const step = Math.min(len, T.speed * DT);
+  if (len > 0) {
+    h.x += (dx / len) * step;
+    h.y += (dy / len) * step;
+  }
+  if (len - step > 0.05 && now < r.endAt) return;
+  h.roll = null;
+  h.moving = false;
+  // 3 支箭：3 隻以上各打一隻；2 隻＝2＋1；1 隻＝3 支都打牠
+  const range = archerRangeOf(h);
+  const targets = enemiesInRange(ctx, h.x, h.y, range)
+    .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))
+    .slice(0, T.arrows);
+  if (targets.length === 0) return;
+  const mult = T.damageMult * skillLevelMult(h.skillLevels.tumble ?? 1);
+  for (let i = 0; i < T.arrows; i++) {
+    const t = targets.length >= T.arrows ? targets[i] : targets.length === 2 ? targets[i === 2 ? 1 : 0] : targets[0];
+    shootArrow(ctx, h, t, 'tumble', mult, range);
+  }
 }
 
 function schedule(ctx: Ctx, a: Scheduled): void {

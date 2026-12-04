@@ -27,7 +27,29 @@ export interface ItemDef {
   maxCharges?: number;
   /** 限定英雄（不填＝全部可用） */
   heroes?: HeroKind[];
+  /** 元素石：物理技能附帶的元素（傷害加成見 ELEMENT_STONE） */
+  element?: 'fire' | 'ice';
 }
+
+/** 元素石（2026-12-04 使用者定）：放裝備欄、不消耗、只對物理技能有效。
+ *  每顆物理傷害 +5（可累加）；燃燒／凍結效果不累加，火＋冰兩種效果同時都有 */
+export const ELEMENT_STONE = {
+  physBonus: 5,
+  /** 燃燒：每秒造成施放者攻擊力 20%，持續 3 秒；再中只刷新時間 */
+  burnDuration: 3,
+  burnTick: 1,
+  burnAtkRatio: 0.2,
+  /** 凍結：定住 1 秒；被凍結時再受到傷害就解凍，那一下 ×1.2；解凍後 3 秒內不會再被凍結 */
+  freezeDuration: 1,
+  shatterMult: 1.2,
+  freezeImmune: 3,
+  /** Boss 不會被凍結，改成緩速 */
+  bossSlowDuration: 1.5,
+  bossSlowMult: 0.6,
+};
+
+/** 物理技能（元素石只對這些有效）。法術（火焰法師的火系）不算 */
+export const PHYSICAL_SKILLS = new Set(['slash', 'shieldThrow', 'shieldCharge', 'whirlwind', 'arrow', 'tumble', 'deathArrow']);
 
 /** 藥劑的暫時效果 */
 export const BUFFS: Record<BuffKind, { name: string; duration: number; speed?: number; atkMult?: number; text: string }> = {
@@ -81,6 +103,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'swordOath', name: '誓約之劍', shop: 'weapon', slot: 'weapon', price: 680,
     desc: '受封時向大地立誓所用的劍。', stats: { atk: 24, armor: 12, maxHp: 80, cdr: 0.1 }, heroes: ['knightLeon'],
   },
+  bowHunter: {
+    id: 'bowHunter', name: '獵弓', shop: 'weapon', slot: 'weapon', price: 120,
+    desc: '獵戶常用的短弓，輕巧好拉。', stats: { atk: 7 }, heroes: ['archer'],
+  },
+  bowLong: {
+    id: 'bowLong', name: '紫杉長弓', shop: 'weapon', slot: 'weapon', price: 320,
+    desc: '王國弓兵隊的制式長弓。', stats: { atk: 16 }, heroes: ['archer'],
+  },
+  bowComposite: {
+    id: 'bowComposite', name: '角筋複合弓', shop: 'weapon', slot: 'weapon', price: 680,
+    desc: '層層貼合獸角與筋腱，拉力驚人。', stats: { atk: 27, cdr: 0.1 }, heroes: ['archer'],
+  },
+  bowWindsong: {
+    id: 'bowWindsong', name: '風語者之弓', shop: 'weapon', slot: 'weapon', price: 1300,
+    desc: '弓弦一響，風會替箭指路。', stats: { atk: 44, cdr: 0.2, maxHp: 60 }, heroes: ['archer'],
+  },
   swordHarvest: {
     id: 'swordHarvest', name: '豐穰聖劍', shop: 'weapon', slot: 'weapon', price: 1300,
     desc: '劍身浮現麥穗紋路，據說是大地親手鍛造。', stats: { atk: 38, armor: 18, maxHp: 140, cdr: 0.2 }, heroes: ['knightLeon'],
@@ -127,6 +165,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'elixirFury', name: '狂怒藥劑', shop: 'item', slot: 'item', price: 90,
     desc: '一口下肚，全身熱血沸騰。同一格最多疊 3 瓶。', buff: 'fury', maxCharges: 3,
   },
+  // 元素石（2026-12-04 使用者：道具商人販售、不消耗、所有英雄可用，只對物理技能有效）
+  stoneFire: {
+    id: 'stoneFire', name: '火原石', shop: 'item', slot: 'item', price: 300,
+    desc: '握在手裡微微發燙。物理攻擊附帶燃燒。', element: 'fire',
+  },
+  stoneIce: {
+    id: 'stoneIce', name: '冰原石', shop: 'item', slot: 'item', price: 300,
+    desc: '表面結著永不融化的霜。物理攻擊附帶凍結。', element: 'ice',
+  },
   // ---- 飾品（飾品商人）----
   ringPower: {
     id: 'ringPower', name: '力量戒指', shop: 'accessory', slot: 'item', price: 220,
@@ -155,8 +202,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 export const SHOP_STOCK: Record<ShopId, ItemId[]> = {
-  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest'],
-  item: ['potionHeal', 'potionGreater', 'elixirHaste', 'elixirFury'],
+  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest', 'bowHunter', 'bowLong', 'bowComposite', 'bowWindsong'],
+  item: ['potionHeal', 'potionGreater', 'elixirHaste', 'elixirFury', 'stoneFire', 'stoneIce'],
   armor: ['armorLeather', 'bootsWind', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
   accessory: ['amuletGuard', 'ringPower', 'ringGuard', 'necklaceRegen', 'ringSwift', 'hourglass'],
 };
@@ -188,6 +235,10 @@ export interface HeroStats {
   speed: number;
   regen: number;
   cdr: number;
+  /** 元素石：物理傷害加成與元素 */
+  physBonus: number;
+  fire: boolean;
+  ice: boolean;
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
@@ -196,11 +247,17 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   const lv = Math.max(0, level - 1);
   const out: HeroStats = {
     atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
-    speed: def.speed, regen: 0, cdr: 0,
+    speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
   };
   const ids = items.map((i) => i?.id ?? null);
   for (const id of ids) {
     if (!id) continue;
+    const el = ITEMS[id]?.element;
+    if (el) {
+      out.physBonus += ELEMENT_STONE.physBonus;
+      if (el === 'fire') out.fire = true;
+      else out.ice = true;
+    }
     const st = ITEMS[id]?.stats;
     if (!st) continue;
     out.atk += st.atk ?? 0;
@@ -223,6 +280,13 @@ export function isConsumable(def: ItemDef | undefined): boolean {
 /** 物品效果的一行說明（消耗品寫使用效果，裝備寫數值） */
 export function describeItem(def: ItemDef): string {
   if (def.heal) return `回復 ${def.heal} 生命`;
+  if (def.element) {
+    const E = ELEMENT_STONE;
+    const eff = def.element === 'fire'
+      ? `燃燒：每秒攻擊力 ${Math.round(E.burnAtkRatio * 100)}%，持續 ${E.burnDuration} 秒`
+      : `凍結 ${E.freezeDuration} 秒，再受到傷害時解凍並受到 ${E.shatterMult} 倍傷害（同一目標 ${E.freezeImmune} 秒內不再凍結；Boss 改為緩速）`;
+    return `物理技能傷害 +${E.physBonus}（可疊加）、${eff}。不會消耗`;
+  }
   if (def.buff) {
     const b = BUFFS[def.buff];
     return `${b.text}，持續 ${b.duration} 秒`;

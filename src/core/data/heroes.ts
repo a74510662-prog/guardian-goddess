@@ -83,7 +83,25 @@ export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
     { key: 'shieldCharge', startLevel: 0 },
     { key: 'whirlwind', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
+  // 2026-12-04 使用者定：鷹眼上限 10 級、藥水狂熱上限 5 級
+  archer: [
+    { key: 'eagleEye', startLevel: 0, maxLevel: 10 },
+    { key: 'frenzy', startLevel: 0, maxLevel: 5 },
+    { key: 'tumble', startLevel: 0 },
+    { key: 'deathArrow', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
+  ],
 };
+
+/** 攻箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
+export function archerRange(eagleLevel: number): number {
+  return ARCHER.basic.range + ARCHER.eagleEye.rangePerLevel * Math.max(0, eagleLevel);
+}
+
+/** 藥水狂熱各等級的攻速加成 */
+export function frenzyBonus(level: number): number {
+  const t = ARCHER.frenzy.bonus;
+  return t[Math.max(0, Math.min(t.length - 1, level - 1))];
+}
 
 /** 挑釁之盾各等級：持續時間與減傷 */
 export function tauntAt(level: number): { duration: number; reduce: number } {
@@ -282,10 +300,56 @@ export const KNIGHT_LEON = {
   },
 };
 
+/** 攻箭手（打，物理遠程）：2026-12-04 使用者定案。單體快速射擊，元素石讓箭帶燃燒／凍結 */
+export const ARCHER = {
+  name: '攻箭手',
+  title: '人類・王國弓兵',
+  maxHp: 150,
+  atk: 30,
+  speed: 6.2,
+  radius: 0.45,
+  growth: { atk: 3, maxHp: 8, armor: 0 },
+  /** 普攻・元素箭矢：單體、追蹤 */
+  basic: {
+    name: '元素箭矢',
+    interval: 0.3,
+    /** 鷹眼 0 級時的射程（從角色中心算到敵人邊緣） */
+    range: 8,
+    damageMult: 1.0,
+    projectileSpeed: 24,
+  },
+  /** 鷹眼（被動）：每級攻擊範圍 +0.4 */
+  eagleEye: { name: '鷹眼', rangePerLevel: 0.4 },
+  /** 藥水狂熱（增益）：持續 15 秒、冷卻 30 秒（不隨等級縮短，等級提高的是攻速） */
+  frenzy: { name: '藥水狂熱', duration: 15, cooldown: 30, bonus: [0.05, 0.15, 0.3, 0.6, 1.0] },
+  /** 翻滾射擊：翻滾後射出 3 支箭。自動施放時往遠離最近敵人的方向翻；手動按鍵時往滑鼠位置翻 */
+  tumble: {
+    name: '翻滾射擊',
+    cooldown: 8,
+    distance: 4.5,
+    /** 翻滾速度（4.5 公尺約 0.3 秒） */
+    speed: 15,
+    arrows: 3,
+    damageMult: 1.2,
+  },
+  /** 大招・索命箭：持續 30 秒、冷卻 60 秒；期間每支箭自動追蹤、造成 3 次傷害 */
+  deathArrow: {
+    name: '索命箭',
+    cooldown: 60,
+    duration: 30,
+    hits: 3,
+    /** 同一支箭兩次傷害之間的間隔 */
+    hitGap: 0.15,
+    /** 每次傷害的倍率（再乘大招等級倍率） */
+    damageMult: 0.8,
+  },
+};
+
 export const HEROES: Record<HeroKind, HeroBase> = {
   fireMage: FIRE_MAGE,
   knightLeon: KNIGHT_LEON,
+  archer: ARCHER,
 };
 
 /** 可選的英雄（開始畫面順序） */
-export const PLAYABLE_HEROES: HeroKind[] = ['fireMage', 'knightLeon'];
+export const PLAYABLE_HEROES: HeroKind[] = ['fireMage', 'knightLeon', 'archer'];

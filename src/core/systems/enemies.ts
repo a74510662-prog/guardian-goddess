@@ -36,7 +36,9 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     stunUntil: 0, kvx: 0, kvy: 0,
     targetHeroId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
+    speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
   };
+  e.speedBase = e.speed;
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
   if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name });

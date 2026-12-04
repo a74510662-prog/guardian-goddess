@@ -13,7 +13,7 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
-import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES } from './core/data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, archerRange } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
 import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
@@ -158,7 +158,6 @@ async function boot(): Promise<void> {
         <div class="hero-pick">
 ${pickCards(save.hero)}
           <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">祭司</div><div class="pick-desc">M2 開放</div></div>
-          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">攻箭手</div><div class="pick-desc">M2 開放</div></div>
         </div>
         <div class="start-buttons">
           <button class="btn-start" type="button">開始守護</button>
@@ -408,7 +407,10 @@ ${pickCards(save.hero)}
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };
   hud.onCast = (skill) => {
-    if (sim && canPause() && !paused) pendingCmds.push({ type: 'castSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
+    if (!sim || !canPause() || paused) return;
+    // 翻滾射擊（攻箭手）：手動施放時往滑鼠在地面上的位置翻
+    const g = skill === 'tumble' ? view.groundPoint(mouseX, mouseY) : null;
+    pendingCmds.push({ type: 'castSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill, ...(g ? { tx: g[0], ty: g[1] } : {}) });
   };
   hud.onSetAuto = (skill, auto) => {
     if (!sim) return;
@@ -433,6 +435,9 @@ ${pickCards(save.hero)}
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };
 
+  /** 遠程英雄的射程（自動戰鬥／原地警戒停下來的距離用） */
+  const rangedReach = (hero: { kind: string; skillLevels: Record<string, number> }) =>
+    hero.kind === 'archer' ? archerRange(hero.skillLevels.eagleEye ?? 0) : FIRE_MAGE.basic.range;
   // ---- 點選商人、女神 ----
   function openTarget(t: Exclude<PickTarget, null>): void {
     if (!dialog || !sim) return;
@@ -555,7 +560,7 @@ ${pickCards(save.hero)}
   function guardDirection(a: { x: number; y: number }): [number, number] {
     const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
     if (!sim || !hero || !hero.alive) return [0, 0];
-    const stopAt = hero.kind === 'knightLeon' ? KNIGHT_LEON.slash.range * 0.7 + hero.radius : FIRE_MAGE.basic.range * 0.85;
+    const stopAt = hero.kind === 'knightLeon' ? KNIGHT_LEON.slash.range * 0.7 + hero.radius : rangedReach(hero) * 0.85;
     // 站到範圍邊緣還打得到的敵人才算
     const pool = sim.state.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - a.x, e.y - a.y) - e.radius <= GUARD_RADIUS + stopAt);
     const near = (e: { x: number; y: number }) => Math.hypot(e.x - hero.x, e.y - hero.y);
@@ -615,7 +620,7 @@ ${pickCards(save.hero)}
     // 停下的距離：法師在火球射程內（留一點餘裕）；騎士要貼近到橫斬距離
     const stopAt = hero.kind === 'knightLeon'
       ? KNIGHT_LEON.slash.range * 0.7 + hero.radius + target.radius
-      : FIRE_MAGE.basic.range * 0.85;
+      : rangedReach(hero) * 0.85;
     return goTo(target.x, target.y, stopAt);
   }
 

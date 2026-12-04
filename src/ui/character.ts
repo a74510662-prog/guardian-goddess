@@ -1,7 +1,7 @@
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { HERO_SKINS, SPRITES, heroSkin, itemIcon } from '../assets/manifest';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL } from '../core/data/heroes';
+import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL } from '../core/data/heroes';
 import {
   BAG_SIZE, ITEMS, computeStats, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
@@ -219,7 +219,12 @@ export class CharacterScreen {
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
             <div class="cs-head">技能</div>
-            ${this.hero === 'knightLeon' ? `
+            ${this.hero === 'archer' ? `
+            <div class="cs-skill"><b>${ARCHER.basic.name}</b>（普攻・自動）射向最近的敵人，攻擊力 × ${ARCHER.basic.damageMult}；裝備元素石時帶燃燒／凍結</div>
+            <div class="cs-skill"><b>${ARCHER.eagleEye.name}</b>（被動，最高 10 級）射程 ${ARCHER.basic.range} 起，每級 +${ARCHER.eagleEye.rangePerLevel}</div>
+            <div class="cs-skill"><b>${ARCHER.frenzy.name}</b>（自動，最高 5 級）攻速 +5／15／30／60／100%，持續 ${ARCHER.frenzy.duration} 秒，冷卻 ${+(ARCHER.frenzy.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${ARCHER.tumble.name}</b>（自動／按 E 往滑鼠方向）翻滾後射出 ${ARCHER.tumble.arrows} 支箭，每支攻擊力 × ${ARCHER.tumble.damageMult}，冷卻 ${+(ARCHER.tumble.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${ARCHER.deathArrow.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）${ARCHER.deathArrow.duration} 秒內的箭都會追蹤並造成 ${ARCHER.deathArrow.hits} 次傷害，冷卻 ${+(ARCHER.deathArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'knightLeon' ? `
             <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.shieldThrow.name}</b>（自動）盾牌直線飛出 ${KNIGHT_LEON.shieldThrow.range} 公尺再飛回，去回各打一次，攻擊力 × ${KNIGHT_LEON.shieldThrow.damageMult}，冷卻 ${+(KNIGHT_LEON.shieldThrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>

@@ -1,5 +1,5 @@
 # 把 GPT 畫的「一張圖裡好幾格動作」去背、依指定格子切出、對齊腳底，輸出橫向多格長條圖
-# 背景可以是白底、洋紅底，或 GPT 假裝透明畫出來的灰白格子
+# 背景可以是白底、洋紅底、黑底，或 GPT 假裝透明畫出來的灰白格子
 # 用法：python scripts/action-sheet.py 原圖.png 輸出.webp "x0,y0,x1,y1" "x0,y0,x1,y1" ...
 #   每個框是一格（依播放順序），座標是原圖像素；框只要大致包住角色即可
 #   一格一張圖時：格子寫成「圖檔路徑」或「圖檔路徑@x0,y0,x1,y1」（原圖那個參數可以填 -）
@@ -17,6 +17,9 @@ def background_mask(im):
     corner = im[2, 2]
     if corner[0] > 200 and corner[1] < 80 and corner[2] > 200:
         cand = np.abs(im - np.array([255, 0, 255])).max(axis=2) < 90
+    elif corner.max() < 40:
+        # 黑底（2026-12-04 攻箭手）：只從外框往內填「幾乎全黑」的像素，深色衣服、靴子不會被挖空
+        cand = mx < 14
     else:
         # 白底／灰白格子：很亮、幾乎沒有顏色
         cand = (mn > 200) & (mx - mn < 20)
@@ -37,6 +40,15 @@ def background_mask(im):
             if 0 <= ny < H and 0 <= nx < W and cand[ny, nx] and not bg[ny, nx]:
                 bg[ny, nx] = True; q.append((ny, nx))
     # 被角色圍起來的小塊背景（腋下、披風縫）：夠大、夠亮的也挖掉
+    if corner.max() < 40:
+        # 被角色圍起來的純黑大塊（弓和弓弦之間）也挖掉；披風暗面不是純黑，不會被挖
+        lab, n = ndimage.label((mx < 10) & ~bg)
+        if n:
+            sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+            for i, sz in enumerate(sizes):
+                if sz > 300:
+                    bg |= lab == i + 1
+        return bg
     lab, n = ndimage.label(cand & ~bg)
     if n:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))

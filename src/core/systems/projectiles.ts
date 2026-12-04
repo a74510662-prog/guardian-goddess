@@ -1,7 +1,7 @@
 import { DT } from '../constants';
-import { FIRE_MAGE, KNIGHT_LEON, skillLevelMult } from '../data/heroes';
+import { ARCHER, FIRE_MAGE, KNIGHT_LEON, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
-import type { Projectile } from '../types';
+import type { Enemy, Projectile } from '../types';
 import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
 
 export function updateProjectiles(ctx: Ctx): void {
@@ -11,6 +11,10 @@ export function updateProjectiles(ctx: Ctx): void {
   for (const p of s.projectiles) {
     if (p.kind === 'shield') {
       if (updateShield(ctx, p)) keep.push(p);
+      continue;
+    }
+    if (p.kind === 'arrow' || p.kind === 'deathArrow') {
+      if (updateArrow(ctx, p)) keep.push(p);
       continue;
     }
     // 找追蹤目標的位置
@@ -139,4 +143,61 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
     });
   }
   return true;
+}
+
+/** 攻箭手的箭：追蹤目標。普通箭打一次就消失；索命箭打 3 次（目標死了就在攻擊範圍內找最近的敵人打剩下的次數）。回傳 false＝消失 */
+function updateArrow(ctx: Ctx, p: Projectile): boolean {
+  const s = ctx.s;
+  const now = s.time;
+  const death = p.kind === 'deathArrow';
+  if (now >= p.expireAt) return false;
+  let target = findEnemy(s, p.targetId);
+  if (!target) {
+    if (!death) return false;
+    target = nearestTo(s.enemies, p.x, p.y, p.seekRange ?? 8);
+    if (!target) return false;
+    p.targetId = target.id;
+  }
+  const dx = target.x - p.x;
+  const dy = target.y - p.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const reach = target.radius + 0.35;
+  if (len > reach) {
+    p.vx = (dx / len) * p.speed;
+    p.vy = (dy / len) * p.speed;
+    const step = Math.min(len, p.speed * DT);
+    p.x += (dx / len) * step;
+    p.y += (dy / len) * step;
+    if (dist(p.x, p.y, target.x, target.y) > reach) return true;
+  } else {
+    // 黏在目標身上（索命箭連打時）
+    p.x = target.x - (p.vx / p.speed) * reach * 0.5;
+    p.y = target.y - (p.vy / p.speed) * reach * 0.5;
+  }
+  if (now < (p.nextHitAt ?? 0)) return true;
+  const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
+  ctx.events.push({ type: 'arrowHit', time: now, x: target.x, y: target.y, death });
+  damageEnemy(ctx, target, amount, crit, {
+    time: now, sourceHeroId: p.ownerId, skill: death ? 'deathArrow' : p.skill ?? 'arrow',
+    knock: { dx: p.vx, dy: p.vy, speed: 0.8 },
+  });
+  p.hitsLeft = (p.hitsLeft ?? 1) - 1;
+  p.nextHitAt = now + ARCHER_HIT_GAP;
+  return p.hitsLeft > 0;
+}
+
+const ARCHER_HIT_GAP = ARCHER.deathArrow.hitGap;
+
+function nearestTo(enemies: Enemy[], x: number, y: number, range: number): Enemy | undefined {
+  let best: Enemy | undefined;
+  let bestD = Infinity;
+  for (const e of enemies) {
+    if (e.hp <= 0 || !e.inside) continue;
+    const d = dist(x, y, e.x, e.y) - e.radius;
+    if (d <= range && d < bestD) {
+      bestD = d;
+      best = e;
+    }
+  }
+  return best;
 }
