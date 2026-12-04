@@ -167,6 +167,34 @@ export class GameView {
     spr.userData.tex = t;
     return spr;
   }
+  /** 殘影：複製目前這一格，留在原地淡出 */
+  private spawnGhost(src: THREE.Sprite, key: keyof typeof FX, frame: number, life = 0.22, alpha = 0.55): void {
+    const g = this.fxSprite(key, 1);
+    g.scale.copy(src.scale);
+    g.position.copy(src.position);
+    g.material.rotation = src.material.rotation;
+    g.material.blending = THREE.AdditiveBlending;
+    g.material.color.setRGB(1, 0.55, 0.75);
+    g.renderOrder = 5;
+    this.setFxFrame(g, key, frame);
+    this.scene.add(g);
+    const born = this.vt;
+    const s0 = src.scale.clone();
+    this.effects.push({
+      update: (vt) => {
+        const t = (vt - born) / life;
+        if (t >= 1) return false;
+        g.material.opacity = alpha * (1 - t) * (1 - t);
+        g.scale.set(s0.x * (1 - 0.25 * t), s0.y * (1 - 0.4 * t), 1);
+        return true;
+      },
+      dispose: () => {
+        g.removeFromParent();
+        g.material.dispose();
+        (g.userData.tex as THREE.Texture).dispose();
+      },
+    });
+  }
   private setFxFrame(spr: THREE.Sprite, key: keyof typeof FX, frame: number): void {
     (spr.userData.tex as THREE.Texture).offset.x = frame / FX[key].frames;
   }
@@ -759,13 +787,15 @@ export class GameView {
             if (owner?.elemIce) keys.push('arrowIce');
           }
           if (!keys.length) keys.push('arrow');
-          const spr = this.fxSprite(keys[0], keys[0] === 'arrow' ? 0.27 : 0.72);
+          // 2026-12-04 使用者：元素箭矢（火／冰）縮小 0.72→0.5；索命箭維持 0.72
+          const ELEM_H = 0.5;
+          const spr = this.fxSprite(keys[0], keys[0] === 'arrow' ? 0.27 : keys[0] === 'arrowDeath' ? 0.72 : ELEM_H);
           spr.userData.fxKey = keys[0];
           // 第二、三層：稍微錯開、略小，兩種光效都看得到
           spr.userData.layers = keys.slice(1).map((k, i) => {
-            const l = this.fxSprite(k, 0.72 * (0.9 - i * 0.08));
+            const l = this.fxSprite(k, ELEM_H * (0.9 - i * 0.08));
             l.userData.fxKey = k;
-            l.userData.dy = (i + 1) * 0.1;
+            l.userData.dy = (i + 1) * 0.07;
             l.renderOrder = 7 + i;
             this.scene.add(l);
             return l;
@@ -849,6 +879,11 @@ export class GameView {
         const key = spr.userData.fxKey as keyof typeof FX;
         this.setFxFrame(spr, key, this.fxFrame(key, 14, p.id));
         spr.material.rotation = this.screenAngle(p.vx, p.vy, spr.material.rotation);
+        // 索命箭殘影（2026-12-04 使用者）：每 0.03 秒在原地留一個同格的影子，0.22 秒內淡出縮小
+        if (v.kind === 'deathArrow' && this.vt - ((spr.userData.ghostAt as number | undefined) ?? -1) >= 0.03) {
+          spr.userData.ghostAt = this.vt;
+          this.spawnGhost(spr, key, this.fxFrame(key, 14, p.id));
+        }
         for (const l of (spr.userData.layers ?? []) as THREE.Sprite[]) {
           const lk = l.userData.fxKey as keyof typeof FX;
           l.position.set(x, 1.25 + (l.userData.dy as number), z);
