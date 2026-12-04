@@ -9,6 +9,7 @@ import { SHOP_NAMES } from '../core/data/items';
 import type { Enemy, EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
+import { SpringScene } from './spring';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnZone, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
@@ -210,6 +211,10 @@ export class GameView {
   private world!: WorldRefs;
   /** 地圖迷霧（2026-12-04 使用者；測試面板可開關） */
   private fog: FogOfWar | null = null;
+  /** 手繪溫泉（批次007） */
+  private spring: SpringScene | null = null;
+  /** 英雄上一幀是不是在溫泉裡（走進去時濺水花） */
+  private inSpring = new Map<number, boolean>();
   private fogOn = localStorage.getItem('gg-fog') !== '0';
 
   setFog(on: boolean): void {
@@ -371,6 +376,8 @@ export class GameView {
     if (!this.world) {
       this.world = buildWorld(sim.map);
       this.scene.add(this.world.root);
+      this.spring = new SpringScene(sim.map);
+      this.scene.add(this.spring.root);
       this.fog = new FogOfWar(sim.map);
       this.fog.setEnabled(this.fogOn);
       this.scene.add(this.fog.mesh);
@@ -703,6 +710,14 @@ export class GameView {
       // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
       this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
       this.statusFx(v, 'blessAura', h.alive && s.time < h.blessUntil, 2.3, 1.05, 8, -0.06);
+      // 溫泉（批次007 HUM-S12）：走進去濺水花；泡著回血時腳下綠色回復光
+      const sp = this.sim?.map.spring;
+      if (sp) {
+        const inside = h.alive && Math.hypot(h.x - sp.x, h.y - sp.y) < sp.r;
+        if (inside && !this.inSpring.get(h.id)) this.fx('springSplash', new THREE.Vector3(v.pos.x, 0.45, v.pos.z + 0.1), 2.2, 0.6);
+        this.inSpring.set(h.id, inside);
+        this.statusFx(v, 'springHeal', inside && h.hp < h.maxHp, 1.7, 0.7, 8, 0.06);
+      }
       // Boss 造成的暈眩星星、流血（批次006 ORC-S03）
       this.statusFx(v, 'orcStun', h.alive && s.time < h.stunUntil, 0.6, 2.55, 10);
       this.statusFx(v, 'orcBleed', h.alive && s.time < h.bleedUntil && h.bleedStacks > 0, 1.0, 1.2, 8, 0.08);
@@ -1243,18 +1258,8 @@ export class GameView {
   }
 
   private updateStatue(dt: number): void {
-    // 溫泉熱氣與水面光點
-    const sp = this.sim?.map.spring;
-    if (sp) {
-      for (let n = Math.random() < dt * 18 ? 1 : 0; n > 0; n--) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.sqrt(Math.random()) * sp.r * 0.9;
-        this.smoke.emit({
-          x: sp.x + Math.cos(a) * r, y: 0.3, z: sp.y + Math.sin(a) * r, vy: 0.9, vx: 0.15,
-          life: 2.2, size: 0.8, sizeEnd: 2.2, color: 0xffffff, colorEnd: 0xe8f4f8, alpha: 0.35,
-        });
-      }
-    }
+    // 溫泉：手繪熱氣、波光、冒泡、泉水流、火盆火星（批次007）
+    this.spring?.update(this.vt, dt, this.additive);
     this.statueUnit.face(this.camera);
     // 活體女神：緩緩漂浮
     this.statueUnit.body.position.y = 0.15 + Math.sin(this.vt * 1.4) * 0.12;
@@ -2052,6 +2057,8 @@ export class GameView {
         const h = this.sim?.state.heroes.find((x) => x.id === ev.heroId);
         if (h) {
           this.fx('revive', new THREE.Vector3(h.x, 1.3, h.y), 3.2, 1.0);
+          // 在溫泉復活：水柱（批次007 HUM-S12）
+          this.fx('springRevive', new THREE.Vector3(h.x, 1.5, h.y), 3.0, 1.0);
         }
         this.onUiEvent(ev);
         break;

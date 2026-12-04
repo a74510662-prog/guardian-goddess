@@ -217,6 +217,14 @@ export const FX = {
   frenzyAura: { url: packUrl('human', 'skills', 'fx_frenzy_aura.webp'), aspect: 0.9245, frames: 4 },
   rollDust: { url: packUrl('human', 'skills', 'fx_roll_dust.webp'), aspect: 1.9453, frames: 4 },
   deathMark: { url: packUrl('human', 'skills', 'fx_death_mark.webp'), aspect: 0.9661, frames: 4 },
+  // 溫泉（批次007 HUM-S11～S12，fx-layout.py 切）
+  springSteam: { url: packUrl('human', 'skills', 'fx_spring_steam.webp'), aspect: 1.2422, frames: 4 },
+  springShimmer: { url: packUrl('human', 'skills', 'fx_spring_shimmer.webp'), aspect: 2.0885, frames: 4 },
+  springBubbles: { url: packUrl('human', 'skills', 'fx_spring_bubbles.webp'), aspect: 0.9141, frames: 4 },
+  springFlow: { url: packUrl('human', 'skills', 'fx_spring_flow.webp'), aspect: 1.1146, frames: 4 },
+  springHeal: { url: packUrl('human', 'skills', 'fx_spring_heal.webp'), aspect: 1.125, frames: 4 },
+  springRevive: { url: packUrl('human', 'skills', 'fx_spring_revive.webp'), aspect: 1.1458, frames: 4 },
+  springSplash: { url: packUrl('human', 'skills', 'fx_spring_splash.webp'), aspect: 1.5495, frames: 4 },
   // 獸人戰士 Boss 特效（批次006 ORC-S01～S03，fx-layout.py 切）
   orcAxeSpin: { url: packUrl('orc', 'skills', 'fx_red_axe_spin.webp'), aspect: 1.2292, frames: 4 },
   orcAxeStuck: { url: packUrl('orc', 'skills', 'fx_red_axe_stuck.webp'), aspect: 1.0755, frames: 1 },

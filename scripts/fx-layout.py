@@ -39,6 +39,8 @@ SOURCES = {
     'S08': ART / '攻箭手' / 'archer_icons_arrows.png',
     'S09': ART / '攻箭手' / 'archer_hit_status_fx.png',
     'S10': ART / '攻箭手' / 'archer_buff_roll_ult_fx.png',
+    'S11': GAME.parent.parent / 'AI遊戲工作室' / '美術' / '定稿' / '人類' / '技能特效' / 'HUM-S11.png',
+    'S12': GAME.parent.parent / 'AI遊戲工作室' / '美術' / '定稿' / '人類' / '技能特效' / 'HUM-S12.png',
 }
 
 # 分隔白線畫得很淡的表
@@ -94,6 +96,19 @@ SHEETS = {
         [('fx_frenzy_aura', 4, 'h')],
         [('fx_roll_dust', 4, 'h')],
         [('fx_death_mark', 4, 'h')],
+    ],
+    # 溫泉（批次007 HUM-S11～S12，2026-12-04）：熱氣 4｜波光 4｜冒泡 4｜泉水流 4
+    'S11': [
+        [('fx_spring_steam', 4, 'h')],
+        [('fx_spring_shimmer', 4, 'h')],
+        [('fx_spring_bubbles', 4, 'h')],
+        [('fx_spring_flow', 4, 'h')],
+    ],
+    # 泡溫泉回血 4｜溫泉復活水柱 4｜走進溫泉水花 4
+    'S12': [
+        [('fx_spring_heal', 4, 'h')],
+        [('fx_spring_revive', 4, 'h')],
+        [('fx_spring_splash', 4, 'h')],
     ],
     # 獸人戰士（批次006 ORC-S01～S03，2026-12-04）：輸出到 packs/orc/skills
     # 紅斧飛行 4｜插地紅斧 1＋紅色危險區 4｜鎖鏈藍斧弧光 4

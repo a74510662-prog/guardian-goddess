@@ -109,19 +109,7 @@ export function buildWorld(map: MapDef): WorldRefs {
   mosaic.receiveShadow = true;
   root.add(mosaic);
 
-  // ---- 溫泉：石砌池邊＋水面（熱氣粒子在畫面層）----
-  const sp = map.spring;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(sp.r + 0.25, 0.45, 8, 40), stoneDark);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(sp.x, 0.2, sp.y);
-  rim.scale.z = 0.6;
-  const water = new THREE.Mesh(
-    new THREE.CircleGeometry(sp.r, 48),
-    new THREE.MeshLambertMaterial({ color: 0x6ad8e8, emissive: 0x1a6878, transparent: true, opacity: 0.88 }),
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(sp.x, 0.12, sp.y);
-  root.add(rim, water);
+  // ---- 溫泉：2026-12-04 換成手繪（批次007），在 render/spring.ts ----
 
   // ---- 聖像台座 ----
   const statueBase = new THREE.Group();

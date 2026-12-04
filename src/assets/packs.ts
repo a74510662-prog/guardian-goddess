@@ -140,6 +140,6 @@ export const RACE_PACKS: RacePack[] = [
 const base = import.meta.env?.BASE_URL ?? '/';
 
 /** 模組包裡某個檔案的網址 */
-export function packUrl(race: RaceId, sub: 'heroes' | 'portraits' | 'skills' | 'monsters' | 'guardian' | 'npcs', file: string): string {
+export function packUrl(race: RaceId, sub: 'heroes' | 'portraits' | 'skills' | 'monsters' | 'guardian' | 'npcs' | 'scene', file: string): string {
   return `${base}assets/packs/${race}/${sub}/${file}`;
 }
