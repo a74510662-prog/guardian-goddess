@@ -9,6 +9,7 @@ import { DT } from '../constants';
 import { BOSS } from '../data/enemies';
 import { dist } from '../math';
 import { random } from '../rng';
+import type { MapDef } from '../data/map';
 import type { BossState, Enemy, Hero } from '../types';
 import { damageHero, damageStatue, rollDamage, type Ctx } from './combat';
 
@@ -17,8 +18,26 @@ export function newBossState(now: number): BossState {
   return { act: null, throwReadyAt: t, chainReadyAt: t, jumpReadyAt: t + 2, tornadoReadyAt: 0, axe: null };
 }
 
-function aliveHeroes(ctx: Ctx): Hero[] {
-  return ctx.s.heroes.filter((h) => h.alive);
+/** Boss 遠離溫泉（2026-12-04 使用者）：這一點在不在溫泉禁區裡 */
+export function inSpringZone(map: MapDef, x: number, y: number): boolean {
+  return dist(x, y, map.spring.x, map.spring.y) < BOSS.springAvoid;
+}
+
+/** Boss 遠離溫泉：被推回禁區外緣 */
+export function keepOutOfSpring(map: MapDef, e: Enemy): void {
+  const sp = map.spring;
+  const d = dist(e.x, e.y, sp.x, sp.y);
+  if (d >= BOSS.springAvoid) return;
+  const k = d < 0.01 ? 1 : 1 / d;
+  const dx = d < 0.01 ? 1 : (e.x - sp.x) * k;
+  const dy = d < 0.01 ? 0 : (e.y - sp.y) * k;
+  e.x = sp.x + dx * BOSS.springAvoid;
+  e.y = sp.y + dy * BOSS.springAvoid;
+}
+
+/** Boss 會鎖定的英雄：活著、而且不在溫泉禁區裡 */
+function aliveHeroes(ctx: Ctx, map: MapDef): Hero[] {
+  return ctx.s.heroes.filter((h) => h.alive && !inSpringZone(map, h.x, h.y));
 }
 
 function nearest(list: Hero[], x: number, y: number): Hero | undefined {
@@ -105,7 +124,7 @@ function updateAxe(ctx: Ctx, e: Enemy, b: BossState): void {
 }
 
 /** 回傳 true＝這個 tick 由 Boss 技能接管（不走一般的追擊／普攻） */
-export function updateBossSkills(ctx: Ctx, e: Enemy): boolean {
+export function updateBossSkills(ctx: Ctx, e: Enemy, map: MapDef): boolean {
   const s = ctx.s;
   const now = s.time;
   const b = (e.bossState ??= newBossState(now));
@@ -187,7 +206,7 @@ export function updateBossSkills(ctx: Ctx, e: Enemy): boolean {
           e.spinUntil = 0;
           return false;
         }
-        const target = nearest(aliveHeroes(ctx), e.x, e.y);
+        const target = nearest(aliveHeroes(ctx, map), e.x, e.y);
         const tx = target ? target.x : s.statue.x;
         const ty = target ? target.y : s.statue.y;
         if (dist(e.x, e.y, tx, ty) > 0.5) moveToward(e, tx, ty, e.speed * BOSS.tornadoSpeed);
@@ -210,7 +229,7 @@ export function updateBossSkills(ctx: Ctx, e: Enemy): boolean {
   }
 
   // ---- 選下一招（照優先順序）----
-  const heroes = aliveHeroes(ctx);
+  const heroes = aliveHeroes(ctx, map);
   if (heroes.length === 0) return false;
   const near = nearest(heroes, e.x, e.y)!;
   const dNear = dist(e.x, e.y, near.x, near.y);

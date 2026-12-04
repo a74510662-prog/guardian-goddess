@@ -9,7 +9,7 @@ import { FIRE_MAGE } from '../data/heroes';
 import { damageSummon, findTargetableSummon, nearestTargetableSummon } from './summons';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
-import { applyBleed, newBossState, updateBossSkills } from './boss';
+import { applyBleed, inSpringZone, keepOutOfSpring, newBossState, updateBossSkills } from './boss';
 import { gateDetour, insideArena, insideWall } from '../data/map';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
@@ -83,7 +83,10 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
       e.moving = false;
       continue;
     }
-    if (e.boss && updateBossSkills(ctx, e)) continue;
+    if (e.boss && updateBossSkills(ctx, e, map)) {
+      keepOutOfSpring(map, e);
+      continue;
+    }
 
     // 選目標：英雄靠近就轉打英雄，追太遠就放棄回頭打神像
     // 被嘲諷時只追打嘲諷者（不受放棄距離限制）
@@ -91,13 +94,20 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     let hero: Hero | undefined = taunter?.alive ? taunter : e.targetHeroId !== null ? findHero(s, e.targetHeroId) : undefined;
     // Boss 是敵方英雄：不會放棄追擊，而且全場找英雄單挑；英雄都倒下才去打女神
     if (hero && hero !== taunter && (!hero.alive || (!e.boss && dist(e.x, e.y, hero.x, hero.y) > ENEMY_LEASH_RANGE))) hero = undefined;
-    if (!hero && (e.inside || e.boss)) hero = nearestAliveHero(s.heroes, e.x, e.y, e.boss ? 999 : ENEMY_AGGRO_RANGE);
+    // Boss 遠離溫泉（2026-12-04 使用者）：躲進溫泉的英雄 Boss 不追（嘲諷也一樣）
+    if (e.boss && hero && inSpringZone(map, hero.x, hero.y)) hero = undefined;
+    if (!hero && (e.inside || e.boss)) {
+      hero = e.boss
+        ? nearestAliveHero(s.heroes.filter((h) => !inSpringZone(map, h.x, h.y)), e.x, e.y, 999)
+        : nearestAliveHero(s.heroes, e.x, e.y, ENEMY_AGGRO_RANGE);
+    }
     // 目標優先順序（2026-12-04 使用者定）：召喚物（非英雄角色）> 英雄 > 女神；被嘲諷時例外，只打嘲諷者
     let summon: Summon | undefined;
     if (!(taunter?.alive)) {
       summon = findTargetableSummon(ctx, e.targetSummonId);
       if (summon && !e.boss && dist(e.x, e.y, summon.x, summon.y) > ENEMY_LEASH_RANGE) summon = undefined;
       if (!summon && (e.inside || e.boss)) summon = nearestTargetableSummon(ctx, e.x, e.y, e.boss ? 999 : ENEMY_AGGRO_RANGE);
+      if (e.boss && summon && inSpringZone(map, summon.x, summon.y)) summon = undefined;
     }
     e.targetSummonId = summon ? summon.id : null;
     if (summon) hero = undefined;
@@ -145,6 +155,8 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
   }
 
   separate(ctx, map);
+  // Boss 遠離溫泉：所有移動（追人、行軍、被推擠）之後都推回禁區外
+  for (const e of s.enemies) if (e.boss && e.hp > 0) keepOutOfSpring(map, e);
 }
 
 /** 被動「行軍衝刺」：附近沒有英雄、而且在城牆外時加速 */
