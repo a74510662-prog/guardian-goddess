@@ -252,8 +252,10 @@ export class Sound {
     src.connect(g).connect(this.sfxBus);
     const t0 = now + delay;
     let dur = buf.duration / src.playbackRate.value;
+    // 注意：一定要先 start 才能 stop（2026-12-05 順序錯了會丟錯誤，害 Boss 招式特效沒畫出來）
+    src.start(t0);
     if (loopFor > 0) {
-      this.loops.get(id)?.src.stop();
+      try { this.loops.get(id)?.src.stop(); } catch { /* 舊的已經停了 */ }
       src.loop = true;
       dur = loopFor;
       g.gain.setValueAtTime(vol, t0 + Math.max(0, loopFor - 0.3));
@@ -262,7 +264,6 @@ export class Sound {
       this.loops.set(id, { src, g });
       src.onended = () => { if (this.loops.get(id)?.src === src) this.loops.delete(id); };
     }
-    src.start(t0);
     this.live.set(id, (this.live.get(id) ?? 0) + 1);
     setTimeout(() => this.live.set(id, Math.max(0, (this.live.get(id) ?? 1) - 1)), (delay + dur) * 1000 + 20);
   }

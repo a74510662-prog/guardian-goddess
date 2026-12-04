@@ -298,8 +298,13 @@ ${pickCards(save.hero)}
   };
 
   view.onPlayEvent = (ev: GameEvent) => {
-    sound.listener = view.listenerPos;
-    sound.event(ev, localHeroId);
+    // 聲音出錯不能影響畫面特效（2026-12-05 曾因音效錯誤害 Boss 招式特效沒顯示）
+    try {
+      sound.listener = view.listenerPos;
+      sound.event(ev, localHeroId);
+    } catch (err) {
+      console.error('sound', err);
+    }
   };
 
   view.onUiEvent = (ev: GameEvent) => {

@@ -1620,7 +1620,11 @@ export class GameView {
 
   private playEvent(ev: GameEvent): void {
     const vt = this.vt;
-    this.onPlayEvent(ev);
+    try {
+      this.onPlayEvent(ev);
+    } catch (err) {
+      console.error(err);
+    }
     switch (ev.type) {
       case 'damage': {
         if (ev.targetKind === 'enemy') {
