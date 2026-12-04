@@ -168,6 +168,9 @@ while (tick < 20 * 60 * 30) {
     if (ev.type === 'heroDown') stats.heroDowns++;
     // Boss 統計（2026-12-04 新 Boss 獸人戰士）
     if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
+    if (ev.type === 'phoenixDeath') bossStat.phoenixToEgg = (bossStat.phoenixToEgg ?? 0) + 1;
+    if (ev.type === 'phoenixEggBreak') bossStat.eggBroken = (bossStat.eggBroken ?? 0) + 1;
+    if (ev.type === 'phoenixRebirth') bossStat.eggHatched = (bossStat.eggHatched ?? 0) + 1;
     if (ev.type === 'bossAxePick') bossStat.pick = (bossStat.pick ?? 0) + 1;
     if (ev.type === 'heroStun') bossStat.stun = (bossStat.stun ?? 0) + 1;
     if (ev.type === 'heroDown' && s.enemies.some((e) => e.boss)) bossStat.downs = (bossStat.downs ?? 0) + 1;

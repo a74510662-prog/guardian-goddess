@@ -339,7 +339,7 @@ export interface Summon extends Positioned {
   ownerId: EntityId;
   hp: number;
   maxHp: number;
-  /** 'alive'＝飛行戰鬥中，'egg'＝鳳凰蛋（不會被攻擊，時間到就復活） */
+  /** 'alive'＝飛行戰鬥中，'egg'＝鳳凰蛋（2026-12-04 起敵人也會打蛋；打破就不會孵化，時間到才復活） */
   phase: 'alive' | 'egg';
   /** 鳳凰：持續時間結束；蛋：復活時間 */
   phaseEndsAt: number;
@@ -439,6 +439,8 @@ export type GameEvent =
   | { type: 'phoenixDeath'; time: number; summonId: EntityId; x: number; y: number }
   | { type: 'phoenixRebirth'; time: number; summonId: EntityId; x: number; y: number; radius: number }
   | { type: 'phoenixExpire'; time: number; summonId: EntityId; x: number; y: number }
+  /** 鳳凰蛋被敵人打破（不會孵化） */
+  | { type: 'phoenixEggBreak'; time: number; summonId: EntityId; x: number; y: number }
   | { type: 'phoenixBreath'; time: number; summonId: EntityId; targets: { x: number; y: number; hit: boolean; /** 打到的第一隻敵人（0＝空噴） */ targetId: EntityId }[] }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }

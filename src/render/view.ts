@@ -981,7 +981,8 @@ export class GameView {
         v.egg.root.position.set(x + Math.sin(this.vt * (10 + k * 30)) * 0.04 * k, 0, z);
         v.egg.face(this.camera);
         v.egg.show('idle', Math.min(3, Math.floor(k * 4)));
-        v.egg.material.uniforms.flash.value = Math.max(0, Math.sin(this.vt * (4 + k * 12))) * k * 0.25;
+        // 被打時閃白（2026-12-04 起敵人會打蛋）
+        v.egg.material.uniforms.flash.value = Math.max(v.flash * 0.8, Math.max(0, Math.sin(this.vt * (4 + k * 12))) * k * 0.25);
         if (Math.random() < 0.3 + k * 0.6) {
           this.additive.emit({
             x: x + (Math.random() - 0.5) * 0.8, y: 0.2 + Math.random() * 0.4, z,
@@ -1743,6 +1744,21 @@ export class GameView {
           // 多隻同時爆只震一次，而且很輕
           if (ev.targets.length > 0) this.shake(0.08);
         });
+        break;
+      }
+      case 'phoenixEggBreak': {
+        // 鳳凰蛋被打破：蛋殼碎片四散、火光熄滅
+        const p = new THREE.Vector3(ev.x, 0.5, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, p, 2.2, vt, 0.25));
+        this.burst(p, 16, 4, 0xfff0d0, 0x803010, 0.5);
+        for (let i = 0; i < 8; i++) {
+          const a2 = (i / 8) * Math.PI * 2;
+          this.smoke.emit({
+            x: ev.x, y: 0.4, z: ev.y, vx: Math.cos(a2) * 2, vz: Math.sin(a2) * 2, vy: 1.2,
+            life: 0.5, size: 0.4, sizeEnd: 0.8, color: 0x806050, colorEnd: 0x403028, alpha: 0.5,
+          });
+        }
+        this.shake(0.1);
         break;
       }
       case 'phoenixDeath': {

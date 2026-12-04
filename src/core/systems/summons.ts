@@ -31,34 +31,41 @@ export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {
 
 /** 敵人打召喚物（2026-12-04：敵人會主動鎖定召喚物攻擊，取代舊的「貼身自動反擊」） */
 export function damageSummon(ctx: Ctx, m: Summon, amount: number, skill: string): void {
-  if (m.phase !== 'alive' || m.hp <= 0) return;
+  if (m.hp <= 0) return;
   const now = ctx.s.time;
   m.hp -= amount;
   ctx.events.push({
     type: 'damage', time: now, targetId: m.id, targetKind: 'summon', amount, crit: false,
     x: m.x, y: m.y, sourceTeam: 'enemy', skill,
   });
-  if (m.hp <= 0) {
-    // 變成鳳凰蛋
+  if (m.hp > 0) return;
+  if (m.phase === 'egg') {
+    // 2026-12-04 使用者：蛋被打破，鳳凰不會再孵化（下一次 updateSummons 移除）
     m.hp = 0;
+    ctx.events.push({ type: 'phoenixEggBreak', time: now, summonId: m.id, x: m.x, y: m.y });
+    return;
+  }
+  {
+    // 變成鳳凰蛋（蛋有自己的生命，敵人可以打）
+    m.hp = Math.max(1, Math.round(m.maxHp * P.eggHpRatio));
     m.phase = 'egg';
     m.phaseEndsAt = now + P.eggTime;
     ctx.events.push({ type: 'phoenixDeath', time: now, summonId: m.id, x: m.x, y: m.y });
   }
 }
 
-/** 可以被敵人攻擊的召喚物（鳳凰蛋不會被攻擊） */
+/** 可以被敵人攻擊的召喚物（2026-12-04 起鳳凰蛋也可以被攻擊） */
 export function findTargetableSummon(ctx: Ctx, id: EntityId | null): Summon | undefined {
   if (id === null) return undefined;
   const m = ctx.s.summons.find((x) => x.id === id);
-  return m && m.phase === 'alive' && m.hp > 0 ? m : undefined;
+  return m && m.hp > 0 ? m : undefined;
 }
 
 export function nearestTargetableSummon(ctx: Ctx, x: number, y: number, range: number): Summon | undefined {
   let best: Summon | undefined;
   let bd = range;
   for (const m of ctx.s.summons) {
-    if (m.phase !== 'alive' || m.hp <= 0) continue;
+    if (m.hp <= 0) continue;
     const d = dist(x, y, m.x, m.y);
     if (d <= bd) {
       bd = d;
@@ -75,6 +82,7 @@ export function updateSummons(ctx: Ctx): void {
   for (const m of s.summons) {
     const owner = findHero(s, m.ownerId);
     if (m.phase === 'egg') {
+      if (m.hp <= 0) continue; // 蛋被打破了
       if (now >= m.phaseEndsAt) rebirth(ctx, m, owner);
       keep.push(m);
       continue;
