@@ -1445,7 +1445,7 @@ export class GameView {
       const e = v.deadAt < 0 ? byId.get(id) : undefined;
       if (e) {
         const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
-        ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis);
+        ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level);
       } else {
         ov.removeBar(id);
       }

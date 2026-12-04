@@ -14,6 +14,8 @@ export interface CampMob {
   aggroHero: EntityId;
   /** 正在走回出生點（期間不受傷害） */
   returning: boolean;
+  /** 等級＝重生（出生）當下的波數（2026-12-05 使用者同意） */
+  level: number;
 }
 export type Team = 'hero' | 'enemy';
 

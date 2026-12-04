@@ -118,8 +118,10 @@ export function updateEnemyStatus(ctx: Ctx): void {
 function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const def = ENEMIES[e.kind];
   // 野區的菁英不吃一般菁英的獎勵（照野怪自己的數值）
-  const gold = e.elite && !e.camp ? ELITE.gold : def.gold;
-  const exp = e.elite && !e.camp ? ELITE.exp : def.exp;
+  // 野怪：每級獎勵 +10%
+  const lvMult = e.camp ? 1 + CAMP.perLevelReward * (e.camp.level - 1) : 1;
+  const gold = e.elite && !e.camp ? ELITE.gold : Math.round(def.gold * lvMult);
+  const exp = e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult);
   const killer = findHero(ctx.s, killerId);
   if (killer) {
     killer.gold += gold;

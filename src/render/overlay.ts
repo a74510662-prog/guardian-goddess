@@ -82,7 +82,8 @@ export class Overlay {
   }
 
   /** 敵人血條＋僵直標籤 */
-  setBar(id: number, sx: number, sy: number, ratio: number, stunned: boolean, visible: boolean): void {
+  /** level：野怪等級（有給就一直顯示血條，左邊標 Lv） */
+  setBar(id: number, sx: number, sy: number, ratio: number, stunned: boolean, visible: boolean, level?: number): void {
     let b = this.bars.get(id);
     if (!b) {
       const root = document.createElement('div');
@@ -93,11 +94,17 @@ export class Overlay {
       stun.className = 'stun-tag';
       stun.textContent = '僵直';
       root.append(fill, stun);
+      if (level !== undefined) {
+        const lv = document.createElement('div');
+        lv.className = 'lv-tag';
+        lv.textContent = `Lv${level}`;
+        root.append(lv);
+      }
       this.el.appendChild(root);
       b = { root, fill, stun };
       this.bars.set(id, b);
     }
-    const show = visible && (ratio < 0.999 || stunned);
+    const show = visible && (ratio < 0.999 || stunned || level !== undefined);
     b.root.style.display = show ? 'block' : 'none';
     if (!show) return;
     b.root.style.transform = `translate3d(${sx - 22}px, ${sy}px, 0)`;

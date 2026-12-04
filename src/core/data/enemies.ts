@@ -104,6 +104,10 @@ export const CAMP = {
   returnSpeed: 1.8,
   /** 出生點離據點中心多遠（多隻時排成一圈） */
   ring: 2.6,
+  /** 等級成長（2026-12-05 使用者同意藍圖建議）：等級＝出生時的波數；每級血 ×1.08、攻 ×1.05（和一般敵人每波一樣），金幣經驗每級 +10% */
+  perLevelHp: 1.08,
+  perLevelAtk: 1.05,
+  perLevelReward: 0.1,
 };
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {

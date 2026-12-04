@@ -22,20 +22,23 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
   const kind = CAMP.mobs[campId].kind;
   const def = ENEMIES[kind];
   const p = slotPos(map, campId, slot);
+  const level = Math.max(1, s.wave.index + 1);
+  const hp = Math.round(def.maxHp * CAMP.perLevelHp ** (level - 1));
+  const atk = Math.round(def.atk * CAMP.perLevelAtk ** (level - 1));
   const elite = CAMP.mobs[campId].count > 1 && slot === 0;
   // 碰撞半徑跟著畫面上的體型（菁英 ×1.3、跟班 ×0.8）
   const size = CAMP.mobs[campId].count === 1 ? 1 : elite ? 1.3 : 0.8;
   const e: Enemy = {
     id: s.nextId++, kind, x: p.x, y: p.y, px: p.x, py: p.y,
     facing: -1, moving: false,
-    hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
+    hp, maxHp: hp, atk, speed: def.speed,
     radius: def.radius * size, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
     attackReadyAt: 0, knockResist: def.knockResist, stunResist: def.stunResist,
     stunUntil: 0, kvx: 0, kvy: 0,
     targetHeroId: null, targetSummonId: null, inside: true, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
-    elite, boss: false, baseAtk: def.atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
+    elite, boss: false, baseAtk: atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
     speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
-    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false },
+    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level },
   };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
