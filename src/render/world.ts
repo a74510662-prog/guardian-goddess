@@ -261,7 +261,8 @@ export function buildWorld(map: MapDef): WorldRefs {
     seg.add(m);
     seg.position.set(x, 0, z);
     seg.rotation.y = rotY;
-    seg.scale.y = hScale;
+    // 2026-12-05 使用者：城牆再矮 15%（塔樓不變）
+    seg.scale.y = hScale * 0.85;
     shadowAll(seg);
     root.add(seg);
   };

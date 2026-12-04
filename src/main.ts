@@ -1,4 +1,5 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
+import { Sound } from './audio/sound';
 import { WAVES_CH1 } from './core/data/waves';
 import './style.css';
 import './trade.css';
@@ -48,6 +49,7 @@ async function boot(): Promise<void> {
   loading.remove();
 
   const view = new GameView(stage);
+  const sound = new Sound();
   const input = new InputManager(stage);
   const hud = new Hud(app);
   hud.root.style.display = 'none';
@@ -186,6 +188,8 @@ ${pickCards(save.hero)}
   }
 
   function startGame(): void {
+    sound.unlock();
+    sound.setMusic('battle');
     const seed = Math.floor(Math.random() * 2 ** 31);
     // 測試用：網址加 ?wave=4 可直接從第 4 波開始
     const startWave = Number(new URLSearchParams(location.search).get('wave')) || 1;
@@ -272,11 +276,23 @@ ${pickCards(save.hero)}
       endScreen.style.display = 'none';
       hud.root.style.display = 'none';
       running = false;
+      sound.setMusic('title');
       renderStart();
       startScreen.style.display = '';
     });
     endScreen.style.display = '';
   }
+
+  // 瀏覽器要玩家點過畫面才能出聲：第一次點擊時開聲音；在標題畫面放標題音樂
+  document.addEventListener('pointerdown', () => {
+    sound.unlock();
+    if (!running) sound.setMusic('title');
+  });
+
+  view.onPlayEvent = (ev: GameEvent) => {
+    sound.listener = view.listenerPos;
+    sound.event(ev, localHeroId);
+  };
 
   view.onUiEvent = (ev: GameEvent) => {
     hud.handleEvent(ev, view, localHeroId);
@@ -304,6 +320,10 @@ ${pickCards(save.hero)}
         <button type="button" class="btn-quit btn-sub">回到標題</button>
         <button type="button" class="btn-test btn-sub">測試模式：關</button>
       </div>
+      <div class="vol-box">
+        <label>音樂 <input type="range" class="vol-music" min="0" max="100" step="5"></label>
+        <label>音效 <input type="range" class="vol-sfx" min="0" max="100" step="5"></label>
+      </div>
       <div class="pause-hint">按 Esc 或 P 也可以繼續</div>
     </div>`;
   app.appendChild(pauseScreen);
@@ -316,6 +336,7 @@ ${pickCards(save.hero)}
     if (p && !canPause()) return;
     paused = p;
     pauseScreen.style.display = p ? '' : 'none';
+    sound.setPaused(p);
     input.release();
     view.setMoveMarker(null);
     acc = 0;
@@ -323,6 +344,12 @@ ${pickCards(save.hero)}
   }
 
   hud.onPause = () => setPaused(true);
+  const volMusic = pauseScreen.querySelector('.vol-music') as HTMLInputElement;
+  const volSfx = pauseScreen.querySelector('.vol-sfx') as HTMLInputElement;
+  volMusic.value = String(Math.round(sound.musicVol * 100));
+  volSfx.value = String(Math.round(sound.sfxVol * 100));
+  volMusic.addEventListener('input', () => sound.setMusicVol(Number(volMusic.value) / 100));
+  volSfx.addEventListener('input', () => sound.setSfxVol(Number(volSfx.value) / 100));
 
   // ---- 測試模式（2026-12-03 使用者要求）：畫面右上角出現小面板，可以加等級、加金幣 ----
   let testMode = localStorage.getItem('gg-test-mode') === '1';
@@ -390,6 +417,8 @@ ${pickCards(save.hero)}
     bag.toggle(false);
     skillPanel.toggle(false);
     running = false;
+    sound.setPaused(false);
+    sound.setMusic('title');
     hud.root.style.display = 'none';
     renderStart();
     startScreen.style.display = '';

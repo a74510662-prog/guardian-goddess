@@ -353,6 +353,12 @@ export class GameView {
   comboBumpAt = -99;
   /** 播放 UI 相關事件（波次開始、勝負…）給 HUD */
   onUiEvent: (ev: GameEvent) => void = () => {};
+  /** 每個事件真正播放（畫面時間到了）時呼叫：給聲音用 */
+  onPlayEvent: (ev: GameEvent) => void = () => {};
+  /** 鏡頭跟著的位置（聲音的聽者） */
+  get listenerPos(): { x: number; y: number } {
+    return { x: this.camTarget.x, y: this.camTarget.z };
+  }
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -1588,6 +1594,7 @@ export class GameView {
 
   private playEvent(ev: GameEvent): void {
     const vt = this.vt;
+    this.onPlayEvent(ev);
     switch (ev.type) {
       case 'damage': {
         if (ev.targetKind === 'enemy') {
