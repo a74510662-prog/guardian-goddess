@@ -123,8 +123,8 @@ export const FIRE_MAGE = {
   basic: {
     name: '火球術',
     interval: 0.6,
-    // 2026-12-03 使用者：攻擊距離都調低一點
-    range: 7.5,
+    // 2026-12-03 使用者：攻擊距離都調低一點；2026-12-04 使用者：普攻不可大於烈焰新星 → 4
+    range: 4,
     damageMult: 0.7,
     projectileSpeed: 16,
     splash: 1.4,
@@ -166,7 +166,8 @@ export const FIRE_MAGE = {
     name: '烈焰新星',
     cooldown: 9,
     // 2026-12-04 使用者：3.2 時法師站位碰不到敵人、幾乎不觸發 → 6.5（蓋住法師平常的站位距離）
-    radius: 6.5,
+    // 2026-12-04 使用者：縮到 5.5（普攻 4 不大於它）
+    radius: 5.5,
     damageMult: 1.3,
     knockback: 8,
     stun: 0.3,
