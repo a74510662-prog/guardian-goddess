@@ -249,12 +249,13 @@ export interface ForestDecor {
   half?: number;
 }
 const FOREST_KINDS: { art: string; r: number; s: number; half?: number; w: number; big?: boolean }[] = [
-  { art: 'tree_oak', r: 0.75, s: 6.2, w: 5, big: true },
-  { art: 'tree_pine', r: 0.6, s: 6.8, w: 4, big: true },
-  { art: 'tree_birch', r: 0.5, s: 6.0, w: 3, big: true },
-  { art: 'tree_ancient', r: 1.1, s: 7.0, w: 1, big: true },
-  { art: 'tree_round', r: 0.7, s: 5.6, w: 3, big: true },
-  { art: 'tree_cluster', r: 1.2, s: 6.0, w: 2, big: true },
+  // 2026-12-05 使用者：樹維持擋路，但整體縮小 30%（高度、碰撞半徑都 ×0.7）
+  { art: 'tree_oak', r: 0.53, s: 4.34, w: 5, big: true },
+  { art: 'tree_pine', r: 0.42, s: 4.76, w: 4, big: true },
+  { art: 'tree_birch', r: 0.35, s: 4.2, w: 3, big: true },
+  { art: 'tree_ancient', r: 0.77, s: 4.9, w: 1, big: true },
+  { art: 'tree_round', r: 0.49, s: 3.92, w: 3, big: true },
+  { art: 'tree_cluster', r: 0.84, s: 4.2, w: 2, big: true },
   { art: 'bush_round', r: 0.8, s: 1.7, w: 3 },
   { art: 'bush_berry', r: 0.8, s: 1.7, w: 2 },
   { art: 'log_mossy', r: 0.5, s: 1.3, half: 0.9, w: 1 },

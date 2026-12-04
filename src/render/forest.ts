@@ -48,17 +48,17 @@ export class ForestScene {
 
     for (const d of FOREST_DECOR) this.add(d.art as AtlasKey, d.x, d.y, d.s);
 
-    // 地圖外圍的裝飾樹（不能走過去，所以不用碰撞）：上緣、右緣外側種樹；下緣外側（鏡頭這邊）只放矮灌木
+    // 地圖外圍的裝飾樹（不能走過去，所以不用碰撞）；2026-12-05 一起縮小 30%：上緣、右緣外側種樹；下緣外側（鏡頭這邊）只放矮灌木
     const rnd = seeded(7);
     const B = map.bounds;
     const trees: AtlasKey[] = ['tree_oak', 'tree_pine', 'tree_birch', 'tree_round', 'tree_pine', 'tree_oak'];
     const bushes: AtlasKey[] = ['bush_round', 'bush_berry', 'rock_big', 'stump'];
     const tree = () => trees[Math.floor(rnd() * trees.length)];
-    for (let i = 0; i < 90; i++) this.add(tree(), B.x0 - 6 + rnd() * (B.x1 - B.x0 + 12), B.y0 - 1.5 - rnd() * 14, 6 + rnd() * 1.6);
+    for (let i = 0; i < 90; i++) this.add(tree(), B.x0 - 6 + rnd() * (B.x1 - B.x0 + 12), B.y0 - 1.5 - rnd() * 14, (6 + rnd() * 1.6) * 0.7);
     for (let i = 0; i < 80; i++) {
       const z = B.y0 + rnd() * (B.y1 - B.y0);
       if (z > B.y1 - 12) this.add(bushes[Math.floor(rnd() * bushes.length)], B.x1 + 1.5 + rnd() * 10, z, 1.5 + rnd() * 0.4);
-      else this.add(tree(), B.x1 + 1.5 + rnd() * 13, z, 6 + rnd() * 1.6);
+      else this.add(tree(), B.x1 + 1.5 + rnd() * 13, z, (6 + rnd() * 1.6) * 0.7);
     }
     for (let i = 0; i < 50; i++) {
       this.add(bushes[Math.floor(rnd() * bushes.length)], map.corner.x + map.wallR + rnd() * (B.x1 - map.corner.x - map.wallR), B.y1 + 1.2 + rnd() * 6, 1.4 + rnd() * 0.4);
