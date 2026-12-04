@@ -29,6 +29,17 @@ export interface Point {
   y: number;
 }
 
+/** 野區據點（之後放野怪；怪的種類、獎勵、重生時間待定） */
+export interface CampDef {
+  id: 'A' | 'B' | 'C';
+  x: number;
+  y: number;
+  /** 空地半徑（不種樹） */
+  r: number;
+  /** C＝靠近敵營的高風險據點 */
+  danger: boolean;
+}
+
 export interface MapDef {
   name: string;
   /** 地圖範圍（長方形） */
@@ -60,6 +71,8 @@ export interface MapDef {
   laneWidth: number;
   /** 溫泉旁的商人（不會被攻擊，當作障礙物） */
   npcs: NpcDef[];
+  /** 野區三個據點（2026-12-04 使用者定位置 A/B/C） */
+  camps: CampDef[];
   obstacles: CircleObstacle[];
 }
 
@@ -176,6 +189,14 @@ const NPCS: NpcDef[] = [
   { shop: 'accessory', x: -28.2, y: 14.5, r: 0.6 },
 ];
 
+// 2026-12-04 使用者：野區留三個據點要放野怪（A 上路與中路之間、B 中路與下路之間、C 中路彎道旁靠近敵營的高風險點）
+// 位置用 scripts 量過：空地邊緣離路邊至少 4.5 公尺、B 離城牆 5.5 公尺
+const CAMPS: CampDef[] = [
+  { id: 'A', x: -2, y: -42, r: 8, danger: false },
+  { id: 'B', x: 38, y: 8, r: 8, danger: false },
+  { id: 'C', x: 40, y: -42, r: 7, danger: true },
+];
+
 export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂前線',
   bounds: BOUNDS,
@@ -195,6 +216,7 @@ export const MAP_ROYAL_CITY: MapDef = {
   lanes: LANES,
   laneWidth: 5,
   npcs: NPCS,
+  camps: CAMPS,
   obstacles: [],
 };
 

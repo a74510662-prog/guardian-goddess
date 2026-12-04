@@ -111,6 +111,17 @@ export function buildWorld(map: MapDef): WorldRefs {
 
   // ---- 溫泉：2026-12-04 換成手繪（批次007），在 render/spring.ts ----
 
+  // ---- 野區據點空地（暫時：踩平的泥土圓；批次009 HUM-E14 出圖後換手繪貼片）----
+  for (const c of map.camps) {
+    const g = new THREE.Mesh(
+      new THREE.CircleGeometry(c.r, 40),
+      new THREE.MeshLambertMaterial({ color: c.danger ? 0x6e5a40 : 0x8a7650, transparent: true, opacity: 0.75 }),
+    );
+    g.rotation.x = -Math.PI / 2;
+    g.position.set(c.x, 0.008, c.y);
+    root.add(g);
+  }
+
   // ---- 聖像台座 ----
   const statueBase = new THREE.Group();
   const steps = [
