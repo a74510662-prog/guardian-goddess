@@ -48,6 +48,16 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
   };
   // 測試模式：加等級（補足經驗，照正常升級流程給技能點）、加金幣；倒地時也可以用
   if (c.type === 'cheat') {
+    if (c.spawnBoss) {
+      s.wave.testBosses = (s.wave.testBosses ?? 0) + 1;
+      ok('測試模式：召喚 Boss');
+      return;
+    }
+    if (c.toggleSpawnPause) {
+      s.wave.spawnPaused = !s.wave.spawnPaused;
+      ok(`測試模式：暫停出怪 ${s.wave.spawnPaused ? '開' : '關'}`);
+      return;
+    }
     if (c.gold) h.gold += c.gold;
     if (c.levels) {
       h.exp = Math.max(h.exp, expForLevel(h.level + c.levels));

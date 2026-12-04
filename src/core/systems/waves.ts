@@ -1,5 +1,6 @@
 import type { MapDef } from '../data/map';
-import { BREAK_SECONDS, WAVE_TIME_LIMIT, buildSpawnQueue, type WaveDef } from '../data/waves';
+import { DT } from '../constants';
+import { BREAK_SECONDS, LANE_MID, WAVE_TIME_LIMIT, buildSpawnQueue, type WaveDef } from '../data/waves';
 import type { Ctx } from './combat';
 import { spawnEnemy } from './enemies';
 
@@ -7,6 +8,18 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
   const s = ctx.s;
   const w = s.wave;
   const now = s.time;
+  if (w.phase === 'victory' || w.phase === 'defeat') return;
+  // 測試模式：召喚 Boss（從中路出發，和第 10 波一樣）
+  while ((w.testBosses ?? 0) > 0) {
+    w.testBosses! -= 1;
+    spawnEnemy(ctx, map, { at: 0, kind: 'orcBerserker', gate: LANE_MID, boss: true }, waves[w.index]);
+  }
+  // 測試模式：暫停出怪——波次時間整個停住（不出怪、不會時間到換下一波、休息倒數也不走）
+  if (w.spawnPaused) {
+    w.waveStartTime += DT;
+    w.phaseEndsAt += DT;
+    if (w.phase === 'spawning' || w.phase === 'prepare' || w.phase === 'break') return;
+  }
   switch (w.phase) {
     case 'prepare':
     case 'break':

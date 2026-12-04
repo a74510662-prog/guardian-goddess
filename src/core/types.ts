@@ -78,6 +78,10 @@ export interface CheatCommand {
   playerId: number;
   levels?: number;
   gold?: number;
+  /** 2026-12-04 使用者：測試用，立刻從中路召喚一隻 Boss */
+  spawnBoss?: boolean;
+  /** 2026-12-04 使用者：測試用，切換「暫停出怪」（不出新敵人、波次倒數也停住） */
+  toggleSpawnPause?: boolean;
 }
 /** 手動施放某個技能（2026-12-03 使用者：每個技能可選主動或自動） */
 export interface CastSkillCommand {
@@ -392,6 +396,10 @@ export interface WaveState {
   phaseEndsAt: number;
   waveStartTime: number;
   queue: SpawnEntry[];
+  /** 測試模式：暫停出怪（不出新敵人、波次倒數停住） */
+  spawnPaused?: boolean;
+  /** 測試模式：等著召喚的 Boss 數量（下一步由波次系統生出來，因為要用到地圖） */
+  testBosses?: number;
 }
 
 export interface GameState {

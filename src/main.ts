@@ -331,7 +331,9 @@ ${pickCards(save.hero)}
   testPanel.className = 'test-panel';
   testPanel.innerHTML = `<div class="test-title">測試</div>
     <button type="button" data-lv="1">等級 +1</button><button type="button" data-lv="5">等級 +5</button>
-    <button type="button" data-gold="100">金幣 +100</button><button type="button" data-gold="1000">金幣 +1000</button>`;
+    <button type="button" data-gold="100">金幣 +100</button><button type="button" data-gold="1000">金幣 +1000</button>
+    <button type="button" data-test="boss">召喚 Boss</button><button type="button" data-test="pause" class="test-pause">暫停出怪：關</button>`;
+  const testPauseBtn = testPanel.querySelector('.test-pause') as HTMLButtonElement;
   hud.root.appendChild(testPanel);
   function applyTestMode(): void {
     testBtn.textContent = `測試模式：${testMode ? '開' : '關'}`;
@@ -347,6 +349,14 @@ ${pickCards(save.hero)}
   testPanel.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b || !sim || !canPause()) return;
+    if (b.dataset.test === 'boss') {
+      pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, spawnBoss: true });
+      return;
+    }
+    if (b.dataset.test === 'pause') {
+      pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, toggleSpawnPause: true });
+      return;
+    }
     const levels = Number(b.dataset.lv ?? 0);
     const gold = Number(b.dataset.gold ?? 0);
     pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, levels, gold });
@@ -689,6 +699,10 @@ ${pickCards(save.hero)}
     view.frame(acc / DT, running ? dt * gameSpeed : dt);
     if (running) {
       hud.update(sim.state, view, localHeroId);
+      if (testMode) {
+        const txt = `暫停出怪：${sim.state.wave.spawnPaused ? '開' : '關'}`;
+        if (testPauseBtn.textContent !== txt) testPauseBtn.textContent = txt;
+      }
       const hero = sim.state.heroes.find((x) => x.id === localHeroId);
       if (pendingOpen && dialog && hero) {
         if (dialog.inRange(hero, pendingOpen)) {
