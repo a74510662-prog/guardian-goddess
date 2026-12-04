@@ -118,12 +118,14 @@ export function distToSegment(p: Point, a: Point, b: Point): number {
 
 // 2026-12-03 使用者：地圖再大一些、城牆再往外，女神與溫泉不動（左下角固定，往右、往上加大約 25%）
 // 2026-12-04 使用者：地圖再放大一點 → 一樣固定左下角，寬 75→90、高 95→113，城牆半徑 30→36
-const BOUNDS = { x0: -30, x1: 60, y0: -75, y1: 38 };
+// 2026-12-04 使用者：地圖改正方形、以現在的長度（高 113）為邊長 → 一樣固定左下角，往右加寬 90→113
+const BOUNDS = { x0: -30, x1: 83, y0: -75, y1: 38 };
 const C: Point = { x: BOUNDS.x0, y: BOUNDS.y1 };
 const STATUE: Point = { x: -10.5, y: 18 };
 // 2026-12-03 使用者：三個城門到女神的距離統一 → 城牆改成以女神為圓心、半徑 30 的弧（地圖左緣到下緣）
 const W: Point = STATUE;
-const WALL_R = 36;
+// 2026-12-04 使用者：城牆再內縮 20%（36→28.8）
+const WALL_R = 28.8;
 /** 弧和地圖左緣、下緣的交點角度 */
 const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.x0 - W.x) ** 2));
 const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));
@@ -226,9 +228,10 @@ const NPCS: NpcDef[] = [
 // 2026-12-04 使用者：野區留三個據點要放野怪（A 上路與中路之間、B 中路與下路之間、C 中路彎道旁靠近敵營的高風險點）
 // 位置用 scripts 量過：空地邊緣離路邊至少 4.5 公尺、B 離城牆 5.5 公尺
 const CAMPS: CampDef[] = [
-  { id: 'A', x: -2, y: -42, r: 8, danger: false },
-  { id: 'B', x: 38, y: 8, r: 8, danger: false },
-  { id: 'C', x: 40, y: -42, r: 7, danger: true },
+  // 2026-12-04 地圖改正方形、城牆內縮後重新找位置（離三條路與城牆都最遠的空地；C 離敵營約 36 公尺）
+  { id: 'A', x: 2.5, y: -33.5, r: 8, danger: false },
+  { id: 'B', x: 48, y: 13, r: 8, danger: false },
+  { id: 'C', x: 56.5, y: -39.5, r: 7, danger: true },
 ];
 
 /**
@@ -292,7 +295,7 @@ function forestDecor(): ForestDecor[] {
     return !out.some((o) => Math.hypot(p.x - o.x, p.y - o.y) < Math.max(o.r, 0.6) + 0.6);
   };
   // 樹與岩石：成群（樹林），群與群之間是空地
-  for (let tries = 0, n = 0; n < 150 && tries < 6000; tries++) {
+  for (let tries = 0, n = 0; n < 190 && tries < 8000; tries++) {
     const k = pick();
     const p = { x: BOUNDS.x0 + rnd() * (BOUNDS.x1 - BOUNDS.x0), y: BOUNDS.y0 + rnd() * (BOUNDS.y1 - BOUNDS.y0) };
     // 用低頻雜訊決定這裡是不是樹林
@@ -303,7 +306,7 @@ function forestDecor(): ForestDecor[] {
     n++;
   }
   // 花草（沒有碰撞）：路邊也可以長
-  for (let tries = 0, n = 0; n < 260 && tries < 4000; tries++) {
+  for (let tries = 0, n = 0; n < 330 && tries < 5000; tries++) {
     const p = { x: BOUNDS.x0 + rnd() * (BOUNDS.x1 - BOUNDS.x0), y: BOUNDS.y0 + rnd() * (BOUNDS.y1 - BOUNDS.y0) };
     if (Math.hypot(p.x - W.x, p.y - W.y) < WALL_R + 1.5) continue;
     if (laneDist(p) < 3) continue;
