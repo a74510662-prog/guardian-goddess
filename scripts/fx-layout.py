@@ -110,6 +110,19 @@ SHEETS = {
         [('fx_spring_revive', 4, 'h')],
         [('fx_spring_splash', 4, 'h')],
     ],
+    # 騎士旋風迴旋斬重製（批次008 HUM-S13～S14，2026-12-04）
+    # 旋轉劍氣環 3｜3（兩列合起來 6 格循環，之後 merge）｜地面聖光旋風圈 4
+    'S13': [
+        [('fx_ww_ring_a', 3, 'h')],
+        [('fx_ww_ring_b', 3, 'h')],
+        [('fx_ww_ground', 4, 'h')],
+    ],
+    # 起手爆發 4｜收招消散 4｜圖示 1＋命中火花 4
+    'S14': [
+        [('fx_ww_burst', 4, 'h')],
+        [('fx_ww_end', 4, 'h')],
+        [('whirlwind_icon', 1, 'icons'), ('fx_ww_hit', 4, 'h')],
+    ],
     # 獸人戰士（批次006 ORC-S01～S03，2026-12-04）：輸出到 packs/orc/skills
     # 紅斧飛行 4｜插地紅斧 1＋紅色危險區 4｜鎖鏈藍斧弧光 4
     'ORC-S01': [

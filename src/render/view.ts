@@ -699,6 +699,8 @@ export class GameView {
         v = this.makeUnit(heroSpriteOverride[h.kind] ?? SPRITE_OF_HERO[h.kind], true);
         const anims = heroAnimOverride[h.kind];
         if (anims) v.unit.setSheets(anims);
+        // 騎士旋風迴旋斬的轉圈動作（批次008）
+        if (h.kind === 'knightLeon') v.unit.setSheets({ spinStart: 'knightLeonWwStart', spin: 'knightLeonWwSpin' });
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);
@@ -742,15 +744,19 @@ export class GameView {
         }
         this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.5, life: 0.5, size: 0.5, sizeEnd: 1, color: 0xb0a080, colorEnd: 0x806a50, alpha: 0.5 });
       }
-      // 旋風迴旋斬：快速左右翻面（像在原地轉圈），周圍噴出一圈劍氣
-      if (h.alive && s.time < h.spinUntil) {
-        m.flip.value = Math.floor(this.vt / 0.07) % 2;
-        const r = KNIGHT_LEON.whirlwind.radius * 0.85;
-        for (let i = 0; i < 3; i++) {
-          const ang = this.vt * 14 + i * 2.1;
+      // 旋風迴旋斬（批次008）：起手蓄力 0.3 秒 → 轉圈 8 格循環（一圈約 0.5 秒）；結束前保留面向
+      if (h.alive && s.time < h.spinUntil && v.unit.hasSheet('spin')) {
+        const since = KNIGHT_LEON.whirlwind.duration - (h.spinUntil - s.time);
+        m.flip.value = 0;
+        if (since < 0.3) v.unit.show('spinStart', Math.min(3, Math.floor((since / 0.3) * 4)));
+        else v.unit.show('spin', Math.floor((since - 0.3) / 0.065));
+        if (Math.random() < dt * 30) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = KNIGHT_LEON.whirlwind.radius * (0.6 + Math.random() * 0.4);
           this.additive.emit({
-            x: v.pos.x + Math.cos(ang) * r, y: 0.9 + Math.random() * 0.3, z: v.pos.z + Math.sin(ang) * r * 0.9,
-            vx: -Math.sin(ang) * 4, vz: Math.cos(ang) * 4, life: 0.25, size: 0.55, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0x90b8ff,
+            x: v.pos.x + Math.cos(ang) * r, y: 0.4 + Math.random() * 1.2, z: v.pos.z + Math.sin(ang) * r,
+            vx: -Math.sin(ang) * 5, vz: Math.cos(ang) * 5, vy: 0.6, life: 0.4, size: 0.3, sizeEnd: 0.04,
+            color: Math.random() < 0.25 ? 0x9cff70 : 0xfff0a0, colorEnd: 0xd89a20,
           });
         }
       }
@@ -1511,6 +1517,8 @@ export class GameView {
         if (ev.targetKind === 'enemy') {
           const v = this.enemyVis.get(ev.targetId);
           if (v) v.flashUntil = vt + 0.07;
+          // 旋風迴旋斬命中火花（批次008）
+          if (ev.skill === 'whirlwind' && v && Math.random() < 0.6) this.fx('wwHit', new THREE.Vector3(v.pos.x, 1.0, v.pos.z + 0.1), 1.3, 0.3);
           this.overlay.spawnNumber(ev.targetId, ev.amount, ev.crit ? 'crit' : 'hero', vt);
           this.combo += 1;
           this.comboLastHit = vt;
@@ -1779,17 +1787,22 @@ export class GameView {
         break;
       }
       case 'whirlwind': {
+        // 批次008 聖光金色：起手爆發 → 劍氣環＋地面聖光圈循環（跟著騎士）→ 收招消散；寬度對齊攻擊範圍
         const hv = this.heroVis.get(ev.heroId);
         const follow = () => (hv ? hv.pos : null);
-        const at = new THREE.Vector3(hv?.pos.x ?? 0, 0.06, hv?.pos.z ?? 0);
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xa0c8ff, at.clone(), ev.radius, vt, ev.duration, 0.15, follow));
-        // 手繪劍氣圈：直立貼在騎士身上循環轉動（圖本身是斜看的橢圓），寬度對齊攻擊範圍
-        const w = (ev.radius * 2) / FX.whirlwind.ringW;
-        const cy = (FX.whirlwind.centerY - 0.5) * w;
-        this.effects.push(new SheetFx(this.scene, this.tex.whirlwind, FX.whirlwind.frames,
-          new THREE.Vector3(at.x, 0.4 - cy, at.z), w, w, vt, ev.duration, 0.28, follow, 0.4 - cy));
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0c0, new THREE.Vector3(at.x, 1.2, at.z), 4, vt, 0.3));
-        this.shake(0.2);
+        const at = new THREE.Vector3(hv?.pos.x ?? 0, 0, hv?.pos.z ?? 0);
+        const d = ev.radius * 2;
+        this.fx('wwBurst', new THREE.Vector3(at.x, d * 0.9 / FX.wwBurst.aspect * 0.5, at.z), d * 0.9, 0.5);
+        const gw = d * 1.15;
+        this.fx('wwGround', new THREE.Vector3(at.x, 0.2, at.z), gw, ev.duration, 0.45, follow, 0.2);
+        const rw = d * 1.25;
+        // 劍氣環先畫、騎士後畫：騎士疊在光環上面才看得清楚
+        this.fx('wwRing', new THREE.Vector3(at.x, 1.0, at.z), rw, ev.duration, 0.36, follow, 1.0).mesh.renderOrder = -1;
+        this.later(vt + ev.duration - 0.1, () => {
+          if (hv) this.fx('wwEnd', new THREE.Vector3(hv.pos.x, 1.0, hv.pos.z), d * 1.1, 0.55);
+        });
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff0c0, new THREE.Vector3(at.x, 1.2, at.z), 5, vt, 0.35));
+        this.shake(0.3);
         break;
       }
       case 'phoenixSummon': {

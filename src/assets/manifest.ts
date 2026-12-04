@@ -32,6 +32,9 @@ export const SPRITES = {
   knightLeonAttack: { url: packUrl('human', 'heroes', 'knight_leon_attack.webp'), height: 2.75, footY: 0.04, shadow: 0.75, frames: 4 },
   /** 2026-12-03 新定稿「騎士指揮官四連戰鬥姿態」：舉盾怒吼（挑釁、盾牌衝鋒用）。高度讓第 1 格站姿和待機圖一樣大 */
   knightLeonShield: { url: packUrl('human', 'heroes', 'knight_leon_shield.webp'), height: 2.78, footY: 0.043, shadow: 0.75, frames: 4 },
+  // 旋風迴旋斬（批次008 HUM-H02-A7）：起手蓄力 4、轉一整圈 8
+  knightLeonWwStart: { url: packUrl('human', 'heroes', 'knight_leon_ww_start.webp'), height: 4.3, footY: 0.04, shadow: 0.75, frames: 4 },
+  knightLeonWwSpin: { url: packUrl('human', 'heroes', 'knight_leon_ww_spin.webp'), height: 4.0, footY: 0.04, shadow: 0.75, frames: 8 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
   // 攻箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
   /** 攻箭手待機 4 格（批次003 HUM-H03-A1）；喝藥水、翻滾各 4 格 */
@@ -217,6 +220,12 @@ export const FX = {
   frenzyAura: { url: packUrl('human', 'skills', 'fx_frenzy_aura.webp'), aspect: 0.9245, frames: 4 },
   rollDust: { url: packUrl('human', 'skills', 'fx_roll_dust.webp'), aspect: 1.9453, frames: 4 },
   deathMark: { url: packUrl('human', 'skills', 'fx_death_mark.webp'), aspect: 0.9661, frames: 4 },
+  // 騎士旋風迴旋斬（批次008 HUM-S13～S14，fx-layout.py 切；劍氣環兩列合成 6 格）
+  wwRing: { url: packUrl('human', 'skills', 'fx_ww_ring.webp'), aspect: 1.5469, frames: 6 },
+  wwGround: { url: packUrl('human', 'skills', 'fx_ww_ground.webp'), aspect: 1.6745, frames: 4 },
+  wwBurst: { url: packUrl('human', 'skills', 'fx_ww_burst.webp'), aspect: 1.1276, frames: 4 },
+  wwEnd: { url: packUrl('human', 'skills', 'fx_ww_end.webp'), aspect: 1.4766, frames: 4 },
+  wwHit: { url: packUrl('human', 'skills', 'fx_ww_hit.webp'), aspect: 1.1302, frames: 4 },
   // 溫泉（批次007 HUM-S11～S12，fx-layout.py 切）
   springSteam: { url: packUrl('human', 'skills', 'fx_spring_steam.webp'), aspect: 1.2422, frames: 4 },
   springShimmer: { url: packUrl('human', 'skills', 'fx_spring_shimmer.webp'), aspect: 2.0885, frames: 4 },
