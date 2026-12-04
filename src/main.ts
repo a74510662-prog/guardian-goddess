@@ -3,8 +3,7 @@ import { WAVES_CH1 } from './core/data/waves';
 import './style.css';
 import './trade.css';
 import './bag.css';
-import { SPRITES, heroSkin } from './assets/manifest';
-const SPRITE_URLS = Object.fromEntries(Object.entries(SPRITES).map(([k, v]) => [k, v.url])) as Record<string, string>;
+import { heroSkin, spriteThumbCss } from './assets/manifest';
 import { DT } from './core/constants';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
@@ -136,7 +135,7 @@ async function boot(): Promise<void> {
     const save = loadSave();
     return PLAYABLE_HEROES.map((k) => `
           <div class="pick-card${k === sel ? ' selected' : ''}" data-hero="${k}">
-            <div class="pick-img" style="background-image:url(${SPRITE_URLS[heroSkin(k, save.skins[k]).sprite]})"></div>
+            <div class="pick-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></div>
             <div class="pick-name">${heroName(save, k)}</div>
           </div>`).join('');
   }

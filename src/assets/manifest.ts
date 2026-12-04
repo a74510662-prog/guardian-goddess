@@ -215,3 +215,12 @@ const ITEM_ICON_WEBP = new Set(['stoneFire', 'stoneIce']); // GPT 畫的（批�
 export function itemIcon(id: string): string {
   return `${base}assets/shared/items/${id}.${ITEM_ICON_WEBP.has(id) ? 'webp' : 'svg'}`;
 }
+
+/** 角色縮圖的 CSS（選角卡、外觀選擇）：多格動作圖只顯示第 1 格 */
+export function spriteThumbCss(key: SpriteKey): string {
+  const a = SPRITES[key] as { url: string; frames?: number };
+  const n = a.frames ?? 1;
+  return n > 1
+    ? `background-image:url(${a.url});background-size:${n * 100}% auto;background-position:0 50%;background-repeat:no-repeat`
+    : `background-image:url(${a.url})`;
+}
