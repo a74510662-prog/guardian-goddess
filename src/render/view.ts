@@ -1645,11 +1645,11 @@ export class GameView {
         // 三道火焰流的落點由規則層決定（每道各自有傷害；hit＝末端有打到敵人）
         const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: t.hit, id: t.targetId }));
         LiquidStream.breathTex ??= this.fxt('phoenixGoldBreath');
-        // 有打到敵人的那道：末端跟著敵人走，敵人死了（或消失）就同時收掉
+        // 有打到敵人的那道：末端跟著敵人走；敵人死了就停在最後位置，吐息照常播完
+        // （2026-12-04 使用者：取消「敵人死亡吐息即消失」）
         const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME, e.id ? () => {
           const ev2 = this.enemyVis.get(e.id);
-          if (!ev2 || ev2.deadAt >= 0) return false;
-          e.to.set(ev2.pos.x, 0.9, ev2.pos.z);
+          if (ev2 && ev2.deadAt < 0) e.to.set(ev2.pos.x, 0.9, ev2.pos.z);
           return true;
         } : undefined));
         this.breaths.set(ev.summonId, streams);
