@@ -59,6 +59,8 @@ async function boot(): Promise<void> {
   let pendingCmds: Command[] = [];
   /** 點了遠處的商人／女神：自動走過去 */
   /** detour：要繞城門（點小地圖的長距離移動） */
+  /** 點了 NPC／女神、正在走過去：到了才開對話框 */
+  let pendingOpen: Exclude<PickTarget, null> | null = null;
   let autoTarget: { x: number; y: number; range: number; marker?: boolean; detour?: boolean } | null = null;
   /** 自動移動目前瞄準的點（繞城門時是城門），換點時重算卡住判斷 */
   let autoAim = '';
@@ -447,11 +449,19 @@ ${pickCards(save.hero)}
   // ---- 點選商人、女神 ----
   function openTarget(t: Exclude<PickTarget, null>): void {
     if (!dialog || !sim) return;
-    dialog.open(t);
     const hero = sim.state.heroes.find((x) => x.id === localHeroId);
     const [tx, ty] = view.targetPosition(t);
     const range = t === 'goddess' ? GODDESS_RANGE : SHOP_RANGE;
-    autoTarget = hero && !dialog.inRange(hero, t) ? { x: tx, y: ty, range: range - 0.8 } : null;
+    // 2026-12-04 使用者：角色走到 NPC 旁邊才顯示對話框 → 先走過去，到了再開（frame 裡檢查）
+    if (hero && dialog.inRange(hero, t)) {
+      dialog.open(t);
+      pendingOpen = null;
+      autoTarget = null;
+    } else {
+      if (dialog.isOpen) dialog.close();
+      pendingOpen = t;
+      autoTarget = { x: tx, y: ty, range: range - 0.8 };
+    }
     autoBest = Infinity;
     autoStuck = 0;
   }
@@ -680,6 +690,13 @@ ${pickCards(save.hero)}
     if (running) {
       hud.update(sim.state, view, localHeroId);
       const hero = sim.state.heroes.find((x) => x.id === localHeroId);
+      if (pendingOpen && dialog && hero) {
+        if (dialog.inRange(hero, pendingOpen)) {
+          dialog.open(pendingOpen);
+          pendingOpen = null;
+          autoTarget = null;
+        } else if (!autoTarget || !hero.alive) pendingOpen = null; // 手動移動、卡住或死亡＝取消
+      }
       if (dialog?.isOpen && dialog.kind && hero) {
         // 自己走遠了就自動關閉交易框
         const [tx, ty] = view.targetPosition(dialog.kind);
