@@ -133,7 +133,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   /** 第一章 Boss：獸人戰士（雙斧女戰士，2026-12-04 使用者設計；技能見 BOSS） */
   orcBerserker: {
     name: '獸人戰士',
-    maxHp: 8000,
+    maxHp: 24000, // 2026-12-04 使用者：Boss 血量 ×3（8000→24000）
     atk: 40,
     speed: 3.2,
     radius: 1.2,
