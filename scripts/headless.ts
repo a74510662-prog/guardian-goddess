@@ -148,6 +148,9 @@ while (tick < 20 * 60 * 30) {
   if (h.skillPoints > 0) {
     const opts = HERO_SKILLS[h.kind].filter((k) => (k.maxLevel === undefined || (h.skillLevels[k.key] ?? 0) < k.maxLevel) && h.level >= levelNeededFor(k, h.skillLevels[k.key] ?? 0));
     opts.sort((a, b) => (h.skillLevels[a.key] ?? 0) - (h.skillLevels[b.key] ?? 0));
+    // 環境變數 SKILLFIRST=frenzy：優先點這個技能（測試用）
+    const first = process.env.SKILLFIRST;
+    if (first) opts.sort((a, b) => (b.key === first ? 1 : 0) - (a.key === first ? 1 : 0));
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }
   const events: GameEvent[] = sim.step(cmds);
