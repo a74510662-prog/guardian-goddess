@@ -26,19 +26,20 @@ export interface CircleObstacle {
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  { art: 'spring_rock_big', dx: 0.8, dy: -7.8, r: 0.8 },
-  { art: 'spring_fern', dx: 0.65, dy: -5.33, r: 0.0 },
-  { art: 'spring_towel_rack', dx: 1.87, dy: -5.18, r: 0.32, half: 0.36 },
-  { art: 'spring_bench', dx: 4.48, dy: -4.48, r: 0.34, half: 0.32 },
-  { art: 'spring_herb_basket', dx: 2.81, dy: -5.69, r: 0.0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
-  { art: 'spring_brazier', dx: 5.04, dy: -1.15, r: 0.4 },
-  { art: 'spring_bucket', dx: 4.9, dy: 0.72, r: 0.32 },
-  { art: 'spring_jars', dx: 4.61, dy: 2.45, r: 0.36 },
-  { art: 'spring_rocks_flowers', dx: 6.05, dy: 3.02, r: 0.64 },
-  { art: 'spring_flowers', dx: 3.6, dy: 3.1, r: 0.0 },
-  { art: 'spring_rock_mushroom', dx: 8.0, dy: -1.76, r: 0.56 },
-  { art: 'spring_rock_spout', dx: 6.48, dy: 0.43, r: 0.68 },
-  { art: 'spring_fern', dx: 6.19, dy: -2.45, r: 0.0 },
+  // 2026-12-04 使用者：北邊（商人前面）要清空 → 全部收到池子東側，北緣不超過池子上緣（dy ≥ -3.2）
+  { art: 'spring_fern', dx: 2.6, dy: -3.0, r: 0 },
+  { art: 'spring_herb_basket', dx: 3.3, dy: -2.5, r: 0 }, // 小籃子可以踩過去
+  { art: 'spring_towel_rack', dx: 4.3, dy: -3.0, r: 0.32, half: 0.36 },
+  { art: 'spring_bench', dx: 6.9, dy: -3.0, r: 0.34, half: 0.32 },
+  { art: 'spring_rock_big', dx: 9.2, dy: -1.6, r: 0.8 },
+  { art: 'spring_fern', dx: 7.4, dy: -1.4, r: 0 },
+  { art: 'spring_brazier', dx: 5.2, dy: -1.0, r: 0.4 },
+  { art: 'spring_rock_spout', dx: 6.8, dy: 0.9, r: 0.68 },
+  { art: 'spring_rock_mushroom', dx: 9.0, dy: 1.4, r: 0.56 },
+  { art: 'spring_bucket', dx: 4.6, dy: 1.0, r: 0.32 },
+  { art: 'spring_jars', dx: 4.4, dy: 2.9, r: 0.36 },
+  { art: 'spring_flowers', dx: 3.0, dy: 3.5, r: 0 },
+  { art: 'spring_rocks_flowers', dx: 6.6, dy: 3.4, r: 0.64 },
 ];
 
 export interface NpcDef {
