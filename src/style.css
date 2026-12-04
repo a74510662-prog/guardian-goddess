@@ -993,3 +993,10 @@ html, body {
   -webkit-text-stroke: 1.5px #5a2a00;
   filter: drop-shadow(0 0 6px rgba(255, 200, 60, 0.85)) drop-shadow(0 2px 0 #3a1800);
 }
+
+/* 英雄被 Boss 暈眩 */
+.banner-stun {
+  font-size: 22px;
+  color: #ffe060;
+  -webkit-text-stroke: 3px #3a2000;
+}

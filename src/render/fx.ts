@@ -510,3 +510,77 @@ export class LiquidStream implements Effect {
     this.mat.dispose();
   }
 }
+
+/** Boss 出招預警（2026-12-04 使用者：Boss 出招時顯示預警範圍）：
+ *  地上一圈外框＋從中心長到外框的填色；填滿的那一刻就是出手時間。
+ *  mode 'danger'：持續的危險區（填滿、脈動），到 end 或 kill() 時淡出 */
+export class WarnZone implements Effect {
+  private readonly group = new THREE.Group();
+  private readonly ringMat: THREE.MeshBasicMaterial;
+  private readonly fillMat: THREE.MeshBasicMaterial;
+  private readonly fill: THREE.Mesh;
+  private end: number;
+  private fadeFrom = -1;
+  private readonly start: number;
+  private readonly follow?: () => THREE.Vector3 | null;
+  private readonly mode: 'warn' | 'danger';
+
+  constructor(
+    scene: THREE.Scene, pos: THREE.Vector3, radius: number, start: number, end: number,
+    color: THREE.ColorRepresentation, follow?: () => THREE.Vector3 | null,
+    mode: 'warn' | 'danger' = 'warn',
+  ) {
+    this.start = start;
+    this.follow = follow;
+    this.mode = mode;
+    this.end = end;
+    this.ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.28 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.94, radius, 64), this.ringMat);
+    this.fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 64), this.fillMat);
+    for (const m of [ring, this.fill]) {
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 3;
+      this.group.add(m);
+    }
+    this.fill.position.y = -0.002;
+    this.group.position.set(pos.x, 0.04, pos.z);
+    scene.add(this.group);
+  }
+
+  /** 提早結束（例如斧頭被撿走） */
+  kill(vt: number): void {
+    if (this.fadeFrom < 0) this.fadeFrom = vt;
+    this.end = Math.min(this.end, vt + 0.2);
+  }
+
+  update(vt: number): boolean {
+    if (vt >= this.end) return false;
+    const t = vt - this.start;
+    if (this.follow) {
+      const p = this.follow();
+      if (p) this.group.position.set(p.x, 0.04, p.z);
+    }
+    const fade = Math.min(1, (this.end - vt) / 0.2);
+    if (this.mode === 'warn') {
+      const k = Math.min(1, Math.max(0.02, t / Math.max(0.01, this.end - this.start)));
+      this.fill.scale.set(k, k, 1);
+      this.ringMat.opacity = (0.75 + Math.sin(t * 30) * 0.25) * Math.min(1, t * 8);
+      this.fillMat.opacity = 0.22 + 0.25 * k;
+    } else {
+      const pulse = 0.5 + Math.sin(t * 8) * 0.5;
+      this.ringMat.opacity = (0.55 + pulse * 0.35) * fade;
+      this.fillMat.opacity = (0.15 + pulse * 0.12) * fade;
+    }
+    return true;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    this.ringMat.dispose();
+    this.fillMat.dispose();
+  }
+}

@@ -69,7 +69,7 @@ function makeWaves(): WaveDef[] {
   return out;
 }
 
-/** 人類第一關：獸人＋土元素，10 波，最後一波 Boss 獸人狂戰士 */
+/** 人類第一關：獸人＋土元素，10 波，最後一波 Boss 獸人戰士（雙斧女戰士） */
 export const WAVES_CH1: WaveDef[] = makeWaves();
 
 /** 把波次定義展開成出怪時間表（固定規則，不用亂數，連線時各端一致） */

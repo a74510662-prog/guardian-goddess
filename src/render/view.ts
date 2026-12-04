@@ -8,7 +8,7 @@ import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
-import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, type Effect } from './fx';
+import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnZone, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
@@ -210,6 +210,8 @@ export class GameView {
   private heroVis = new Map<number, UnitVis>();
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
+  /** Boss 丟出去的紅斧（飛行→插在地上→被撿走） */
+  private bossAxe = new Map<number, { done: boolean; until: number; zone: WarnZone | null }>();
   private zoneVis = new Map<number, ZoneVis>();
   /** 召喚物（火鳳凰）：飛行中的鳥與鳳凰蛋各一個圖 */
   private summonVis = new Map<number, { bird: BillboardUnit; egg: BillboardUnit; flash: number }>();
@@ -714,16 +716,31 @@ export class GameView {
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
       // Boss 旋風斧：快速左右翻轉看起來在轉
-      const spinning = e.boss && s.time < e.spinUntil;
+      // Boss 獸人戰士：鎖鏈斧（藍）／龍捲風轉圈、跳砍飛起來（暫時用粒子，等批次005 的 GPT 特效）
+      const act = e.bossState?.act;
+      const acting = act && (act.kind === 'chain' || act.kind === 'tornado' || act.kind === 'jump') && s.time >= act.warnUntil;
+      const spinning = !!acting && act!.kind !== 'jump';
       this.poseUnit(v, spinning ? (Math.sin(this.vt * 40) > 0 ? 1 : -1) : e.facing, e.moving && !stunned, dt, 0);
+      if (acting && act!.kind === 'jump') {
+        const k = Math.min(1, (s.time - act.warnUntil) / Math.max(0.01, act.until - act.warnUntil));
+        v.unit.root.position.y += Math.sin(Math.PI * k) * 3;
+      }
       if (spinning) {
-        for (let i = 0; i < 3; i++) {
-          const ang = this.vt * 14 + (i * Math.PI * 2) / 3;
-          const r = 2.6;
+        const tornado = act!.kind === 'tornado';
+        const r = tornado ? 3.2 : 3.6;
+        for (let i = 0; i < (tornado ? 6 : 3); i++) {
+          const ang = this.vt * (tornado ? 9 : 14) + (i * Math.PI * 2) / (tornado ? 6 : 3);
+          const rr = tornado ? r * (0.3 + Math.random() * 0.7) : r;
           this.additive.emit({
-            x: v.pos.x + Math.cos(ang) * r, y: 1 + Math.random() * 0.6, z: v.pos.z + Math.sin(ang) * r,
-            vx: -Math.sin(ang) * 6, vz: Math.cos(ang) * 6, life: 0.25, size: 0.5, sizeEnd: 0.05,
-            color: 0xffe0d0, colorEnd: 0xc02010,
+            x: v.pos.x + Math.cos(ang) * rr, y: tornado ? Math.random() * 4.5 : 1 + Math.random() * 0.6, z: v.pos.z + Math.sin(ang) * rr,
+            vx: -Math.sin(ang) * 6, vz: Math.cos(ang) * 6, vy: tornado ? 2 : 0, life: tornado ? 0.45 : 0.25, size: tornado ? 0.8 : 0.5, sizeEnd: 0.1,
+            color: tornado ? 0xf0f0e0 : 0xd0e8ff, colorEnd: tornado ? 0x9a8a70 : 0x2060ff,
+          });
+        }
+        if (tornado && Math.random() < dt * 25) {
+          this.smoke.emit({
+            x: v.pos.x + (Math.random() - 0.5) * 4, y: 0.3, z: v.pos.z + (Math.random() - 0.5) * 4, vy: 1.5,
+            life: 0.8, size: 0.9, sizeEnd: 1.8, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5,
           });
         }
       }
@@ -1767,6 +1784,103 @@ export class GameView {
         if (v) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff2a10, new THREE.Vector3(v.pos.x, 0.05, v.pos.z), 3.5, vt, 1.5, 0.3, () => v.pos));
         this.shake(0.5);
         this.onUiEvent(ev);
+        break;
+      }
+      case 'bossWarn': {
+        // Boss 出招預警：填滿的那一刻出手（鎖鏈斧是藍色，其他紅色）
+        const ve = this.enemyVis.get(ev.enemyId);
+        const col = ev.skill === 'chain' ? 0x3a8aff : ev.skill === 'tornado' ? 0xffb030 : 0xff2a1a;
+        this.effects.push(new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, vt + (ev.until - ev.time), col,
+          ev.follow && ve ? () => ve.pos : undefined));
+        if (ve && ev.skill !== 'chain') this.playAct(ve, 'attack', Math.min(0.6, ev.until - ev.time), ev.x - ve.pos.x, ev.y - ve.pos.z);
+        break;
+      }
+      case 'bossThrow': {
+        // 紅斧：拋物線旋轉飛出，落地後斜插在地上（暫時用獸人飛斧圖染紅）
+        const unit = new BillboardUnit('throwAxe', this.tex.shadow);
+        unit.material.uniforms.tint.value.setRGB(1.5, 0.35, 0.3);
+        unit.root.scale.setScalar(1.8);
+        this.scene.add(unit.root);
+        this.bossAxe.get(ev.enemyId)?.zone?.kill(vt);
+        const old = this.bossAxe.get(ev.enemyId);
+        if (old) old.done = true;
+        const rec = { done: false, until: vt + 30, zone: null as WarnZone | null };
+        this.bossAxe.set(ev.enemyId, rec);
+        const t0 = vt;
+        const dur = Math.max(0.05, ev.landAt - ev.time);
+        this.effects.push({
+          update: (t) => {
+            if (rec.done || t >= rec.until) return false;
+            const k = Math.min(1, (t - t0) / dur);
+            const x = ev.fx + (ev.tx - ev.fx) * k;
+            const z = ev.fy + (ev.ty - ev.fy) * k;
+            unit.root.position.set(x, 0.5 + Math.sin(Math.PI * k) * 2.5, z);
+            unit.shadow.position.y = -unit.root.position.y / 1.8 + 0.02;
+            unit.face(this.camera);
+            this.tmpQ.setFromAxisAngle(this.zAxis, k < 1 ? -t * 20 : -0.6);
+            unit.body.quaternion.multiply(this.tmpQ);
+            if (k < 1) this.additive.emit({ x, y: unit.root.position.y, z, life: 0.2, size: 0.6, sizeEnd: 0.1, color: 0xff8060, colorEnd: 0xa01010 });
+            return true;
+          },
+          dispose: () => {
+            unit.root.removeFromParent();
+            unit.dispose();
+          },
+        });
+        break;
+      }
+      case 'bossAxeLand': {
+        const rec = this.bossAxe.get(ev.enemyId);
+        const p = new THREE.Vector3(ev.x, 0.3, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff4020, p, 3, vt, 0.35));
+        const zone = new WarnZone(this.scene, p, ev.radius, vt, vt + (ev.until - ev.time), 0xff2a1a, undefined, 'danger');
+        this.effects.push(zone);
+        if (rec) {
+          rec.zone = zone;
+          rec.until = vt + (ev.until - ev.time);
+        }
+        this.shake(0.15);
+        break;
+      }
+      case 'bossAxePick': {
+        const rec = this.bossAxe.get(ev.enemyId);
+        if (rec) {
+          rec.done = true;
+          rec.zone?.kill(vt);
+        }
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa080, new THREE.Vector3(ev.x, 1, ev.y), 2.5, vt, 0.3));
+        break;
+      }
+      case 'bossChain': {
+        const ve = this.enemyVis.get(ev.enemyId);
+        if (ve) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x3a8aff, new THREE.Vector3(ve.pos.x, 0.05, ve.pos.z), ev.radius, vt, ev.until - ev.time, 0.15, () => ve.pos));
+        this.shake(0.12);
+        break;
+      }
+      case 'bossJump':
+        break;
+      case 'bossJumpLand': {
+        const p = new THREE.Vector3(ev.x, 0.3, ev.y);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020, p, 5, vt, 0.45));
+        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff3a1a, new THREE.Vector3(ev.x, 0.05, ev.y), ev.radius * 1.3, vt, 0.5, 0.1));
+        for (let i = 0; i < 14; i++) {
+          const a2 = (i / 14) * Math.PI * 2;
+          this.smoke.emit({
+            x: ev.x, y: 0.3, z: ev.y, vx: Math.cos(a2) * 5, vz: Math.sin(a2) * 5, vy: 0.8,
+            life: 0.6, size: 0.7, sizeEnd: 1.4, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.6,
+          });
+        }
+        this.shake(0.5);
+        break;
+      }
+      case 'bossTornado': {
+        const ve = this.enemyVis.get(ev.enemyId);
+        if (ve) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd080, new THREE.Vector3(ve.pos.x, 0.05, ve.pos.z), ev.radius, vt, ev.until - ev.time, 0.2, () => ve.pos));
+        this.shake(0.3);
+        break;
+      }
+      case 'heroStun': {
+        this.overlay.spawnBanner(ev.heroId, '暈眩', 'banner-stun', this.vt, Math.max(0.5, ev.until - ev.time));
         break;
       }
       case 'bossSpin': {

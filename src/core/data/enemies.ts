@@ -28,16 +28,59 @@ export const ELITE = {
   exp: 25,
 };
 
-/** Boss 技能數值 */
-export const BOSS_SKILL = {
-  /** 旋風斧：冷卻、持續、範圍、每次傷害間隔與倍率 */
-  spinCooldown: 8,
-  spinDuration: 2.2,
-  spinRadius: 3,
-  spinTick: 0.35,
-  spinMult: 0.6,
-  /** 英雄進到這個距離內才會開始轉 */
-  spinTrigger: 4,
+/** Boss 獸人戰士（2026-12-04 使用者設計，數值暫定、實測後再調）。每個招式出手前都先在地上顯示預警範圍 */
+export const BOSS = {
+  /** 普攻：流血，每層每秒 攻擊力 × bleedMult，持續 bleedTime 秒，最多 bleedMax 層 */
+  bleedMult: 0.15,
+  bleedTime: 4,
+  bleedMax: 3,
+  /** 技能 1 丟擲斧頭（紅斧）：丟向射程內最遠的英雄；預警 throwWarn 秒→飛行 throwFlight 秒；
+   *  落地打中 throwHitRadius 內（攻擊力 × throwMult），之後停留 axeStay 秒，危險區 axeRadius 內每 axeTick 秒 攻擊力 × axeMult；
+   *  Boss 會高速（速度 × fetchSpeed）衝去撿回，撿到就重置冷卻（只等 fetchCd 秒） */
+  throwRange: 12,
+  throwMinRange: 4,
+  throwWarn: 0.6,
+  throwFlight: 0.45,
+  throwHitRadius: 1.5,
+  throwMult: 1.5,
+  axeStay: 3,
+  axeRadius: 2,
+  axeTick: 0.5,
+  axeMult: 0.3,
+  fetchSpeed: 2.5,
+  throwCd: 8,
+  fetchCd: 1.5,
+  /** 技能 2 鎖鏈斧頭（藍斧）：英雄進到 chainTrigger 內；預警 chainWarn 秒→揮轉 chainTime 秒，半徑 chainRadius 內每 chainTick 秒 攻擊力 × chainMult */
+  chainTrigger: 3.5,
+  chainWarn: 0.6,
+  chainTime: 1.5,
+  chainRadius: 4,
+  chainTick: 0.3,
+  chainMult: 0.5,
+  chainCd: 10,
+  /** 技能 3 雙斧跳砍：跳向 jumpRange 內的英雄（離太近不跳）；預警 jumpWarn 秒（紅圈鎖定位置）→跳躍 jumpTime 秒；
+   *  落點 jumpRadius 內 攻擊力 × jumpMult、暈眩 jumpStun 秒 */
+  jumpRange: 10,
+  jumpMinRange: 3,
+  jumpWarn: 0.8,
+  jumpTime: 0.4,
+  jumpRadius: 1.8,
+  jumpMult: 4,
+  jumpStun: 1.5,
+  jumpCd: 12,
+  /** 絕招 龍捲風：血量 tornadoHp 以下開始用，之後每 tornadoCd 秒；預警 tornadoWarn 秒→持續 tornadoTime 秒，
+   *  速度 × tornadoSpeed 追英雄，半徑 tornadoRadius 內每 tornadoTick 秒 攻擊力 × tornadoMult，並把英雄往中心吸 */
+  tornadoHp: 0.5,
+  tornadoCd: 30,
+  tornadoWarn: 0.8,
+  tornadoTime: 5,
+  tornadoSpeed: 2,
+  tornadoRadius: 3.5,
+  tornadoTick: 0.25,
+  tornadoMult: 0.4,
+  tornadoPull: 1.5,
+  /** 出場後第一次能出招的時間 */
+  firstSkillDelay: 3,
 };
 
 /** 2026-12-04 使用者：怪物攻擊速度加快，逼玩家買裝備 → 所有敵人（含 Boss）的攻擊間隔 × 這個倍率 */
@@ -45,7 +88,7 @@ export const ENEMY_ATTACK_CD_MULT = 0.7;
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   orcGrunt: {
-    name: '獸人戰士',
+    name: '獸人步兵',
     maxHp: 22,
     atk: 3,
     speed: 2.7,
@@ -87,12 +130,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     gold: 6,
     exp: 6,
   },
-  /** 第一章 Boss：獸人族英雄（血越少攻擊越高，會用旋風斧） */
+  /** 第一章 Boss：獸人戰士（雙斧女戰士，2026-12-04 使用者設計；技能見 BOSS） */
   orcBerserker: {
-    name: '獸人狂戰士',
-    maxHp: 7000,
+    name: '獸人戰士',
+    maxHp: 8000,
     atk: 40,
-    speed: 2.6,
+    speed: 3.2,
     radius: 1.2,
     range: 0.8,
     attackCd: 1.3,

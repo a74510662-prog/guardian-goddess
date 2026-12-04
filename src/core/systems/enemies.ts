@@ -1,5 +1,5 @@
 import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_HERO_RANGE, ENEMY_MARCH_MULT } from '../constants';
-import { BOSS_SKILL, ELITE, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
+import { ELITE, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -7,6 +7,7 @@ import { randRange } from '../rng';
 import type { Enemy, Hero, SpawnEntry } from '../types';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
+import { applyBleed, newBossState, updateBossSkills } from './boss';
 import { gateDetour, insideArena, insideWall } from '../data/map';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
@@ -39,6 +40,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
   };
   e.speedBase = e.speed;
+  if (boss) e.bossState = newBossState(s.time);
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
   if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name });
@@ -79,7 +81,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
       e.moving = false;
       continue;
     }
-    if (e.boss && updateBoss(ctx, e)) continue;
+    if (e.boss && updateBossSkills(ctx, e)) continue;
 
     // 選目標：英雄靠近就轉打英雄，追太遠就放棄回頭打神像
     // 被嘲諷時只追打嘲諷者（不受放棄距離限制）
@@ -174,47 +176,6 @@ function nextWaypoint(map: MapDef, e: Enemy): { x: number; y: number } | null {
   return null;
 }
 
-/** Boss：狂暴（血越少攻擊越高）＋旋風斧。回傳 true 代表這個 tick 由 Boss 技能接管移動 */
-function updateBoss(ctx: Ctx, e: Enemy): boolean {
-  const s = ctx.s;
-  const now = s.time;
-  const bs = BOSS_SKILL;
-  e.atk = Math.round(e.baseAtk * (2 - e.hp / e.maxHp));
-  if (now < e.spinUntil) {
-    // 旋轉中：朝最近的英雄（沒有就朝女神）移動，周圍英雄持續受傷
-    const target = nearestAliveHero(s.heroes, e.x, e.y, 12);
-    const tx = target ? target.x : s.statue.x;
-    const ty = target ? target.y : s.statue.y;
-    const d = dist(e.x, e.y, tx, ty);
-    if (d > 0.5) {
-      e.x += ((tx - e.x) / d) * e.speed * 1.15 * DT;
-      e.y += ((ty - e.y) / d) * e.speed * 1.15 * DT;
-    }
-    e.moving = true;
-    if (now >= e.spinTickAt) {
-      e.spinTickAt = now + bs.spinTick;
-      for (const h of s.heroes) {
-        if (!h.alive || dist(e.x, e.y, h.x, h.y) - h.radius > bs.spinRadius) continue;
-        const { amount } = rollDamage(ctx, e.atk, bs.spinMult, false);
-        damageHero(ctx, h, amount, now, 'bossSpin');
-      }
-      if (dist(e.x, e.y, s.statue.x, s.statue.y) - s.statue.radius <= bs.spinRadius) {
-        const { amount } = rollDamage(ctx, e.atk, bs.spinMult, false);
-        damageStatue(ctx, amount, now, 'bossSpin');
-      }
-    }
-    return true;
-  }
-  if (now >= e.spinReadyAt && nearestAliveHero(s.heroes, e.x, e.y, bs.spinTrigger)) {
-    e.spinUntil = now + bs.spinDuration;
-    e.spinTickAt = now;
-    e.spinReadyAt = now + bs.spinCooldown;
-    ctx.events.push({ type: 'bossSpin', time: now, enemyId: e.id, radius: bs.spinRadius, duration: bs.spinDuration });
-    return true;
-  }
-  return false;
-}
-
 function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined): void {
   const s = ctx.s;
   const now = s.time;
@@ -239,8 +200,11 @@ function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined): void {
   const ty = hero ? hero.y : s.statue.y;
   ctx.events.push({ type: 'meleeSwing', time: now, enemyId: e.id, tx, ty });
   const { amount } = rollDamage(ctx, e.atk, 1, false);
-  if (hero) damageHero(ctx, hero, amount, now, e.kind);
-  else damageStatue(ctx, amount, now, e.kind);
+  if (hero) {
+    damageHero(ctx, hero, amount, now, e.kind);
+    // Boss 獸人戰士：普攻附加流血
+    if (e.boss) applyBleed(ctx, e, hero);
+  } else damageStatue(ctx, amount, now, e.kind);
 }
 
 /** 敵人彼此推開、不穿過英雄、繞過柱子，進城後不會再走出城牆 */

@@ -173,6 +173,13 @@ export interface Hero extends Positioned {
   guardUntil: number;
   /** 減傷比例 0..1 */
   guardReduce: number;
+  /** 被暈眩（Boss 雙斧跳砍）：這段時間不能移動、攻擊、放技能 */
+  stunUntil: number;
+  /** 流血（Boss 普攻）：層數、結束時間、下一次扣血時間、每層每次傷害 */
+  bleedStacks: number;
+  bleedUntil: number;
+  bleedNextAt: number;
+  bleedDmg: number;
   /** 疾風藥劑效果結束時間 */
   hasteUntil: number;
   /** 狂怒藥劑效果結束時間 */
@@ -253,6 +260,25 @@ export interface Enemy extends Positioned {
   frozenUntil: number;
   freezeReadyAt: number;
   slowUntil: number;
+  /** Boss 獸人戰士的技能狀態（只有 Boss 有） */
+  bossState?: BossState;
+}
+
+/** Boss 獸人戰士（2026-12-04 使用者設計）：每個招式先「預警」再出手 */
+export type BossAction =
+  | { kind: 'throw'; until: number; tx: number; ty: number }
+  | { kind: 'fetch'; until: number }
+  | { kind: 'chain'; warnUntil: number; until: number; tickAt: number }
+  | { kind: 'jump'; warnUntil: number; until: number; fx: number; fy: number; tx: number; ty: number }
+  | { kind: 'tornado'; warnUntil: number; until: number; tickAt: number };
+export interface BossState {
+  act: BossAction | null;
+  throwReadyAt: number;
+  chainReadyAt: number;
+  jumpReadyAt: number;
+  tornadoReadyAt: number;
+  /** 地上的紅斧：落地時間、消失時間、下一次危險區傷害時間 */
+  axe: { x: number; y: number; landAt: number; until: number; tickAt: number; landed: boolean } | null;
 }
 
 export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield' | 'arrow' | 'deathArrow';
@@ -409,6 +435,16 @@ export type GameEvent =
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
   | { type: 'bossSpawn'; time: number; enemyId: EntityId; name: string }
   | { type: 'bossSpin'; time: number; enemyId: EntityId; radius: number; duration: number }
+  /** Boss 出招預警：地上顯示範圍（圓形），until 時出手 */
+  | { type: 'bossWarn'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number; follow: boolean; skill: 'throw' | 'chain' | 'jump' | 'tornado' }
+  | { type: 'bossThrow'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; landAt: number }
+  | { type: 'bossAxeLand'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number }
+  | { type: 'bossAxePick'; time: number; enemyId: EntityId; x: number; y: number }
+  | { type: 'bossChain'; time: number; enemyId: EntityId; radius: number; until: number }
+  | { type: 'bossJump'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; landAt: number }
+  | { type: 'bossJumpLand'; time: number; enemyId: EntityId; x: number; y: number; radius: number }
+  | { type: 'bossTornado'; time: number; enemyId: EntityId; radius: number; until: number }
+  | { type: 'heroStun'; time: number; heroId: EntityId; until: number }
   | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }
   | { type: 'enemyDeath'; time: number; enemyId: EntityId; kind: EnemyKind; x: number; y: number; gold: number; exp: number; killerId: EntityId }
   | { type: 'enemySpawn'; time: number; enemyId: EntityId }

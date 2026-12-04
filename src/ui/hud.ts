@@ -797,8 +797,9 @@ export class Hud {
       const br = boss.hp / boss.maxHp;
       this.bossFill.style.width = `${br * 100}%`;
       this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+      // 半血以下：絕招「龍捲風」解放（血條變紅）
       const enraged = br < 0.5;
-      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（狂暴）' : ''}`;
+      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（龍捲風解放）' : ''}`;
       this.bossBar.classList.toggle('enraged', enraged);
     }
     this.statueFill.classList.toggle('danger', ratio < 0.3);

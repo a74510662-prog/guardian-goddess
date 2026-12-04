@@ -18,6 +18,8 @@ const waveLog: string[] = [];
 let fireArrowChecked = false;
 
 // 波次之間的補給：請女神回血、換更好的武器、空格買飾品防具（測試用：直接瞬移到 NPC 旁邊）
+const bossStat: Record<string, number> = {};
+const bossDmg: Record<string, number> = {};
 const shopMode = process.argv[5] !== 'noshop';
 /** stack：裝備欄全部疊武器（買得起最貴的那把，滿了就把最便宜的賣掉換） */
 const stackMode = process.argv[5] === 'stack';
@@ -164,6 +166,12 @@ while (tick < 20 * 60 * 30) {
       if (ev.crit) stats.crit++;
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
+    // Boss 統計（2026-12-04 新 Boss 獸人戰士）
+    if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
+    if (ev.type === 'bossAxePick') bossStat.pick = (bossStat.pick ?? 0) + 1;
+    if (ev.type === 'heroStun') bossStat.stun = (bossStat.stun ?? 0) + 1;
+    if (ev.type === 'heroDown' && s.enemies.some((e) => e.boss)) bossStat.downs = (bossStat.downs ?? 0) + 1;
+    if (ev.type === 'damage' && ev.targetKind === 'hero' && /^boss|bleed|orcBerserker/.test(ev.skill)) bossDmg[ev.skill] = (bossDmg[ev.skill] ?? 0) + ev.amount;
     if (ev.type === 'bossSpawn') waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現 神像=${s.statue.hp}`);
     if (ev.type === 'enemyDeath' && ev.kind === 'orcBerserker') waveLog.push(`t=${ev.time.toFixed(1)} Boss 被擊敗 神像=${s.statue.hp}`);
     if (ev.type === 'enemyDeath') stats.kills++;
@@ -188,3 +196,4 @@ console.log(`裝備=${s.heroes[0].items.map((i) => i?.id ?? '-').join(',')}`);
 console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit / stats.hits * 100).toFixed(1)}% 英雄倒地=${stats.heroDowns} 金錢=${s.heroes[0].gold} 經驗=${s.heroes[0].exp}`);
 console.log(`等級=${s.heroes[0].level} 技能=${JSON.stringify(s.heroes[0].skillLevels)} 剩餘點數=${s.heroes[0].skillPoints} 攻擊=${s.heroes[0].atk} 生命=${s.heroes[0].maxHp}`);
 console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));
+console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', JSON.stringify(bossDmg));

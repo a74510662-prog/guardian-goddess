@@ -1,4 +1,5 @@
 import { DT } from '../constants';
+import { tickBleed } from './boss';
 import { ARCHER, FIRE_MAGE, KNIGHT_LEON, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
@@ -31,6 +32,14 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
       h.springNextAt = now + 1;
       if (h.springAcc >= 1) ctx.events.push({ type: 'heal', time: now, heroId: h.id, amount: Math.round(h.springAcc) });
       h.springAcc = 0;
+    }
+    // Boss 普攻的流血；被暈眩時不能移動、攻擊、放技能
+    tickBleed(ctx, h);
+    if (!h.alive) continue;
+    if (now < h.stunUntil) {
+      h.moving = false;
+      h.casting = null;
+      continue;
     }
     if (h.roll) {
       // 翻滾射擊：翻滾中不吃玩家移動，翻完射出 3 支箭
@@ -89,6 +98,8 @@ function respawn(ctx: Ctx, map: MapDef, h: Hero): void {
   h.casting = null;
   h.charge = null;
   h.roll = null;
+  h.stunUntil = 0;
+  h.bleedStacks = 0;
   ctx.events.push({ type: 'heroRespawn', time: ctx.s.time, heroId: h.id });
 }
 
