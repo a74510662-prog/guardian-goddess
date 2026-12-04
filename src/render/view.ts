@@ -1777,6 +1777,7 @@ export class GameView {
           const p = new THREE.Vector3(v.pos.x, 1.2, v.pos.z);
           this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffe080, p, 5, this.vt, 0.6));
           this.fx('levelUp', new THREE.Vector3(v.pos.x, 1.15, v.pos.z), 3.0, 1.0, 0, () => v.pos, 1.15);
+          this.overlay.spawnBanner(ev.heroId, 'LEVEL UP!', 'banner-levelup', this.vt);
           for (let i = 0; i < 8; i++) {
             const ang = (i / 8) * Math.PI * 2;
             this.additive.emit({

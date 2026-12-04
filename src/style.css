@@ -966,3 +966,30 @@ html, body {
 .c-sidebtn.speed .speed-arrows { font-size: 0.55em; letter-spacing: -0.15em; }
 .c-sidebtn.speed b { font-size: 0.85em; font-family: var(--serif); }
 .c-sidebtn.speed.on { border-color: #ffd84a; box-shadow: 0 0 0.6em #ffb020; color: #ffe6a0; }
+
+/* 頭上大字：升級 LEVEL UP!（2026-12-04 使用者） */
+.head-banner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: center bottom;
+  font-family: 'Arial Black', var(--sans);
+  font-weight: 900;
+  line-height: 1;
+  paint-order: stroke fill;
+  will-change: transform, opacity;
+}
+.banner-levelup {
+  font-size: 30px;
+  font-style: italic;
+  letter-spacing: 1px;
+  color: #ffe27a;
+  background: linear-gradient(180deg, #fffbe0 0%, #ffd84a 45%, #ff9a1a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1.5px #5a2a00;
+  filter: drop-shadow(0 0 6px rgba(255, 200, 60, 0.85)) drop-shadow(0 2px 0 #3a1800);
+}

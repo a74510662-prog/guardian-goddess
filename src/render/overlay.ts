@@ -64,6 +64,18 @@ export class Overlay {
     g.slots[slot] = { el, born: now, life: style === 'crit' ? 1.05 : 0.85 };
   }
 
+  /** 頭上置中的大字（例：升級時的 LEVEL UP!），往上飄後淡出 */
+  private readonly banners: { id: number; el: HTMLDivElement; born: number; life: number }[] = [];
+  spawnBanner(id: number, text: string, cls: string, now: number, life = 1.6): void {
+    // 一次升好幾級時只顯示一個（同一目標同一行字 0.3 秒內不重複）
+    if (this.banners.some((b) => b.id === id && b.el.textContent === text && now - b.born < 0.3)) return;
+    const el = document.createElement('div');
+    el.className = `head-banner ${cls}`;
+    el.textContent = text;
+    this.el.appendChild(el);
+    this.banners.push({ id, el, born: now, life });
+  }
+
   private release(n: NumEl): void {
     n.el.remove();
     this.pool.push(n.el);
@@ -142,6 +154,22 @@ export class Overlay {
       }
       while (g.slots.length > 0 && !g.slots[g.slots.length - 1]) g.slots.pop();
       if (alive === 0 && g.slots.length === 0 && !this.liveAnchors.has(id)) this.groups.delete(id);
+    }
+    for (let i = this.banners.length - 1; i >= 0; i--) {
+      const b = this.banners[i];
+      const t = now - b.born;
+      const g = this.groups.get(b.id);
+      if (t >= b.life || !g) {
+        b.el.remove();
+        this.banners.splice(i, 1);
+        continue;
+      }
+      // 0.15 秒內從 0.4 倍彈到 1.15 倍再回 1 倍；慢慢往上飄；最後 0.35 秒淡出
+      const pop = t < 0.15 ? 0.4 + (t / 0.15) * 0.75 : t < 0.3 ? 1.15 - ((t - 0.15) / 0.15) * 0.15 : 1;
+      const fade = Math.min(1, (b.life - t) / 0.35);
+      const y = g.sy - 34 - t * 22;
+      b.el.style.transform = `translate3d(${g.sx}px, ${y}px, 0) translate(-50%, -100%) scale(${pop})`;
+      b.el.style.opacity = g.visible ? String(fade) : '0';
     }
     this.liveAnchors.clear();
   }
