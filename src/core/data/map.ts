@@ -26,7 +26,7 @@ export interface CircleObstacle {
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  { art: 'spring_rock_big', dx: -0.72, dy: -5.47, r: 0.8 },
+  { art: 'spring_rock_big', dx: 0.8, dy: -7.8, r: 0.8 },
   { art: 'spring_fern', dx: 0.65, dy: -5.33, r: 0.0 },
   { art: 'spring_towel_rack', dx: 1.87, dy: -5.18, r: 0.32, half: 0.36 },
   { art: 'spring_bench', dx: 4.48, dy: -4.48, r: 0.34, half: 0.32 },
@@ -121,7 +121,8 @@ const WALL_R = 36;
 const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.x0 - W.x) ** 2));
 const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));
 // 2026-12-04 使用者：溫泉範圍縮小（使用者截圖：縮到原本水面約 0.72 處）→ 半徑 3.4→2.5，周圍裝飾位置 ×0.9（×0.82 物件之間太擠會卡人）
-const SPRING = { x: -24, y: 32, r: 2.5, healPerSec: 0.12 };
+// 2026-12-04 使用者：溫泉也縮小 20%（半徑 2.5→2.0）並靠左城牆貼齊（池子圖左緣碰到城牆內面 x=-30）
+const SPRING = { x: -26.9, y: 32, r: 2.0, healPerSec: 0.12 };
 /** 敵營（右上角）：三路的出生處 */
 const BASE: Point = { x: BOUNDS.x1 - 6, y: BOUNDS.y0 + 6 };
 /** 上路沿上緣走的高度、下路沿右緣走的位置 */
