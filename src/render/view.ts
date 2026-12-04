@@ -112,7 +112,8 @@ class CallbackEffect implements Effect {
 }
 
 /** 鳳凰金色吐息持續秒數（2026-12-03 使用者：約 1.5 秒，先試試看） */
-const BREATH_TIME = 1.5;
+/** 2026-12-04 使用者：鳳凰攻速加快、特效也要快 → 1.5→0.5（比攻擊間隔 0.6 短，不會疊在一起） */
+const BREATH_TIME = 0.5;
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;

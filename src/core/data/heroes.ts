@@ -189,7 +189,8 @@ export const FIRE_MAGE = {
     /** 鳳凰找敵人的範圍（從法師算起，跑太遠會飛回來） */
     leash: 11,
     /** 火焰吐息（2026-12-03 使用者定）：一次對 3 個敵人造成傷害 */
-    breathInterval: 1.0,
+    /** 2026-12-04 使用者：攻擊速度加快 1.0→0.6 */
+    breathInterval: 0.6,
     /** 2026-12-03 使用者：攻擊範圍縮一點 4.5→3.5 */
     breathRange: 3.5,
     breathTargets: 3,

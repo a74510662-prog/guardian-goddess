@@ -371,7 +371,9 @@ export class LiquidStream implements Effect {
   private readonly seed = Math.random() * 10;
   private static readonly SEG = 28;
   /** 火焰流從嘴邊伸到目標所需秒數（畫面層用來對時爆炸） */
-  static readonly GROW = 0.12;
+  static readonly GROW = 0.07;
+  /** 結尾淡出秒數（2026-12-04 使用者：消失要淡化且快速） */
+  static readonly FADE = 0.14;
 
   private readonly scene: THREE.Scene;
   private readonly from: () => THREE.Vector3 | null;
@@ -461,17 +463,18 @@ export class LiquidStream implements Effect {
     const t = vt - this.start;
     if (!this.stopping && this.track && !this.track()) {
       this.stopping = true;
-      (this as unknown as { dur: number }).dur = Math.min(this.dur, t + 0.15);
+      (this as unknown as { dur: number }).dur = Math.min(this.dur, t + LiquidStream.FADE);
     }
     if (t >= this.dur) return false;
     const a = this.from();
     if (!a) return false;
     const b = this.to;
     this.mat.uniforms.uTime.value = vt;
-    this.mat.uniforms.uFrame.value = Math.floor(vt * 12 + this.seed) % 4;
-    // 前 GROW 秒伸出去、最後 0.3 秒變淡
+    this.mat.uniforms.uFrame.value = Math.floor(vt * 22 + this.seed) % 4;
+    // 前 GROW 秒伸出去、最後 FADE 秒快速淡出（平滑曲線，不會突然消失）
     const grow = Math.min(1, t / LiquidStream.GROW);
-    this.mat.uniforms.uAlpha.value = Math.min(1, (this.dur - t) / 0.3);
+    const k = Math.min(1, Math.max(0, (this.dur - t) / LiquidStream.FADE));
+    this.mat.uniforms.uAlpha.value = k * k * (3 - 2 * k);
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const len = Math.hypot(dx, dz) || 1;
@@ -483,11 +486,11 @@ export class LiquidStream implements Effect {
       const u = (i / (n - 1)) * grow;
       // 二次曲線：中段往上拱一點，再加上沿途的波動
       const arc = Math.sin(u * Math.PI) * 0.6;
-      const wave = Math.sin(u * 9 - vt * 7 + this.seed) * 0.12 * u;
+      const wave = Math.sin(u * 9 - vt * 12 + this.seed) * 0.12 * u;
       const cx = a.x + dx * u + sx * wave;
       const cy = a.y + (b.y - a.y) * u + arc;
       const cz = a.z + dz * u + sz * wave;
-      const w = (0.12 + 0.48 * u) * (1 + Math.sin(u * 13 - vt * 9 + this.seed) * 0.12);
+      const w = (0.12 + 0.48 * u) * (1 + Math.sin(u * 13 - vt * 15 + this.seed) * 0.12);
       // 緞帶 1：水平
       let k = (0 * n + i) * 2 * 3;
       p[k] = cx + sx * w; p[k + 1] = cy; p[k + 2] = cz + sz * w;
