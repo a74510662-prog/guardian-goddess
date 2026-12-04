@@ -1642,9 +1642,15 @@ export class GameView {
           return v ? this.tmpMouth.copy(v.bird.root.position).setY(v.bird.root.position.y + 0.4) : null;
         };
         // 三道火焰流的落點由規則層決定（每道各自有傷害；hit＝末端有打到敵人）
-        const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: t.hit }));
+        const ends = ev.targets.map((t) => ({ to: new THREE.Vector3(t.x, 0.9, t.y), hit: t.hit, id: t.targetId }));
         LiquidStream.breathTex ??= this.fxt('phoenixGoldBreath');
-        const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME));
+        // 有打到敵人的那道：末端跟著敵人走，敵人死了（或消失）就同時收掉
+        const streams = ends.map((e) => new LiquidStream(this.scene, mouth, e.to, vt, BREATH_TIME, e.id ? () => {
+          const ev2 = this.enemyVis.get(e.id);
+          if (!ev2 || ev2.deadAt >= 0) return false;
+          e.to.set(ev2.pos.x, 0.9, ev2.pos.z);
+          return true;
+        } : undefined));
         this.breaths.set(ev.summonId, streams);
         this.effects.push(...streams);
         // 火焰流前端到達的那一刻才爆（LiquidStream 伸出去要 LiquidStream.GROW 秒）

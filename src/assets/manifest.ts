@@ -216,11 +216,9 @@ export function itemIcon(id: string): string {
   return `${base}assets/shared/items/${id}.${ITEM_ICON_WEBP.has(id) ? 'webp' : 'svg'}`;
 }
 
-/** 角色縮圖的 CSS（選角卡、外觀選擇）：多格動作圖只顯示第 1 格 */
+/** 角色縮圖的 CSS（選角卡、外觀選擇，contain 縮放）：多格動作圖改用單格縮圖檔（同名 _thumb.webp，切圖時產生） */
 export function spriteThumbCss(key: SpriteKey): string {
   const a = SPRITES[key] as { url: string; frames?: number };
-  const n = a.frames ?? 1;
-  return n > 1
-    ? `background-image:url(${a.url});background-size:${n * 100}% auto;background-position:0 50%;background-repeat:no-repeat`
-    : `background-image:url(${a.url})`;
+  const url = (a.frames ?? 1) > 1 ? a.url.replace(/(_idle)?\.webp$/, '_thumb.webp') : a.url;
+  return `background-image:url(${url})`;
 }

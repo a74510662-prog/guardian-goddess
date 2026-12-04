@@ -379,7 +379,12 @@ export class LiquidStream implements Effect {
   private readonly start: number;
   private readonly dur: number;
 
-  constructor(scene: THREE.Scene, from: () => THREE.Vector3 | null, to: THREE.Vector3, start: number, dur: number) {
+  /** 2026-12-04 使用者：敵人死了吐息也要同時結束 → 每幀呼叫，回傳 false 就在 0.15 秒內收掉 */
+  private readonly track?: () => boolean;
+  private stopping = false;
+
+  constructor(scene: THREE.Scene, from: () => THREE.Vector3 | null, to: THREE.Vector3, start: number, dur: number, track?: () => boolean) {
+    this.track = track;
     this.scene = scene;
     this.from = from;
     this.to = to;
@@ -454,6 +459,10 @@ export class LiquidStream implements Effect {
 
   update(vt: number): boolean {
     const t = vt - this.start;
+    if (!this.stopping && this.track && !this.track()) {
+      this.stopping = true;
+      (this as unknown as { dur: number }).dur = Math.min(this.dur, t + 0.15);
+    }
     if (t >= this.dur) return false;
     const a = this.from();
     if (!a) return false;

@@ -143,6 +143,14 @@ function marchMult(ctx: Ctx, map: MapDef, e: Enemy): number {
 /** 路徑點到達判定距離 */
 const WP_REACH = 1.6;
 
+function distToSegment(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+
 /** 敵人目前要走向的路徑點；路徑走完（該打女神了）回傳 null */
 function nextWaypoint(map: MapDef, e: Enemy): { x: number; y: number } | null {
   const pts = map.lanes[e.lane];
@@ -152,9 +160,12 @@ function nextWaypoint(map: MapDef, e: Enemy): { x: number; y: number } | null {
       e.wp++;
       continue;
     }
-    // 追完英雄回來時，如果已經走過這個點（離下一個點比較近），就直接往下一個點走
+    // 追完英雄回來時，如果已經走過這個點（離下一個點比較近），就直接往下一個點走。
+    // 2026-12-04 修正：還在「上一點→這一點」的路上時不跳（中路 S 彎正常行軍時也會比較近，會切過草地）
     const n = e.wp + 1 < pts.length ? pts[e.wp + 1] : map.statue;
-    if (e.wp > 0 && dist(e.x, e.y, n.x, n.y) < dist(p.x, p.y, n.x, n.y)) {
+    const prev = e.wp > 0 ? pts[e.wp - 1] : map.spawns[e.lane];
+    const onRoad = distToSegment(e.x, e.y, prev.x, prev.y, p.x, p.y) <= map.laneWidth * 0.6;
+    if (e.wp > 0 && !onRoad && dist(e.x, e.y, n.x, n.y) < dist(p.x, p.y, n.x, n.y)) {
       e.wp++;
       continue;
     }

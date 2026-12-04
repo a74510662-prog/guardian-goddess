@@ -397,7 +397,7 @@ export type GameEvent =
   | { type: 'phoenixDeath'; time: number; summonId: EntityId; x: number; y: number }
   | { type: 'phoenixRebirth'; time: number; summonId: EntityId; x: number; y: number; radius: number }
   | { type: 'phoenixExpire'; time: number; summonId: EntityId; x: number; y: number }
-  | { type: 'phoenixBreath'; time: number; summonId: EntityId; targets: { x: number; y: number; hit: boolean }[] }
+  | { type: 'phoenixBreath'; time: number; summonId: EntityId; targets: { x: number; y: number; hit: boolean; /** 打到的第一隻敵人（0＝空噴） */ targetId: EntityId }[] }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }

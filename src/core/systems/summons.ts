@@ -54,7 +54,7 @@ export function updateSummons(ctx: Ctx): void {
       if (streams.length > 0) {
         m.nextShotAt = now + P.breathInterval;
         m.facing = streams[0].x >= m.x ? 1 : -1;
-        ctx.events.push({ type: 'phoenixBreath', time: now, summonId: m.id, targets: streams.map((t) => ({ x: t.x, y: t.y, hit: t.hits.length > 0 })) });
+        ctx.events.push({ type: 'phoenixBreath', time: now, summonId: m.id, targets: streams.map((t) => ({ x: t.x, y: t.y, hit: t.hits.length > 0, targetId: t.hits[0]?.id ?? 0 })) });
         for (const t of streams) {
           for (const e of t.hits) {
             const { amount, crit } = rollDamage(ctx, atk, P.breathMult * lm);
