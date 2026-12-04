@@ -21,24 +21,24 @@ export interface CircleObstacle {
 }
 
 /**
- * 溫泉旁的場景物件（2026-12-04 批次007 定稿；2026-12-04 使用者：地圖物件加碰撞；溫泉縮小後位置 ×0.9）
+ * 溫泉旁的場景物件（2026-12-04 批次007 定稿；2026-12-04 使用者：地圖物件加碰撞；溫泉縮小後位置 ×0.9；2026-12-04 使用者：物件等比例縮小 20% 並往左下靠齊 → 位置、碰撞再 ×0.8）
  * 位置相對溫泉中心；r＝碰撞半徑（0＝花草，可以踩過去）。畫面層 render/spring.ts 用 art 找圖。
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  { art: 'spring_rock_big', dx: -0.9, dy: -6.84, r: 1.0 },
-  { art: 'spring_fern', dx: 0.81, dy: -6.66, r: 0 },
-  { art: 'spring_towel_rack', dx: 2.34, dy: -6.48, r: 0.4, half: 0.45 },
-  { art: 'spring_bench', dx: 5.6, dy: -5.6, r: 0.42, half: 0.4 },
-  { art: 'spring_herb_basket', dx: 3.51, dy: -7.11, r: 0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
-  { art: 'spring_brazier', dx: 6.3, dy: -1.44, r: 0.5 },
-  { art: 'spring_bucket', dx: 6.12, dy: 0.9, r: 0.4 },
-  { art: 'spring_jars', dx: 5.76, dy: 3.06, r: 0.45 },
-  { art: 'spring_rocks_flowers', dx: 7.56, dy: 3.78, r: 0.8 },
-  { art: 'spring_flowers', dx: 4.5, dy: 3.87, r: 0 },
-  { art: 'spring_rock_mushroom', dx: 10.0, dy: -2.2, r: 0.7 },
-  { art: 'spring_rock_spout', dx: 8.1, dy: 0.54, r: 0.85 },
-  { art: 'spring_fern', dx: 7.74, dy: -3.06, r: 0 },
+  { art: 'spring_rock_big', dx: -0.72, dy: -5.47, r: 0.8 },
+  { art: 'spring_fern', dx: 0.65, dy: -5.33, r: 0.0 },
+  { art: 'spring_towel_rack', dx: 1.87, dy: -5.18, r: 0.32, half: 0.36 },
+  { art: 'spring_bench', dx: 4.48, dy: -4.48, r: 0.34, half: 0.32 },
+  { art: 'spring_herb_basket', dx: 2.81, dy: -5.69, r: 0.0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
+  { art: 'spring_brazier', dx: 5.04, dy: -1.15, r: 0.4 },
+  { art: 'spring_bucket', dx: 4.9, dy: 0.72, r: 0.32 },
+  { art: 'spring_jars', dx: 4.61, dy: 2.45, r: 0.36 },
+  { art: 'spring_rocks_flowers', dx: 6.05, dy: 3.02, r: 0.64 },
+  { art: 'spring_flowers', dx: 3.6, dy: 3.1, r: 0.0 },
+  { art: 'spring_rock_mushroom', dx: 8.0, dy: -1.76, r: 0.56 },
+  { art: 'spring_rock_spout', dx: 6.48, dy: 0.43, r: 0.68 },
+  { art: 'spring_fern', dx: 6.19, dy: -2.45, r: 0.0 },
 ];
 
 export interface NpcDef {

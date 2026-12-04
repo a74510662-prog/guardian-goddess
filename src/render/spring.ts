@@ -31,22 +31,24 @@ const PROP_ART: Record<string, { h: number; aspect: number }> = {
   spring_rock_mushroom: { h: 1.0, aspect: 1.7386 },
   spring_rock_spout: { h: 1.6, aspect: 1.2047 },
 };
-const PROPS = SPRING_DECOR.map((d) => ({ f: d.art, dx: d.dx, dy: d.dy, ...PROP_ART[d.art] }));
+/** 2026-12-04 使用者：溫泉相關物件等比例縮小 20% */
+const PROP_SCALE = 0.8;
+const PROPS = SPRING_DECOR.map((d) => ({ f: d.art, dx: d.dx, dy: d.dy, ...PROP_ART[d.art], h: PROP_ART[d.art].h * PROP_SCALE }));
 /** 火盆（火星從這裡冒） */
 const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
 
 /** 地面貼片：相對位置、寬度（公尺）、寬高比、旋轉 */
 const DECALS: { f: string; dx: number; dy: number; w: number; aspect: number; rot: number }[] = [
-  { f: 'decal_wet_stone', dx: 0.82, dy: -5.41, w: 4.05, aspect: 1.1084, rot: 0.2 },
-  { f: 'decal_wet_stone', dx: 5.08, dy: 1.48, w: 3.7, aspect: 1.1084, rot: -0.4 },
-  { f: 'decal_moss', dx: -1.31, dy: -5.9, w: 3.52, aspect: 1.1185, rot: 0.5 },
-  { f: 'decal_leaf_grass', dx: 2.95, dy: -6.89, w: 2.99, aspect: 1.1376, rot: -0.3 },
+  { f: 'decal_wet_stone', dx: 0.66, dy: -4.33, w: 3.24, aspect: 1.1084, rot: 0.2 },
+  { f: 'decal_wet_stone', dx: 4.06, dy: 1.18, w: 2.96, aspect: 1.1084, rot: -0.4 },
+  { f: 'decal_moss', dx: -1.05, dy: -4.72, w: 2.82, aspect: 1.1185, rot: 0.5 },
+  { f: 'decal_leaf_grass', dx: 2.36, dy: -5.51, w: 2.39, aspect: 1.1376, rot: -0.3 },
   // 往女神（東北）的碎石小徑
-  { f: 'decal_stone_path', dx: 5.25, dy: -4.43, w: 3.17, aspect: 0.9191, rot: -0.75 },
-  { f: 'decal_stone_path', dx: 7.54, dy: -6.72, w: 2.99, aspect: 0.9191, rot: -0.8 },
-  { f: 'decal_puddle', dx: 4.1, dy: 4.26, w: 2.64, aspect: 1.1253, rot: 0.3 },
-  { f: 'decal_rock_ground', dx: 7.05, dy: 3.12, w: 3.34, aspect: 1.145, rot: 0.1 },
-  { f: 'decal_moss', dx: 7.22, dy: -2.13, w: 2.82, aspect: 1.1185, rot: 1.2 },
+  { f: 'decal_stone_path', dx: 4.2, dy: -3.54, w: 2.54, aspect: 0.9191, rot: -0.75 },
+  { f: 'decal_stone_path', dx: 6.03, dy: -5.38, w: 2.39, aspect: 0.9191, rot: -0.8 },
+  { f: 'decal_puddle', dx: 3.28, dy: 3.41, w: 2.11, aspect: 1.1253, rot: 0.3 },
+  { f: 'decal_rock_ground', dx: 5.64, dy: 2.5, w: 2.67, aspect: 1.145, rot: 0.1 },
+  { f: 'decal_moss', dx: 5.78, dy: -1.7, w: 2.26, aspect: 1.1185, rot: 1.2 },
 ];
 
 interface Loop {
