@@ -8,6 +8,15 @@ import type { Ctx } from './combat';
 export function updateGuardian(ctx: Ctx): void {
   const s = ctx.s;
   const st = s.statue;
+  // 被動「自癒守護」：每 interval 秒回復 等級×perLevel
+  if (st.hp > 0 && s.time >= st.regenAt) {
+    st.regenAt += GUARDIAN.regen.interval;
+    const amount = Math.min(st.regenLevel * GUARDIAN.regen.perLevel, st.maxHp - st.hp);
+    if (amount > 0) {
+      st.hp += amount;
+      ctx.events.push({ type: 'statueRegen', time: s.time, amount });
+    }
+  }
   if (st.hp <= 0 || s.time < st.attackReadyAt) return;
   let target: Enemy | undefined;
   let best = Infinity;

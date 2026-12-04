@@ -1,4 +1,5 @@
 // 交易框：道具商人、武器鍛造師、光輝女神。按鈕只送出指令，結果由規則層決定。
+import { GUARDIAN, regenUpgradeCost } from '../core/constants';
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
   BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
@@ -73,7 +74,7 @@ export class TradeDialog {
         if (card.dataset.bag !== undefined) this.onRequest({ type: 'sell', bagIndex: Number(card.dataset.bag) });
         else this.onRequest({ type: 'sell', slot: Number(card.dataset.slot) });
       }
-      else if (act === 'repair' || act === 'bless') this.onRequest({ type: 'goddess', service: act });
+      else if (act === 'repair' || act === 'bless' || act === 'regen') this.onRequest({ type: 'goddess', service: act });
       else if (act === 'talk') {
         this.lineIndex = (this.lineIndex + 1) % GODDESS_LINES.length;
         this.lastKey = '';
@@ -159,6 +160,18 @@ export class TradeDialog {
         desc: `${bl.duration} 秒內攻擊力 +${Math.round((bl.atkMult - 1) * 100)}%，可疊加時間`,
         disabled: !near || h.gold < bl.price, note: blessLeft > 0 ? `剩 ${Math.ceil(blessLeft)} 秒` : '',
         poor: h.gold < bl.price,
+      });
+      // 被動「自癒守護」升級（2026-12-04 使用者）
+      const rg = GUARDIAN.regen;
+      const maxed = st.regenLevel >= rg.maxLevel;
+      const rc = maxed ? 0 : regenUpgradeCost(st.regenLevel);
+      html += card({
+        act: 'regen', icon: itemIcon('svcRegen'), name: `${rg.name} Lv${st.regenLevel}${maxed ? '（MAX）' : ` → ${st.regenLevel + 1}`}`, price: rc,
+        desc: maxed
+          ? `被動：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} 生命`
+          : `被動：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} → ${(st.regenLevel + 1) * rg.perLevel} 生命（每升一級費用加倍，最高 ${rg.maxLevel} 級）`,
+        disabled: !near || maxed || h.gold < rc, note: maxed ? '已達最高等級' : '',
+        poor: !maxed && h.gold < rc,
       });
       html += `<div class="t-card talk" data-act="talk"><div class="t-talk">💬 聆聽女神的話</div></div>`;
     } else if (this.tab === 'buy') {

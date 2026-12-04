@@ -1,6 +1,7 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
 // 全部經由指令進入規則層。只有「裝備欄」（6 格，道具、防具、武器共用）裡的東西會生效。
 // 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
+import { GUARDIAN, regenUpgradeCost } from '../constants';
 import {
   BAG_SIZE, BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
 } from '../data/items';
@@ -254,6 +255,16 @@ function goddess(ctx: Ctx, h: Hero, c: GoddessCommand, ok: Say, fail: Say): void
     h.gold -= sv.price;
     ctx.events.push({ type: 'statueRepair', time: ctx.s.time, amount });
     return ok(`女神恢復了 ${amount} 點生命`);
+  }
+  if (c.service === 'regen') {
+    const rg = GUARDIAN.regen;
+    if (st.regenLevel >= rg.maxLevel) return fail(`${rg.name}已經是最高等級`);
+    const cost = regenUpgradeCost(st.regenLevel);
+    if (h.gold < cost) return fail('金錢不足');
+    h.gold -= cost;
+    st.regenLevel += 1;
+    ctx.events.push({ type: 'statueRegenUp', time: ctx.s.time, level: st.regenLevel });
+    return ok(`${rg.name}升到 ${st.regenLevel} 級：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} 生命`);
   }
   if (c.service === 'bless') {
     const sv = GODDESS.bless;

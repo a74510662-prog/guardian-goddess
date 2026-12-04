@@ -17,7 +17,7 @@ export type ItemId = string;
 /** 藥劑的暫時效果 */
 export type BuffKind = 'haste' | 'fury';
 export type ShopId = 'item' | 'weapon' | 'armor' | 'accessory';
-export type GoddessService = 'repair' | 'bless';
+export type GoddessService = 'repair' | 'bless' | 'regen';
 
 /** 向商人購買 */
 export interface BuyCommand {
@@ -337,6 +337,9 @@ export interface Statue {
   range: number;
   attackInterval: number;
   attackReadyAt: number;
+  /** 被動「自癒守護」等級（1～10）與下一次回復的時間 */
+  regenLevel: number;
+  regenAt: number;
 }
 
 /** 排程動作：讓技能可以精確到毫秒的時間軸 */
@@ -418,6 +421,8 @@ export type GameEvent =
   | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
   | { type: 'heal'; time: number; heroId: EntityId; amount: number; /** potion＝喝藥水（畫面放回復特效）；沒有＝噴泉慢慢回 */ source?: 'potion' }
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
+  | { type: 'statueRegen'; time: number; amount: number }
+  | { type: 'statueRegenUp'; time: number; level: number }
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }
   | { type: 'bless'; time: number; heroId: EntityId; until: number }

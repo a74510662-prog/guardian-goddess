@@ -30,4 +30,12 @@ export const GUARDIAN = {
   range: 6.5,
   attackInterval: 1.4,
   projectileSpeed: 12,
+  /** 被動「自癒守護」（2026-12-04 使用者）：每 10 秒回復 等級×1 生命；關卡內在女神處花金幣升級，
+   *  每升一級費用加倍，最高 10 級。每場從 1 級開始（起始費用 50 是暫定） */
+  regen: { name: '自癒守護', interval: 10, perLevel: 1, maxLevel: 10, baseCost: 50 },
 };
+
+/** 自癒守護升到下一級的費用：1→2 是 baseCost，之後每級加倍 */
+export function regenUpgradeCost(level: number): number {
+  return GUARDIAN.regen.baseCost * 2 ** (level - 1);
+}

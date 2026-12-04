@@ -110,6 +110,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
   const statue = {
     id: nextId++, x: map.statue.x, y: map.statue.y, radius: map.statueRadius, hp: statueHp, maxHp: statueHp,
     atk: GUARDIAN.atk, range: GUARDIAN.range, attackInterval: GUARDIAN.attackInterval, attackReadyAt: 2,
+    regenLevel: 1, regenAt: GUARDIAN.regen.interval,
   };
   const heroes: Hero[] = [];
   const players = cfg.players.map((ps, i) => {

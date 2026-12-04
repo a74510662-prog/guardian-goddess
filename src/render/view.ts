@@ -1821,6 +1821,18 @@ export class GameView {
         }
         break;
       }
+      case 'statueRegen': {
+        // 自癒守護：只跳小小的綠色數字，不放大特效
+        const st = this.sim?.state.statue;
+        if (st) this.overlay.spawnNumber(st.id, ev.amount, 'heal', this.vt);
+        break;
+      }
+      case 'statueRegenUp': {
+        const st = this.sim?.state.statue;
+        if (st) this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xa0ffb0, new THREE.Vector3(st.x, this.world.pedestalTop + 2.5, st.y), 7, this.vt, 0.6));
+        this.onUiEvent(ev);
+        break;
+      }
       case 'statueRepair': {
         const st = this.sim?.state.statue;
         if (st) this.overlay.spawnNumber(st.id, ev.amount, 'heal', this.vt);
