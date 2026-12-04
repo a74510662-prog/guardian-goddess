@@ -100,6 +100,8 @@ export const CAMP = {
   leash: 12,
   respawn: 45,
   lootPerKill: 0.1,
+  /** 野豬王技能「野豬突擊」（2026-12-05 使用者）：先在地上顯示直線預警，時間到沿直線衝刺，路徑上的英雄受傷（每次衝刺每人一次） */
+  charge: { cooldown: 9, firstDelay: 2.5, warn: 1.1, length: 11, width: 2.6, speed: 20, mult: 2 },
   /** 走回出生點的速度倍率 */
   returnSpeed: 1.8,
   /** 出生點離據點中心多遠（多隻時排成一圈） */
@@ -180,7 +182,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     knockResist: 0.3, stunResist: 0.2, gold: 75, exp: 75,
   },
   boarKing: {
-    name: '野豬王', maxHp: 3300, atk: 28, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
+    // 2026-12-05 使用者：野豬王血 ×10、傷害 ×2（3300/28 → 33000/56）
+    name: '野豬王', maxHp: 33000, atk: 56, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
     knockResist: 0.85, stunResist: 0.6, gold: 150, exp: 150,
   },
 };

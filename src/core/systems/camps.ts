@@ -4,9 +4,9 @@
 // - 野怪或牠追的英雄離開據點中心 CAMP.leash 公尺 → 放棄、走回出生點，生命補滿（走回去的途中不受傷害）
 import { DT } from '../constants';
 import { CAMP, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
-import type { MapDef } from '../data/map';
+import { distToSegment, type MapDef } from '../data/map';
 import { dist } from '../math';
-import type { Enemy } from '../types';
+import type { Enemy, Hero } from '../types';
 import { damageHero, findHero, rollDamage, type Ctx } from './combat';
 
 function slotPos(map: MapDef, campId: 'A' | 'B' | 'C', slot: number): { x: number; y: number } {
@@ -38,7 +38,7 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
     targetHeroId: null, targetSummonId: null, inside: true, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss: false, baseAtk: atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
     speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
-    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level },
+    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level, chargeReadyAt: 0 },
   };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
@@ -48,7 +48,10 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
 export function provokeCamp(ctx: Ctx, e: Enemy, heroId: number): void {
   if (!e.camp || !heroId || !findHero(ctx.s, heroId)) return;
   for (const o of ctx.s.enemies) {
-    if (o.hp > 0 && o.camp && o.camp.campId === e.camp.campId && !o.camp.returning && !o.camp.aggroHero) o.camp.aggroHero = heroId;
+    if (o.hp > 0 && o.camp && o.camp.campId === e.camp.campId && !o.camp.returning && !o.camp.aggroHero) {
+      o.camp.aggroHero = heroId;
+      o.camp.chargeReadyAt = ctx.s.time + CAMP.charge.firstDelay;
+    }
   }
 }
 
@@ -62,6 +65,7 @@ function startReturn(ctx: Ctx, e: Enemy): void {
   const c = e.camp!;
   c.aggroHero = 0;
   c.returning = true;
+  c.charge = undefined;
   e.hp = e.maxHp;
   e.burnUntil = 0;
   e.frozenUntil = 0;
@@ -124,6 +128,7 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
       e.moving = false;
       continue;
     }
+    if (e.kind === 'boarKing' && updateCharge(ctx, e, hero, center)) continue;
     const d = dist(e.x, e.y, hero.x, hero.y);
     const gap = d - e.radius - hero.radius;
     if (Math.abs(hero.x - e.x) > 0.05) e.facing = hero.x > e.x ? 1 : -1;
@@ -143,4 +148,59 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
       }
     }
   }
+}
+
+/** 野豬王「野豬突擊」：冷卻好就出（不設施放條件）。回傳 true＝這一刻在放技能，不做一般追擊 */
+function updateCharge(ctx: Ctx, e: Enemy, hero: Hero, center: { x: number; y: number }): boolean {
+  const s = ctx.s;
+  const now = s.time;
+  const c = e.camp!;
+  const C = CAMP.charge;
+  const ch = c.charge;
+  if (ch) {
+    if (ch.phase === 'warn') {
+      e.moving = false;
+      if (now >= ch.at) {
+        ch.phase = 'dash';
+        const len = dist(ch.fx, ch.fy, ch.tx, ch.ty);
+        ch.at = now + len / C.speed;
+        ctx.events.push({ type: 'campCharge', time: now, enemyId: e.id, tx: ch.tx, ty: ch.ty, until: ch.at });
+      }
+      return true;
+    }
+    // 衝刺中
+    const d = dist(e.x, e.y, ch.tx, ch.ty);
+    const step = Math.min(C.speed * DT, d);
+    if (d > 1e-4) {
+      e.x += ((ch.tx - e.x) / d) * step;
+      e.y += ((ch.ty - e.y) / d) * step;
+    }
+    e.moving = true;
+    for (const h of s.heroes) {
+      if (!h.alive || ch.hit.includes(h.id)) continue;
+      if (distToSegment(h, { x: ch.fx, y: ch.fy }, e) <= C.width / 2 + h.radius) {
+        ch.hit.push(h.id);
+        const { amount } = rollDamage(ctx, e.atk * C.mult, 1, false);
+        damageHero(ctx, h, amount, now, 'boarCharge');
+      }
+    }
+    if (d - step <= 1e-3) {
+      c.charge = undefined;
+      e.attackReadyAt = now + 0.8;
+    }
+    return true;
+  }
+  if (now < c.chargeReadyAt) return false;
+  // 開始預警：朝英雄方向畫一條直線；終點不超過據點範圍（不然衝出去就脫離了）
+  const dd = Math.max(0.01, dist(e.x, e.y, hero.x, hero.y));
+  const ux = (hero.x - e.x) / dd;
+  const uy = (hero.y - e.y) / dd;
+  let len = C.length;
+  while (len > 2 && dist(e.x + ux * len, e.y + uy * len, center.x, center.y) > CAMP.leash - 1) len -= 0.5;
+  c.chargeReadyAt = now + C.cooldown;
+  c.charge = { phase: 'warn', at: now + C.warn, fx: e.x, fy: e.y, tx: e.x + ux * len, ty: e.y + uy * len, hit: [] };
+  if (Math.abs(ux) > 0.05) e.facing = ux > 0 ? 1 : -1;
+  e.moving = false;
+  ctx.events.push({ type: 'campChargeWarn', time: now, enemyId: e.id, fx: e.x, fy: e.y, tx: c.charge.tx, ty: c.charge.ty, width: C.width, until: now + C.warn });
+  return true;
 }

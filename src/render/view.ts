@@ -10,7 +10,7 @@ import type { Enemy, EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '.
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
-import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnZone, type Effect } from './fx';
+import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
 import { FX } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
@@ -1415,6 +1415,9 @@ export class GameView {
     }
   }
 
+  /** 野豬突擊：衝刺到什麼時候（揚塵用） */
+  private readonly chargeTrail = new Map<number, number>();
+
   private shake(amount: number): void {
     this.trauma = Math.min(0.8, this.trauma + amount);
   }
@@ -1446,6 +1449,10 @@ export class GameView {
       if (e) {
         const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
         ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level);
+        // 野豬突擊：衝刺時腳下揚起塵土
+        if (this.vt < (this.chargeTrail.get(id) ?? 0) && Math.random() < 0.7) {
+          this.burst(new THREE.Vector3(v.pos.x, 0.25, v.pos.z), 3, 2.5, 0xb8a888, 0x6a5a40, 0.5, false);
+        }
       } else {
         ov.removeBar(id);
       }
@@ -1875,6 +1882,18 @@ export class GameView {
           this.sheetFx(this.tex.chargeFront, 'chargeFront', new THREE.Vector3(hv.pos.x, 1.1, hv.pos.z), 2.4, dur + 0.05, 0.24,
             () => off.copy(hv.pos).add(new THREE.Vector3((left ? -0.5 : 0.5) * Math.cos(this.yaw), 0, -(left ? -0.5 : 0.5) * Math.sin(this.yaw))), 1.1, left);
         }
+        break;
+      }
+      case 'campChargeWarn': {
+        // 野豬突擊預警（紅色直線，填滿就衝）
+        this.effects.push(new WarnLine(this.scene, ev.fx, ev.fy, ev.tx, ev.ty, ev.width, vt, vt + (ev.until - ev.time), 0xff2a1a));
+        break;
+      }
+      case 'campCharge': {
+        this.chargeTrail.set(ev.enemyId, vt + (ev.until - ev.time));
+        const ve = this.enemyVis.get(ev.enemyId);
+        if (ve) this.burst(new THREE.Vector3(ve.pos.x, 0.3, ve.pos.z), 14, 4, 0xb8a888, 0x6a5a40, 0.6, false);
+        this.shake(0.25);
         break;
       }
       case 'shieldChargeImpact': {

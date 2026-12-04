@@ -591,3 +591,62 @@ export class WarnZone implements Effect {
     this.fillMat.dispose();
   }
 }
+
+/** 直線預警（2026-12-05 野豬王「野豬突擊」）：從 from 到 to、寬 width 的長方形外框，
+ *  填色從起點往終點長，填滿的那一刻出手 */
+export class WarnLine implements Effect {
+  private readonly group = new THREE.Group();
+  private readonly edgeMat: THREE.MeshBasicMaterial;
+  private readonly fillMat: THREE.MeshBasicMaterial;
+  private readonly fill: THREE.Mesh;
+  private readonly geos: THREE.BufferGeometry[] = [];
+  private readonly start: number;
+  private readonly end: number;
+
+  constructor(scene: THREE.Scene, fx: number, fy: number, tx: number, ty: number, width: number,
+    start: number, end: number, color: THREE.ColorRepresentation) {
+    this.start = start;
+    this.end = end;
+    const len = Math.max(0.1, Math.hypot(tx - fx, ty - fy));
+    this.edgeMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.25 });
+    const plane = (w: number, h: number, cx: number, cz: number, mat: THREE.Material) => {
+      const g = new THREE.PlaneGeometry(w, h);
+      g.rotateX(-Math.PI / 2);
+      g.translate(cx, 0, cz);
+      this.geos.push(g);
+      const m = new THREE.Mesh(g, mat);
+      m.renderOrder = 3;
+      this.group.add(m);
+      return m;
+    };
+    const e = 0.12;
+    plane(len, e, len / 2, -width / 2 + e / 2, this.edgeMat);
+    plane(len, e, len / 2, width / 2 - e / 2, this.edgeMat);
+    plane(e, width, e / 2, 0, this.edgeMat);
+    plane(e, width, len - e / 2, 0, this.edgeMat);
+    // 填色：幾何從 x=0 開始，scale.x 由 0 長到 1
+    this.fill = plane(len, width, len / 2, 0, this.fillMat);
+    this.fill.position.y = -0.002;
+    this.group.position.set(fx, 0.045, fy);
+    this.group.rotation.y = -Math.atan2(ty - fy, tx - fx);
+    scene.add(this.group);
+  }
+
+  update(vt: number): boolean {
+    if (vt >= this.end) return false;
+    const t = vt - this.start;
+    const k = Math.min(1, Math.max(0.02, t / Math.max(0.01, this.end - this.start)));
+    this.fill.scale.x = k;
+    this.edgeMat.opacity = (0.75 + Math.sin(t * 30) * 0.25) * Math.min(1, t * 8);
+    this.fillMat.opacity = 0.2 + 0.28 * k;
+    return true;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    for (const g of this.geos) g.dispose();
+    this.edgeMat.dispose();
+    this.fillMat.dispose();
+  }
+}

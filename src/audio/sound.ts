@@ -127,6 +127,7 @@ const SAMPLES: Record<string, Sample> = {
   'SFX-WLD-04': { vol: 0.5, gap: 0.15, max: 2, pos: true, jit: true },
   'SFX-WLD-05': { vol: 0.45, gap: 1, max: 1, pos: true },
   'SFX-WLD-06': { vol: 0.55, gap: 0.3, max: 1 },
+  'SFX-WLD-07': { vol: 0.7, gap: 0.5, max: 1, pos: true },
   'SFX-HERO-01': { vol: 0.3, gap: 0.25, max: 1, jit: true },
   'SFX-HERO-02': { vol: 0.6, gap: 1, max: 1 },
   'SFX-HERO-03': { vol: 0.55, gap: 1, max: 1 },
@@ -527,6 +528,8 @@ export class Sound {
       case 'bossJumpLand': this.sfx('SFX-BOSS-07', 'thud', L.x, L.y); break;
       case 'bossTornado': this.sfx('SFX-BOSS-08', 'spin', L.x, L.y, 1, Math.max(0.5, ev.until - ev.time)); break;
       // 野區
+      case 'campChargeWarn': this.sfx('SFX-BOSS-02', 'bossWarn', ev.fx, ev.fy); break;
+      case 'campCharge': this.sfx('SFX-WLD-07', 'thud', L.x, L.y); break;
       case 'campLoot': if (ev.heroId === localHeroId) this.sfx('SFX-WLD-06', 'buy'); break;
       // 英雄
       case 'heroStun': if (ev.heroId === localHeroId) this.sfx('SFX-HERO-06', null); break;
