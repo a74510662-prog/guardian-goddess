@@ -69,6 +69,8 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
 
   for (const e of s.enemies) {
     if (e.hp <= 0) continue;
+    // 野區野怪另外處理（camps.ts）
+    if (e.camp) continue;
     e.sprinting = false;
 
     // 擊退：速度逐 tick 衰減

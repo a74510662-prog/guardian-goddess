@@ -839,7 +839,7 @@ export class Hud {
       this.waveTimer.style.display = 'none';
     }
     if (fighting && Number.isFinite(nextAt)) {
-      this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}`;
     }
     if (w.phase === 'prepare' || w.phase === 'break' || (fighting && Number.isFinite(nextAt))) {
       const left = Math.max(0, Math.ceil(nextAt - s.time));
@@ -859,7 +859,7 @@ export class Hud {
       this.countdown.classList.remove('tick');
     }
     if (fighting && !Number.isFinite(nextAt)) {
-      this.waveSub.textContent = `剩餘敵人 ${s.enemies.length + w.queue.length}`;
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}`;
     } else if (!fighting && w.phase !== 'prepare' && w.phase !== 'break') {
       this.waveSub.textContent = '';
     }

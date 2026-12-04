@@ -88,6 +88,21 @@ export const BOSS = {
 /** 2026-12-04 使用者：怪物攻擊速度加快，逼玩家買裝備 → 所有敵人（含 Boss）的攻擊間隔 × 這個倍率 */
 export const ENEMY_ATTACK_CD_MULT = 0.7;
 
+/** 野區（2026-12-05 使用者定：金幣經驗＝菁英的 3 倍、死後 45 秒各自重生、不主動攻擊、離開範圍回出生點補滿血、
+ *  每殺一隻本場掉寶機率 +10%；其他數字照藍圖建議暫定） */
+export const CAMP = {
+  /** 每個據點放什麼、幾隻 */
+  mobs: { A: { kind: 'crystalBoar', count: 2 }, B: { kind: 'mossWolf', count: 3 }, C: { kind: 'boarKing', count: 1 } } as const,
+  /** 野怪或牠追的英雄離開據點中心超過這個距離就放棄、走回去 */
+  leash: 12,
+  respawn: 45,
+  lootPerKill: 0.1,
+  /** 走回出生點的速度倍率 */
+  returnSpeed: 1.8,
+  /** 出生點離據點中心多遠（多隻時排成一圈） */
+  ring: 2.6,
+};
+
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   orcGrunt: {
     name: '獸人步兵',
@@ -146,5 +161,18 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     stunResist: 0.85,
     gold: 300,
     exp: 0,
+  },
+  // ---- 第 1 章野區野怪（2026-12-05，數值暫定：A、B 約第 3 波菁英，C 是 A 的 3 倍血；獎勵＝菁英 25 的 3 倍，野豬王再 ×2） ----
+  crystalBoar: {
+    name: '結晶野豬', maxHp: 220, atk: 7, speed: 3.0, radius: 0.8, range: 0.6, attackCd: 1.4, ranged: false,
+    knockResist: 0.5, stunResist: 0.3, gold: 75, exp: 75,
+  },
+  mossWolf: {
+    name: '苔狼', maxHp: 160, atk: 6, speed: 4.0, radius: 0.7, range: 0.6, attackCd: 1.1, ranged: false,
+    knockResist: 0.3, stunResist: 0.2, gold: 75, exp: 75,
+  },
+  boarKing: {
+    name: '野豬王', maxHp: 660, atk: 14, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
+    knockResist: 0.85, stunResist: 0.6, gold: 150, exp: 150,
   },
 };

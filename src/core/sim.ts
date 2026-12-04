@@ -8,6 +8,7 @@ import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
 import { updateEnemyStatus, type Ctx } from './systems/combat';
 import { updateEnemies } from './systems/enemies';
+import { updateCamps } from './systems/camps';
 import { updateGuardian } from './systems/guardian';
 import { processScheduled, updateHeroes } from './systems/heroes';
 import { updateProjectiles } from './systems/projectiles';
@@ -89,6 +90,7 @@ export class Simulation {
     updateGuardian(ctx);
     updateEnemyStatus(ctx);
     updateEnemies(ctx, this.map);
+    updateCamps(ctx, this.map);
     updateProjectiles(ctx);
     updateZones(ctx);
     updateSummons(ctx);
@@ -131,7 +133,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
-      frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null,
+      frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0,
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };
@@ -143,6 +145,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       index: Math.max(0, Math.min(waves.length, cfg.startWave ?? 1) - 1), total: waves.length, phase: 'prepare', phaseEndsAt: PREPARE_SECONDS,
       waveStartTime: 0, queue: [],
     },
+    campsReady: false, campRespawns: [],
   };
   // 套用裝備數值，並以滿血開場
   const ctx: Ctx = { s: state, events: [] };

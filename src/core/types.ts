@@ -2,7 +2,19 @@
 
 export type EntityId = number;
 export type HeroKind = 'fireMage' | 'knightLeon' | 'archer';
-export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker';
+export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker' | 'crystalBoar' | 'mossWolf' | 'boarKing';
+
+/** 野區野怪的狀態（2026-12-05）：不主動攻擊、被打才反擊，離開據點太遠就走回去並補滿血 */
+export interface CampMob {
+  campId: 'A' | 'B' | 'C';
+  slot: number;
+  homeX: number;
+  homeY: number;
+  /** 正在反擊的英雄（0＝沒有） */
+  aggroHero: EntityId;
+  /** 正在走回出生點（期間不受傷害） */
+  returning: boolean;
+}
 export type Team = 'hero' | 'enemy';
 
 // ---- 指令：玩家輸入一律轉成指令後交給規則層 ----
@@ -150,6 +162,8 @@ export interface Hero extends Positioned {
   gold: number;
   exp: number;
   kills: number;
+  /** 本場掉寶機率加成（打野怪累積，2026-12-05 使用者：每層 +10%） */
+  lootBonus: number;
   /** 裝備欄（固定 6 格，道具、防具、武器共用，空格為 null）：擺在這裡才會生效；同類型、同一件都可以重複裝（武器也可以多把），數值疊加 */
   items: (ItemStack | null)[];
   /** 倉庫：放著不生效，可以隨時裝上 */
@@ -268,6 +282,8 @@ export interface Enemy extends Positioned {
   slowUntil: number;
   /** Boss 獸人戰士的技能狀態（只有 Boss 有） */
   bossState?: BossState;
+  /** 野區野怪才有 */
+  camp?: CampMob;
 }
 
 /** Boss 獸人戰士（2026-12-04 使用者設計）：每個招式先「預警」再出手 */
@@ -417,6 +433,9 @@ export interface GameState {
   scheduled: Scheduled[];
   statue: Statue;
   wave: WaveState;
+  /** 野區：開場是否已放好野怪、等待重生的格子 */
+  campsReady: boolean;
+  campRespawns: { campId: 'A' | 'B' | 'C'; slot: number; at: number }[];
 }
 
 // ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
@@ -470,6 +489,8 @@ export type GameEvent =
   | { type: 'heal'; time: number; heroId: EntityId; amount: number; /** potion＝喝藥水（畫面放回復特效）；沒有＝噴泉慢慢回 */ source?: 'potion' }
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'statueRegen'; time: number; amount: number }
+  | { type: 'campLoot'; time: number; heroId: EntityId; bonus: number }
+  | { type: 'campReset'; time: number; enemyId: EntityId }
   | { type: 'statueRegenUp'; time: number; level: number }
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }

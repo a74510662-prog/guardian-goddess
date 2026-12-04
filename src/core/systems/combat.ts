@@ -1,5 +1,6 @@
+import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
-import { ELITE, ENEMIES } from '../data/enemies';
+import { ELITE, ENEMIES, CAMP } from '../data/enemies';
 import { ELEMENT_STONE, PHYSICAL_SKILLS } from '../data/items';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
@@ -39,6 +40,9 @@ export interface HitOptions {
 
 export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o: HitOptions): void {
   if (e.hp <= 0) return;
+  // 野怪走回出生點途中不受傷害；被打到就整個據點反擊
+  if (e.camp?.returning) return;
+  if (e.camp) provokeCamp(ctx, e, o.sourceHeroId);
   const E = ELEMENT_STONE;
   // 元素石：只對物理技能有效，每顆 +5 傷害（可累加）
   const src = findHero(ctx.s, o.sourceHeroId);
@@ -121,7 +125,13 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     killer.exp += exp;
     killer.kills += 1;
     checkLevelUp(ctx, killer);
+    // 野怪：本場掉寶機率 +10%
+    if (e.camp) {
+      killer.lootBonus += CAMP.lootPerKill;
+      ctx.events.push({ type: 'campLoot', time, heroId: killer.id, bonus: killer.lootBonus });
+    }
   }
+  scheduleCampRespawn(ctx, e);
   ctx.events.push({
     type: 'enemyDeath', time, enemyId: e.id, kind: e.kind, x: e.x, y: e.y,
     gold, exp, killerId,

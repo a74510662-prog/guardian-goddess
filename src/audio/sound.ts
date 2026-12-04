@@ -238,6 +238,7 @@ export class Sound {
       case 'archerRoll': this.play('roll'); break;
       case 'freeze': this.play('ice', this.listener.x, this.listener.y, 0.6); break;
       case 'shatter': this.play('shatter', ev.x, ev.y); break;
+      case 'campLoot': if (ev.heroId === localHeroId) this.play('buy'); break;
       case 'levelUp': if (ev.heroId === localHeroId) this.play('levelUp'); break;
       case 'heal': if (ev.heroId === localHeroId && ev.source === 'potion') this.play('heal'); break;
       case 'trade': if (ev.heroId === localHeroId) this.play(ev.ok ? 'buy' : 'deny'); break;

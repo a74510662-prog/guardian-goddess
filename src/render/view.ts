@@ -42,6 +42,9 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   earthElemental: 'earthElemental',
   // Boss 獸人戰士（批次006 定稿）
   orcBerserker: 'orcWarrior',
+  crystalBoar: 'crystalBoar',
+  mossWolf: 'mossWolf',
+  boarKing: 'boarKing',
 };
 /** 怪物的動作圖（走路、攻擊） */
 const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
@@ -53,6 +56,9 @@ const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
     walkBack: 'orcWarriorBackWalk', idleBack: 'orcWarriorBackIdle',
     jump: 'orcWarriorJump', spin: 'orcWarriorSpin', pickup: 'orcWarriorPickup', death: 'orcWarriorDeath',
   },
+  crystalBoar: { walk: 'crystalBoarWalk', attack: 'crystalBoarAttack', death: 'crystalBoarDeath', walkBack: 'crystalBoarBackWalk', idleBack: 'crystalBoarBackIdle' },
+  mossWolf: { walk: 'mossWolfWalk', attack: 'mossWolfAttack', death: 'mossWolfDeath', walkBack: 'mossWolfBackWalk', idleBack: 'mossWolfBackIdle' },
+  boarKing: { walk: 'boarKingWalk', attack: 'boarKingAttack', death: 'boarKingDeath', walkBack: 'boarKingBackWalk', idleBack: 'boarKingBackIdle' },
 };
 /** 待機呼吸循環：每格秒數 */
 const IDLE_FRAME_SEC = 0.4;
@@ -933,8 +939,9 @@ export class GameView {
       const t = this.vt - v.deadAt;
       const m = v.unit.material.uniforms;
       if (v.unit.hasSheet('death')) {
-        // Boss 獸人戰士（批次006）：4 格倒地 1.6 秒，躺 2 秒，再 1 秒淡出
-        v.unit.show('death', Math.min(3, Math.floor(t / 0.4)));
+        // Boss 獸人戰士（批次006）：4 格倒地 1.6 秒，躺 2 秒，再 1 秒淡出；野怪 6 格（每格 0.27 秒）
+        const df = v.unit.sheetFrames('death');
+        v.unit.show('death', Math.min(df - 1, Math.floor(t / (df > 4 ? 0.27 : 0.4))));
         const kk = Math.max(0, Math.min(1, (t - 3.6) / 1));
         m.opacity.value = 1 - kk;
         m.flash.value = t < 0.07 ? 1 : 0;
@@ -2126,7 +2133,8 @@ export class GameView {
           const dx = ev.tx - v.pos.x;
           const dz = ev.ty - v.pos.z;
           const l = Math.hypot(dx, dz) || 1;
-          this.playAct(v, 'attack', ACT_DUR.attack * 0.9, dx / l, dz / l);
+          // 野怪的攻擊圖有 6 格（衝撞、撲咬、人立踏地），放慢一點才看得清楚
+          this.playAct(v, 'attack', v.unit.sheetFrames('attack') > 4 ? 0.6 : ACT_DUR.attack * 0.9, dx / l, dz / l);
         }
         break;
       }
@@ -2232,6 +2240,7 @@ export class GameView {
         break;
       }
       case 'trade':
+      case 'campLoot':
         this.onUiEvent(ev);
         break;
       case 'waveStart':

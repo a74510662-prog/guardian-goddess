@@ -37,7 +37,7 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
     }
     case 'clearing':
       if (timeUp(ctx, waves)) break;
-      if (s.enemies.every((e) => e.hp <= 0)) {
+      if (s.enemies.every((e) => e.hp <= 0 || e.camp)) {
         ctx.events.push({ type: 'waveClear', time: now, index: w.index });
         if (w.index >= w.total - 1) {
           w.phase = 'victory';

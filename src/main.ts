@@ -297,6 +297,7 @@ ${pickCards(save.hero)}
   view.onUiEvent = (ev: GameEvent) => {
     hud.handleEvent(ev, view, localHeroId);
     if (ev.type === 'trade' && ev.heroId === localHeroId) hud.toast(ev.message, ev.ok);
+    if (ev.type === 'campLoot' && ev.heroId === localHeroId) hud.toast(`擊敗野怪：本場掉寶機率 +10%（共 +${Math.round(ev.bonus * 100)}%）`, true);
     if ((ev.type === 'victory' || ev.type === 'defeat') && !ended) {
       ended = true;
       input.enabled = false;
@@ -641,7 +642,7 @@ ${pickCards(save.hero)}
     if (!sim || !hero || !hero.alive) return [0, 0];
     const stopAt = hero.kind === 'knightLeon' ? KNIGHT_LEON.slash.range * 0.7 + hero.radius : rangedReach(hero) * 0.85;
     // 站到範圍邊緣還打得到的敵人才算
-    const pool = sim.state.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - a.x, e.y - a.y) - e.radius <= GUARD_RADIUS + stopAt);
+    const pool = sim.state.enemies.filter((e) => e.hp > 0 && !e.camp && Math.hypot(e.x - a.x, e.y - a.y) - e.radius <= GUARD_RADIUS + stopAt);
     const near = (e: { x: number; y: number }) => Math.hypot(e.x - hero.x, e.y - hero.y);
     let target = huntTargetId != null ? pool.find((e) => e.id === huntTargetId) : undefined;
     for (const e of pool) if (!target || near(e) < near(target) - 3) target = e;
@@ -672,7 +673,8 @@ ${pickCards(save.hero)}
     const hero = sim?.state.heroes.find((x) => x.id === localHeroId);
     if (!sim || !hero || !hero.alive) return [0, 0];
     const map = sim.map;
-    const enemies = sim.state.enemies;
+    // 野怪不算（不主動攻擊、不威脅女神）
+    const enemies = sim.state.enemies.filter((e) => !e.camp);
     // 只追「威脅女神」的敵人：城牆內的優先；其次是離城牆 HUNT_OUTSIDE 以內、快到城門的。
     // 敵人都還在遠方行軍時不出城追（2026-12-03 測試：追到敵營時別路敵人直接打女神）
     const HUNT_OUTSIDE = 10;
