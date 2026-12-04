@@ -731,13 +731,25 @@ export class GameView {
           spr.userData.tex = t;
           v = { obj: spr, kind: 'fireball' };
         } else if (p.kind === 'arrow' || p.kind === 'deathArrow') {
-          // 手繪箭矢（批次003 HUM-S08）：索命箭／火／冰／普通；火＋冰兩顆都帶時輪流
+          // 手繪箭矢（批次003 HUM-S08）：索命箭／火／冰／普通
+          // 2026-12-04 使用者：火＋冰同時裝時每一發兩種效果都有 → 同一支箭疊上火焰與冰霜兩層
           const owner = s.heroes.find((h) => h.id === p.ownerId);
-          const both = owner?.elemFire && owner?.elemIce;
-          const key: keyof typeof FX = p.kind === 'deathArrow' ? 'arrowDeath'
-            : both ? (p.id % 2 ? 'arrowFire' : 'arrowIce') : owner?.elemFire ? 'arrowFire' : owner?.elemIce ? 'arrowIce' : 'arrow';
-          const spr = this.fxSprite(key, key === 'arrow' ? 0.27 : 0.72);
-          spr.userData.fxKey = key;
+          const keys: (keyof typeof FX)[] = [];
+          if (p.kind === 'deathArrow') keys.push('arrowDeath');
+          if (owner?.elemFire) keys.push('arrowFire');
+          if (owner?.elemIce) keys.push('arrowIce');
+          if (!keys.length) keys.push('arrow');
+          const spr = this.fxSprite(keys[0], keys[0] === 'arrow' ? 0.27 : 0.72);
+          spr.userData.fxKey = keys[0];
+          // 第二、三層：稍微錯開、略小，兩種光效都看得到
+          spr.userData.layers = keys.slice(1).map((k, i) => {
+            const l = this.fxSprite(k, 0.72 * (0.9 - i * 0.08));
+            l.userData.fxKey = k;
+            l.userData.dy = (i + 1) * 0.1;
+            l.renderOrder = 7 + i;
+            this.scene.add(l);
+            return l;
+          });
           v = { obj: spr, kind: p.kind };
         } else if (p.kind === 'holyBolt') {
           // 女神聖光彈（批次002 HUM-S06）4 格循環，依飛行方向旋轉
@@ -817,6 +829,12 @@ export class GameView {
         const key = spr.userData.fxKey as keyof typeof FX;
         this.setFxFrame(spr, key, this.fxFrame(key, 14, p.id));
         spr.material.rotation = this.screenAngle(p.vx, p.vy, spr.material.rotation);
+        for (const l of (spr.userData.layers ?? []) as THREE.Sprite[]) {
+          const lk = l.userData.fxKey as keyof typeof FX;
+          l.position.set(x, 1.25 + (l.userData.dy as number), z);
+          this.setFxFrame(l, lk, this.fxFrame(lk, 14, p.id + 2));
+          l.material.rotation = spr.material.rotation;
+        }
       } else if (v.kind === 'shield') {
         // 飛盾：高速旋轉，拖著藍白光
         const unit = v.obj.userData.unit as BillboardUnit;
@@ -851,6 +869,11 @@ export class GameView {
     for (const [id, v] of this.projVis) {
       if (alive.has(id)) continue;
       v.obj.removeFromParent();
+      for (const l of (v.obj.userData.layers ?? []) as THREE.Sprite[]) {
+        l.removeFromParent();
+        l.material.dispose();
+        (l.userData.tex as THREE.Texture).dispose();
+      }
       const unit = v.obj.userData.unit as BillboardUnit | undefined;
       if (unit) unit.dispose();
       else {
