@@ -64,6 +64,91 @@ const SFX: Record<string, SfxDef> = {
   defeat: { gap: 2, max: 1, layers: [392, 370, 349, 262].map((f, i) => ({ w: 'triangle' as Wave, f0: f, dur: i === 3 ? 0.9 : 0.3, vol: 0.2, delay: i * 0.3 })) },
 };
 
+/** 2026-12-05 正式音效（scripts/sfx-synth.py 離線合成，public/assets/audio/sfx/編號.mp3；清單見工作室 文件/音效清單.md）
+ *  vol：這個檔的音量；gap／max：同上面合成音；pos：離鏡頭越遠越小聲；jit：每次音高稍微不同 */
+interface Sample { vol: number; gap?: number; max?: number; pos?: boolean; jit?: boolean }
+const SAMPLES: Record<string, Sample> = {
+  'SFX-MAGE-01': { vol: 0.35, gap: 0.06, max: 3, pos: true, jit: true },
+  'SFX-MAGE-02': { vol: 0.4, gap: 0.06, max: 3, pos: true, jit: true },
+  'SFX-MAGE-03': { vol: 0.45, gap: 0.05, max: 4, pos: true, jit: true },
+  'SFX-MAGE-04': { vol: 0.5, gap: 0.3, max: 1, pos: true },
+  'SFX-MAGE-05': { vol: 0.25, gap: 0.3, max: 2, pos: true },
+  'SFX-MAGE-06': { vol: 0.6, gap: 0.2, max: 1, pos: true },
+  'SFX-MAGE-07': { vol: 0.6, gap: 0.5, max: 1 },
+  'SFX-MAGE-08': { vol: 0.3, gap: 0.3, max: 1, pos: true, jit: true },
+  'SFX-MAGE-09': { vol: 0.5, gap: 0.5, max: 1, pos: true },
+  'SFX-MAGE-10': { vol: 0.6, gap: 0.5, max: 1, pos: true },
+  'SFX-MAGE-11': { vol: 0.5, gap: 0.5, max: 1, pos: true },
+  'SFX-KNT-01': { vol: 0.35, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-KNT-02': { vol: 0.35, gap: 0.06, max: 3, pos: true, jit: true },
+  'SFX-KNT-03': { vol: 0.55, gap: 0.5, max: 1, pos: true },
+  'SFX-KNT-04': { vol: 0.4, gap: 0.2, max: 2, pos: true },
+  'SFX-KNT-05': { vol: 0.45, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-KNT-06': { vol: 0.45, gap: 0.3, max: 1, pos: true },
+  'SFX-KNT-07': { vol: 0.65, gap: 0.2, max: 1, pos: true },
+  'SFX-KNT-08': { vol: 0.55, gap: 0.5, max: 1, pos: true },
+  'SFX-KNT-09': { vol: 0.35, gap: 0.5, max: 1, pos: true },
+  'SFX-KNT-10': { vol: 0.55, gap: 0.5, max: 1, pos: true },
+  'SFX-ARC-01': { vol: 0.35, gap: 0.05, max: 3, pos: true, jit: true },
+  'SFX-ARC-02': { vol: 0.3, gap: 0.05, max: 3, pos: true, jit: true },
+  'SFX-ARC-03': { vol: 0.5, gap: 0.5, max: 1 },
+  'SFX-ARC-04': { vol: 0.45, gap: 0.3, max: 1 },
+  'SFX-ARC-05': { vol: 0.45, gap: 0.3, max: 1 },
+  'SFX-ARC-06': { vol: 0.6, gap: 0.5, max: 1 },
+  'SFX-ARC-07': { vol: 0.3, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-ARC-08': { vol: 0.35, gap: 0.06, max: 3, pos: true, jit: true },
+  'SFX-ELM-01': { vol: 0.25, gap: 0.15, max: 2, pos: true, jit: true },
+  'SFX-ELM-02': { vol: 0.35, gap: 0.1, max: 2, pos: true, jit: true },
+  'SFX-ELM-03': { vol: 0.45, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-ELM-04': { vol: 0.35, gap: 0.3, max: 1, pos: true },
+  'SFX-GOD-01': { vol: 0.3, gap: 0.2, max: 1, pos: true },
+  'SFX-GOD-02': { vol: 0.4, gap: 2.5, max: 1 },
+  'SFX-GOD-03': { vol: 0.55, gap: 0.5, max: 1 },
+  'SFX-ENM-01': { vol: 0.25, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-ENM-02': { vol: 0.25, gap: 0.1, max: 2, pos: true, jit: true },
+  'SFX-ENM-03': { vol: 0.4, gap: 0.12, max: 2, pos: true, jit: true },
+  'SFX-ENM-04': { vol: 0.35, gap: 0.07, max: 3, pos: true, jit: true },
+  'SFX-ENM-05': { vol: 0.45, gap: 0.12, max: 2, pos: true, jit: true },
+  'SFX-ENM-06': { vol: 0.6, gap: 2, max: 1 },
+  'SFX-ENM-07': { vol: 0.3, gap: 0.045, max: 4, pos: true, jit: true },
+  'SFX-ENM-08': { vol: 0.4, gap: 0.08, max: 3, pos: true, jit: true },
+  'SFX-BOSS-01': { vol: 0.75, gap: 1, max: 1 },
+  'SFX-BOSS-02': { vol: 0.45, gap: 0.6, max: 1 },
+  'SFX-BOSS-03': { vol: 0.5, gap: 0.2, max: 1, pos: true },
+  'SFX-BOSS-04': { vol: 0.5, gap: 0.2, max: 1, pos: true },
+  'SFX-BOSS-05': { vol: 0.55, gap: 0.2, max: 1, pos: true },
+  'SFX-BOSS-06': { vol: 0.4, gap: 0.5, max: 1, pos: true },
+  'SFX-BOSS-07': { vol: 0.8, gap: 0.3, max: 1, pos: true },
+  'SFX-BOSS-08': { vol: 0.45, gap: 0.5, max: 1, pos: true },
+  'SFX-BOSS-09': { vol: 0.8, gap: 1, max: 1 },
+  'SFX-WLD-01': { vol: 0.4, gap: 0.2, max: 2, pos: true, jit: true },
+  'SFX-WLD-02': { vol: 0.4, gap: 0.2, max: 2, pos: true, jit: true },
+  'SFX-WLD-03': { vol: 0.6, gap: 0.3, max: 1, pos: true },
+  'SFX-WLD-04': { vol: 0.5, gap: 0.15, max: 2, pos: true, jit: true },
+  'SFX-WLD-05': { vol: 0.45, gap: 1, max: 1, pos: true },
+  'SFX-WLD-06': { vol: 0.55, gap: 0.3, max: 1 },
+  'SFX-HERO-01': { vol: 0.3, gap: 0.25, max: 1, jit: true },
+  'SFX-HERO-02': { vol: 0.6, gap: 1, max: 1 },
+  'SFX-HERO-03': { vol: 0.55, gap: 1, max: 1 },
+  'SFX-HERO-04': { vol: 0.55, gap: 0.5, max: 1 },
+  'SFX-HERO-05': { vol: 0.5, gap: 0.3, max: 1 },
+  'SFX-HERO-06': { vol: 0.5, gap: 0.8, max: 1 },
+  'SFX-UI-01': { vol: 0.35, gap: 0.04, max: 2 },
+  'SFX-UI-02': { vol: 0.35, gap: 0.1, max: 1 },
+  'SFX-UI-03': { vol: 0.45, gap: 0.1, max: 1 },
+  'SFX-UI-04': { vol: 0.45, gap: 0.2, max: 1 },
+  'SFX-UI-05': { vol: 0.2, gap: 0.07, max: 2, jit: true },
+  'SFX-UI-06': { vol: 0.45, gap: 0.2, max: 1 },
+  'SFX-UI-07': { vol: 0.55, gap: 1, max: 1 },
+  'SFX-UI-08': { vol: 0.5, gap: 1, max: 1 },
+  'SFX-UI-09': { vol: 0.65, gap: 2, max: 1 },
+  'SFX-UI-10': { vol: 0.65, gap: 2, max: 1 },
+};
+const SAMPLE_URL = (id: string) => `${import.meta.env.BASE_URL}assets/audio/sfx/${id}.mp3`;
+
+/** 事件需要知道敵人是誰（種類、菁英、野怪）時，由 main.ts 提供 */
+export interface EnemyInfo { kind: string; elite: boolean; boss: boolean; camp: boolean; hp: number; maxHp: number }
+
 /** 這幾個聲音跟位置有關：離鏡頭越遠越小聲 */
 const POSITIONAL = new Set(['hit', 'crit', 'enemyDie', 'swing', 'thud', 'boom', 'fireCast', 'nova', 'breath', 'bow', 'arrowHit', 'ice', 'shatter', 'spin', 'taunt']);
 
@@ -91,6 +176,12 @@ export class Sound {
   private music: Music | null = null;
   /** 聽者位置（鏡頭跟著的地方） */
   listener = { x: 0, y: 0 };
+  /** 查敵人資料（main.ts 設定） */
+  enemyInfo: (id: number) => EnemyInfo | undefined = () => undefined;
+  private samples = new Map<string, AudioBuffer>();
+  private loops = new Map<string, { src: AudioBufferSourceNode; g: GainNode }>();
+  private bossIds = new Set<number>();
+  private rollUntil = 0;
 
   /** 瀏覽器規定：要玩家點過畫面才能出聲，所以在按鈕事件裡呼叫 */
   unlock(): void {
@@ -116,8 +207,69 @@ export class Sound {
       this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.loadSamples();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** 載入全部正式音效檔（失敗的就用原本的合成音） */
+  private loadSamples(): void {
+    const ctx = this.ctx!;
+    for (const id of Object.keys(SAMPLES)) {
+      fetch(SAMPLE_URL(id))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => ctx.decodeAudioData(b))
+        .then((buf) => this.samples.set(id, buf))
+        .catch(() => undefined);
+    }
+  }
+
+  /** 播正式音效；檔案還沒載好就播 fallback 合成音。loopFor：循環播放幾秒（key 相同的會先停掉舊的） */
+  private sfx(id: string, fallback: string | null, x?: number, y?: number, gain = 1, loopFor = 0, delay = 0): void {
+    const ctx = this.ctx;
+    const buf = this.samples.get(id);
+    const def = SAMPLES[id];
+    if (!ctx || this.sfxVol <= 0 || this.muted) return;
+    if (!buf || !def) {
+      if (fallback) this.play(fallback, x, y, gain);
+      return;
+    }
+    const now = ctx.currentTime;
+    if (now - (this.last.get(id) ?? -9) < (def.gap ?? 0.03)) return;
+    if ((this.live.get(id) ?? 0) >= (def.max ?? 4)) return;
+    let vol = def.vol * gain;
+    if (def.pos && x !== undefined && y !== undefined) {
+      const d = Math.hypot(x - this.listener.x, y - this.listener.y);
+      vol *= Math.max(0, 1 - d / 28);
+      if (vol < 0.03) return;
+    }
+    this.last.set(id, now);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    if (def.jit) src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.08;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(this.sfxBus);
+    const t0 = now + delay;
+    let dur = buf.duration / src.playbackRate.value;
+    if (loopFor > 0) {
+      this.loops.get(id)?.src.stop();
+      src.loop = true;
+      dur = loopFor;
+      g.gain.setValueAtTime(vol, t0 + Math.max(0, loopFor - 0.3));
+      g.gain.linearRampToValueAtTime(0.0001, t0 + loopFor);
+      src.stop(t0 + loopFor + 0.05);
+      this.loops.set(id, { src, g });
+      src.onended = () => { if (this.loops.get(id)?.src === src) this.loops.delete(id); };
+    }
+    src.start(t0);
+    this.live.set(id, (this.live.get(id) ?? 0) + 1);
+    setTimeout(() => this.live.set(id, Math.max(0, (this.live.get(id) ?? 1) - 1)), (delay + dur) * 1000 + 20);
+  }
+
+  /** 介面音效（main.ts 呼叫）：click 按鈕、panel 開關介面、learn 學技能 */
+  ui(kind: 'click' | 'panel' | 'learn'): void {
+    this.sfx(kind === 'click' ? 'SFX-UI-01' : kind === 'panel' ? 'SFX-UI-02' : 'SFX-UI-06', null);
   }
 
   setMusicVol(v: number): void {
@@ -288,48 +440,109 @@ export class Sound {
     play(ctx.currentTime + 0.05, 1.2);
   }
 
-  /** 遊戲事件 → 音效 */
+  /** 遊戲事件 → 音效（2026-12-05 換成正式音效檔；第二個參數是檔案沒載好時的合成音） */
   event(ev: GameEvent, localHeroId: number): void {
+    const L = this.listener;
     switch (ev.type) {
       case 'damage':
-        if (ev.targetKind === 'enemy') this.play(ev.crit ? 'crit' : 'hit', ev.x, ev.y, 0.8);
-        else if (ev.targetKind === 'hero' && ev.targetId === localHeroId) this.play('hurt');
+        if (ev.targetKind === 'enemy') {
+          if (ev.skill === 'slash') this.sfx('SFX-KNT-02', 'hit', ev.x, ev.y);
+          else this.sfx(ev.crit ? 'SFX-ENM-08' : 'SFX-ENM-07', ev.crit ? 'crit' : 'hit', ev.x, ev.y, 0.8);
+          if (ev.crit && ev.skill === 'slash') this.sfx('SFX-ENM-08', null, ev.x, ev.y, 0.8);
+          // 野怪第一次被打：整營被激怒
+          const e = this.enemyInfo(ev.targetId);
+          if (e?.camp && e.hp + ev.amount >= e.maxHp) this.sfx('SFX-WLD-05', null, ev.x, ev.y);
+        } else if (ev.targetKind === 'hero' && ev.targetId === localHeroId) this.sfx('SFX-HERO-01', 'hurt');
+        else if (ev.targetKind === 'statue') this.sfx('SFX-GOD-02', null);
         break;
-      case 'enemyDeath':
-        this.play('enemyDie', ev.x, ev.y);
-        if (ev.killerId === localHeroId && ev.gold > 0) this.play('coin');
+      case 'enemyDeath': {
+        const k = ev.kind;
+        if (this.bossIds.delete(ev.enemyId)) this.sfx('SFX-BOSS-09', 'enemyDie');
+        else if (k === 'crystalBoar' || k === 'mossWolf' || k === 'boarKing') this.sfx('SFX-WLD-04', 'enemyDie', ev.x, ev.y);
+        else if (k === 'earthElemental') this.sfx('SFX-ENM-05', 'enemyDie', ev.x, ev.y);
+        else this.sfx('SFX-ENM-04', 'enemyDie', ev.x, ev.y);
+        if (ev.killerId === localHeroId && ev.gold > 0) this.sfx('SFX-UI-05', 'coin');
         break;
-      case 'fireballLaunch': case 'fireBombLaunch': case 'fireStormCast': this.play('fireCast', this.listener.x, this.listener.y); break;
-      case 'fireArrowImpact': if (ev.hit) this.play('boom', ev.x, ev.y, 0.7); break;
-      case 'explode': this.play('boom', ev.x, ev.y, ev.kind === 'fireball' ? 0.5 : 0.8); break;
-      case 'fireNova': this.play('nova', ev.x, ev.y); break;
-      case 'phoenixSummon': case 'phoenixRebirth': this.play('phoenix'); break;
-      case 'phoenixBreath': this.play('breath', this.listener.x, this.listener.y); break;
-      case 'heroSlash': this.play('swing', ev.x, ev.y, ev.heavy ? 1 : 0.7); break;
-      case 'meleeSwing': break;
-      case 'shieldThrow': this.play('swing', this.listener.x, this.listener.y); break;
-      case 'shieldChargeImpact': case 'bossJumpLand': this.play('thud', ev.x, ev.y); break;
-      case 'whirlwind': this.play('spin', this.listener.x, this.listener.y); break;
-      case 'bossSpin': case 'bossTornado': this.play('spin', this.listener.x, this.listener.y, 0.7); break;
-      case 'shieldTaunt': this.play('taunt', ev.x, ev.y); break;
-      case 'arrowLaunch': this.play(ev.death ? 'deathArrow' : 'bow'); break;
-      case 'arrowHit': this.play('arrowHit', ev.x, ev.y); break;
-      case 'archerRoll': this.play('roll'); break;
-      case 'freeze': this.play('ice', this.listener.x, this.listener.y, 0.6); break;
-      case 'shatter': this.play('shatter', ev.x, ev.y); break;
-      case 'campLoot': if (ev.heroId === localHeroId) this.play('buy'); break;
-      case 'levelUp': if (ev.heroId === localHeroId) this.play('levelUp'); break;
-      case 'heal': if (ev.heroId === localHeroId && ev.source === 'potion') this.play('heal'); break;
-      case 'trade': if (ev.heroId === localHeroId) this.play(ev.ok ? 'buy' : 'deny'); break;
-      case 'waveStart': this.play('wave'); break;
-      case 'bossWarn': this.play('bossWarn'); break;
-      case 'bossSpawn': this.play('bossSpawn'); this.setMusic('boss'); break;
-      case 'heroDown': if (ev.heroId === localHeroId) this.play('heroDown'); break;
-      case 'victory': this.setMusic(null); this.play('victory'); break;
-      case 'defeat': this.setMusic(null); this.play('defeat'); break;
-      default: break;
+      }
+      case 'enemySpawn': if (this.enemyInfo(ev.enemyId)?.elite && !this.enemyInfo(ev.enemyId)?.camp) this.sfx('SFX-ENM-06', null); break;
+      case 'meleeSwing': {
+        const e = this.enemyInfo(ev.enemyId);
+        const id = !e ? null : e.boss ? 'SFX-BOSS-03' : ({ crystalBoar: 'SFX-WLD-01', mossWolf: 'SFX-WLD-02', boarKing: 'SFX-WLD-03', orcAxe: 'SFX-ENM-02', earthElemental: 'SFX-ENM-03' } as Record<string, string>)[e.kind] ?? 'SFX-ENM-01';
+        if (id) this.sfx(id, null, ev.tx, ev.ty);
+        break;
+      }
+      // 火焰法師
+      case 'fireballLaunch': this.sfx('SFX-MAGE-01', 'fireCast', L.x, L.y); break;
+      case 'fireBombLaunch': this.sfx('SFX-MAGE-01', 'fireCast', L.x, L.y); break;
+      case 'explode': this.sfx('SFX-MAGE-02', 'boom', ev.x, ev.y, ev.kind === 'fireball' ? 0.8 : 1); break;
+      case 'fireArrowImpact': this.sfx('SFX-MAGE-03', ev.hit ? 'boom' : null, ev.x, ev.y, ev.hit ? 1 : 0.6); break;
+      case 'fireStormCast':
+        this.sfx('SFX-MAGE-04', 'fireCast', ev.x, ev.y);
+        this.sfx('SFX-MAGE-05', null, ev.x, ev.y, 1, 6, 0.6);
+        break;
+      case 'fireNova': this.sfx('SFX-MAGE-06', 'nova', ev.x, ev.y); break;
+      case 'phoenixSummon': this.sfx('SFX-MAGE-07', 'phoenix'); break;
+      case 'phoenixBreath': this.sfx('SFX-MAGE-08', 'breath', L.x, L.y); break;
+      case 'phoenixDeath': this.sfx('SFX-MAGE-09', null, ev.x, ev.y); break;
+      case 'phoenixRebirth': this.sfx('SFX-MAGE-10', 'phoenix', ev.x, ev.y); break;
+      case 'phoenixEggBreak': this.sfx('SFX-MAGE-11', 'shatter', ev.x, ev.y); break;
+      // 騎士團長
+      case 'heroSlash': this.sfx('SFX-KNT-01', 'swing', ev.x, ev.y, ev.heavy ? 1 : 0.75); break;
+      case 'shieldTaunt': this.sfx('SFX-KNT-03', 'taunt', ev.x, ev.y); break;
+      case 'shieldThrow': this.sfx('SFX-KNT-04', 'swing', L.x, L.y); break;
+      case 'shieldChargeStart': this.sfx('SFX-KNT-06', null, L.x, L.y); break;
+      case 'shieldChargeImpact': this.sfx('SFX-KNT-07', 'thud', ev.x, ev.y); break;
+      case 'whirlwind':
+        this.sfx('SFX-KNT-08', 'spin', L.x, L.y);
+        this.sfx('SFX-KNT-09', null, L.x, L.y, 1, Math.max(0.5, ev.duration - 0.5), 0.3);
+        this.sfx('SFX-KNT-10', null, L.x, L.y, 1, 0, Math.max(0.5, ev.duration - 0.3));
+        break;
+      // 攻箭手
+      case 'archerRoll':
+        this.sfx('SFX-ARC-04', 'roll');
+        this.sfx('SFX-ARC-05', null, undefined, undefined, 1, 0, 0.25);
+        this.rollUntil = performance.now() + 700;
+        break;
+      case 'arrowLaunch':
+        if (ev.death) this.sfx('SFX-ARC-07', 'deathArrow', L.x, L.y);
+        else if (performance.now() > this.rollUntil) this.sfx('SFX-ARC-01', 'bow', L.x, L.y);
+        if (ev.fire) this.sfx('SFX-ELM-01', null, L.x, L.y, 0.7);
+        break;
+      case 'arrowHit': this.sfx(ev.death ? 'SFX-ARC-08' : 'SFX-ARC-02', 'arrowHit', ev.x, ev.y); break;
+      case 'frenzy': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-03', 'heal'); break;
+      case 'deathMark': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-06', 'deathArrow'); break;
+      // 元素石
+      case 'freeze': this.sfx(ev.slow ? 'SFX-ELM-04' : 'SFX-ELM-02', 'ice', L.x, L.y, 0.8); break;
+      case 'shatter': this.sfx('SFX-ELM-03', 'shatter', ev.x, ev.y); break;
+      // 女神
+      case 'guardianAttack': this.sfx('SFX-GOD-01', null, L.x, L.y); break;
+      case 'statueRepair': case 'bless': case 'statueRegenUp': this.sfx('SFX-GOD-03', 'heal'); break;
+      // Boss
+      case 'bossSpawn': this.bossIds.add(ev.enemyId); this.sfx('SFX-BOSS-01', 'bossSpawn'); this.setMusic('boss'); break;
+      case 'bossWarn': this.sfx('SFX-BOSS-02', 'bossWarn'); break;
+      case 'bossThrow': this.sfx('SFX-BOSS-04', 'swing', ev.fx, ev.fy); break;
+      case 'bossAxeLand': this.sfx('SFX-BOSS-05', 'thud', L.x, L.y); break;
+      case 'bossChain': this.sfx('SFX-BOSS-06', 'spin', L.x, L.y, 1, Math.max(0.5, ev.until - ev.time)); break;
+      case 'bossSpin': this.sfx('SFX-BOSS-06', 'spin', L.x, L.y, 1, Math.max(0.5, ev.duration)); break;
+      case 'bossJumpLand': this.sfx('SFX-BOSS-07', 'thud', L.x, L.y); break;
+      case 'bossTornado': this.sfx('SFX-BOSS-08', 'spin', L.x, L.y, 1, Math.max(0.5, ev.until - ev.time)); break;
+      // 野區
+      case 'campLoot': if (ev.heroId === localHeroId) this.sfx('SFX-WLD-06', 'buy'); break;
+      // 英雄
+      case 'heroStun': if (ev.heroId === localHeroId) this.sfx('SFX-HERO-06', null); break;
+      case 'heroDown': if (ev.heroId === localHeroId) this.sfx('SFX-HERO-02', 'heroDown'); break;
+      case 'heroRespawn': if (ev.heroId === localHeroId) this.sfx('SFX-HERO-03', 'heal'); break;
+      case 'levelUp': if (ev.heroId === localHeroId) this.sfx('SFX-HERO-04', 'levelUp'); break;
+      case 'heal': if (ev.heroId === localHeroId && ev.source === 'potion') this.sfx('SFX-HERO-05', 'heal'); break;
+      // 介面與戰況
+      case 'trade': if (ev.heroId === localHeroId) this.sfx(ev.ok ? 'SFX-UI-03' : 'SFX-UI-04', ev.ok ? 'buy' : 'deny'); break;
+      case 'waveStart': this.sfx('SFX-UI-07', 'wave'); break;
+      case 'waveClear': this.sfx('SFX-UI-08', null); break;
+      case 'victory': this.setMusic(null); this.sfx('SFX-UI-09', 'victory'); break;
+      case 'defeat': this.setMusic(null); this.sfx('SFX-UI-10', 'defeat'); break;
     }
   }
+
 }
 
 // ------------------------------------------------------------

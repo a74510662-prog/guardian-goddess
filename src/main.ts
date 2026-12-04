@@ -288,6 +288,14 @@ ${pickCards(save.hero)}
     sound.unlock();
     if (!running) sound.setMusic('title');
   });
+  // 介面音效：點任何按鈕「喀」一聲（2026-12-05 正式音效）
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button, .btn, .pick-card, .side-btn, .slot')) sound.ui('click');
+  }, true);
+  sound.enemyInfo = (id) => {
+    const e = sim?.state.enemies.find((x) => x.id === id);
+    return e && { kind: e.kind, elite: !!e.elite, boss: !!e.boss, camp: !!e.camp, hp: e.hp, maxHp: e.maxHp };
+  };
 
   view.onPlayEvent = (ev: GameEvent) => {
     sound.listener = view.listenerPos;
@@ -458,7 +466,7 @@ ${pickCards(save.hero)}
       return;
     }
     if (e.code === 'KeyM') return hud.onToggleMute();
-    if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
+    if (e.code === 'KeyB' && canPause() && !paused) { sound.ui('panel'); return bag.toggle(); }
     if (e.code === 'KeyA' && canPause() && !paused) return setAutoHunt(!autoHunt);
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
     // Q／W／E／R：手動施放第一列的技能
@@ -496,10 +504,11 @@ ${pickCards(save.hero)}
     }
   };
   hud.onLearn = (skill) => {
+    if (sim && canPause() && !paused) sound.ui('learn');
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
   };
   hud.onToggleBag = () => {
-    if (canPause()) bag.toggle();
+    if (canPause()) { sound.ui('panel'); bag.toggle(); }
   };
   bag.onEquip = (i, slot) => hud.onEquip(i, slot);
   bag.onUnequip = (slot) => hud.onUnequip(slot);
@@ -518,6 +527,7 @@ ${pickCards(save.hero)}
     const range = t === 'goddess' ? GODDESS_RANGE : SHOP_RANGE;
     // 2026-12-04 使用者：角色走到 NPC 旁邊才顯示對話框 → 先走過去，到了再開（frame 裡檢查）
     if (hero && dialog.inRange(hero, t)) {
+      sound.ui('panel');
       dialog.open(t);
       pendingOpen = null;
       autoTarget = null;
