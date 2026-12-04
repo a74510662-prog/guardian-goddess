@@ -81,6 +81,10 @@ interface UnitVis {
   baseTint: THREE.Color;
   /** 整體縮放（菁英、Boss 比較大） */
   scale: number;
+  /** 背對鏡頭（往畫面上方走）：有背面圖時顯示背面（2026-12-04 使用者；批次010） */
+  back?: boolean;
+  lastX?: number;
+  lastZ?: number;
 }
 
 interface ProjVis {
@@ -641,7 +645,22 @@ export class GameView {
     let lean = 0; // 正＝往面向的方向前傾（弧度）
     let sx = 1;
     let sy = 1;
-    let anim: UnitAnim = walking ? 'walk' : 'idle';
+    // 背面：往畫面上方（遠離鏡頭）走時改用背面圖；停下來維持最後的朝向
+    if (v.lastX !== undefined && v.lastZ !== undefined) {
+      const dx = v.pos.x - v.lastX;
+      const dz = v.pos.z - v.lastZ;
+      const len = Math.hypot(dx, dz);
+      if (walking && len > 1e-4) {
+        // 畫面往上的分量（鏡頭在南方，yaw 旋轉）
+        const up = -(dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / len;
+        if (up > 0.55) v.back = true;
+        else if (up < 0.3) v.back = false;
+      }
+    }
+    v.lastX = v.pos.x;
+    v.lastZ = v.pos.z;
+    const useBack = !!v.back && u.hasSheet(walking ? 'walkBack' : 'idleBack');
+    let anim: UnitAnim = walking ? (useBack ? 'walkBack' : 'walk') : useBack ? 'idleBack' : 'idle';
     // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
     let frame = walking ? Math.floor(v.bob / 1.7) : Math.floor(this.vt / IDLE_FRAME_SEC + v.idlePhase);
     if (v.act && lie === 0 && this.vt < v.actStart + v.actDur) {
