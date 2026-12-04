@@ -978,7 +978,7 @@ export class Hud {
 
     if (!hero.alive) {
       this.respawn.style.display = 'block';
-      this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - t).toFixed(1)}</div><span>秒後於女神身旁復活</span>`;
+      this.respawn.innerHTML = `<div>${Math.max(0, hero.respawnAt - t).toFixed(1)}</div><span>秒後於溫泉復活</span>`;
     } else {
       this.respawn.style.display = 'none';
     }

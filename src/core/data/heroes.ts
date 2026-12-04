@@ -116,7 +116,7 @@ export const FIRE_MAGE = {
   // 2026-12-04 使用者：火焰法師血量減半（基礎 320→160、每級成長 22→11）
   // 同日再減半：160→80、成長 11→6（逼玩家買裝備）
   maxHp: 80,
-  atk: 42,
+  atk: 36,
   speed: 6,
   radius: 0.45,
   growth: { atk: 3, maxHp: 6, armor: 0 },
@@ -194,7 +194,7 @@ export const FIRE_MAGE = {
     /** 2026-12-03 使用者：攻擊範圍縮一點 4.5→3.5 */
     breathRange: 3.5,
     breathTargets: 3,
-    breathMult: 1.0,
+    breathMult: 0.45,
     /** 2026-12-04 使用者：三道吐息各打不同敵人、各自有傷害。
      *  吐息範圍內不足三隻時，其餘幾道去找稍遠（breathFarRange 內）的其他敵人；
      *  再找不到就往左右散開（breathSpread），在末端燒一小圈（breathEndRadius） */
@@ -306,11 +306,11 @@ export const KNIGHT_LEON = {
 export const ARCHER = {
   name: '攻箭手',
   title: '人類・王國弓兵',
-  maxHp: 150,
-  atk: 30,
+  maxHp: 220,
+  atk: 34,
   speed: 6.2,
   radius: 0.45,
-  growth: { atk: 3, maxHp: 8, armor: 0 },
+  growth: { atk: 3, maxHp: 12, armor: 0 },
   /** 普攻・元素箭矢：單體、追蹤 */
   basic: {
     name: '元素箭矢',
