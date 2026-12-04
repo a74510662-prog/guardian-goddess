@@ -1,5 +1,5 @@
 # 把 GPT 一次畫好的「火鳳凰／飛盾／旋風斬」素材總表切成遊戲用的圖（2026-12-03 第一版）。
-# 總表：定稿圖/鳳凰重生技能特效素材表.png（1536×1024，各區用白線隔開）
+# 總表：定稿圖/技能特效/鳳凰重生技能特效素材表.png（1536×1024，各區用白線隔開）
 # 用法：python scripts/skill-sheet-phoenix.py 總表.png
 import importlib.util
 import sys

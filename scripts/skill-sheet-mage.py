@@ -1,5 +1,5 @@
 # 把 GPT 畫的「火焰法師技能素材總表」切成遊戲用的圖（2026-12-03 第一版，沒有烈焰新星）。
-# 總表：定稿圖/fire_mage_skill_sheet.png（1536×1024，5 區用白線隔開，位置由亮度分布量出）
+# 總表：定稿圖/技能特效/fire_mage_skill_sheet.png（1536×1024，5 區用白線隔開，位置由亮度分布量出）
 # 用法：python scripts/skill-sheet-mage.py 總表.png
 import importlib.util
 import sys
