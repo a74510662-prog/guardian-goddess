@@ -2,7 +2,52 @@
 // 碰撞資料來自規則層的地圖定義，這裡只負責照著擺模型。
 import * as THREE from 'three';
 import type { MapDef } from '../core/data/map';
-import { cobblestoneTexture, grassTexture, mosaicTexture } from './textures';
+import { packUrl } from '../assets/packs';
+import { mosaicTexture } from './textures';
+
+/** 批次009 手繪無縫貼圖（scripts/map-art.py 切的）；size＝一張貼圖蓋幾公尺 */
+const tileCache = new Map<string, THREE.Texture>();
+function tile(name: string): THREE.Texture {
+  let t = tileCache.get(name);
+  if (!t) {
+    t = new THREE.TextureLoader().load(packUrl('human', 'scene', `${name}.webp`));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    tileCache.set(name, t);
+  }
+  return t;
+}
+function tiled(name: string, rx: number, ry: number): THREE.Texture {
+  const t = tile(name).clone();
+  t.repeat.set(rx, ry);
+  t.needsUpdate = true;
+  return t;
+}
+/** 路的柔邊：橫向兩側淡出（加一點不規則），用在 alphaMap */
+let roadEdge: THREE.CanvasTexture | null = null;
+function roadEdgeTexture(): THREE.CanvasTexture {
+  if (roadEdge) return roadEdge;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(64, 256);
+  for (let y = 0; y < 256; y++) {
+    const wob = Math.sin(y * 0.21) * 3 + Math.sin(y * 0.077 + 1) * 4;
+    for (let x = 0; x < 64; x++) {
+      const e = Math.min(x + wob, 63 - x - wob);
+      const a = Math.max(0, Math.min(1, (e - 2) / 12));
+      const i = (y * 64 + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = a * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  roadEdge = new THREE.CanvasTexture(c);
+  roadEdge.wrapT = THREE.RepeatWrapping;
+  return roadEdge;
+}
 
 export interface WorldRefs {
   root: THREE.Group;
@@ -23,15 +68,14 @@ export function buildWorld(map: MapDef): WorldRefs {
   const root = new THREE.Group();
   const rnd = seeded(42);
 
-  const stone = new THREE.MeshLambertMaterial({ color: 0xd8d0c0 });
+  const stone = new THREE.MeshLambertMaterial({ map: tiled('tile_wall_stone', 1, 1) });
   const stoneDark = new THREE.MeshLambertMaterial({ color: 0xa89f8e });
   const marble = new THREE.MeshLambertMaterial({ color: 0xf2efe8 });
   const gold = new THREE.MeshLambertMaterial({ color: 0xe0b84a, emissive: 0x3a2800 });
-  const roofBlue = new THREE.MeshLambertMaterial({ color: 0x3f5f9e });
+  const roofBlue = new THREE.MeshLambertMaterial({ map: tiled('tile_roof_blue', 2, 2) });
   const roofRed = new THREE.MeshLambertMaterial({ color: 0xa64a32 });
   const plaster = new THREE.MeshLambertMaterial({ color: 0xf0e6d0 });
   const timber = new THREE.MeshLambertMaterial({ color: 0x6b4a2e });
-  const leaf = new THREE.MeshLambertMaterial({ color: 0x4f7a34 });
 
   const shadowAll = (o: THREE.Object3D) => {
     o.traverse((c) => {
@@ -48,28 +92,25 @@ export function buildWorld(map: MapDef): WorldRefs {
   /** 從城牆圓心（女神）量的方向：angle 0＝正上方，π/2＝正右方 */
   const fromWall = (r: number, a: number) => ({ x: WC.x + Math.sin(a) * r, z: WC.y - Math.cos(a) * r });
 
-  // ---- 地面：遠處草地、扇形森林地、王都石板地 ----
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.MeshLambertMaterial({ map: grassTexture() }));
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.02;
-  grass.receiveShadow = true;
-  root.add(grass);
+  // ---- 地面：地圖外圍森林地、地圖內草地（批次009 手繪貼圖）----
   const B = map.bounds;
   const bw = B.x1 - B.x0;
   const bh = B.y1 - B.y0;
-  const forestTex = grassTexture();
-  forestTex.repeat.set(bw / 3, bh / 3);
-  const forest = new THREE.Mesh(
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.MeshLambertMaterial({ map: tiled('tile_forest_floor', 320 / 9, 320 / 9) }));
+  outer.rotation.x = -Math.PI / 2;
+  outer.position.y = -0.02;
+  outer.receiveShadow = true;
+  root.add(outer);
+  const field = new THREE.Mesh(
     new THREE.PlaneGeometry(bw + 1, bh + 1),
-    new THREE.MeshLambertMaterial({ map: forestTex, color: 0x8fb070 }),
+    new THREE.MeshLambertMaterial({ map: tiled('tile_grass', (bw + 1) / 9, (bh + 1) / 9), color: 0xe4ecd8 }),
   );
-  forest.rotation.x = -Math.PI / 2;
-  forest.position.set((B.x0 + B.x1) / 2, -0.01, (B.y0 + B.y1) / 2);
-  forest.receiveShadow = true;
-  root.add(forest);
+  field.rotation.x = -Math.PI / 2;
+  field.position.set((B.x0 + B.x1) / 2, -0.01, (B.y0 + B.y1) / 2);
+  field.receiveShadow = true;
+  root.add(field);
   // 王都地面：左下角 → 弧的起點（左緣）→ 沿弧 → 弧的終點（下緣）→ 左下角
-  const cityTex = cobblestoneTexture();
-  cityTex.repeat.set(1 / 8.5, 1 / 8.5);
+  const cityTex = tiled('tile_city_paving', 1 / 7, 1 / 7);
   const cityShape = new THREE.Shape();
   cityShape.moveTo(C.x, -C.y);
   for (let i = 0; i <= 64; i++) {
@@ -83,17 +124,29 @@ export function buildWorld(map: MapDef): WorldRefs {
   city.receiveShadow = true;
   root.add(city);
 
-  // ---- 三條路（出生處 → 城門）----
-  const cobble = cobblestoneTexture();
+  // ---- 三條路（出生處 → 城門）：手繪泥土路，兩側柔邊淡出到草地 ----
   const road = (ax: number, ay: number, bx: number, by: number, w: number) => {
-    const len = Math.hypot(bx - ax, by - ay) + w;
-    const t = cobble.clone();
-    t.needsUpdate = true;
-    t.repeat.set(len / 4, w / 4);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), new THREE.MeshLambertMaterial({ map: t, color: 0xe8dcc0 }));
+    const len = Math.hypot(bx - ax, by - ay) + w * 0.6;
+    const ww = w + 2;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(ww, len),
+      new THREE.MeshLambertMaterial({
+        map: tiled('tile_dirt_road', ww / 7, len / 7),
+        alphaMap: (() => {
+          const a = roadEdgeTexture().clone();
+          a.repeat.set(1, len / 30);
+          a.needsUpdate = true;
+          return a;
+        })(),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
     m.rotation.x = -Math.PI / 2;
-    m.rotation.z = -Math.atan2(by - ay, bx - ax);
+    // 平面的長邊（本來在 y）轉到路的方向
+    m.rotation.z = -Math.atan2(by - ay, bx - ax) - Math.PI / 2;
     m.position.set((ax + bx) / 2, 0.006, (ay + by) / 2);
+    m.renderOrder = 0;
     m.receiveShadow = true;
     root.add(m);
   };
@@ -111,16 +164,7 @@ export function buildWorld(map: MapDef): WorldRefs {
 
   // ---- 溫泉：2026-12-04 換成手繪（批次007），在 render/spring.ts ----
 
-  // ---- 野區據點空地（暫時：踩平的泥土圓；批次009 HUM-E14 出圖後換手繪貼片）----
-  for (const c of map.camps) {
-    const g = new THREE.Mesh(
-      new THREE.CircleGeometry(c.r, 40),
-      new THREE.MeshLambertMaterial({ color: c.danger ? 0x6e5a40 : 0x8a7650, transparent: true, opacity: 0.75 }),
-    );
-    g.rotation.x = -Math.PI / 2;
-    g.position.set(c.x, 0.008, c.y);
-    root.add(g);
-  }
+  // ---- 野區據點空地、森林：2026-12-04 換成手繪（批次009），在 render/forest.ts ----
 
   // ---- 聖像台座 ----
   const statueBase = new THREE.Group();
@@ -210,37 +254,6 @@ export function buildWorld(map: MapDef): WorldRefs {
       tower(p.x, p.z, roofBlue);
     }
   }
-
-  // ---- 森林邊緣（地圖外圍，只是裝飾；鏡頭在南方，南邊只放矮灌木）----
-  const leafDark = new THREE.MeshLambertMaterial({ color: 0x3e6a2a });
-  const addTree = (x: number, z: number, sc: number) => {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * sc, 0.4 * sc, 1.8 * sc), timber);
-    trunk.position.y = 0.9 * sc;
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7 * sc, 0), rnd() < 0.5 ? leaf : leafDark);
-    crown.position.y = 2.8 * sc;
-    crown.rotation.y = rnd() * 3;
-    tree.add(trunk, crown);
-    tree.position.set(x, 0, z);
-    shadowAll(tree);
-    root.add(tree);
-  };
-  const addBush = (x: number, z: number) => {
-    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + rnd() * 0.5, 0), rnd() < 0.5 ? leaf : leafDark);
-    bush.position.set(x, 0.5, z);
-    bush.scale.y = 0.7;
-    root.add(bush);
-  };
-  // 上緣外側、右緣外側：樹林；下緣外側：矮灌木
-  for (let i = 0; i < 70; i++) addTree(B.x0 - 4 + rnd() * (bw + 8), B.y0 - 2.5 - rnd() * 12, 0.9 + rnd() * 0.6);
-  for (let i = 0; i < 70; i++) {
-    const z = B.y0 + rnd() * bh;
-    if (z > B.y1 - 10) addBush(B.x1 + 2 + rnd() * 10, z);
-    else addTree(B.x1 + 2.5 + rnd() * 12, z, 0.9 + rnd() * 0.6);
-  }
-  for (let i = 0; i < 40; i++) addBush(C.x + map.wallR + rnd() * (bw - map.wallR), C.y + 2 + rnd() * 6);
-  // 左緣外側（王都以北）：樹林
-  for (let i = 0; i < 40; i++) addTree(C.x - 2.5 - rnd() * 10, B.y0 + rnd() * (bh - map.wallR), 0.9 + rnd() * 0.5);
 
   // ---- 敵營：每條路的出生處後方（帳篷、圖騰、火堆）----
   const hide = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });

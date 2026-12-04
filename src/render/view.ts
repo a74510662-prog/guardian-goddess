@@ -16,6 +16,7 @@ import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
 import { buildWorld, type WorldRefs } from './world';
+import { ForestScene } from './forest';
 
 export type PickTarget = 'goddess' | ShopId | null;
 
@@ -217,6 +218,7 @@ export class GameView {
   private fog: FogOfWar | null = null;
   /** 手繪溫泉（批次007） */
   private spring: SpringScene | null = null;
+  private forest: ForestScene | null = null;
   /** 英雄上一幀是不是在溫泉裡（走進去時濺水花） */
   private inSpring = new Map<number, boolean>();
   private fogOn = localStorage.getItem('gg-fog') !== '0';
@@ -411,6 +413,8 @@ export class GameView {
       this.scene.add(this.world.root);
       this.spring = new SpringScene(sim.map);
       this.scene.add(this.spring.root);
+      this.forest = new ForestScene(sim.map);
+      this.scene.add(this.forest.root);
       this.fog = new FogOfWar(sim.map);
       this.fog.setEnabled(this.fogOn);
       this.scene.add(this.fog.mesh);
@@ -741,6 +745,8 @@ export class GameView {
   }
 
   private syncHeroes(s: GameState, a: number, dt: number): void {
+    // 英雄走到樹後面時樹變半透明（批次009 森林）
+    this.forest?.update(dt, this.yaw, s.heroes.filter((h) => h.hp > 0).map((h) => ({ x: h.x, z: h.y })));
     for (const h of s.heroes) {
       let v = this.heroVis.get(h.id);
       if (!v) {

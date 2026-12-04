@@ -221,9 +221,101 @@ const CAMPS: CampDef[] = [
   { id: 'C', x: 40, y: -42, r: 7, danger: true },
 ];
 
-/** 有碰撞的場景物件（之後批次009 的樹、岩石也加在這裡） */
+/**
+ * 森林（批次009 HUM-E11～E13，2026-12-04 使用者：森林樹木、草地、靜態花草；物件要有碰撞）
+ * 只種在城牆外、地圖範圍內，避開三條路（路邊再留 2.5 公尺）、城門、敵營出生處、野區據點空地。
+ * r＝碰撞半徑（樹幹／岩石），0＝花草可以踩過去；s＝圖的高度（公尺）。畫面層 render/forest.ts 用 art 找圖。
+ */
+export interface ForestDecor {
+  art: string;
+  x: number;
+  y: number;
+  r: number;
+  s: number;
+  /** 倒木：膠囊形，左右各延伸 half 公尺 */
+  half?: number;
+}
+const FOREST_KINDS: { art: string; r: number; s: number; half?: number; w: number; big?: boolean }[] = [
+  { art: 'tree_oak', r: 0.75, s: 6.2, w: 5, big: true },
+  { art: 'tree_pine', r: 0.6, s: 6.8, w: 4, big: true },
+  { art: 'tree_birch', r: 0.5, s: 6.0, w: 3, big: true },
+  { art: 'tree_ancient', r: 1.1, s: 7.0, w: 1, big: true },
+  { art: 'tree_round', r: 0.7, s: 5.6, w: 3, big: true },
+  { art: 'tree_cluster', r: 1.2, s: 6.0, w: 2, big: true },
+  { art: 'bush_round', r: 0.8, s: 1.7, w: 3 },
+  { art: 'bush_berry', r: 0.8, s: 1.7, w: 2 },
+  { art: 'log_mossy', r: 0.5, s: 1.3, half: 0.9, w: 1 },
+  { art: 'stump', r: 0.6, s: 1.2, w: 2 },
+  { art: 'rock_big', r: 0.95, s: 1.8, w: 2 },
+  { art: 'rock_group', r: 1.0, s: 1.6, w: 2 },
+];
+const FLORA = ['grass_short', 'grass_tall', 'flower_white', 'flower_yellow', 'fern', 'mushrooms', 'reeds', 'pebbles'];
+
+function forestDecor(): ForestDecor[] {
+  let seed = 20261204;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const totalW = FOREST_KINDS.reduce((a, k) => a + k.w, 0);
+  const pick = () => {
+    let t = rnd() * totalW;
+    for (const k of FOREST_KINDS) if ((t -= k.w) < 0) return k;
+    return FOREST_KINDS[0];
+  };
+  const lanePts = LANES.map((l, i) => [SPAWNS[i], ...l]);
+  const laneDist = (p: Point) => {
+    let d = Infinity;
+    for (const pts of lanePts) for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSegment(p, pts[i], pts[i + 1]));
+    return d;
+  };
+  const out: ForestDecor[] = [];
+  const free = (p: Point, r: number, solid: boolean) => {
+    if (p.x < BOUNDS.x0 + r || p.x > BOUNDS.x1 - r || p.y < BOUNDS.y0 + r || p.y > BOUNDS.y1 - r) return false;
+    if (Math.hypot(p.x - W.x, p.y - W.y) < WALL_R + 3 + r) return false;
+    if (laneDist(p) < 2.5 + 2.5 + r) return false;
+    if (Math.hypot(p.x - BASE.x, p.y - BASE.y) < 9 + r) return false;
+    if (CAMPS.some((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r + 1.5 + r)) return false;
+    if (GATES.some((g) => Math.hypot(p.x - g.x, p.y - g.y) < 8 + r)) return false;
+    // 有碰撞的東西彼此至少留 2.2 公尺走道，英雄不會被夾住
+    if (solid) return !out.some((o) => o.r > 0 && Math.hypot(p.x - o.x, p.y - o.y) < o.r + r + 2.2 + (o.half ?? 0));
+    return !out.some((o) => Math.hypot(p.x - o.x, p.y - o.y) < Math.max(o.r, 0.6) + 0.6);
+  };
+  // 樹與岩石：成群（樹林），群與群之間是空地
+  for (let tries = 0, n = 0; n < 150 && tries < 6000; tries++) {
+    const k = pick();
+    const p = { x: BOUNDS.x0 + rnd() * (BOUNDS.x1 - BOUNDS.x0), y: BOUNDS.y0 + rnd() * (BOUNDS.y1 - BOUNDS.y0) };
+    // 用低頻雜訊決定這裡是不是樹林
+    const dense = Math.sin(p.x * 0.16 + 1.3) * Math.cos(p.y * 0.13 - 0.7) + Math.sin((p.x + p.y) * 0.07);
+    if (k.big && dense < -0.2 && rnd() < 0.8) continue;
+    if (!free(p, k.r + (k.half ?? 0), true)) continue;
+    out.push({ art: k.art, x: p.x, y: p.y, r: k.r, s: k.s * (0.88 + rnd() * 0.24), half: k.half });
+    n++;
+  }
+  // 花草（沒有碰撞）：路邊也可以長
+  for (let tries = 0, n = 0; n < 260 && tries < 4000; tries++) {
+    const p = { x: BOUNDS.x0 + rnd() * (BOUNDS.x1 - BOUNDS.x0), y: BOUNDS.y0 + rnd() * (BOUNDS.y1 - BOUNDS.y0) };
+    if (Math.hypot(p.x - W.x, p.y - W.y) < WALL_R + 1.5) continue;
+    if (laneDist(p) < 3) continue;
+    if (CAMPS.some((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r * 0.75)) continue;
+    if (!free({ x: p.x, y: p.y }, 0, false) && laneDist(p) >= 5.5) continue;
+    const art = FLORA[Math.floor(rnd() * FLORA.length)];
+    out.push({ art, x: p.x, y: p.y, r: 0, s: 0.7 + rnd() * 0.5 });
+    n++;
+  }
+  return out;
+}
+export const FOREST_DECOR = forestDecor();
+
+/** 有碰撞的場景物件（溫泉旁的裝飾＋森林的樹、岩石） */
 function decorObstacles(): CircleObstacle[] {
   const out: CircleObstacle[] = [];
+  for (const d of FOREST_DECOR) {
+    if (d.r <= 0) continue;
+    const kind = d.art.startsWith('tree') ? 'tree' : d.art.startsWith('rock') ? 'rock' : 'prop';
+    if (d.half) out.push({ x: d.x - d.half, y: d.y, x2: d.x + d.half, y2: d.y, r: d.r, kind });
+    else out.push({ x: d.x, y: d.y, r: d.r, kind });
+  }
   for (const d of SPRING_DECOR) {
     const x = SPRING.x + d.dx;
     const y = SPRING.y + d.dy;
