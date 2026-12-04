@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { SPRITES, type SpriteAsset, type SpriteKey } from '../assets/manifest';
 
 /** 角色動作：待機、走路、攻擊、施法（之後可再加受擊、死亡……） */
-export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast' | 'roll';
+/** 'throw'～'death' 是 Boss 獸人戰士專用（批次006） */
+export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast' | 'roll' | 'throw' | 'chain' | 'jump' | 'spin' | 'pickup' | 'death';
 
 export interface LoadedSprite {
   asset: SpriteAsset;

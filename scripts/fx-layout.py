@@ -44,7 +44,7 @@ SOURCES = {
 # 分隔白線畫得很淡的表
 FAINT_LINES: set[str] = set()
 # 白線很淡、箭身又是整排亮線，自動找會切錯 → 直接寫列的上下界（看過亮度分佈後定的）
-MANUAL_ROWS = {'S08': [(0, 259), (262, 414), (418, 602), (607, 794), (798, 1024)]}
+MANUAL_ROWS = {'S08': [(0, 259), (262, 414), (418, 602), (607, 794), (798, 1024)], 'ORC-S03': [(0, 318), (325, 572), (578, 1024)]}
 
 SHEETS = {
     # 火焰法師補充：火風暴旋轉 6、地面漩渦 4、烈焰新星 4、火風暴圖示
@@ -95,7 +95,26 @@ SHEETS = {
         [('fx_roll_dust', 4, 'h')],
         [('fx_death_mark', 4, 'h')],
     ],
+    # 獸人戰士（批次006 ORC-S01～S03，2026-12-04）：輸出到 packs/orc/skills
+    # 紅斧飛行 4｜插地紅斧 1＋紅色危險區 4｜鎖鏈藍斧弧光 4
+    'ORC-S01': [
+        [('fx_red_axe_spin', 4, 'h')],
+        [('fx_red_axe_stuck', 1, 'one'), ('fx_axe_danger_zone', 4, 'h')],
+        [('fx_chain_arc', 4, 'h')],
+    ],
+    # 跳砍落地衝擊 4｜龍捲風 4
+    'ORC-S02': [
+        [('fx_jump_impact', 4, 'h')],
+        [('fx_tornado', 4, 'h')],
+    ],
+    # 流血 4｜暈眩星星 4｜技能圖示 5（之後獸人戰士當可玩英雄時用）
+    'ORC-S03': [
+        [('fx_bleed', 4, 'h')],
+        [('fx_stun_stars', 4, 'h')],
+        [('orc_bleed_icon|orc_throw_icon|orc_chain_icon|orc_jump_icon|orc_tornado_icon', 5, 'icons')],
+    ],
 }
+ORC_OUT = GAME / 'public' / 'assets' / 'packs' / 'orc' / 'skills'
 
 
 def runs(mask, min_len):
@@ -110,7 +129,8 @@ def runs(mask, min_len):
     return out
 
 
-def save_strip(cells, name, cell_h):
+def save_strip(cells, name, cell_h, out=None):
+    out = out or OUT
     cleaned = [fx.clean(c) for c in cells]
     boxes = [fx.bbox(c) for c in cleaned]
     x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
@@ -125,11 +145,12 @@ def save_strip(cells, name, cell_h):
     sheet = Image.new('RGBA', (fw2 * len(frames), cell_h))
     for i, f in enumerate(frames):
         sheet.paste(f.resize((fw2, cell_h), Image.LANCZOS), (i * fw2, 0))
-    sheet.save(OUT / f'{name}.webp', quality=88)
+    sheet.save(out / f'{name}.webp', quality=88)
     return {'frames': len(frames), 'aspect': round(fw2 / cell_h, 4)}
 
 
 def cut(key, src):
+    out = ORC_OUT if key.startswith('ORC-') else OUT
     raw = np.asarray(Image.open(src).convert('RGB'))
     H, W = raw.shape[:2]
     white = raw.min(axis=2) > 200
@@ -169,7 +190,7 @@ def cut(key, src):
                     if nm.startswith('item:'):
                         im.save(ITEMS / f'{nm[5:]}.webp', quality=90)
                     else:
-                        im.save(OUT / f'{nm}.webp', quality=90)
+                        im.save(out / f'{nm}.webp', quality=90)
                     info[nm] = 'icon'
                 continue
             if mode == 'h':
@@ -181,7 +202,7 @@ def cut(key, src):
             else:
                 cells = [seg]
             cell_h = 192 if mode == 'v' or name.startswith('fx_arrow') else 384
-            info[name] = save_strip(cells, name, cell_h)
+            info[name] = save_strip(cells, name, cell_h, out)
     for k, v in info.items():
         print(f'  {k}: {v}')
     return info

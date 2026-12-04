@@ -62,6 +62,16 @@ export const SPRITES = {
   npcAccessory: { url: packUrl('human', 'npcs', 'npc_accessory_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
   // 獸人族模組包（第 1 章的敵人）
   // 怪物：待機／走路／攻擊各 4 格（AI 畫圖，一隻一張總表切格）；height 依同一張總表的像素比例換算，三種動作的角色一樣大
+  // 獸人戰士（第 10 波 Boss；批次006 ORC-H01-A1～A3，action-sheet.py 切），站姿身高約 4 公尺
+  orcWarrior: { url: packUrl('orc', 'heroes', 'orc_warrior_idle.webp'), height: 4.52, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcWarriorRun: { url: packUrl('orc', 'heroes', 'orc_warrior_run.webp'), height: 6.10, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcWarriorAttack: { url: packUrl('orc', 'heroes', 'orc_warrior_attack.webp'), height: 4.43, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcWarriorThrow: { url: packUrl('orc', 'heroes', 'orc_warrior_throw.webp'), height: 6.97, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorChain: { url: packUrl('orc', 'heroes', 'orc_warrior_chain.webp'), height: 6.22, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorJump: { url: packUrl('orc', 'heroes', 'orc_warrior_jump.webp'), height: 4.56, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorSpin: { url: packUrl('orc', 'heroes', 'orc_warrior_spin.webp'), height: 5.25, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorPickup: { url: packUrl('orc', 'heroes', 'orc_warrior_pickup.webp'), height: 6.73, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcWarriorDeath: { url: packUrl('orc', 'heroes', 'orc_warrior_death.webp'), height: 6.45, footY: 0.04, shadow: 0.9, frames: 4 },
   orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt_idle.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
   orcGruntWalk: { url: packUrl('orc', 'monsters', 'orc_grunt_walk.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
   orcGruntAttack: { url: packUrl('orc', 'monsters', 'orc_grunt_attack.webp'), height: 2.4, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -207,6 +217,15 @@ export const FX = {
   frenzyAura: { url: packUrl('human', 'skills', 'fx_frenzy_aura.webp'), aspect: 0.9245, frames: 4 },
   rollDust: { url: packUrl('human', 'skills', 'fx_roll_dust.webp'), aspect: 1.9453, frames: 4 },
   deathMark: { url: packUrl('human', 'skills', 'fx_death_mark.webp'), aspect: 0.9661, frames: 4 },
+  // 獸人戰士 Boss 特效（批次006 ORC-S01～S03，fx-layout.py 切）
+  orcAxeSpin: { url: packUrl('orc', 'skills', 'fx_red_axe_spin.webp'), aspect: 1.2292, frames: 4 },
+  orcAxeStuck: { url: packUrl('orc', 'skills', 'fx_red_axe_stuck.webp'), aspect: 1.0755, frames: 1 },
+  orcDangerZone: { url: packUrl('orc', 'skills', 'fx_axe_danger_zone.webp'), aspect: 1.6484, frames: 4 },
+  orcChainArc: { url: packUrl('orc', 'skills', 'fx_chain_arc.webp'), aspect: 1.4948, frames: 4 },
+  orcJumpImpact: { url: packUrl('orc', 'skills', 'fx_jump_impact.webp'), aspect: 1.2005, frames: 4 },
+  orcTornado: { url: packUrl('orc', 'skills', 'fx_tornado.webp'), aspect: 0.862, frames: 4 },
+  orcBleed: { url: packUrl('orc', 'skills', 'fx_bleed.webp'), aspect: 1.099, frames: 4 },
+  orcStun: { url: packUrl('orc', 'skills', 'fx_stun_stars.webp'), aspect: 1.8802, frames: 4 },
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;
 

@@ -6,7 +6,7 @@ import { DT } from '../core/constants';
 import { FIRE_MAGE, KNIGHT_LEON } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
-import type { EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
+import type { Enemy, EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnZone, type Effect } from './fx';
@@ -38,15 +38,18 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
   earthElemental: 'earthElemental',
-  // Boss 還沒有專用圖：先用放大、染紅的獸人戰士代替
-  orcBerserker: 'orcGrunt',
+  // Boss 獸人戰士（批次006 定稿）
+  orcBerserker: 'orcWarrior',
 };
 /** 怪物的動作圖（走路、攻擊） */
 const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
   orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack' },
   orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack' },
   earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack' },
-  orcBerserker: { walk: 'orcGruntWalk', attack: 'orcGruntAttack' },
+  orcBerserker: {
+    walk: 'orcWarriorRun', attack: 'orcWarriorAttack', throw: 'orcWarriorThrow', chain: 'orcWarriorChain',
+    jump: 'orcWarriorJump', spin: 'orcWarriorSpin', pickup: 'orcWarriorPickup', death: 'orcWarriorDeath',
+  },
 };
 /** 待機呼吸循環：每格秒數 */
 const IDLE_FRAME_SEC = 0.4;
@@ -229,7 +232,9 @@ export class GameView {
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
   /** Boss 丟出去的紅斧（飛行→插在地上→被撿走） */
-  private bossAxe = new Map<number, { done: boolean; until: number; zone: WarnZone | null }>();
+  private bossAxe = new Map<number, { done: boolean; until: number; zone: WarnZone | null; art: SheetFx | null }>();
+  /** Boss 動作時間點（畫面用）：丟斧出手、撿回斧頭、跳砍落地 */
+  private bossAnim = new Map<number, { throwAt: number; pickAt: number; landAt: number }>();
   private zoneVis = new Map<number, ZoneVis>();
   /** 召喚物（火鳳凰）：飛行中的鳥與鳳凰蛋各一個圖 */
   private summonVis = new Map<number, { bird: BillboardUnit; egg: BillboardUnit; flash: number }>();
@@ -528,6 +533,59 @@ export class GameView {
   private readonly zAxis = new THREE.Vector3(0, 0, 1);
   private readonly tmpQ = new THREE.Quaternion();
 
+  /** Boss 獸人戰士的動作圖：照規則層的招式狀態挑動作與格數（poseUnit 之後呼叫，蓋掉它選的圖） */
+  private poseBoss(v: UnitVis, e: Enemy, s: GameState): void {
+    const u = v.unit;
+    const b = e.bossState!;
+    const act = b.act;
+    const t = s.time;
+    const st = this.bossAnim.get(e.id) ?? { throwAt: -9, pickAt: -9, landAt: -9 };
+    this.bossAnim.set(e.id, st);
+    const since = (at: number) => this.vt - at;
+    if (since(st.pickAt) < 0.45) {
+      // 撿回紅斧：拔起來 → 備戰（第 2～4 格）
+      u.show('pickup', 1 + Math.min(2, Math.floor((since(st.pickAt) / 0.45) * 3)));
+      return;
+    }
+    if (since(st.landAt) < 0.35) {
+      u.show('jump', 3); // 雙斧砸地
+      return;
+    }
+    if (!act) {
+      // 紅斧還插在地上、手上只有藍斧：沒有跑步圖，先用「衝刺撿斧」第 1 格
+      if (b.axe && e.moving) u.show('pickup', 0);
+      else if (since(st.throwAt) < 0.3) u.show('throw', 3);
+      return;
+    }
+    switch (act.kind) {
+      case 'throw': {
+        // 預警期間舉斧蓄力 → 出手
+        const k = Math.max(0, Math.min(0.999, 1 - (act.until - t) / 0.6));
+        u.show('throw', Math.floor(k * 3));
+        break;
+      }
+      case 'fetch':
+        u.show('pickup', 0);
+        break;
+      case 'chain':
+        u.show('chain', t < act.warnUntil ? 0 : Math.floor(this.vt / 0.09));
+        break;
+      case 'jump': {
+        if (t < act.warnUntil) u.show('jump', 0);
+        else {
+          const k = (t - act.warnUntil) / Math.max(0.01, act.until - act.warnUntil);
+          u.show('jump', k < 0.5 ? 1 : 2);
+          u.root.position.y += Math.sin(Math.PI * Math.min(1, k)) * 3;
+        }
+        break;
+      }
+      case 'tornado':
+        u.show('spin', t < act.warnUntil ? 0 : Math.floor(this.vt / 0.07));
+        if (t >= act.warnUntil) u.material.uniforms.flip.value = 0; // 轉圈的 4 格自己會轉，不再左右翻
+        break;
+    }
+  }
+
   private poseUnit(v: UnitVis, facing: number, moving: boolean, dt: number, lie: number): void {
     const u = v.unit;
     u.root.position.copy(v.pos);
@@ -645,6 +703,9 @@ export class GameView {
       // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
       this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
       this.statusFx(v, 'blessAura', h.alive && s.time < h.blessUntil, 2.3, 1.05, 8, -0.06);
+      // Boss 造成的暈眩星星、流血（批次006 ORC-S03）
+      this.statusFx(v, 'orcStun', h.alive && s.time < h.stunUntil, 0.6, 2.55, 10);
+      this.statusFx(v, 'orcBleed', h.alive && s.time < h.bleedUntil && h.bleedStacks > 0, 1.0, 1.2, 8, 0.08);
       if (h.alive && h.roll && Math.random() < 0.7) {
         this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.4, life: 0.5, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5 });
       }
@@ -709,8 +770,8 @@ export class GameView {
         v.unit.setSheets(ENEMY_ANIMS[e.kind]);
         // 菁英放大＋金紅色；Boss 更大＋深紅色
         if (e.boss) {
-          v.scale = 2.3;
-          v.baseTint.setRGB(1, 0.62, 0.55);
+          // 獸人戰士有專用圖了（批次006），不再放大染紅
+          v.scale = 1;
         } else if (e.elite) {
           v.scale = 1.4;
           v.baseTint.setRGB(1, 0.82, 0.55);
@@ -743,33 +804,15 @@ export class GameView {
       const stunned = this.vt < v.stunUntil;
       if (stunned) v.pos.x += Math.sin(this.vt * 70) * 0.05;
       // Boss 旋風斧：快速左右翻轉看起來在轉
-      // Boss 獸人戰士：鎖鏈斧（藍）／龍捲風轉圈、跳砍飛起來（暫時用粒子，等批次005 的 GPT 特效）
+      // Boss 獸人戰士（批次006 動作圖）：依目前招式換動作；預警時擺起手式
       const act = e.bossState?.act;
-      const acting = act && (act.kind === 'chain' || act.kind === 'tornado' || act.kind === 'jump') && s.time >= act.warnUntil;
-      const spinning = !!acting && act!.kind !== 'jump';
-      this.poseUnit(v, spinning ? (Math.sin(this.vt * 40) > 0 ? 1 : -1) : e.facing, e.moving && !stunned, dt, 0);
-      if (acting && act!.kind === 'jump') {
-        const k = Math.min(1, (s.time - act.warnUntil) / Math.max(0.01, act.until - act.warnUntil));
-        v.unit.root.position.y += Math.sin(Math.PI * k) * 3;
-      }
-      if (spinning) {
-        const tornado = act!.kind === 'tornado';
-        const r = tornado ? 3.2 : 3.6;
-        for (let i = 0; i < (tornado ? 6 : 3); i++) {
-          const ang = this.vt * (tornado ? 9 : 14) + (i * Math.PI * 2) / (tornado ? 6 : 3);
-          const rr = tornado ? r * (0.3 + Math.random() * 0.7) : r;
-          this.additive.emit({
-            x: v.pos.x + Math.cos(ang) * rr, y: tornado ? Math.random() * 4.5 : 1 + Math.random() * 0.6, z: v.pos.z + Math.sin(ang) * rr,
-            vx: -Math.sin(ang) * 6, vz: Math.cos(ang) * 6, vy: tornado ? 2 : 0, life: tornado ? 0.45 : 0.25, size: tornado ? 0.8 : 0.5, sizeEnd: 0.1,
-            color: tornado ? 0xf0f0e0 : 0xd0e8ff, colorEnd: tornado ? 0x9a8a70 : 0x2060ff,
-          });
-        }
-        if (tornado && Math.random() < dt * 25) {
-          this.smoke.emit({
-            x: v.pos.x + (Math.random() - 0.5) * 4, y: 0.3, z: v.pos.z + (Math.random() - 0.5) * 4, vy: 1.5,
-            life: 0.8, size: 0.9, sizeEnd: 1.8, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5,
-          });
-        }
+      this.poseUnit(v, e.facing, e.moving && !stunned, dt, 0);
+      if (e.boss && e.bossState) this.poseBoss(v, e, s);
+      if (act && act.kind === 'tornado' && s.time >= act.warnUntil && Math.random() < dt * 20) {
+        this.smoke.emit({
+          x: v.pos.x + (Math.random() - 0.5) * 4, y: 0.3, z: v.pos.z + (Math.random() - 0.5) * 4, vy: 1.5,
+          life: 0.8, size: 0.9, sizeEnd: 1.8, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.45,
+        });
       }
     }
     // 已從規則層移除的敵人：死亡事件播放前先停在原地，播放後倒下淡出
@@ -785,8 +828,25 @@ export class GameView {
         v.deadAt = this.vt;
       }
       const t = this.vt - v.deadAt;
-      const k = Math.min(1, t / 0.6);
       const m = v.unit.material.uniforms;
+      if (v.unit.hasSheet('death')) {
+        // Boss 獸人戰士（批次006）：4 格倒地 1.6 秒，躺 2 秒，再 1 秒淡出
+        v.unit.show('death', Math.min(3, Math.floor(t / 0.4)));
+        const kk = Math.max(0, Math.min(1, (t - 3.6) / 1));
+        m.opacity.value = 1 - kk;
+        m.flash.value = t < 0.07 ? 1 : 0;
+        v.unit.root.position.y = 0;
+        v.unit.setShadowScale(1 - kk);
+        v.unit.face(this.camera);
+        if (kk >= 1) {
+          this.disposeUnit(v);
+          this.enemyVis.delete(id);
+          this.overlay.removeBar(id);
+          this.bossAnim.delete(id);
+        }
+        continue;
+      }
+      const k = Math.min(1, t / 0.6);
       m.opacity.value = 1 - k;
       m.flash.value = t < 0.07 ? 1 : 0;
       v.tint.setRGB(v.baseTint.r * (1 - k * 0.6), v.baseTint.g * (1 - k * 0.7), v.baseTint.b * (1 - k * 0.7));
@@ -1842,15 +1902,20 @@ export class GameView {
         break;
       }
       case 'bossThrow': {
-        // 紅斧：拋物線旋轉飛出，落地後斜插在地上（暫時用獸人飛斧圖染紅）
-        const unit = new BillboardUnit('throwAxe', this.tex.shadow);
-        unit.material.uniforms.tint.value.setRGB(1.5, 0.35, 0.3);
-        unit.root.scale.setScalar(1.8);
-        this.scene.add(unit.root);
-        this.bossAxe.get(ev.enemyId)?.zone?.kill(vt);
+        // 紅斧（批次006 ORC-S01）：旋轉飛出 4 格，落地後換成插在地上的紅斧
+        const st = this.bossAnim.get(ev.enemyId);
+        if (st) st.throwAt = vt;
+        const spin = this.fxSprite('orcAxeSpin', 1.5);
+        const stuck = this.fxSprite('orcAxeStuck', 1.7);
+        stuck.visible = false;
+        this.scene.add(spin, stuck);
         const old = this.bossAxe.get(ev.enemyId);
-        if (old) old.done = true;
-        const rec = { done: false, until: vt + 30, zone: null as WarnZone | null };
+        if (old) {
+          old.done = true;
+          old.zone?.kill(vt);
+          old.art?.kill(vt);
+        }
+        const rec = { done: false, until: vt + 30, zone: null as WarnZone | null, art: null as SheetFx | null };
         this.bossAxe.set(ev.enemyId, rec);
         const t0 = vt;
         const dur = Math.max(0.05, ev.landAt - ev.time);
@@ -1860,30 +1925,40 @@ export class GameView {
             const k = Math.min(1, (t - t0) / dur);
             const x = ev.fx + (ev.tx - ev.fx) * k;
             const z = ev.fy + (ev.ty - ev.fy) * k;
-            unit.root.position.set(x, 0.5 + Math.sin(Math.PI * k) * 2.5, z);
-            unit.shadow.position.y = -unit.root.position.y / 1.8 + 0.02;
-            unit.face(this.camera);
-            this.tmpQ.setFromAxisAngle(this.zAxis, k < 1 ? -t * 20 : -0.6);
-            unit.body.quaternion.multiply(this.tmpQ);
-            if (k < 1) this.additive.emit({ x, y: unit.root.position.y, z, life: 0.2, size: 0.6, sizeEnd: 0.1, color: 0xff8060, colorEnd: 0xa01010 });
+            if (k < 1) {
+              spin.position.set(x, 0.8 + Math.sin(Math.PI * k) * 2.5, z);
+              this.setFxFrame(spin, 'orcAxeSpin', Math.floor(t * 18) % 4);
+              this.additive.emit({ x, y: spin.position.y, z, life: 0.2, size: 0.6, sizeEnd: 0.1, color: 0xff8060, colorEnd: 0xa01010 });
+            } else {
+              spin.visible = false;
+              stuck.visible = true;
+              stuck.position.set(ev.tx, 0.75, ev.ty);
+            }
             return true;
           },
           dispose: () => {
-            unit.root.removeFromParent();
-            unit.dispose();
+            for (const spr of [spin, stuck]) {
+              spr.removeFromParent();
+              spr.material.dispose();
+              (spr.userData.tex as THREE.Texture).dispose();
+            }
           },
         });
         break;
       }
       case 'bossAxeLand': {
+        // 落地：紅色危險區（ORC-S01 4 格循環）＋保留預警外框，撿回時一起消失
         const rec = this.bossAxe.get(ev.enemyId);
         const p = new THREE.Vector3(ev.x, 0.3, ev.y);
+        const left = ev.until - ev.time;
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff4020, p, 3, vt, 0.35));
-        const zone = new WarnZone(this.scene, p, ev.radius, vt, vt + (ev.until - ev.time), 0xff2a1a, undefined, 'danger');
+        const zone = new WarnZone(this.scene, p, ev.radius, vt, vt + left, 0xff2a1a, undefined, 'danger');
+        const art = this.fx('orcDangerZone', new THREE.Vector3(ev.x, 0.15, ev.y), ev.radius * 2.3, left, 0.5);
         this.effects.push(zone);
         if (rec) {
           rec.zone = zone;
-          rec.until = vt + (ev.until - ev.time);
+          rec.art = art;
+          rec.until = vt + left;
         }
         this.shake(0.15);
         break;
@@ -1893,35 +1968,42 @@ export class GameView {
         if (rec) {
           rec.done = true;
           rec.zone?.kill(vt);
+          rec.art?.kill(vt);
         }
+        const st = this.bossAnim.get(ev.enemyId);
+        if (st) st.pickAt = vt;
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa080, new THREE.Vector3(ev.x, 1, ev.y), 2.5, vt, 0.3));
         break;
       }
       case 'bossChain': {
+        // 鎖鏈藍斧甩轉弧光（ORC-S01 4 格，一格約 0.09 秒，跟著 Boss）
         const ve = this.enemyVis.get(ev.enemyId);
-        if (ve) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0x3a8aff, new THREE.Vector3(ve.pos.x, 0.05, ve.pos.z), ev.radius, vt, ev.until - ev.time, 0.15, () => ve.pos));
+        if (ve) this.fx('orcChainArc', new THREE.Vector3(ve.pos.x, 0.6, ve.pos.z), ev.radius * 2.4, ev.until - ev.time, 0.36, () => ve.pos, 0.6);
         this.shake(0.12);
         break;
       }
       case 'bossJump':
         break;
       case 'bossJumpLand': {
-        const p = new THREE.Vector3(ev.x, 0.3, ev.y);
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff6020, p, 5, vt, 0.45));
-        this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff3a1a, new THREE.Vector3(ev.x, 0.05, ev.y), ev.radius * 1.3, vt, 0.5, 0.1));
-        for (let i = 0; i < 14; i++) {
-          const a2 = (i / 14) * Math.PI * 2;
+        // 雙斧砸地（ORC-S02 4 格）
+        const st = this.bossAnim.get(ev.enemyId);
+        if (st) st.landAt = vt;
+        this.fx('orcJumpImpact', new THREE.Vector3(ev.x, 0.9, ev.y), ev.radius * 2 * 2.2, 0.55);
+        for (let i = 0; i < 10; i++) {
+          const a2 = (i / 10) * Math.PI * 2;
           this.smoke.emit({
             x: ev.x, y: 0.3, z: ev.y, vx: Math.cos(a2) * 5, vz: Math.sin(a2) * 5, vy: 0.8,
-            life: 0.6, size: 0.7, sizeEnd: 1.4, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.6,
+            life: 0.6, size: 0.7, sizeEnd: 1.4, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5,
           });
         }
         this.shake(0.5);
         break;
       }
       case 'bossTornado': {
+        // 龍捲風（ORC-S02 4 格循環，跟著 Boss）
         const ve = this.enemyVis.get(ev.enemyId);
-        if (ve) this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xffd080, new THREE.Vector3(ve.pos.x, 0.05, ve.pos.z), ev.radius, vt, ev.until - ev.time, 0.2, () => ve.pos));
+        const w = ev.radius * 2 * 0.75;
+        if (ve) this.fx('orcTornado', new THREE.Vector3(ve.pos.x, w / FX.orcTornado.aspect / 2, ve.pos.z), w, ev.until - ev.time, 0.28, () => ve.pos, w / FX.orcTornado.aspect / 2 - 0.2);
         this.shake(0.3);
         break;
       }

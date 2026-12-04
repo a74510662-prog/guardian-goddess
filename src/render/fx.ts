@@ -123,7 +123,7 @@ export class SheetFx implements Effect {
   private readonly mat: THREE.MeshBasicMaterial;
   private readonly tex: THREE.Texture;
   private readonly start: number;
-  private readonly dur: number;
+  private dur: number;
   private readonly frames: number;
   private readonly loop: number;
   private readonly follow?: () => THREE.Vector3 | null;
@@ -156,6 +156,13 @@ export class SheetFx implements Effect {
     scene.add(this.mesh);
   }
 
+  /** 提早結束（0.15 秒內淡出） */
+  kill(vt: number): void {
+    this.dur = Math.max(0.01, (vt + 0.15 - this.start));
+    this.killAt = vt;
+  }
+  private killAt = -1;
+
   update(vt: number): boolean {
     const k = (vt - this.start) / this.dur;
     if (k >= 1) return false;
@@ -164,8 +171,8 @@ export class SheetFx implements Effect {
     this.tex.offset.x = f / this.frames;
     const at = this.follow?.();
     if (at) this.mesh.position.set(at.x, this.followY, at.z);
-    // 最後 15% 淡出
-    this.mat.opacity = Math.min(1, (1 - k) / 0.15);
+    // 最後 15% 淡出；被 kill 的話 0.15 秒內淡出
+    this.mat.opacity = this.killAt >= 0 ? Math.max(0, 1 - (vt - this.killAt) / 0.15) : Math.min(1, (1 - k) / 0.15);
     return true;
   }
 
