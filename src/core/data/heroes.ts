@@ -123,8 +123,8 @@ export const FIRE_MAGE = {
   basic: {
     name: '火球術',
     interval: 0.6,
-    // 2026-12-03 使用者：攻擊距離都調低一點；2026-12-04 使用者：普攻不可大於烈焰新星 → 4
-    range: 4,
+    // 2026-12-03 使用者：攻擊距離都調低一點；2026-12-04 使用者：普攻不可大於烈焰新星 → 4，再 +1 → 5
+    range: 5,
     damageMult: 0.7,
     projectileSpeed: 16,
     splash: 1.4,
