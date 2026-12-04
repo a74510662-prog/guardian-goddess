@@ -1,11 +1,11 @@
 // 召喚物：火焰法師的大招「祕法★火鳳凰」。
-// 鳳凰持續 15 秒，飛得比法師慢，不跟隨法師：在召喚處附近自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人在攻擊距離內會反擊它。
+// 鳳凰持續 15 秒，飛得比法師慢，不跟隨法師：在召喚處附近自己飛向敵群，用火焰吐息一次燒 3 個敵人；敵人會優先鎖定召喚物攻擊（嘲諷 > 召喚物 > 英雄 > 女神）。
 // 被打死會變成鳳凰蛋（不會被攻擊），5 秒後復活並爆炸，持續時間重新計算，可以無限次復活。
 // 持續時間走完才真正消失。大招召喚完就開始冷卻，場上可以同時有多隻鳳凰（2026-12-03 使用者定）。
 import { DT } from '../constants';
 import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
-import type { Enemy, Hero, Summon } from '../types';
+import type { Enemy, EntityId, Hero, Summon } from '../types';
 import { damageEnemy, findEnemy, findHero, rollDamage, type Ctx } from './combat';
 
 const P = FIRE_MAGE.phoenix;
@@ -27,6 +27,45 @@ export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {
   s.summons.push(m);
   ctx.events.push({ type: 'phoenixSummon', time: now, heroId: h.id, summonId: m.id, x, y });
   return m;
+}
+
+/** 敵人打召喚物（2026-12-04：敵人會主動鎖定召喚物攻擊，取代舊的「貼身自動反擊」） */
+export function damageSummon(ctx: Ctx, m: Summon, amount: number, skill: string): void {
+  if (m.phase !== 'alive' || m.hp <= 0) return;
+  const now = ctx.s.time;
+  m.hp -= amount;
+  ctx.events.push({
+    type: 'damage', time: now, targetId: m.id, targetKind: 'summon', amount, crit: false,
+    x: m.x, y: m.y, sourceTeam: 'enemy', skill,
+  });
+  if (m.hp <= 0) {
+    // 變成鳳凰蛋
+    m.hp = 0;
+    m.phase = 'egg';
+    m.phaseEndsAt = now + P.eggTime;
+    ctx.events.push({ type: 'phoenixDeath', time: now, summonId: m.id, x: m.x, y: m.y });
+  }
+}
+
+/** 可以被敵人攻擊的召喚物（鳳凰蛋不會被攻擊） */
+export function findTargetableSummon(ctx: Ctx, id: EntityId | null): Summon | undefined {
+  if (id === null) return undefined;
+  const m = ctx.s.summons.find((x) => x.id === id);
+  return m && m.phase === 'alive' && m.hp > 0 ? m : undefined;
+}
+
+export function nearestTargetableSummon(ctx: Ctx, x: number, y: number, range: number): Summon | undefined {
+  let best: Summon | undefined;
+  let bd = range;
+  for (const m of ctx.s.summons) {
+    if (m.phase !== 'alive' || m.hp <= 0) continue;
+    const d = dist(x, y, m.x, m.y);
+    if (d <= bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best;
 }
 
 export function updateSummons(ctx: Ctx): void {
@@ -60,32 +99,6 @@ export function updateSummons(ctx: Ctx): void {
             const { amount, crit } = rollDamage(ctx, atk, P.breathMult * lm);
             damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: m.ownerId, skill: 'phoenix' });
           }
-        }
-      }
-    }
-    // 貼身的敵人反擊
-    if (now >= m.nextHitAt) {
-      m.nextHitAt += P.hitTick;
-      let taken = 0;
-      for (const e of s.enemies) {
-        if (e.hp <= 0 || !e.inside || now < e.stunUntil) continue;
-        // 敵人在自己的攻擊距離內就打得到鳳凰（投斧手可以從遠處丟）
-        const reach = Math.max(P.minReach, e.range);
-        if (dist(m.x, m.y, e.x, e.y) - e.radius - P.radius > reach) continue;
-        taken += rollDamage(ctx, e.atk, P.hitMult, false).amount;
-      }
-      if (taken > 0) {
-        m.hp -= taken;
-        ctx.events.push({
-          type: 'damage', time: now, targetId: m.id, targetKind: 'summon', amount: taken, crit: false,
-          x: m.x, y: m.y, sourceTeam: 'enemy', skill: 'melee',
-        });
-        if (m.hp <= 0) {
-          // 變成鳳凰蛋
-          m.hp = 0;
-          m.phase = 'egg';
-          m.phaseEndsAt = now + P.eggTime;
-          ctx.events.push({ type: 'phoenixDeath', time: now, summonId: m.id, x: m.x, y: m.y });
         }
       }
     }

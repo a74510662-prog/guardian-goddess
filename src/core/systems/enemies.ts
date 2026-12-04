@@ -4,7 +4,9 @@ import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
 import { randRange } from '../rng';
-import type { Enemy, Hero, SpawnEntry } from '../types';
+import type { Enemy, Hero, SpawnEntry, Summon } from '../types';
+import { FIRE_MAGE } from '../data/heroes';
+import { damageSummon, findTargetableSummon, nearestTargetableSummon } from './summons';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { applyBleed, newBossState, updateBossSkills } from './boss';
@@ -35,7 +37,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     knockResist: elite ? Math.max(def.knockResist, ELITE.knockResist) : def.knockResist,
     stunResist: elite ? Math.max(def.stunResist, ELITE.stunResist) : def.stunResist,
     stunUntil: 0, kvx: 0, kvy: 0,
-    targetHeroId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
+    targetHeroId: null, targetSummonId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
     speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
   };
@@ -90,10 +92,19 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     // Boss 是敵方英雄：不會放棄追擊，而且全場找英雄單挑；英雄都倒下才去打女神
     if (hero && hero !== taunter && (!hero.alive || (!e.boss && dist(e.x, e.y, hero.x, hero.y) > ENEMY_LEASH_RANGE))) hero = undefined;
     if (!hero && (e.inside || e.boss)) hero = nearestAliveHero(s.heroes, e.x, e.y, e.boss ? 999 : ENEMY_AGGRO_RANGE);
-    e.targetHeroId = hero ? hero.id : null;
+    // 目標優先順序（2026-12-04 使用者定）：召喚物（非英雄角色）> 英雄 > 女神；被嘲諷時例外，只打嘲諷者
+    let summon: Summon | undefined;
+    if (!(taunter?.alive)) {
+      summon = findTargetableSummon(ctx, e.targetSummonId);
+      if (summon && !e.boss && dist(e.x, e.y, summon.x, summon.y) > ENEMY_LEASH_RANGE) summon = undefined;
+      if (!summon && (e.inside || e.boss)) summon = nearestTargetableSummon(ctx, e.x, e.y, e.boss ? 999 : ENEMY_AGGRO_RANGE);
+    }
+    e.targetSummonId = summon ? summon.id : null;
+    if (summon) hero = undefined;
+    else e.targetHeroId = hero ? hero.id : null;
 
     // 沒有英雄目標時沿著自己那一路走：先走完路徑點，最後才走向女神
-    const wp = hero ? null : nextWaypoint(map, e);
+    const wp = hero || summon ? null : nextWaypoint(map, e);
     if (wp) {
       const d = dist(e.x, e.y, wp.x, wp.y);
       if (Math.abs(wp.x - e.x) > 0.05) e.facing = wp.x > e.x ? 1 : -1;
@@ -103,9 +114,10 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
       e.moving = true;
       continue;
     }
-    const tx = hero ? hero.x : st.x;
-    const ty = hero ? hero.y : st.y;
-    const tr = hero ? hero.radius : st.radius;
+    const tgt = summon ? { x: summon.x, y: summon.y, radius: FIRE_MAGE.phoenix.radius } : hero ?? st;
+    const tx = tgt.x;
+    const ty = tgt.y;
+    const tr = tgt.radius;
     // 追的英雄在城牆另一側：先走到最近的城門
     const via = gateDetour(map, e.x, e.y, tx, ty);
     if (via) {
@@ -122,13 +134,13 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     if (Math.abs(tx - e.x) > 0.05) e.facing = tx > e.x ? 1 : -1;
 
     if (gap > e.range) {
-      const step = Math.min(e.speed * (hero ? 1 : marchMult(ctx, map, e)) * DT, gap - e.range * 0.8);
+      const step = Math.min(e.speed * (hero || summon ? 1 : marchMult(ctx, map, e)) * DT, gap - e.range * 0.8);
       e.x += ((tx - e.x) / d) * step;
       e.y += ((ty - e.y) / d) * step;
       e.moving = true;
     } else {
       e.moving = false;
-      if (now >= e.attackReadyAt) attack(ctx, e, hero);
+      if (now >= e.attackReadyAt) attack(ctx, e, hero, summon);
     }
   }
 
@@ -176,31 +188,32 @@ function nextWaypoint(map: MapDef, e: Enemy): { x: number; y: number } | null {
   return null;
 }
 
-function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined): void {
+function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined, summon?: Summon): void {
   const s = ctx.s;
   const now = s.time;
   const def = ENEMIES[e.kind];
   e.attackReadyAt = now + e.attackCd;
   e.attackAnimUntil = now + 0.25;
   if (def.ranged) {
-    const tx = hero ? hero.x : s.statue.x;
-    const ty = hero ? hero.y : s.statue.y;
+    const tx = summon ? summon.x : hero ? hero.x : s.statue.x;
+    const ty = summon ? summon.y : hero ? hero.y : s.statue.y;
     const dx = tx - e.x;
     const dy = ty - e.y;
     const len = Math.hypot(dx, dy) || 1;
     const sp = def.projectileSpeed ?? 10;
     s.projectiles.push({
-      id: s.nextId++, kind: 'axe', team: 'enemy', ownerId: e.id, targetId: hero ? hero.id : 0,
+      id: s.nextId++, kind: 'axe', team: 'enemy', ownerId: e.id, targetId: summon ? summon.id : hero ? hero.id : 0,
       x: e.x, y: e.y, px: e.x, py: e.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
       damageMult: 1, baseAtk: e.atk, splash: 0, expireAt: now + 2,
     });
     return;
   }
-  const tx = hero ? hero.x : s.statue.x;
-  const ty = hero ? hero.y : s.statue.y;
+  const tx = summon ? summon.x : hero ? hero.x : s.statue.x;
+  const ty = summon ? summon.y : hero ? hero.y : s.statue.y;
   ctx.events.push({ type: 'meleeSwing', time: now, enemyId: e.id, tx, ty });
   const { amount } = rollDamage(ctx, e.atk, 1, false);
-  if (hero) {
+  if (summon) damageSummon(ctx, summon, amount, e.kind);
+  else if (hero) {
     damageHero(ctx, hero, amount, now, e.kind);
     // Boss 獸人戰士：普攻附加流血
     if (e.boss) applyBleed(ctx, e, hero);

@@ -2,6 +2,7 @@ import { DT } from '../constants';
 import { ARCHER, FIRE_MAGE, KNIGHT_LEON, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
 import type { Enemy, Projectile } from '../types';
+import { damageSummon, findTargetableSummon } from './summons';
 import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
 
 export function updateProjectiles(ctx: Ctx): void {
@@ -34,10 +35,15 @@ export function updateProjectiles(ctx: Ctx): void {
       tr = s.statue.radius;
     } else {
       const h = findHero(s, p.targetId);
+      const m = h ? undefined : findTargetableSummon(ctx, p.targetId);
       if (h && h.alive) {
         tx = h.x;
         ty = h.y;
         tr = h.radius;
+      } else if (m) {
+        tx = m.x;
+        ty = m.y;
+        tr = FIRE_MAGE.phoenix.radius;
       }
     }
     if (tx !== undefined && ty !== undefined) {
@@ -106,6 +112,10 @@ function impact(ctx: Ctx, p: Projectile): void {
   else {
     const h = findHero(s, p.targetId);
     if (h) damageHero(ctx, h, amount, now, 'axe');
+    else {
+      const m = findTargetableSummon(ctx, p.targetId);
+      if (m) damageSummon(ctx, m, amount, 'axe');
+    }
   }
 }
 

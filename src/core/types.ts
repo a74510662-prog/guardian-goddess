@@ -229,6 +229,8 @@ export interface Enemy extends Positioned {
   kvx: number; // 擊退速度
   kvy: number;
   targetHeroId: EntityId | null;
+  /** 正在打的召喚物（鳳凰）；目標優先順序：嘲諷 > 召喚物 > 英雄 > 女神（2026-12-04 使用者定） */
+  targetSummonId: EntityId | null;
   inside: boolean; // 進入城牆後就不能再出去
   /** 被動「行軍衝刺」中（附近沒英雄、在城牆外） */
   sprinting: boolean;
