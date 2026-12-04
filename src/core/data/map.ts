@@ -26,21 +26,25 @@ export interface CircleObstacle {
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  // 2026-12-04 使用者：北邊（商人前面）要清空 → 全部收到池子東側，北緣不超過池子上緣（dy ≥ -3.2）
-  { art: 'spring_fern', dx: 2.6, dy: -3.0, r: 0 },
-  { art: 'spring_herb_basket', dx: 3.3, dy: -2.5, r: 0 }, // 小籃子可以踩過去
-  { art: 'spring_towel_rack', dx: 4.3, dy: -3.0, r: 0.32, half: 0.36 },
-  { art: 'spring_bench', dx: 6.9, dy: -3.0, r: 0.34, half: 0.32 },
-  { art: 'spring_fern', dx: 7.4, dy: -1.4, r: 0 },
-  { art: 'spring_brazier', dx: 5.2, dy: -1.0, r: 0.4 },
-  { art: 'spring_bucket', dx: 4.6, dy: 1.0, r: 0.32 },
-  { art: 'spring_jars', dx: 4.4, dy: 2.9, r: 0.36 },
-  { art: 'spring_flowers', dx: 3.0, dy: 3.5, r: 0 },
-  // 2026-12-04 使用者：石頭靠左下城牆擺，溫泉出口（東側）清爽 → 四顆石頭沿池子下方的南牆排成一列
-  { art: 'spring_rock_big', dx: -2.3, dy: 4.45, r: 0.8 },
-  { art: 'spring_rock_spout', dx: -0.5, dy: 4.55, r: 0.68 },
-  { art: 'spring_rocks_flowers', dx: 1.15, dy: 4.6, r: 0.64 },
-  { art: 'spring_rock_mushroom', dx: 2.75, dy: 4.65, r: 0.56 },
+  // 2026-12-04 使用者位置參考圖（未命名.png）：
+  // 溫泉用品分三群：左上、正上方、右下；石頭四顆：西側、左下、正下方、右下；東北往女神的通道保持空
+  // 左上
+  { art: 'spring_towel_rack', dx: -2.9, dy: -4.2, r: 0.32, half: 0.36 },
+  { art: 'spring_herb_basket', dx: -1.8, dy: -3.8, r: 0 }, // 小籃子可以踩過去
+  { art: 'spring_fern', dx: -3.9, dy: -3.4, r: 0 },
+  // 正上方
+  { art: 'spring_bench', dx: 0.9, dy: -4.6, r: 0.34, half: 0.32 },
+  { art: 'spring_fern', dx: 2.0, dy: -3.7, r: 0 },
+  // 右下
+  { art: 'spring_bucket', dx: 4.4, dy: 0.4, r: 0.32 },
+  { art: 'spring_jars', dx: 5.8, dy: 2.4, r: 0.36 },
+  { art: 'spring_brazier', dx: 6.6, dy: -0.4, r: 0.4 }, // 火盆放右下（放上方會和長椅夾出卡人的縫、放左上太靠近商人）
+  { art: 'spring_flowers', dx: 4.0, dy: 2.7, r: 0 },
+  // 石頭：西側、左下、正下方、右下
+  { art: 'spring_rock_big', dx: -6.4, dy: -1.9, r: 0.8 },
+  { art: 'spring_rock_spout', dx: -5.7, dy: 2.3, r: 0.68 },
+  { art: 'spring_rocks_flowers', dx: -1.9, dy: 4.55, r: 0.64 },
+  { art: 'spring_rock_mushroom', dx: 3.6, dy: 4.3, r: 0.56 },
 ];
 
 export interface NpcDef {
@@ -124,7 +128,8 @@ const WALL_A0 = Math.atan2(BOUNDS.x0 - W.x, Math.sqrt(WALL_R * WALL_R - (BOUNDS.
 const WALL_A1 = Math.atan2(Math.sqrt(WALL_R * WALL_R - (BOUNDS.y1 - W.y) ** 2), -(BOUNDS.y1 - W.y));
 // 2026-12-04 使用者：溫泉範圍縮小（使用者截圖：縮到原本水面約 0.72 處）→ 半徑 3.4→2.5，周圍裝飾位置 ×0.9（×0.82 物件之間太擠會卡人）
 // 2026-12-04 使用者：溫泉也縮小 20%（半徑 2.5→2.0）並靠左城牆貼齊（池子圖左緣碰到城牆內面 x=-30）
-const SPRING = { x: -26.9, y: 32, r: 2.0, healPerSec: 0.12 };
+// 2026-12-04 使用者位置參考圖：池子離開城牆，西邊與南邊留給石頭，往女神（東北）留一條通道
+const SPRING = { x: -21.9, y: 32, r: 2.0, healPerSec: 0.12 };
 /** 敵營（右上角）：三路的出生處 */
 const BASE: Point = { x: BOUNDS.x1 - 6, y: BOUNDS.y0 + 6 };
 /** 上路沿上緣走的高度、下路沿右緣走的位置 */

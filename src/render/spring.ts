@@ -39,17 +39,18 @@ const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
 
 /** 地面貼片：相對位置、寬度（公尺）、寬高比、旋轉 */
 const DECALS: { f: string; dx: number; dy: number; w: number; aspect: number; rot: number }[] = [
-  // 2026-12-04 使用者：商人前面要清空 → 北邊的貼片收到池子東北側
-  { f: 'decal_wet_stone', dx: 3.0, dy: -2.4, w: 2.6, aspect: 1.1084, rot: 0.2 },
-  { f: 'decal_wet_stone', dx: 4.06, dy: 1.18, w: 2.96, aspect: 1.1084, rot: -0.4 },
-  { f: 'decal_moss', dx: 5.8, dy: -2.4, w: 2.4, aspect: 1.1185, rot: 0.5 },
-  { f: 'decal_leaf_grass', dx: 8.2, dy: -0.4, w: 2.2, aspect: 1.1376, rot: -0.3 },
+  // 2026-12-04 使用者位置參考圖：用品、石頭旁邊鋪一點地面貼片；東北往女神的通道鋪碎石小徑
+  { f: 'decal_wet_stone', dx: -2.4, dy: -3.4, w: 2.6, aspect: 1.1084, rot: 0.2 },
+  { f: 'decal_moss', dx: 0.6, dy: -3.9, w: 2.4, aspect: 1.1185, rot: 0.5 },
+  { f: 'decal_wet_stone', dx: 4.4, dy: 1.5, w: 2.8, aspect: 1.1084, rot: -0.4 },
+  { f: 'decal_moss', dx: -5.8, dy: 0.3, w: 2.4, aspect: 1.1185, rot: 1.2 },
+  { f: 'decal_rock_ground', dx: -3.6, dy: 4.0, w: 2.6, aspect: 1.145, rot: 0.1 },
+  { f: 'decal_leaf_grass', dx: 2.0, dy: 4.2, w: 2.1, aspect: 1.1376, rot: -0.3 },
+  { f: 'decal_puddle', dx: 5.6, dy: 3.6, w: 1.9, aspect: 1.1253, rot: 0.3 },
   // 往女神（東北）的碎石小徑
-  { f: 'decal_stone_path', dx: 7.6, dy: -3.4, w: 2.4, aspect: 0.9191, rot: -0.75 },
-  { f: 'decal_stone_path', dx: 9.4, dy: -5.0, w: 2.3, aspect: 0.9191, rot: -0.8 },
-  { f: 'decal_puddle', dx: 3.28, dy: 3.41, w: 2.11, aspect: 1.1253, rot: 0.3 },
-  { f: 'decal_rock_ground', dx: 5.64, dy: 2.5, w: 2.67, aspect: 1.145, rot: 0.1 },
-  { f: 'decal_moss', dx: 7.8, dy: 2.0, w: 2.1, aspect: 1.1185, rot: 1.2 },
+  { f: 'decal_stone_path', dx: 3.0, dy: -3.4, w: 2.3, aspect: 0.9191, rot: -0.75 },
+  { f: 'decal_stone_path', dx: 4.6, dy: -5.3, w: 2.3, aspect: 0.9191, rot: -0.8 },
+  { f: 'decal_stone_path', dx: 6.2, dy: -7.2, w: 2.2, aspect: 0.9191, rot: -0.7 },
 ];
 
 interface Loop {
