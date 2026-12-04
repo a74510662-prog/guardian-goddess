@@ -32,6 +32,8 @@ const SVG = {
   kill: '<svg viewBox="0 0 32 32"><path d="M16 4c7 0 11 5 11 11 0 4-2 6-4 7v4h-4v-3h-2v3h-2v-3h-2v3H9v-4c-2-1-4-3-4-7C5 9 9 4 16 4z" fill="#e8e0d0" stroke="#222" stroke-width="1.5"/><circle cx="11.5" cy="15" r="3" fill="#222"/><circle cx="20.5" cy="15" r="3" fill="#222"/></svg>',
   armor: '<svg viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#9aa8b8" stroke="#222" stroke-width="1.5"/><path d="M16 7v18" stroke="#5a6878" stroke-width="2"/></svg>',
   bag: '<svg viewBox="0 0 32 32"><path d="M8 12h16l2 15H6z" fill="#a8743a" stroke="#f2c25a" stroke-width="1.5"/><path d="M12 12V9a4 4 0 0 1 8 0v3" fill="none" stroke="#f2c25a" stroke-width="2"/><path d="M10 18h12" stroke="#5a3a1c" stroke-width="2"/></svg>',
+  soundOn: '<svg viewBox="0 0 32 32"><path d="M6 12h5l7-6v20l-7-6H6z" fill="#f2c25a"/><path d="M21 11.5q3 4.5 0 9M24 8.5q5.5 7.5 0 15" stroke="#f2c25a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  soundOff: '<svg viewBox="0 0 32 32"><path d="M6 12h5l7-6v20l-7-6H6z" fill="#8a7a5a"/><path d="M21 12l7 8M28 12l-7 8" stroke="#e06040" stroke-width="2.6" stroke-linecap="round"/></svg>',
   pause: '<svg viewBox="0 0 32 32"><rect x="9" y="7" width="5" height="18" rx="1" fill="#f2c25a"/><rect x="18" y="7" width="5" height="18" rx="1" fill="#f2c25a"/></svg>',
   fullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V6h6M26 12V6h-6M6 20v6h6M26 20v6h-6"/></svg>',
   exitFullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v6H6M20 6v6h6M12 26v-6H6M20 26v-6h6"/></svg>',
@@ -265,6 +267,14 @@ export class Hud {
   private lastStatusKey = '';
   private tipOwner: HTMLElement | null = null;
   /** 按下暫停／說明按鈕 */
+  onToggleMute: () => void = () => {};
+  private muteBtn!: HTMLButtonElement;
+  muted = false;
+  setMuted(m: boolean): void {
+    this.muted = m;
+    this.muteBtn.innerHTML = m ? SVG.soundOff : SVG.soundOn;
+    this.muteBtn.classList.toggle('off', m);
+  }
   onPause: () => void = () => {};
   /** 點物品欄（或按 1～6）使用物品 */
   onUseItem: (slot: number) => void = () => {};
@@ -448,6 +458,13 @@ export class Hud {
     this.bindTip(speedBtn, () => '<b>遊戲速度</b><div class="tip-desc">點一下切換 1 倍／2 倍／3 倍速</div>');
     this.speedBtn = speedBtn;
     this.setSpeed(1);
+    // 2026-12-05 使用者：加靜音按鈕（快捷鍵 M）
+    const muteBtn = h('button', 'c-sidebtn', side);
+    muteBtn.type = 'button';
+    muteBtn.setAttribute('aria-label', '靜音');
+    muteBtn.addEventListener('click', () => this.onToggleMute());
+    this.bindTip(muteBtn, () => `<b>${this.muted ? '取消靜音' : '靜音'}</b><div class="tip-desc">快捷鍵：M<br>音量在暫停畫面調整</div>`);
+    this.muteBtn = muteBtn;
 
     // 頭像
     const pWrap = h('div', 'c-portrait', main);

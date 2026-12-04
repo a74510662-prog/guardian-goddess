@@ -344,6 +344,11 @@ ${pickCards(save.hero)}
   }
 
   hud.onPause = () => setPaused(true);
+  hud.onToggleMute = () => {
+    sound.setMuted(!sound.muted);
+    hud.setMuted(sound.muted);
+  };
+  hud.setMuted(sound.muted);
   const volMusic = pauseScreen.querySelector('.vol-music') as HTMLInputElement;
   const volSfx = pauseScreen.querySelector('.vol-sfx') as HTMLInputElement;
   volMusic.value = String(Math.round(sound.musicVol * 100));
@@ -451,6 +456,7 @@ ${pickCards(save.hero)}
       pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot: Number(m[2]) - 1 });
       return;
     }
+    if (e.code === 'KeyM') return hud.onToggleMute();
     if (e.code === 'KeyB' && canPause() && !paused) return bag.toggle();
     if (e.code === 'KeyA' && canPause() && !paused) return setAutoHunt(!autoHunt);
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();

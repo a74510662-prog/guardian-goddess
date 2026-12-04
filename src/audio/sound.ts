@@ -59,7 +59,7 @@ const SFX: Record<string, SfxDef> = {
 /** 這幾個聲音跟位置有關：離鏡頭越遠越小聲 */
 const POSITIONAL = new Set(['hit', 'crit', 'enemyDie', 'swing', 'thud', 'boom', 'fireCast', 'nova', 'breath', 'bow', 'arrowHit', 'ice', 'shatter', 'spin', 'taunt']);
 
-const KEY = { music: 'gg-vol-music', sfx: 'gg-vol-sfx' };
+const KEY = { music: 'gg-vol-music', sfx: 'gg-vol-sfx', mute: 'gg-mute' };
 const readVol = (k: string, d: number) => {
   try {
     const v = localStorage.getItem(k);
@@ -79,6 +79,7 @@ export class Sound {
   private live = new Map<string, number>();
   musicVol = readVol(KEY.music, 0.5);
   sfxVol = readVol(KEY.sfx, 0.7);
+  muted = readVol(KEY.mute, 0) > 0;
   private music: Music | null = null;
   /** 聽者位置（鏡頭跟著的地方） */
   listener = { x: 0, y: 0 };
@@ -91,6 +92,7 @@ export class Sound {
       const ctx = new AC();
       this.ctx = ctx;
       this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 1;
       // 總輸出加一個壓縮器，聲音疊很多時不會破音
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
@@ -122,6 +124,13 @@ export class Sound {
     if (this.ctx) this.sfxBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
 
+  /** 靜音（記在 localStorage gg-mute，下次開遊戲沿用） */
+  setMuted(m: boolean): void {
+    this.muted = m;
+    try { localStorage.setItem(KEY.mute, m ? '1' : '0'); } catch { /* 存不了就算了 */ }
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.03);
+  }
+
   /** 暫停時整個靜音（音樂也停在原地） */
   setPaused(p: boolean): void {
     if (!this.ctx) return;
@@ -132,7 +141,7 @@ export class Sound {
   play(name: string, x?: number, y?: number, gain = 1): void {
     const ctx = this.ctx;
     const def = SFX[name];
-    if (!ctx || !def || this.sfxVol <= 0) return;
+    if (!ctx || !def || this.sfxVol <= 0 || this.muted) return;
     const now = ctx.currentTime;
     if (now - (this.last.get(name) ?? -9) < (def.gap ?? 0.03)) return;
     if ((this.live.get(name) ?? 0) >= (def.max ?? 4)) return;
