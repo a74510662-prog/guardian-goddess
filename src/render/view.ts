@@ -736,9 +736,12 @@ export class GameView {
           // 2026-12-04 使用者：火＋冰同時裝時每一發兩種效果都有 → 同一支箭疊上火焰與冰霜兩層
           const owner = s.heroes.find((h) => h.id === p.ownerId);
           const keys: (keyof typeof FX)[] = [];
+          // 2026-12-04 使用者：索命箭開啟時，索命箭特效蓋過原石特效（只顯示索命箭；燃燒／凍結效果照常）
           if (p.kind === 'deathArrow') keys.push('arrowDeath');
-          if (owner?.elemFire) keys.push('arrowFire');
-          if (owner?.elemIce) keys.push('arrowIce');
+          else {
+            if (owner?.elemFire) keys.push('arrowFire');
+            if (owner?.elemIce) keys.push('arrowIce');
+          }
           if (!keys.length) keys.push('arrow');
           const spr = this.fxSprite(keys[0], keys[0] === 'arrow' ? 0.27 : 0.72);
           spr.userData.fxKey = keys[0];
