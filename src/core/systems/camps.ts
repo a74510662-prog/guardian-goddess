@@ -12,9 +12,9 @@ import { damageHero, findHero, rollDamage, type Ctx } from './combat';
 function slotPos(map: MapDef, campId: 'A' | 'B' | 'C', slot: number): { x: number; y: number } {
   const c = map.camps.find((k) => k.id === campId)!;
   const n = CAMP.mobs[campId].count;
-  if (n === 1) return { x: c.x, y: c.y };
-  const a = (slot / n) * Math.PI * 2 + 0.4;
-  return { x: c.x + Math.cos(a) * CAMP.ring, y: c.y + Math.sin(a) * CAMP.ring * 0.8 };
+  // 橫向並排：中間（slot 0）是菁英，兩旁是跟班
+  const off = slot === 0 ? 0 : (slot % 2 === 1 ? -1 : 1) * Math.ceil(slot / 2) * CAMP.spacing;
+  return n === 1 ? { x: c.x, y: c.y } : { x: c.x + off, y: c.y };
 }
 
 function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: number): void {
@@ -22,15 +22,18 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
   const kind = CAMP.mobs[campId].kind;
   const def = ENEMIES[kind];
   const p = slotPos(map, campId, slot);
+  const elite = CAMP.mobs[campId].count > 1 && slot === 0;
+  // 碰撞半徑跟著畫面上的體型（菁英 ×1.3、跟班 ×0.8）
+  const size = CAMP.mobs[campId].count === 1 ? 1 : elite ? 1.3 : 0.8;
   const e: Enemy = {
     id: s.nextId++, kind, x: p.x, y: p.y, px: p.x, py: p.y,
-    facing: slot % 2 === 0 ? 1 : -1, moving: false,
+    facing: -1, moving: false,
     hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
-    radius: def.radius, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
+    radius: def.radius * size, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
     attackReadyAt: 0, knockResist: def.knockResist, stunResist: def.stunResist,
     stunUntil: 0, kvx: 0, kvy: 0,
     targetHeroId: null, targetSummonId: null, inside: true, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
-    elite: false, boss: false, baseAtk: def.atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
+    elite, boss: false, baseAtk: def.atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
     speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
     camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false },
   };

@@ -3,6 +3,14 @@
 // 只影響畫面／聲音，不碰規則層。
 import type { GameEvent } from '../core/types';
 
+/** 正式背景音樂檔（ACE-Step 生成，2026-12-05 使用者選定）；沒有檔案的模式用程式演奏 */
+const MUSIC_FILES: Partial<Record<MusicMode, string>> = {
+  battle: `${import.meta.env.BASE_URL}assets/audio/human_stage.mp3`, // 一般關卡B 候選2
+  boss: `${import.meta.env.BASE_URL}assets/audio/human_boss.mp3`, // BOSS戰B 候選2
+};
+/** 循環接縫的交叉淡入淡出秒數 */
+const LOOP_XF = 2.5;
+
 type Wave = OscillatorType | 'noise';
 /** 一層聲音：波形、起訖頻率、長度、音量、起音時間、濾波 */
 interface Layer {
@@ -205,8 +213,79 @@ export class Sound {
   /** 背景音樂：'title' 標題、'battle' 一般戰鬥、'boss' Boss、null 停止 */
   setMusic(mode: MusicMode | null): void {
     if (!this.ctx) return;
+    if (mode === this.mode) return;
+    this.mode = mode;
     if (!this.music) this.music = new Music(this.ctx, this.musicBus);
-    this.music.set(mode);
+    const url = mode ? MUSIC_FILES[mode] : undefined;
+    // 先把正在放的檔案音樂淡出
+    this.stopFile();
+    this.music.set(url ? null : mode);
+    if (url) void this.playFile(url, mode!);
+  }
+
+  private mode: MusicMode | null = null;
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private fileGen = 0;
+  private fileNodes: { src: AudioBufferSourceNode; gain: GainNode }[] = [];
+  private fileTimer = 0;
+
+  private load(url: string): Promise<AudioBuffer | null> {
+    let p = this.buffers.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((b) => this.ctx!.decodeAudioData(b))
+        .catch(() => null);
+      this.buffers.set(url, p);
+    }
+    return p;
+  }
+
+  private stopFile(): void {
+    this.fileGen++;
+    window.clearTimeout(this.fileTimer);
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const n of this.fileNodes) {
+      n.gain.gain.cancelScheduledValues(t);
+      n.gain.gain.setTargetAtTime(0, t, 0.3);
+      n.src.stop(t + 1.5);
+    }
+    this.fileNodes = [];
+  }
+
+  /** 播放音樂檔並無限循環：每輪結尾和下一輪開頭交叉淡入淡出，接縫才不會突兀 */
+  private async playFile(url: string, mode: MusicMode): Promise<void> {
+    const gen = this.fileGen;
+    const buf = await this.load(url);
+    if (gen !== this.fileGen || this.mode !== mode || !this.ctx) return;
+    if (!buf) {
+      // 載入失敗就退回程式演奏
+      this.music?.set(mode);
+      return;
+    }
+    const ctx = this.ctx;
+    const play = (t0: number, fadeIn: number) => {
+      if (gen !== this.fileGen) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(1, t0 + fadeIn);
+      const end = t0 + buf.duration;
+      gain.gain.setValueAtTime(1, end - LOOP_XF);
+      gain.gain.linearRampToValueAtTime(0.0001, end);
+      src.connect(gain).connect(this.musicBus);
+      src.start(t0);
+      const node = { src, gain };
+      this.fileNodes.push(node);
+      src.onended = () => {
+        this.fileNodes = this.fileNodes.filter((n) => n !== node);
+      };
+      const next = end - LOOP_XF;
+      this.fileTimer = window.setTimeout(() => play(next, LOOP_XF), Math.max(0, (next - ctx.currentTime - 1) * 1000));
+    };
+    play(ctx.currentTime + 0.05, 1.2);
   }
 
   /** 遊戲事件 → 音效 */

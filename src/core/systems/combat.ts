@@ -117,8 +117,9 @@ export function updateEnemyStatus(ctx: Ctx): void {
 
 function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const def = ENEMIES[e.kind];
-  const gold = e.elite ? ELITE.gold : def.gold;
-  const exp = e.elite ? ELITE.exp : def.exp;
+  // 野區的菁英不吃一般菁英的獎勵（照野怪自己的數值）
+  const gold = e.elite && !e.camp ? ELITE.gold : def.gold;
+  const exp = e.elite && !e.camp ? ELITE.exp : def.exp;
   const killer = findHero(ctx.s, killerId);
   if (killer) {
     killer.gold += gold;
@@ -126,7 +127,8 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     killer.kills += 1;
     checkLevelUp(ctx, killer);
     // 野怪：本場掉寶機率 +10%
-    if (e.camp) {
+    // 2026-12-05 使用者：只有菁英（中間那隻）和野豬王給掉寶增益，跟班不給
+    if (e.camp && (e.elite || e.kind === 'boarKing')) {
       killer.lootBonus += CAMP.lootPerKill;
       ctx.events.push({ type: 'campLoot', time, heroId: killer.id, bonus: killer.lootBonus });
     }

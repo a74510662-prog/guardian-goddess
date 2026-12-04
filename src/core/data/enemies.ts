@@ -92,7 +92,10 @@ export const ENEMY_ATTACK_CD_MULT = 0.7;
  *  每殺一隻本場掉寶機率 +10%；其他數字照藍圖建議暫定） */
 export const CAMP = {
   /** 每個據點放什麼、幾隻 */
-  mobs: { A: { kind: 'crystalBoar', count: 2 }, B: { kind: 'mossWolf', count: 3 }, C: { kind: 'boarKing', count: 1 } } as const,
+  // 2026-12-05 使用者：野豬、苔狼都 3 隻並排，中間那隻是菁英（體型大、發金光），兩旁是體型較小的跟班；只有菁英（和野豬王）給掉寶增益
+  mobs: { A: { kind: 'crystalBoar', count: 3 }, B: { kind: 'mossWolf', count: 3 }, C: { kind: 'boarKing', count: 1 } } as const,
+  /** 並排時每隻的間距（公尺） */
+  spacing: 3,
   /** 野怪或牠追的英雄離開據點中心超過這個距離就放棄、走回去 */
   leash: 12,
   respawn: 45,
@@ -162,17 +165,18 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     gold: 300,
     exp: 0,
   },
-  // ---- 第 1 章野區野怪（2026-12-05，數值暫定：A、B 約第 3 波菁英，C 是 A 的 3 倍血；獎勵＝菁英 25 的 3 倍，野豬王再 ×2） ----
+  // ---- 第 1 章野區野怪（2026-12-05，A、B 約第 3 波菁英，C 是 A 的 3 倍血；獎勵＝菁英 25 的 3 倍，野豬王再 ×2）
+  //      2026-12-05 使用者：血量 ×5、傷害 ×2 ----
   crystalBoar: {
-    name: '結晶野豬', maxHp: 220, atk: 7, speed: 3.0, radius: 0.8, range: 0.6, attackCd: 1.4, ranged: false,
+    name: '結晶野豬', maxHp: 1100, atk: 14, speed: 3.0, radius: 0.8, range: 0.6, attackCd: 1.4, ranged: false,
     knockResist: 0.5, stunResist: 0.3, gold: 75, exp: 75,
   },
   mossWolf: {
-    name: '苔狼', maxHp: 160, atk: 6, speed: 4.0, radius: 0.7, range: 0.6, attackCd: 1.1, ranged: false,
+    name: '苔狼', maxHp: 800, atk: 12, speed: 4.0, radius: 0.7, range: 0.6, attackCd: 1.1, ranged: false,
     knockResist: 0.3, stunResist: 0.2, gold: 75, exp: 75,
   },
   boarKing: {
-    name: '野豬王', maxHp: 660, atk: 14, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
+    name: '野豬王', maxHp: 3300, atk: 28, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
     knockResist: 0.85, stunResist: 0.6, gold: 150, exp: 150,
   },
 };

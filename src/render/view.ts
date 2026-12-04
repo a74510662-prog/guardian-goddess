@@ -881,6 +881,10 @@ export class GameView {
         if (e.boss) {
           // 獸人戰士有專用圖了（批次006），不再放大染紅
           v.scale = 1;
+        } else if (e.camp) {
+          // 野區：中間的菁英放大並發金光，兩旁的跟班小一點
+          v.scale = e.elite ? 1.3 : 0.8;
+          if (e.elite) v.baseTint.setRGB(1.5, 1.28, 0.55);
         } else if (e.elite) {
           v.scale = 1.4;
           v.baseTint.setRGB(1, 0.82, 0.55);
@@ -895,6 +899,14 @@ export class GameView {
       const inFog = !!this.fog && !this.fog.isVisible(v.pos.x, v.pos.z);
       v.unit.root.visible = !inFog;
       if (inFog) continue;
+      // 野區菁英：身上一直飄金色光點
+      if (e.camp && e.elite && Math.random() < dt * 18) {
+        const hh = v.unit.height * v.scale;
+        this.additive.emit({
+          x: v.pos.x + (Math.random() - 0.5) * 1.6, y: 0.3 + Math.random() * hh * 0.7, z: v.pos.z + (Math.random() - 0.5) * 0.6,
+          vy: 0.7, life: 0.9, size: 0.28, sizeEnd: 0.04, color: 0xffe28a, colorEnd: 0xffa020,
+        });
+      }
       // 行軍衝刺：腳下揚起塵土
       if (e.sprinting && Math.random() < dt * 8) {
         this.smoke.emit({
