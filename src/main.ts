@@ -730,9 +730,10 @@ ${pickCards(save.hero)}
         } else if (!autoTarget || !hero.alive) pendingOpen = null; // 手動移動、卡住或死亡＝取消
       }
       if (dialog?.isOpen && dialog.kind && hero) {
-        // 自己走遠了就自動關閉交易框
+        // 自己走遠了就自動關閉交易框：2026-12-04 使用者要更短更快 → 走出交易距離 1 公尺就關（原本 14 公尺）
         const [tx, ty] = view.targetPosition(dialog.kind);
-        if (!autoTarget && Math.hypot(hero.x - tx, hero.y - ty) > 14) dialog.close();
+        const closeDist = (dialog.kind === 'goddess' ? GODDESS_RANGE : SHOP_RANGE) + 1;
+        if (!autoTarget && Math.hypot(hero.x - tx, hero.y - ty) > closeDist) dialog.close();
         else dialog.update(sim.state, hero, hud.consoleHeight());
       }
       bag.update(hero, hud.consoleHeight());
