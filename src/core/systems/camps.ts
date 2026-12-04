@@ -38,7 +38,7 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
     targetHeroId: null, targetSummonId: null, inside: true, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss: false, baseAtk: atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
     speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0,
-    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level, chargeReadyAt: 0 },
+    camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level, chargeReadyAt: 0, outSince: 0 },
   };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
@@ -64,6 +64,7 @@ export function scheduleCampRespawn(ctx: Ctx, e: Enemy): void {
 function startReturn(ctx: Ctx, e: Enemy): void {
   const c = e.camp!;
   c.aggroHero = 0;
+  c.outSince = 0;
   c.returning = true;
   c.charge = undefined;
   e.hp = e.maxHp;
@@ -128,7 +129,18 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
       e.moving = false;
       continue;
     }
-    if (e.kind === 'boarKing' && updateCharge(ctx, e, hero, center)) continue;
+    // 英雄站在據點外（野怪出不去、打不到）太久 → 放棄
+    if (dist(hero.x, hero.y, center.x, center.y) > center.r + hero.radius + 0.5) {
+      if (!c.outSince) c.outSince = now;
+      else if (now - c.outSince > CAMP.outGiveUp) {
+        startReturn(ctx, e);
+        continue;
+      }
+    } else c.outSince = 0;
+    if (e.kind === 'boarKing' && updateCharge(ctx, e, hero, center)) {
+      keepInCamp(e, center);
+      continue;
+    }
     const d = dist(e.x, e.y, hero.x, hero.y);
     const gap = d - e.radius - hero.radius;
     if (Math.abs(hero.x - e.x) > 0.05) e.facing = hero.x > e.x ? 1 : -1;
@@ -147,11 +159,22 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
         damageHero(ctx, hero, amount, now, e.kind);
       }
     }
+    keepInCamp(e, center);
+  }
+}
+
+/** 野怪不離開據點的圓形範圍（據點裡面沒有樹和岩石，所以不會卡住） */
+function keepInCamp(e: Enemy, center: { x: number; y: number; r: number }): void {
+  const lim = Math.max(0.5, center.r - e.radius * 0.6);
+  const d = dist(e.x, e.y, center.x, center.y);
+  if (d > lim) {
+    e.x = center.x + ((e.x - center.x) / d) * lim;
+    e.y = center.y + ((e.y - center.y) / d) * lim;
   }
 }
 
 /** 野豬王「野豬突擊」：冷卻好就出（不設施放條件）。回傳 true＝這一刻在放技能，不做一般追擊 */
-function updateCharge(ctx: Ctx, e: Enemy, hero: Hero, center: { x: number; y: number }): boolean {
+function updateCharge(ctx: Ctx, e: Enemy, hero: Hero, center: { x: number; y: number; r: number }): boolean {
   const s = ctx.s;
   const now = s.time;
   const c = e.camp!;
@@ -196,7 +219,9 @@ function updateCharge(ctx: Ctx, e: Enemy, hero: Hero, center: { x: number; y: nu
   const ux = (hero.x - e.x) / dd;
   const uy = (hero.y - e.y) / dd;
   let len = C.length;
-  while (len > 2 && dist(e.x + ux * len, e.y + uy * len, center.x, center.y) > CAMP.leash - 1) len -= 0.5;
+  // 終點留在據點範圍內（撞到據點邊緣就停）
+  const lim = Math.max(0.5, center.r - e.radius * 0.6);
+  while (len > 1 && dist(e.x + ux * len, e.y + uy * len, center.x, center.y) > lim) len -= 0.25;
   c.chargeReadyAt = now + C.cooldown;
   c.charge = { phase: 'warn', at: now + C.warn, fx: e.x, fy: e.y, tx: e.x + ux * len, ty: e.y + uy * len, hit: [] };
   if (Math.abs(ux) > 0.05) e.facing = ux > 0 ? 1 : -1;

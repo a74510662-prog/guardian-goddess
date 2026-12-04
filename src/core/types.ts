@@ -16,6 +16,8 @@ export interface CampMob {
   returning: boolean;
   /** 等級＝重生（出生）當下的波數（2026-12-05 使用者同意） */
   level: number;
+  /** 追的英雄跑到據點外面、打不到的開始時間（0＝沒有） */
+  outSince: number;
   /** 野豬王「野豬突擊」：下次可用時間、進行中的突擊 */
   chargeReadyAt: number;
   charge?: { phase: 'warn' | 'dash'; at: number; fx: number; fy: number; tx: number; ty: number; hit: EntityId[] };

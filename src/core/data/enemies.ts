@@ -100,6 +100,8 @@ export const CAMP = {
   leash: 12,
   respawn: 45,
   lootPerKill: 0.1,
+  /** 2026-12-05 野豬王卡在樹林：野怪不離開據點範圍；英雄站在據點外超過這麼久（秒）→ 野怪放棄、回家補滿血 */
+  outGiveUp: 3,
   /** 野豬王技能「野豬突擊」（2026-12-05 使用者）：先在地上顯示直線預警，時間到沿直線衝刺，路徑上的英雄受傷（每次衝刺每人一次） */
   charge: { cooldown: 9, firstDelay: 2.5, warn: 1.1, length: 11, width: 2.6, speed: 20, mult: 2 },
   /** 走回出生點的速度倍率 */
