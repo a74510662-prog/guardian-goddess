@@ -7,7 +7,7 @@ import {
 } from '../core/data/items';
 import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
-import { getLoadout, loadSave, writeSave, type SaveData } from '../save/storage';
+import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, writeSave, type SaveData } from '../save/storage';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 
 
@@ -18,6 +18,7 @@ export class CharacterScreen {
   private hero: HeroKind = 'fireMage';
   private sel: Sel = null;
   private msg = '';
+  private renaming = false;
   onClose: () => void = () => {};
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
@@ -30,6 +31,8 @@ export class CharacterScreen {
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('.char-close') || t === this.el) return this.close();
+      const nameBtn = t.closest<HTMLElement>('[data-name]');
+      if (nameBtn) return this.rename(nameBtn.dataset.name!);
       const skinBtn = t.closest<HTMLElement>('[data-skin]');
       if (skinBtn) {
         const save = loadSave();
@@ -57,7 +60,34 @@ export class CharacterScreen {
     });
   }
 
+  /** 2026-12-04 使用者：角色初始用職業名，在角色介面可以自訂名字 */
+  private rename(what: string): void {
+    if (what === 'edit') {
+      this.renaming = true;
+      this.render();
+      const input = this.el.querySelector<HTMLInputElement>('.cs-name-input');
+      input?.focus();
+      input?.select();
+      input?.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') this.rename('ok');
+        else if (e.key === 'Escape') { this.renaming = false; this.render(); }
+      });
+      return;
+    }
+    const save = loadSave();
+    const input = this.el.querySelector<HTMLInputElement>('.cs-name-input');
+    const name = what === 'reset' ? '' : cleanName(input?.value ?? '');
+    if (name && name !== HEROES[this.hero].name) save.names[this.hero] = name;
+    else delete save.names[this.hero];
+    writeSave(save);
+    this.renaming = false;
+    this.onSkinChange();
+    this.render();
+  }
+
   open(hero: HeroKind = 'fireMage'): void {
+    this.renaming = false;
     this.hero = hero;
     this.sel = null;
     this.msg = '';
@@ -164,8 +194,11 @@ export class CharacterScreen {
         <div class="char-main">
           <div class="cs-left">
             <div class="cs-portrait" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div>
-            <div class="cs-name">${base.name}</div>
-            <div class="cs-sub">${base.title}</div>
+            ${this.renaming
+              ? `<div class="cs-rename"><input class="cs-name-input" maxlength="${NAME_MAX}" value="${esc(heroName(save, this.hero))}" placeholder="${base.name}">
+                 <button type="button" data-name="ok">確定</button><button type="button" data-name="reset" title="改回職業名">預設</button></div>`
+              : `<div class="cs-name">${esc(heroName(save, this.hero))}<button type="button" class="cs-rename-btn" data-name="edit" title="自訂名字">✎</button></div>`}
+            <div class="cs-sub">${save.names[this.hero] ? `${base.name}・` : ''}${base.title}</div>
             <div class="cs-head" style="margin-top:12px">外觀 <small>純外觀，不影響數值</small></div>
             <div class="cs-skins">${HERO_SKINS[this.hero].map((sk) => `
               <div class="cs-skin${heroSkin(this.hero, save.skins[this.hero]).id === sk.id ? ' on' : ''}" data-skin="${sk.id}" title="${sk.name}">
@@ -193,7 +226,7 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${KNIGHT_LEON.shieldCharge.name}</b>（自動）舉盾衝向敵群，撞開路上的敵人，落地範圍傷害並暈眩 ${KNIGHT_LEON.shieldCharge.impactStun} 秒，冷卻 ${+(KNIGHT_LEON.shieldCharge.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${KNIGHT_LEON.whirlwind.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）旋轉 ${KNIGHT_LEON.whirlwind.duration} 秒，每 ${KNIGHT_LEON.whirlwind.tick} 秒打周圍所有敵人，攻擊力 × ${KNIGHT_LEON.whirlwind.damageMult}，冷卻 ${+(KNIGHT_LEON.whirlwind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
             <div class="cs-skill"><b>${FIRE_MAGE.basic.name}</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
-            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）五連發，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）1 級 3 支、每 3 級多 1 支，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>（自動）周圍有敵人就爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
@@ -220,4 +253,8 @@ export class CharacterScreen {
     const bagArea = this.el.querySelector<HTMLElement>('.cs-bag')!;
     makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
   }
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

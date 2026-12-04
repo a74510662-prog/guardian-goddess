@@ -11,6 +11,7 @@ import { FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, ULT_UNLOCK_LEVEL, expForLe
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
+import { heroName, loadSave } from '../save/storage';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -556,9 +557,9 @@ export class Hud {
   /** 換頭像（外觀） */
   /** 切換操作台顯示的英雄（名稱、稱號、技能格） */
   setHero(kind: HeroKind): void {
+    this.infoName.textContent = heroName(loadSave(), kind);
     if (this.heroKind === kind) return;
     this.heroKind = kind;
-    this.infoName.textContent = HEROES[kind].name;
     this.cmdGrid.innerHTML = '';
     this.skillEls.length = 0;
     const skills = skillDefs(kind);

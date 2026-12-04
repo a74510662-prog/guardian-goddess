@@ -12,8 +12,8 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { getLoadout, loadSave, recordResult, writeSave } from './save/storage';
-import { FIRE_MAGE, HEROES, KNIGHT_LEON, PLAYABLE_HEROES } from './core/data/heroes';
+import { getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
+import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
 import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
@@ -137,7 +137,7 @@ async function boot(): Promise<void> {
     return PLAYABLE_HEROES.map((k) => `
           <div class="pick-card${k === sel ? ' selected' : ''}" data-hero="${k}">
             <div class="pick-img" style="background-image:url(${SPRITE_URLS[heroSkin(k, save.skins[k]).sprite]})"></div>
-            <div class="pick-name">${HEROES[k].name}</div>
+            <div class="pick-name">${heroName(save, k)}</div>
           </div>`).join('');
   }
   character.onSkinChange = () => {

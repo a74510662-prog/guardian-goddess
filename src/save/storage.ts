@@ -27,12 +27,36 @@ export interface SaveData {
   storage: ItemStack[];
   /** 各英雄選擇的外觀（純外觀） */
   skins: Partial<Record<HeroKind, string>>;
+  /** 玩家自訂的角色名字（2026-12-04 使用者：初始都是職業名，角色介面可改名）；沒設就用職業名 */
+  names: Partial<Record<HeroKind, string>>;
   /** 上次選擇的英雄 */
   hero: HeroKind;
 }
 
+/** 名字最多幾個字 */
+export const NAME_MAX = 8;
+
+/** 整理玩家輸入的名字：去掉 HTML 特殊符號、前後空白與換行，限制長度；空字串＝用回職業名 */
+export function cleanName(raw: string): string {
+  return Array.from(raw.replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('');
+}
+
+function cleanNames(v: unknown): Partial<Record<HeroKind, string>> {
+  const out: Partial<Record<HeroKind, string>> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+    if (k in HEROES && typeof n === 'string' && cleanName(n)) out[k as HeroKind] = cleanName(n);
+  }
+  return out;
+}
+
+/** 角色顯示的名字：玩家自訂的，沒有就用職業名 */
+export function heroName(save: SaveData, kind: HeroKind): string {
+  return save.names[kind] || HEROES[kind].name;
+}
+
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {}, hero: 'fireMage' };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {}, names: {}, hero: 'fireMage' };
 }
 
 export function emptyLoadout(): Loadout {
@@ -99,6 +123,7 @@ export function loadSave(): SaveData {
       loadouts,
       storage,
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
+      names: cleanNames(data.names),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
     };
