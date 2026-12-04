@@ -26,25 +26,26 @@ export interface CircleObstacle {
  * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
  */
 export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
-  // 2026-12-04 使用者位置參考圖（未命名.png）：
-  // 溫泉用品分三群：左上、正上方、右下；石頭四顆：西側、左下、正下方、右下；東北往女神的通道保持空
-  // 左上
-  { art: 'spring_towel_rack', dx: -2.9, dy: -4.2, r: 0.32, half: 0.36 },
-  { art: 'spring_herb_basket', dx: -1.8, dy: -3.8, r: 0 }, // 小籃子可以踩過去
-  { art: 'spring_fern', dx: -3.9, dy: -3.4, r: 0 },
-  // 正上方
-  { art: 'spring_bench', dx: 0.9, dy: -4.6, r: 0.34, half: 0.32 },
-  { art: 'spring_fern', dx: 2.0, dy: -3.7, r: 0 },
-  // 右下
-  { art: 'spring_bucket', dx: 4.4, dy: 0.4, r: 0.32 },
-  { art: 'spring_jars', dx: 5.8, dy: 2.4, r: 0.36 },
-  { art: 'spring_brazier', dx: 6.6, dy: -0.4, r: 0.4 }, // 火盆放右下（放上方會和長椅夾出卡人的縫、放左上太靠近商人）
-  { art: 'spring_flowers', dx: 4.0, dy: 2.7, r: 0 },
-  // 石頭：西側、左下、正下方、右下
-  { art: 'spring_rock_big', dx: -6.4, dy: -1.9, r: 0.8 },
-  { art: 'spring_rock_spout', dx: -5.7, dy: 2.3, r: 0.68 },
-  { art: 'spring_rocks_flowers', dx: -1.9, dy: 4.55, r: 0.64 },
-  { art: 'spring_rock_mushroom', dx: 3.6, dy: 4.3, r: 0.56 },
+  // 2026-12-04 使用者位置參考圖（未命名.png）＋「兩個兩個靠齊、再縮小、火盆放池子右下角靠近一點」：
+  // 用品兩兩並排；石頭四顆：西側、左下、正下方、右下；東北往女神的通道保持空
+  // 左上：毛巾架＋藥草籃
+  { art: 'spring_towel_rack', dx: -2.7, dy: -4.1, r: 0.27, half: 0.31 },
+  { art: 'spring_herb_basket', dx: -1.75, dy: -4.1, r: 0 }, // 小籃子可以踩過去
+  // 正上方：蕨類＋長椅
+  { art: 'spring_fern', dx: -0.3, dy: -4.5, r: 0 },
+  { art: 'spring_bench', dx: 0.75, dy: -4.5, r: 0.29, half: 0.27 },
+  // 右邊：水桶＋陶罐
+  { art: 'spring_bucket', dx: 4.4, dy: 0.6, r: 0.27 },
+  { art: 'spring_jars', dx: 5.2, dy: 0.6, r: 0.31 },
+  // 池子右下角：火盆＋花叢
+  { art: 'spring_brazier', dx: 2.9, dy: 2.9, r: 0.34 },
+  { art: 'spring_flowers', dx: 3.8, dy: 2.9, r: 0 },
+  // 石頭：西側（旁邊一叢蕨類）、左下、正下方、右下
+  { art: 'spring_rock_big', dx: -6.4, dy: -1.9, r: 0.68 },
+  { art: 'spring_fern', dx: -5.4, dy: -2.5, r: 0 },
+  { art: 'spring_rock_spout', dx: -5.7, dy: 2.3, r: 0.58 },
+  { art: 'spring_rocks_flowers', dx: -1.9, dy: 4.6, r: 0.54 },
+  { art: 'spring_rock_mushroom', dx: 3.9, dy: 4.4, r: 0.48 },
 ];
 
 export interface NpcDef {

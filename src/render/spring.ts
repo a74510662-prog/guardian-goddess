@@ -31,8 +31,8 @@ const PROP_ART: Record<string, { h: number; aspect: number }> = {
   spring_rock_mushroom: { h: 1.0, aspect: 1.7386 },
   spring_rock_spout: { h: 1.6, aspect: 1.2047 },
 };
-/** 2026-12-04 使用者：溫泉相關物件等比例縮小 20% */
-const PROP_SCALE = 0.8;
+/** 2026-12-04 使用者：溫泉相關物件等比例縮小 20%，之後再縮小一些（×0.85） */
+const PROP_SCALE = 0.68;
 const PROPS = SPRING_DECOR.map((d) => ({ f: d.art, dx: d.dx, dy: d.dy, ...PROP_ART[d.art], h: PROP_ART[d.art].h * PROP_SCALE }));
 /** 火盆（火星從這裡冒） */
 const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
@@ -40,13 +40,13 @@ const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
 /** 地面貼片：相對位置、寬度（公尺）、寬高比、旋轉 */
 const DECALS: { f: string; dx: number; dy: number; w: number; aspect: number; rot: number }[] = [
   // 2026-12-04 使用者位置參考圖：用品、石頭旁邊鋪一點地面貼片；東北往女神的通道鋪碎石小徑
-  { f: 'decal_wet_stone', dx: -2.4, dy: -3.4, w: 2.6, aspect: 1.1084, rot: 0.2 },
-  { f: 'decal_moss', dx: 0.6, dy: -3.9, w: 2.4, aspect: 1.1185, rot: 0.5 },
-  { f: 'decal_wet_stone', dx: 4.4, dy: 1.5, w: 2.8, aspect: 1.1084, rot: -0.4 },
+  { f: 'decal_wet_stone', dx: -2.2, dy: -3.6, w: 2.4, aspect: 1.1084, rot: 0.2 },
+  { f: 'decal_moss', dx: 0.3, dy: -4.0, w: 2.2, aspect: 1.1185, rot: 0.5 },
+  { f: 'decal_wet_stone', dx: 4.8, dy: 1.0, w: 2.4, aspect: 1.1084, rot: -0.4 },
   { f: 'decal_moss', dx: -5.8, dy: 0.3, w: 2.4, aspect: 1.1185, rot: 1.2 },
   { f: 'decal_rock_ground', dx: -3.6, dy: 4.0, w: 2.6, aspect: 1.145, rot: 0.1 },
-  { f: 'decal_leaf_grass', dx: 2.0, dy: 4.2, w: 2.1, aspect: 1.1376, rot: -0.3 },
-  { f: 'decal_puddle', dx: 5.6, dy: 3.6, w: 1.9, aspect: 1.1253, rot: 0.3 },
+  { f: 'decal_leaf_grass', dx: 3.4, dy: 3.3, w: 2.1, aspect: 1.1376, rot: -0.3 },
+  { f: 'decal_puddle', dx: 1.2, dy: 4.4, w: 1.8, aspect: 1.1253, rot: 0.3 },
   // 往女神（東北）的碎石小徑
   { f: 'decal_stone_path', dx: 3.0, dy: -3.4, w: 2.3, aspect: 0.9191, rot: -0.75 },
   { f: 'decal_stone_path', dx: 4.6, dy: -5.3, w: 2.3, aspect: 0.9191, rot: -0.8 },
