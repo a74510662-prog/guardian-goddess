@@ -61,7 +61,7 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     h.y += my * h.speed * DT;
     h.moving = Math.hypot(mx, my) > 0.05;
     if (Math.abs(mx) > 0.1) h.facing = mx > 0 ? 1 : -1;
-    resolveObstacles(s, map, h, h.radius);
+    resolveObstacles(s, map, h, h.radius, 0, { x: mx * h.speed * DT, y: my * h.speed * DT });
     clampArena(map, h, h.radius);
 
     if (h.kind === 'knightLeon') updateKnight(ctx, h);

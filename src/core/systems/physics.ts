@@ -10,15 +10,27 @@ interface Body {
  * 把圓形單位推出石柱與神像。slide 不為 0 時，會額外往切線方向滑一點，
  * 讓正面撞到柱子的敵人能繞過去，不會卡死。
  */
-export function resolveObstacles(s: GameState, map: MapDef, b: Body, radius: number, slide = 0): boolean {
+export function resolveObstacles(s: GameState, map: MapDef, b: Body, radius: number, slide = 0, move?: { x: number; y: number }): boolean {
   let hit = false;
   const st = s.statue;
-  hit = pushOut(b, st.x, st.y, st.radius + radius, 0) || hit;
+  hit = pushOut(b, st.x, st.y, st.radius + radius, 0, move) || hit;
   for (const o of map.obstacles) {
-    hit = pushOut(b, o.x, o.y, o.r + radius, slide) || hit;
+    // 長條物件：推離線段上最近的點（膠囊形）
+    let cx = o.x;
+    let cy = o.y;
+    if (o.x2 !== undefined && o.y2 !== undefined) {
+      const sx = o.x2 - o.x;
+      const sy = o.y2 - o.y;
+      const t = Math.max(0, Math.min(1, ((b.x - o.x) * sx + (b.y - o.y) * sy) / (sx * sx + sy * sy || 1)));
+      cx = o.x + sx * t;
+      cy = o.y + sy * t;
+    }
+    // 粗篩：離很遠的不用算（之後森林有幾百棵樹）
+    if (Math.abs(cx - b.x) > o.r + radius + 1 || Math.abs(cy - b.y) > o.r + radius + 1) continue;
+    hit = pushOut(b, cx, cy, o.r + radius, slide, move) || hit;
   }
   for (const n of map.npcs) {
-    hit = pushOut(b, n.x, n.y, n.r + radius, slide) || hit;
+    hit = pushOut(b, n.x, n.y, n.r + radius, slide, move) || hit;
   }
   hit = resolveWall(map, b, radius) || hit;
   return hit;
@@ -40,7 +52,11 @@ export function resolveWall(map: MapDef, b: Body, radius: number): boolean {
   return true;
 }
 
-function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number): boolean {
+/**
+ * move：英雄這一步想走的方向。正面撞上物件時，往「比較接近想走的方向」那一側滑開，
+ * 不會卡在圓形物件正前方（2026-12-04 加物件碰撞）
+ */
+function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number, move?: { x: number; y: number }): boolean {
   const dx = b.x - cx;
   const dy = b.y - cy;
   const d = Math.hypot(dx, dy);
@@ -56,6 +72,15 @@ function pushOut(b: Body, cx: number, cy: number, minDist: number, slide: number
   if (slide !== 0) {
     b.x += -ny * slide;
     b.y += nx * slide;
+  } else if (move && (move.x !== 0 || move.y !== 0)) {
+    // 只有「往物件裡面走」才需要滑：切線方向取和移動方向同側的那一邊
+    const into = -(move.x * nx + move.y * ny);
+    if (into > 0) {
+      const side = move.x * -ny + move.y * nx >= 0 ? 1 : -1;
+      const amt = Math.min(0.06, into * 0.6);
+      b.x += -ny * side * amt;
+      b.y += nx * side * amt;
+    }
   }
   return true;
 }

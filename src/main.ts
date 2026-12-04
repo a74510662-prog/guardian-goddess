@@ -333,7 +333,8 @@ ${pickCards(save.hero)}
     <button type="button" data-lv="1">等級 +1</button><button type="button" data-lv="5">等級 +5</button>
     <button type="button" data-gold="100">金幣 +100</button><button type="button" data-gold="1000">金幣 +1000</button>
     <button type="button" data-test="boss">召喚 Boss</button><button type="button" data-test="pause" class="test-pause">暫停出怪：關</button>
-    <button type="button" data-test="fog" class="test-fog">迷霧：${view.fogEnabled ? '開' : '關'}</button>`;
+    <button type="button" data-test="fog" class="test-fog">迷霧：${view.fogEnabled ? '開' : '關'}</button>
+    <button type="button" data-test="collide" class="test-collide">碰撞範圍：關</button>`;
   const testFogBtn = testPanel.querySelector('.test-fog') as HTMLButtonElement;
   const testPauseBtn = testPanel.querySelector('.test-pause') as HTMLButtonElement;
   hud.root.appendChild(testPanel);
@@ -353,6 +354,13 @@ ${pickCards(save.hero)}
     if (!b || !sim || !canPause()) return;
     if (b.dataset.test === 'boss') {
       pendingCmds.push({ type: 'cheat', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, spawnBoss: true });
+      return;
+    }
+    if (b.dataset.test === 'collide') {
+      // 顯示物件碰撞範圍（紅圈），只影響畫面
+      const on = !view.collisionShown;
+      view.setCollisionDebug(on);
+      b.textContent = `碰撞範圍：${on ? '開' : '關'}`;
       return;
     }
     if (b.dataset.test === 'fog') {

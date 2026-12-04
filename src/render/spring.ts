@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { FX } from '../assets/manifest';
 import { packUrl } from '../assets/packs';
-import type { MapDef } from '../core/data/map';
+import { SPRING_DECOR, type MapDef } from '../core/data/map';
 import type { ParticleSystem } from './particles';
 
 const sceneUrl = (f: string) => packUrl('human', 'scene', `${f}.webp`);
@@ -16,24 +16,22 @@ const POOL_WATER = { cx: 0.482, cy: 0.521, w: 0.581 };
 /** 出水口水落下的位置（佔圖寬比例，看圖定的） */
 const POOL_SPOUT = { u: 0.31, v: 0.33 };
 
-/** 立體裝飾：相對溫泉中心的位置（公尺）、高度（公尺）、寬高比 */
-const PROPS: { f: string; dx: number; dy: number; h: number; aspect: number }[] = [
-  // 北邊（畫面上方）；西北角是道具商人（-28.2, 26.5），那邊不擺
-  { f: 'spring_rock_big', dx: -1.0, dy: -7.6, h: 2.1, aspect: 1.1257 },
-  { f: 'spring_fern', dx: 0.9, dy: -7.4, h: 1.3, aspect: 1.2805 },
-  { f: 'spring_towel_rack', dx: 2.6, dy: -7.2, h: 1.6, aspect: 1.0623 },
-  { f: 'spring_bench', dx: 4.4, dy: -6.8, h: 1.0, aspect: 1.487 },
-  { f: 'spring_herb_basket', dx: 2.0, dy: -5.9, h: 0.8, aspect: 0.9892 },
-  // 東邊（畫面右側）
-  { f: 'spring_brazier', dx: 7.0, dy: -1.6, h: 1.5, aspect: 0.7724 },
-  { f: 'spring_bucket', dx: 6.8, dy: 1.0, h: 0.85, aspect: 0.9878 },
-  { f: 'spring_jars', dx: 6.4, dy: 3.4, h: 1.05, aspect: 0.9045 },
-  { f: 'spring_rocks_flowers', dx: 8.4, dy: 4.2, h: 1.2, aspect: 1.6 },
-  { f: 'spring_flowers', dx: 5.0, dy: 4.3, h: 0.8, aspect: 1.53 },
-  { f: 'spring_rock_mushroom', dx: 10.6, dy: -1.2, h: 1.0, aspect: 1.7386 },
-  { f: 'spring_rock_spout', dx: 9.0, dy: 0.6, h: 1.6, aspect: 1.2047 },
-  { f: 'spring_fern', dx: 8.6, dy: -3.4, h: 1.1, aspect: 1.2805 },
-];
+/** 立體裝飾的圖：高度（公尺）、寬高比；位置與碰撞在 core/data/map.ts 的 SPRING_DECOR */
+const PROP_ART: Record<string, { h: number; aspect: number }> = {
+  spring_rock_big: { h: 2.1, aspect: 1.1257 },
+  spring_fern: { h: 1.2, aspect: 1.2805 },
+  spring_towel_rack: { h: 1.6, aspect: 1.0623 },
+  spring_bench: { h: 1.0, aspect: 1.487 },
+  spring_herb_basket: { h: 0.8, aspect: 0.9892 },
+  spring_brazier: { h: 1.5, aspect: 0.7724 },
+  spring_bucket: { h: 0.85, aspect: 0.9878 },
+  spring_jars: { h: 1.05, aspect: 0.9045 },
+  spring_rocks_flowers: { h: 1.2, aspect: 1.6 },
+  spring_flowers: { h: 0.8, aspect: 1.53 },
+  spring_rock_mushroom: { h: 1.0, aspect: 1.7386 },
+  spring_rock_spout: { h: 1.6, aspect: 1.2047 },
+};
+const PROPS = SPRING_DECOR.map((d) => ({ f: d.art, dx: d.dx, dy: d.dy, ...PROP_ART[d.art] }));
 /** 火盆（火星從這裡冒） */
 const BRAZIER = PROPS.find((p) => p.f === 'spring_brazier')!;
 

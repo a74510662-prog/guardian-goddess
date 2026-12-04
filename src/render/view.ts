@@ -217,6 +217,35 @@ export class GameView {
   private inSpring = new Map<number, boolean>();
   private fogOn = localStorage.getItem('gg-fog') !== '0';
 
+  /** 測試用：顯示物件碰撞範圍（紅圈）（2026-12-04） */
+  private collisionDebug: THREE.Group | null = null;
+  get collisionShown(): boolean {
+    return !!this.collisionDebug?.visible;
+  }
+  setCollisionDebug(on: boolean): void {
+    if (on && !this.collisionDebug && this.sim) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.85, depthTest: false });
+      const ring = (x: number, z: number, r: number) => {
+        const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.01, r - 0.07), r, 32), mat);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, 0.12, z);
+        m.renderOrder = 20;
+        g.add(m);
+      };
+      const map = this.sim.map;
+      for (const o of map.obstacles) {
+        ring(o.x, o.y, o.r);
+        if (o.x2 !== undefined && o.y2 !== undefined) ring(o.x2, o.y2, o.r);
+      }
+      for (const n of map.npcs) ring(n.x, n.y, n.r);
+      ring(map.statue.x, map.statue.y, map.statueRadius);
+      this.scene.add(g);
+      this.collisionDebug = g;
+    }
+    if (this.collisionDebug) this.collisionDebug.visible = on;
+  }
+
   setFog(on: boolean): void {
     this.fogOn = on;
     this.fog?.setEnabled(on);

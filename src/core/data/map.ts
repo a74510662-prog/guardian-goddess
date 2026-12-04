@@ -14,8 +14,32 @@ export interface CircleObstacle {
   x: number;
   y: number;
   r: number;
-  kind: 'pillar' | 'tree' | 'rock';
+  kind: 'pillar' | 'tree' | 'rock' | 'prop';
+  /** 長條物件（長椅、毛巾架、倒木）：從 (x,y) 到 (x2,y2) 的膠囊形，r 是半寬 */
+  x2?: number;
+  y2?: number;
 }
+
+/**
+ * 溫泉旁的場景物件（2026-12-04 批次007 定稿；2026-12-04 使用者：地圖物件加碰撞）
+ * 位置相對溫泉中心；r＝碰撞半徑（0＝花草，可以踩過去）。畫面層 render/spring.ts 用 art 找圖。
+ * 長條物件（長椅、毛巾架）用 half＝左右各延伸多少公尺，碰撞是膠囊形
+ */
+export const SPRING_DECOR: { art: string; dx: number; dy: number; r: number; half?: number }[] = [
+  { art: 'spring_rock_big', dx: -1.0, dy: -7.6, r: 1.0 },
+  { art: 'spring_fern', dx: 0.9, dy: -7.4, r: 0 },
+  { art: 'spring_towel_rack', dx: 2.6, dy: -7.2, r: 0.4, half: 0.45 },
+  { art: 'spring_bench', dx: 5.4, dy: -6.6, r: 0.42, half: 0.4 },
+  { art: 'spring_herb_basket', dx: 3.9, dy: -7.9, r: 0 }, // 小籃子可以踩過去（有碰撞會和毛巾架夾出卡人的縫）
+  { art: 'spring_brazier', dx: 7.0, dy: -1.6, r: 0.5 },
+  { art: 'spring_bucket', dx: 6.8, dy: 1.0, r: 0.4 },
+  { art: 'spring_jars', dx: 6.4, dy: 3.4, r: 0.45 },
+  { art: 'spring_rocks_flowers', dx: 8.4, dy: 4.2, r: 0.8 },
+  { art: 'spring_flowers', dx: 5.0, dy: 4.3, r: 0 },
+  { art: 'spring_rock_mushroom', dx: 10.6, dy: -1.2, r: 0.7 },
+  { art: 'spring_rock_spout', dx: 9.0, dy: 0.6, r: 0.85 },
+  { art: 'spring_fern', dx: 8.6, dy: -3.4, r: 0 },
+];
 
 export interface NpcDef {
   shop: ShopId;
@@ -197,6 +221,20 @@ const CAMPS: CampDef[] = [
   { id: 'C', x: 40, y: -42, r: 7, danger: true },
 ];
 
+/** 有碰撞的場景物件（之後批次009 的樹、岩石也加在這裡） */
+function decorObstacles(): CircleObstacle[] {
+  const out: CircleObstacle[] = [];
+  for (const d of SPRING_DECOR) {
+    const x = SPRING.x + d.dx;
+    const y = SPRING.y + d.dy;
+    if (d.r <= 0) continue;
+    const kind = d.art.includes('rock') ? 'rock' : 'prop';
+    if (d.half) out.push({ x: x - d.half, y, x2: x + d.half, y2: y, r: d.r, kind });
+    else out.push({ x, y, r: d.r, kind });
+  }
+  return out;
+}
+
 export const MAP_ROYAL_CITY: MapDef = {
   name: '王都・光輝大聖堂前線',
   bounds: BOUNDS,
@@ -217,7 +255,7 @@ export const MAP_ROYAL_CITY: MapDef = {
   laneWidth: 5,
   npcs: NPCS,
   camps: CAMPS,
-  obstacles: [],
+  obstacles: decorObstacles(),
 };
 
 /** 是否在地圖範圍內 */
