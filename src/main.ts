@@ -89,6 +89,7 @@ async function boot(): Promise<void> {
   hud.setAutoHunt(autoHunt);
   hud.onToggleAutoHunt = () => setAutoHunt(!autoHunt);
   // 2026-12-04 使用者：點小地圖直接前往該處（會經城門繞行）
+  hud.onMinimapLook = (x, y) => view.lookAtPoint(x, y);
   hud.onMinimapClick = (x, y) => {
     if (!running || paused) return;
     clickTarget = null;
@@ -377,6 +378,12 @@ ${pickCards(save.hero)}
   };
   document.addEventListener('fullscreenchange', () => hud.setFullscreen(!!document.fullscreenElement));
   window.addEventListener('keydown', (e) => {
+    // F1：鏡頭回到英雄（瀏覽器的 F1 說明頁要擋掉）
+    if (e.code === 'F1') {
+      e.preventDefault();
+      view.followHero();
+      return;
+    }
     if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
     if (e.code === 'Escape' && character.isOpen) return character.close();
     // 1～6：使用物品欄

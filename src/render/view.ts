@@ -228,6 +228,21 @@ export class GameView {
   private npcUnits: { shop: ShopId; unit: BillboardUnit; facing: number }[] = [];
   private hover: PickTarget = null;
   private camTarget = new THREE.Vector3();
+  /** 2026-12-04 使用者：小地圖按右鍵切換畫面（鏡頭離開英雄），F1 回到英雄視角 */
+  private camFree = false;
+  private readonly camGoal = new THREE.Vector3();
+  /** 鏡頭移到地圖上某一點（不再跟隨英雄，直到 followHero） */
+  lookAtPoint(x: number, y: number): void {
+    this.camFree = true;
+    this.camGoal.set(x, 0, y);
+  }
+  /** 鏡頭回到英雄身上 */
+  followHero(): void {
+    this.camFree = false;
+  }
+  get cameraFree(): boolean {
+    return this.camFree;
+  }
   private trauma = 0;
   /** 畫面用時鐘（秒），遊戲結束後仍會走，讓動畫能播完 */
   vt = 0;
@@ -331,6 +346,7 @@ export class GameView {
     this.localHeroId = player?.heroId ?? 0;
     const h = sim.state.heroes.find((x) => x.id === this.localHeroId);
     if (h) this.camTarget.set(h.x, 0, h.y);
+    this.camFree = false;
   }
 
   pushEvents(events: GameEvent[]): void {
@@ -1120,10 +1136,12 @@ export class GameView {
 
   private updateCamera(dt: number): void {
     const hv = this.heroVis.get(this.localHeroId);
-    if (hv) {
-      const k = 1 - Math.exp(-8 * dt);
-      this.camTarget.x += (hv.pos.x - this.camTarget.x) * k;
-      this.camTarget.z += (hv.pos.z - this.camTarget.z) * k;
+    const goal = this.camFree ? this.camGoal : hv?.pos;
+    if (goal) {
+      // 切換畫面時快一點滑過去（不瞬移，比較不暈）
+      const k = 1 - Math.exp(-(this.camFree ? 14 : 8) * dt);
+      this.camTarget.x += (goal.x - this.camTarget.x) * k;
+      this.camTarget.z += (goal.z - this.camTarget.z) * k;
     }
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 12);
     const d = this.distance * this.zoom;

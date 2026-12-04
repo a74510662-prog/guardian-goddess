@@ -278,6 +278,8 @@ export class Hud {
   onToggleAutoHunt: () => void = () => {};
   /** 點小地圖：前往該地圖座標（2026-12-04 使用者要求） */
   onMinimapClick: (x: number, y: number) => void = () => {};
+  /** 小地圖按右鍵：鏡頭切到那一點 */
+  onMinimapLook: (x: number, y: number) => void = () => {};
   onToggleFullscreen: () => void = () => {};
   onCycleSpeed: () => void = () => {};
   private speedBtn!: HTMLButtonElement;
@@ -395,16 +397,31 @@ export class Hud {
       mapWrap.style.aspectRatio = `${this.minimap.width} / ${this.minimap.height}`;
     }
     this.mm = this.minimap.getContext('2d')!;
-    this.minimap.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      e.stopPropagation();
+    const mapPoint = (e: PointerEvent): [number, number] => {
       const r = this.minimap.getBoundingClientRect();
-      const [x, y] = this.minimapToWorld(
+      return this.minimapToWorld(
         ((e.clientX - r.left) / r.width) * this.minimap.width,
         ((e.clientY - r.top) / r.height) * this.minimap.height,
       );
-      this.onMinimapClick(x, y);
+    };
+    this.minimap.addEventListener('pointerdown', (e) => {
+      // 右鍵：鏡頭切到那裡（按住拖曳可以一路看過去）；左鍵：英雄走過去
+      if (e.button === 2) {
+        e.stopPropagation();
+        e.preventDefault();
+        this.minimap.setPointerCapture(e.pointerId);
+        this.onMinimapLook(...mapPoint(e));
+        return;
+      }
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      this.onMinimapClick(...mapPoint(e));
     });
+    this.minimap.addEventListener('pointermove', (e) => {
+      if (e.buttons & 2) this.onMinimapLook(...mapPoint(e));
+    });
+    this.minimap.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.minimap.title = '左鍵：前往　右鍵：切換畫面（F1 回到角色）';
     const side = h('div', 'c-side', main);
     const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
     pauseBtn.type = 'button';
