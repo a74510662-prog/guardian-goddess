@@ -132,11 +132,17 @@ function fly(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   if (target) {
     gx = target.x;
     gy = target.y;
+    m.hx = undefined;
+    m.hy = undefined;
   } else {
-    // 召喚處上方盤旋
+    // 2026-12-04 使用者：沒敵人時不飛回召喚處 → 在目前位置就地盤旋
+    if (m.hx === undefined || m.hy === undefined) {
+      m.hx = m.x;
+      m.hy = m.y;
+    }
     const a = s.time * 1.6;
-    gx = ox + Math.cos(a) * 1.8;
-    gy = oy + Math.sin(a) * 1.2;
+    gx = m.hx + Math.cos(a) * 1.8;
+    gy = m.hy + Math.sin(a) * 1.2;
   }
   const dx = gx - m.x;
   const dy = gy - m.y;

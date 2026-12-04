@@ -315,6 +315,9 @@ export interface Summon extends Positioned {
   targetId: EntityId;
   /** 守備點：召喚的位置。鳳凰不跟隨法師，只在這附近找敵人（2026-12-04 使用者定） */
   ax: number;
+  /** 沒有敵人時盤旋的中心（2026-12-04：不再飛回召喚處，就地盤旋）；undefined＝還沒設定 */
+  hx?: number;
+  hy?: number;
   ay: number;
   /** 下一次火焰吐息的時間 */
   nextShotAt: number;
