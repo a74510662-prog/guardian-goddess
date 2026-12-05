@@ -1007,3 +1007,53 @@ html, body {
 
 /* 掉落金幣倍率（2026-12-05） */
 .gold-mult { font-style: normal; font-size: 0.78em; color: #ffd84a; margin-left: 0.35em; padding: 0 0.3em; border: 1px solid rgba(255, 216, 74, 0.5); border-radius: 0.3em; background: rgba(80, 60, 0, 0.35); }
+
+/* ===== 2026-12-05 使用者：手機 UI 太大擋住畫面 → 手機版操作台重新排版 ===== */
+/* 手機橫向（矮螢幕）：拿掉左右裝飾、側邊按鈕排兩欄、整條操作台固定高度（約佔畫面 28%） */
+@media (max-height: 480px) and (min-width: 601px) {
+  .console { font-size: clamp(7px, 1.05vw, 10.5px); }
+  .c-deco { display: none; }
+  .c-body { display: flex; padding: 0.4em 0.6em calc(0.4em + env(safe-area-inset-bottom)); }
+  .c-main { flex: 1 1 auto; min-width: 0; height: 10.4em; gap: 0.5em; }
+  .c-main > .c-info { justify-content: flex-start; }
+  .info-name { font-size: 1em; }
+  .info-exp { margin: 0.1em 0 0.25em; }
+  .info-icon { width: 1.6em; height: 1.6em; }
+  .info-label { font-size: 0.8em; }
+  .info-txt { line-height: 1.1; }
+  .c-map { height: 100%; padding: 0.3em; }
+  .c-side { display: grid; grid-template-columns: repeat(2, 2.5em); grid-auto-rows: 2.5em; gap: 0.3em; align-content: center; }
+  .c-sidebtn { font-size: inherit; width: 2.5em; height: 2.5em; }
+  .c-portrait { width: 6.4em; }
+  .portrait-frame { min-height: 0; flex: 1; }
+  .c-main > .c-info { flex: 3 1 18em; min-width: 18em; padding: 0.3em 0.7em; overflow: hidden; }
+  .info-grid { gap: 0.15em 0.5em; }
+  .info-status { display: none; }
+  .c-main > .c-inv { display: flex; flex: 3 1 0; }
+  .c-main > .c-talent { display: none; }
+  .c-main > .c-inv, .c-main > .c-cmd { padding: 0.25em 0.4em 0.35em; --g: 0.35em; }
+}
+/* 手機直向：兩列（上：頭像＋資訊；下：小地圖、按鈕、裝備、技能），約佔畫面 25% */
+@media (max-width: 600px) {
+  .console { font-size: 2.2vw; --slot: 2.85em; }
+  .c-body { padding: 0.4em 0.5em calc(0.4em + env(safe-area-inset-bottom)); }
+  .c-main { gap: 0.45em; }
+  .c-talent { display: none; }
+  .c-portrait { order: 1; width: 7em; }
+  .portrait-frame { min-height: 0; flex: 1; }
+  .c-info { order: 2; width: auto; flex: 1 1 0; min-width: 0; padding: 0.35em 0.7em; }
+  .info-status { display: none; }
+  .c-map { order: 4; height: 9em; padding: 0.3em; }
+  .c-side { order: 5; display: grid; grid-template-columns: repeat(2, 2.5em); grid-auto-rows: 2.5em; gap: 0.3em; align-content: center; }
+  .c-sidebtn { font-size: inherit; width: 2.5em; height: 2.5em; }
+  .c-inv, .c-cmd { padding: 0.3em 0.4em; }
+}
+/* 手機橫向（Safari 有網址列時更矮）：標題畫面可捲動，並再縮小 */
+.start { overflow-y: auto; }
+@media (max-height: 480px) {
+  .title { font-size: 32px; margin: 0 0 2px; }
+  .chapter { font-size: 14px; }
+  .pick-img, .pick-lock { height: 48px; }
+  .pick-card { width: 100px; }
+  .start .btn-start, .start .btn-char { font-size: 16px; padding: 6px 22px; }
+}
