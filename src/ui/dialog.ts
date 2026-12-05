@@ -121,7 +121,8 @@ export class TradeDialog {
       this.kind, this.tab, this.lineIndex, hero.gold, near, hero.alive,
       hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(','),
       hero.bag.map((i) => `${i.id}:${i.charges}`).join(','),
-      s.statue.hp, Math.ceil(blessLeft),
+      s.statue.hp, Math.ceil(blessLeft), s.statue.regenLevel,
+      Math.ceil(hero.goddessReadyAt.repair - s.time), Math.ceil(hero.goddessReadyAt.bless - s.time),
     ].join('|');
     if (key === this.lastKey) return;
     this.lastKey = key;
@@ -149,16 +150,20 @@ export class TradeDialog {
       const rp = GODDESS.repair;
       const bl = GODDESS.bless;
       const full = st.hp >= st.maxHp;
+      // 2026-12-05 使用者：花金幣的服務加冷卻（治癒 5 秒、強化 30 秒）
+      const rpCd = Math.max(0, h.goddessReadyAt.repair - s.time);
+      const blCd = Math.max(0, h.goddessReadyAt.bless - s.time);
       html += card({
         act: 'repair', icon: itemIcon('svcRepair'), name: rp.name, price: rp.price,
-        desc: `女神恢復 ${rp.amount} 點生命（目前 ${Math.ceil(st.hp)} / ${st.maxHp}）`,
-        disabled: !near || full || h.gold < rp.price, note: full ? '沒有受傷' : '',
+        desc: `女神恢復 ${rp.amount} 點生命（目前 ${Math.ceil(st.hp)} / ${st.maxHp}）｜冷卻 ${rp.cooldown} 秒`,
+        disabled: !near || full || rpCd > 0 || h.gold < rp.price, note: rpCd > 0 ? `冷卻中 ${Math.ceil(rpCd)} 秒` : full ? '沒有受傷' : '',
         poor: h.gold < rp.price,
       });
       html += card({
         act: 'bless', icon: itemIcon('svcBless'), name: bl.name, price: bl.price,
-        desc: `${bl.duration} 秒內攻擊力 +${Math.round((bl.atkMult - 1) * 100)}%，可疊加時間`,
-        disabled: !near || h.gold < bl.price, note: blessLeft > 0 ? `剩 ${Math.ceil(blessLeft)} 秒` : '',
+        desc: `${bl.duration} 秒內攻擊力 +${Math.round((bl.atkMult - 1) * 100)}%，可疊加時間｜冷卻 ${bl.cooldown} 秒`,
+        disabled: !near || blCd > 0 || h.gold < bl.price,
+        note: [blCd > 0 ? `冷卻中 ${Math.ceil(blCd)} 秒` : '', blessLeft > 0 ? `效果剩 ${Math.ceil(blessLeft)} 秒` : ''].filter(Boolean).join('・'),
         poor: h.gold < bl.price,
       });
       // 被動「自癒守護」升級（2026-12-04 使用者）
@@ -169,7 +174,7 @@ export class TradeDialog {
         act: 'regen', icon: itemIcon('svcRegen'), name: `${rg.name} Lv${st.regenLevel}${maxed ? '（MAX）' : ` → ${st.regenLevel + 1}`}`, price: rc,
         desc: maxed
           ? `被動：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} 生命`
-          : `被動：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} → ${(st.regenLevel + 1) * rg.perLevel} 生命（每升一級費用加倍，最高 ${rg.maxLevel} 級）`,
+          : `被動：每 ${rg.interval} 秒回復 ${st.regenLevel * rg.perLevel} → ${(st.regenLevel + 1) * rg.perLevel} 生命（每升一級費用加倍，等級不限）`,
         disabled: !near || maxed || h.gold < rc, note: maxed ? '已達最高等級' : '',
         poor: !maxed && h.gold < rc,
       });

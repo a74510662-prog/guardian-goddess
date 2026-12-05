@@ -1004,3 +1004,6 @@ html, body {
   color: #ffe060;
   -webkit-text-stroke: 3px #3a2000;
 }
+
+/* 掉落金幣倍率（2026-12-05） */
+.gold-mult { font-style: normal; font-size: 0.78em; color: #ffd84a; margin-left: 0.35em; padding: 0 0.3em; border: 1px solid rgba(255, 216, 74, 0.5); border-radius: 0.3em; background: rgba(80, 60, 0, 0.35); }

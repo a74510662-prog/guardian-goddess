@@ -217,8 +217,9 @@ export const SHOP_NAMES: Record<ShopId, string> = {
 
 /** 女神的服務 */
 export const GODDESS = {
-  repair: { name: '女神的休憩', price: 100, amount: 400 },
-  bless: { name: '光輝祝福', price: 150, duration: 60, atkMult: 1.25 },
+  // 2026-12-05 使用者：花金幣的服務加冷卻（治癒 5 秒、強化 30 秒，每位英雄各自計算）
+  repair: { name: '女神的休憩', price: 100, amount: 400, cooldown: 5 },
+  bless: { name: '光輝祝福', price: 150, duration: 60, atkMult: 1.25, cooldown: 30 },
 };
 
 /** 賣出一格物品可拿回的金錢 */

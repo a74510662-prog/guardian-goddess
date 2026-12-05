@@ -147,16 +147,16 @@ export function getLoadout(data: SaveData, hero: HeroKind): Loadout {
   return data.loadouts[hero] ?? emptyLoadout();
 }
 
-/** 記錄一場結算：波數、通關，以及這場結束時的金錢、裝備欄與倉庫 */
+/** 記錄一場結算：波數、通關、裝備欄與倉庫；goldEarned＝這場打怪拿到的金幣，加進場外金幣（2026-12-05 起場內外分開） */
 export function recordResult(
   chapter: number, reachedWave: number, cleared: boolean,
-  hero: HeroKind, gold: number, loadout: Loadout, bag: ItemStack[],
+  hero: HeroKind, goldEarned: number, loadout: Loadout, bag: ItemStack[],
 ): SaveData {
   const data = loadSave();
   data.plays += 1;
   data.bestWave[chapter] = Math.max(data.bestWave[chapter] ?? 0, reachedWave);
   if (cleared && !data.clearedChapters.includes(chapter)) data.clearedChapters.push(chapter);
-  data.gold = Math.max(0, Math.floor(gold));
+  data.gold = Math.max(0, Math.floor(data.gold + Math.max(0, goldEarned)));
   data.loadouts[hero] = sanitizeLoadout(loadout);
   data.storage = sanitizeStorage(bag);
   writeSave(data);

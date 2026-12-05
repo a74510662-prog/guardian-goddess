@@ -259,7 +259,9 @@ function goddess(ctx: Ctx, h: Hero, c: GoddessCommand, ok: Say, fail: Say): void
   if (c.service === 'repair') {
     const sv = GODDESS.repair;
     if (st.hp >= st.maxHp) return fail('女神沒有受傷');
+    if (ctx.s.time < h.goddessReadyAt.repair) return fail(`冷卻中（${Math.ceil(h.goddessReadyAt.repair - ctx.s.time)} 秒）`);
     if (h.gold < sv.price) return fail('金錢不足');
+    h.goddessReadyAt.repair = ctx.s.time + sv.cooldown;
     const amount = Math.min(sv.amount, st.maxHp - st.hp);
     st.hp += amount;
     h.gold -= sv.price;
@@ -278,7 +280,9 @@ function goddess(ctx: Ctx, h: Hero, c: GoddessCommand, ok: Say, fail: Say): void
   }
   if (c.service === 'bless') {
     const sv = GODDESS.bless;
+    if (ctx.s.time < h.goddessReadyAt.bless) return fail(`冷卻中（${Math.ceil(h.goddessReadyAt.bless - ctx.s.time)} 秒）`);
     if (h.gold < sv.price) return fail('金錢不足');
+    h.goddessReadyAt.bless = ctx.s.time + sv.cooldown;
     h.gold -= sv.price;
     h.blessUntil = Math.max(h.blessUntil, ctx.s.time) + sv.duration;
     ctx.events.push({ type: 'bless', time: ctx.s.time, heroId: h.id, until: h.blessUntil });

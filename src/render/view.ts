@@ -1415,6 +1415,91 @@ export class GameView {
     }
   }
 
+  /** 掉落金幣圖案（2026-12-05 使用者：所有怪物都會掉金幣圖案）：從屍體彈出、落地彈一下，再飛向擊殺的英雄 */
+  private coinTex: THREE.Texture | null = null;
+  private dropCoins(x: number, z: number, killerId: number, gold: number): void {
+    if (!this.coinTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d')!;
+      const grd = g.createRadialGradient(26, 24, 4, 32, 32, 30);
+      grd.addColorStop(0, '#fff6b0');
+      grd.addColorStop(0.45, '#ffd23a');
+      grd.addColorStop(1, '#b07a10');
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(32, 32, 28, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 4;
+      g.strokeStyle = '#7a5208';
+      g.stroke();
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(255,240,170,0.9)';
+      g.beginPath();
+      g.arc(32, 32, 19, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#9a6a0a';
+      g.font = 'bold 26px serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('$', 32, 34);
+      this.coinTex = new THREE.CanvasTexture(c);
+      this.coinTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    // 金幣數量：一般 1～2 枚、多的 3～6 枚（只是畫面，金幣在規則層已經加好了）
+    const n = Math.min(6, 1 + Math.floor(Math.log10(1 + gold) * 1.3));
+    const t0 = this.vt;
+    for (let i = 0; i < n; i++) {
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.coinTex, transparent: true, depthWrite: false }));
+      spr.scale.set(0.75, 0.75, 1);
+      spr.renderOrder = 7;
+      this.scene.add(spr);
+      const ang = Math.random() * Math.PI * 2;
+      const sp = 1.2 + Math.random() * 1.6;
+      const vx = Math.cos(ang) * sp;
+      const vz = Math.sin(ang) * sp;
+      const vy = 4 + Math.random() * 2;
+      const delay = i * 0.04;
+      const flyAt = 0.75 + i * 0.06;
+      let fx = 0, fy = 0, fz = 0;
+      this.effects.push({
+        update: (vt) => {
+          const t = vt - t0 - delay;
+          if (t < 0) { spr.visible = false; return true; }
+          spr.visible = true;
+          if (t < flyAt) {
+            // 彈出：拋物線，落地後小彈一下
+            const tb = 2 * vy / 14;
+            let y: number;
+            if (t < tb) y = 0.6 + vy * t - 7 * t * t;
+            else { const u = t - tb; y = 0.6 + Math.max(0, vy * 0.3 * u - 7 * u * u); }
+            const k = Math.min(t, tb * 1.3);
+            fx = x + vx * k * 0.5;
+            fz = z + vz * k * 0.5;
+            fy = Math.max(0.3, y);
+            spr.position.set(fx, fy, fz);
+            spr.material.rotation = 0;
+            spr.scale.set(0.75 * (0.75 + 0.25 * Math.abs(Math.cos(t * 9))), 0.75, 1); // 旋轉感
+            return true;
+          }
+          // 飛向擊殺的英雄
+          const hv = this.heroVis.get(killerId);
+          const k = Math.min(1, (t - flyAt) / 0.35);
+          if (!hv || k >= 1) return false;
+          const tx = hv.pos.x, ty = 1.2, tz = hv.pos.z;
+          const e = k * k;
+          spr.position.set(fx + (tx - fx) * e, fy + (ty - fy) * e + Math.sin(k * Math.PI) * 0.8, fz + (tz - fz) * e);
+          spr.material.opacity = 1 - k * 0.5;
+          return true;
+        },
+        dispose: () => {
+          spr.removeFromParent();
+          spr.material.dispose();
+        },
+      });
+    }
+  }
+
   /** 野豬突擊：衝刺到什麼時候（揚塵用） */
   private readonly chargeTrail = new Map<number, number>();
 
@@ -2180,6 +2265,7 @@ export class GameView {
         break;
       }
       case 'enemyDeath': {
+        if (ev.gold > 0) this.dropCoins(ev.x, ev.y, ev.killerId, ev.gold);
         const v = this.enemyVis.get(ev.enemyId);
         if (v) {
           v.deadAt = vt;

@@ -120,11 +120,14 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   // 野區的菁英不吃一般菁英的獎勵（照野怪自己的數值）
   // 野怪：每級獎勵 +10%
   const lvMult = e.camp ? 1 + CAMP.perLevelReward * (e.camp.level - 1) : 1;
-  const gold = e.elite && !e.camp ? ELITE.gold : Math.round(def.gold * lvMult);
+  const baseGold = e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
   const exp = e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult);
   const killer = findHero(ctx.s, killerId);
+  // 掉落金幣倍率（場外金幣決定）
+  const gold = Math.round(baseGold * (killer?.goldMult ?? 1));
   if (killer) {
     killer.gold += gold;
+    killer.goldEarned += gold;
     killer.exp += exp;
     killer.kills += 1;
     checkLevelUp(ctx, killer);

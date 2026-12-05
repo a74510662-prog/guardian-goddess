@@ -183,6 +183,12 @@ export interface Hero extends Positioned {
   armor: number;
   /** 女神祝福結束時間 */
   blessUntil: number;
+  /** 女神服務的冷卻（何時可再用） */
+  goddessReadyAt: { repair: number; bless: number };
+  /** 這場打怪拿到的金幣（結算時存進場外金幣） */
+  goldEarned: number;
+  /** 掉落金幣倍率（由場外金幣決定） */
+  goldMult: number;
   /** 普攻計數（騎士：每第 3 下擊退） */
   swingCount: number;
   /** 溫泉回血：累積量（每秒顯示一次數字） */

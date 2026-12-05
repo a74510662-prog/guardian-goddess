@@ -5,7 +5,8 @@ import './style.css';
 import './trade.css';
 import './bag.css';
 import { heroSkin, spriteThumbCss } from './assets/manifest';
-import { DT } from './core/constants';
+import { DT, goldDropMult } from './core/constants';
+import { fmtGold, fmtMult } from './ui/format';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent } from './core/types';
@@ -167,7 +168,7 @@ ${pickCards(save.hero)}
           <button class="btn-start" type="button">開始守護</button>
           <button class="btn-char" type="button">角色</button>
         </div>
-        <div class="start-gold"><span class="t-gold"><i></i>${save.gold}</span>　上一場留下的金錢與裝備會帶進下一場</div>
+        <div class="start-gold">場外金幣 <span class="t-gold"><i></i>${fmtGold(save.gold)}</span>　怪物掉落金幣 <b class="t-gold">${fmtMult(goldDropMult(save.gold))}</b><br><small>每場關卡金幣從 0 開始；打怪拿到的金幣結算後存進場外金幣（之後在集會所使用）</small></div>
         <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
         <div class="portrait-hint">手機建議橫向遊玩</div>
       </div>`;
@@ -194,13 +195,14 @@ ${pickCards(save.hero)}
     // 測試用：網址加 ?wave=4 可直接從第 4 波開始
     const startWave = Number(new URLSearchParams(location.search).get('wave')) || 1;
     applySkin();
-    // 帶入上一場結算保留的金錢與裝備
+    // 帶入上一場保留的裝備（金錢每場從 0 開始）
     const save = loadSave();
     const heroKind = save.hero;
     const lo = getLoadout(save, heroKind);
     sim = new Simulation({
       seed, startWave,
-      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: save.gold, items: lo.items, bag: save.storage }],
+      // 2026-12-05 使用者：場內金幣每場從 0 開始；場外金幣決定掉落倍率
+      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: save.storage }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     // 新的一場：原地警戒的位置不沿用
@@ -249,7 +251,8 @@ ${pickCards(save.hero)}
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
     // 結算：保留這場結束時的金錢、武器與物品
-    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.gold, { items: hero.items }, hero.bag);
+    const bankBefore = loadSave().gold;
+    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned, { items: hero.items }, hero.bag);
     dialog?.close();
     bag.toggle(false);
     const min = Math.floor(s.time / 60);
@@ -262,9 +265,9 @@ ${pickCards(save.hero)}
           <div><span>時間</span><b>${min}:${String(sec).padStart(2, '0')}</b></div>
           <div><span>擊殺</span><b>${hero.kills}</b></div>
           <div><span>女神剩餘生命</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
-          <div><span>金錢</span><b>${hero.gold}</b></div>
+          <div><span>本場獲得金幣</span><b>${fmtGold(hero.goldEarned)}</b></div>
         </div>
-        <div class="end-keep">已保留：金錢 ${hero.gold}・裝備欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
+        <div class="end-keep">場外金幣 ${fmtGold(bankBefore)} → <b>${fmtGold(save.gold)}</b>（下一場掉落 ${fmtMult(goldDropMult(save.gold))}）・裝備欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
         <div class="end-record">最佳紀錄：第 ${save.bestWave[CHAPTER] ?? reached} 波${save.clearedChapters.includes(CHAPTER) ? '（已通關）' : ''}</div>
         <div class="end-buttons">
           <button type="button" class="btn-again">再玩一次</button>

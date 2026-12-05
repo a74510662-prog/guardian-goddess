@@ -32,8 +32,17 @@ export const GUARDIAN = {
   projectileSpeed: 12,
   /** 被動「自癒守護」（2026-12-04 使用者）：每 10 秒回復 等級×1 生命；關卡內在女神處花金幣升級，
    *  每升一級費用加倍，最高 10 級。每場從 1 級開始（起始費用 50 是暫定） */
-  regen: { name: '自癒守護', interval: 10, perLevel: 1, maxLevel: 10, baseCost: 50 },
+  // 2026-12-05 使用者：升級不限制等級（maxLevel 無限）
+  regen: { name: '自癒守護', interval: 10, perLevel: 1, maxLevel: Infinity, baseCost: 50 },
 };
+
+/** 場外金幣 → 場內怪物掉落金幣倍率（2026-12-05 使用者：場內外金幣分開，場外金幣影響掉落倍數；
+ *  後期可能上億、上兆，所以用對數：倍率 = 1 + 0.5 × log10(1 + 場外金幣 / 100)）
+ *  例：0 → ×1、1 千 → ×1.52、10 萬 → ×2.5、1 億 → ×4、1 兆 → ×6 */
+export const GOLD_BANK = { per: 0.5, unit: 100 };
+export function goldDropMult(bank: number): number {
+  return 1 + GOLD_BANK.per * Math.log10(1 + Math.max(0, bank) / GOLD_BANK.unit);
+}
 
 /** 自癒守護升到下一級的費用：1→2 是 baseCost，之後每級加倍 */
 export function regenUpgradeCost(level: number): number {
