@@ -6,7 +6,7 @@ import { DT } from '../core/constants';
 import { FIRE_MAGE, KNIGHT_LEON } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
-import type { Enemy, EnemyKind, GameEvent, GameState, HeroKind, ShopId } from '../core/types';
+import type { Enemy, EnemyKind, GameEvent, GameState, Hero, HeroKind, ShopId } from '../core/types';
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
@@ -62,6 +62,8 @@ const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
 };
 /** 待機呼吸循環：每格秒數 */
 const IDLE_FRAME_SEC = 0.4;
+/** 英雄倒下後幾秒換成墓碑（先讓倒地姿勢播一下） */
+const TOMB_DELAY = 0.9;
 
 interface UnitVis {
   unit: BillboardUnit;
@@ -282,6 +284,8 @@ export class GameView {
   /** 延遲執行的特效（例如火焰流到達目標才爆炸）；時間到才產生，避免在 effects 迴圈中途加東西 */
   private timed: { at: number; fn: () => void }[] = [];
   private heroVis = new Map<number, UnitVis>();
+  /** 英雄倒地後的墓碑（2026-12-06）：英雄 id → 墓碑與倒地時間（畫面時間） */
+  private tombs = new Map<number, { unit: BillboardUnit; downAt: number }>();
   private enemyVis = new Map<number, UnitVis>();
   private projVis = new Map<number, ProjVis>();
   /** Boss 丟出去的紅斧（飛行→插在地上→被撿走） */
@@ -410,6 +414,8 @@ export class GameView {
     this.sim = sim;
     for (const v of [...this.heroVis.values(), ...this.enemyVis.values()]) this.disposeUnit(v);
     this.heroVis.clear();
+    for (const t of this.tombs.values()) { t.unit.root.removeFromParent(); t.unit.dispose(); }
+    this.tombs.clear();
     this.enemyVis.clear();
     for (const p of this.projVis.values()) p.obj.removeFromParent();
     this.projVis.clear();
@@ -778,6 +784,33 @@ export class GameView {
     m.tint.value.copy(v.tint);
   }
 
+  /** 倒地後先播倒下（約 0.9 秒），再把角色換成墓碑；復活時墓碑消失 */
+  private syncTomb(h: Hero, v: UnitVis): void {
+    let t = this.tombs.get(h.id);
+    if (h.alive) {
+      if (t) {
+        t.unit.root.removeFromParent();
+        t.unit.dispose();
+        this.tombs.delete(h.id);
+      }
+      v.unit.root.visible = true;
+      return;
+    }
+    if (!t) {
+      t = { unit: new BillboardUnit('tombstone', this.tex.shadow), downAt: this.vt };
+      t.unit.root.visible = false;
+      this.scene.add(t.unit.root);
+      this.tombs.set(h.id, t);
+    }
+    const show = this.vt - t.downAt > TOMB_DELAY;
+    v.unit.root.visible = !show;
+    t.unit.root.visible = show;
+    if (show) {
+      t.unit.root.position.copy(v.pos);
+      t.unit.face(this.camera);
+    }
+  }
+
   private syncHeroes(s: GameState, a: number, dt: number): void {
     // 英雄走到樹後面時樹變半透明（批次009 森林）
     this.forest?.update(dt, this.yaw, s.heroes.filter((h) => h.hp > 0).map((h) => ({ x: h.x, z: h.y })));
@@ -797,6 +830,7 @@ export class GameView {
       m.opacity.value = h.alive ? 1 : 0.65;
       // 翻滾射擊中：整個人轉一圈（翻滾時間約 0.3 秒）
       this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      this.syncTomb(h, v);
       // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
       this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
       this.statusFx(v, 'blessAura', h.alive && s.time < h.blessUntil, 2.3, 1.05, 8, -0.06);
@@ -1550,6 +1584,18 @@ export class GameView {
       const p = n.unit.root.position;
       const [lx, ly, lv] = this.toScreen(p.x, n.unit.height + 0.35, p.z);
       ov.setLabel(`npc-${n.shop}`, SHOP_NAMES[n.shop], lx, ly, lv, this.hover === n.shop);
+    }
+    // 墓碑頭上的復活倒數
+    for (const h of s.heroes) {
+      const t = this.tombs.get(h.id);
+      const key = `tomb-${h.id}`;
+      if (!t || !t.unit.root.visible) {
+        ov.setLabel(key, '', 0, 0, false, false);
+        continue;
+      }
+      const p = t.unit.root.position;
+      const [tx, ty, tv] = this.toScreen(p.x, t.unit.height + 0.3, p.z);
+      ov.setLabel(key, `${Math.max(0, h.respawnAt - s.time).toFixed(0)} 秒`, tx, ty, tv, false);
     }
     const [gx, gy, gv] = this.toScreen(st.x, this.world.pedestalTop + 6, st.y);
     ov.setLabel('goddess', '光輝女神', gx, gy, gv && this.hover === 'goddess', true);

@@ -3,7 +3,7 @@
 import { WAVE_TIME_LIMIT } from '../core/data/waves';
 import { ENEMIES } from '../core/data/enemies';
 import { makeDraggable, makeDropTarget } from './dnd';
-import { ICONS, PORTRAITS, itemIcon } from '../assets/manifest';
+import { ICONS, PORTRAITS, TOMBSTONE_ICON, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
@@ -480,6 +480,8 @@ export class Hud {
     const frame = h('div', 'portrait-frame', pWrap);
     this.portrait = h('div', 'portrait-img', frame);
     this.portrait.style.backgroundImage = `url(${PORTRAITS.fireMage})`;
+    // 倒下時蓋在頭像上的墓碑（2026-12-06）
+    h('div', 'portrait-tomb', frame).style.backgroundImage = `url(${TOMBSTONE_ICON})`;
     const hpTrack = h('div', 'c-bar hp', pWrap);
     this.hpFill = h('div', 'c-bar-fill', hpTrack);
     this.hpText = h('span', 'c-bar-text', hpTrack);

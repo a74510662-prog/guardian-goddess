@@ -57,6 +57,8 @@ export const SPRITES = {
   phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 4.2, footY: 0.285, shadow: 0.9, frames: 4 },
   /** 鳳凰蛋 4 格（越來越亮→裂開），依孵化進度播放 */
   phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.webp'), height: 3.0, footY: 0.289, shadow: 0.5, frames: 4 },
+  // 英雄倒地後的墓碑（2026-12-06 程式畫替代圖，之後換 GPT 圖：換檔名即可）
+  tombstone: { url: packUrl('human', 'scene', 'tombstone.svg'), height: 1.5, footY: 0.06, shadow: 0.5 },
   flyingShield: { url: packUrl('human', 'skills', 'flying_shield.webp'), height: 1.0, footY: 0.5, shadow: 0.3 },
   // 商人待機 4 格（批次004 HUM-N01，洋紅底用 MAGENTA_EDGE_ONLY=1 切）；舊 SVG 留著備用
   npcItem: { url: packUrl('human', 'npcs', 'npc_item_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -132,6 +134,9 @@ for (const [key, asset] of Object.entries(SPRITES) as [string, SpriteAsset][]) {
     asset.shadow *= CHARACTER_SCALE;
   }
 }
+
+/** 墓碑小圖示（小地圖、頭像蓋圖用；替代圖和地圖墓碑同一張） */
+export const TOMBSTONE_ICON = packUrl('human', 'scene', 'tombstone.svg');
 
 /** 英雄頭像（正方形） */
 export const PORTRAITS = {

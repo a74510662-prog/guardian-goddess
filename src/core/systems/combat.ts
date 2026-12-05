@@ -1,5 +1,5 @@
 import { provokeCamp, scheduleCampRespawn } from './camps';
-import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, HERO_RESPAWN_SECONDS } from '../constants';
+import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
 import { ELITE, ENEMIES, CAMP } from '../data/enemies';
 import { ELEMENT_STONE, PHYSICAL_SKILLS } from '../data/items';
 import { DT } from '../constants';
@@ -159,7 +159,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     h.alive = false;
     h.moving = false;
     h.casting = null;
-    h.respawnAt = time + HERO_RESPAWN_SECONDS;
+    h.respawnAt = time + heroRespawnSeconds(h.level);
     ctx.events.push({ type: 'heroDown', time, heroId: h.id, respawnAt: h.respawnAt });
   }
 }

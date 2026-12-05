@@ -655,6 +655,13 @@ html, body {
   transition: filter 0.3s;
 }
 .portrait-img.dead { filter: grayscale(1) brightness(0.5); }
+.portrait-frame { position: relative; }
+.portrait-tomb {
+  position: absolute; left: 50%; top: 52%; width: 62%; height: 62%;
+  transform: translate(-50%, -50%); background: center / contain no-repeat;
+  filter: drop-shadow(0 0 0.3em rgba(0, 0, 0, 0.9)); pointer-events: none; display: none;
+}
+.portrait-img.dead + .portrait-tomb { display: block; }
 .c-bar {
   position: relative;
   height: 1.3em;

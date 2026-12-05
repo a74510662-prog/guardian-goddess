@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 160" width="128" height="160">
+  <!-- 墓碑替代圖（程式畫，2026-12-06）：之後換成 GPT 圖 -->
+  <defs>
+    <linearGradient id="st" x1="0" x2="1">
+      <stop offset="0" stop-color="#8d8f96"/><stop offset="0.55" stop-color="#b9bbc2"/><stop offset="1" stop-color="#6f7178"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff3b0" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd860" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="64" cy="150" rx="50" ry="9" fill="#3d5a2a"/>
+  <path d="M26 148 V62 A38 38 0 0 1 102 62 V148 Z" fill="url(#st)" stroke="#45474d" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M34 146 V64 A30 30 0 0 1 94 64 V146" fill="none" stroke="#d6d8de" stroke-width="2" opacity="0.5"/>
+  <circle cx="64" cy="74" r="22" fill="url(#glow)"/>
+  <path d="M64 56 V96 M50 70 H78" stroke="#4a4c52" stroke-width="7" stroke-linecap="round"/>
+  <path d="M42 112 H86 M46 124 H82" stroke="#5d5f66" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <path d="M30 140 l4 -2 M92 104 l6 4 l-3 6" stroke="#55575d" stroke-width="2" fill="none"/>
+  <path d="M14 150 q4 -14 8 0 q3 -10 6 0 M100 150 q4 -12 7 0 q3 -9 6 0" fill="#5f8f3a" stroke="#3d5a2a" stroke-width="1.5"/>
+</svg>

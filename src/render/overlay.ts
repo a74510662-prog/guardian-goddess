@@ -140,6 +140,7 @@ export class Overlay {
       this.el.appendChild(el);
       this.labels.set(key, el);
     }
+    if (el.textContent !== text) el.textContent = text;
     el.style.display = visible ? 'block' : 'none';
     el.classList.toggle('hl', highlight);
     el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
