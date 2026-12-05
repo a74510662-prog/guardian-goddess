@@ -9,6 +9,7 @@ import {
 } from '../core/data/items';
 import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
+import { MinimapPainter } from './minimap';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
 import { heroName, loadSave } from '../save/storage';
@@ -230,7 +231,6 @@ export class Hud {
   private readonly waveTimer: HTMLSpanElement;
   private readonly waveSub: HTMLDivElement;
   private readonly minimap: HTMLCanvasElement;
-  private readonly mm: CanvasRenderingContext2D;
   private readonly portrait: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
@@ -264,6 +264,10 @@ export class Hud {
   private hurtAt = -99;
   private statueHitAt = -99;
   private lastMinimap = -1;
+  private painter!: MinimapPainter;
+  private portraitUrl: string | undefined;
+  private localHeroId = 0;
+  private readonly heroPortraits = new Map<number, string>();
   private lastStatusKey = '';
   private tipOwner: HTMLElement | null = null;
   /** 按下暫停／說明按鈕 */
@@ -402,11 +406,13 @@ export class Hud {
     // 2026-12-04 使用者：小地圖放大、少露磚牆 → 畫布照地圖長寬比（不再是正方形）
     {
       const B = MAP_ROYAL_CITY.bounds;
-      this.minimap.height = 300;
-      this.minimap.width = Math.round((300 * (B.x1 - B.x0 + 3)) / (B.y1 - B.y0 + 3));
+      // 2026-12-05 使用者：小地圖更精細 → 畫布解析度加倍
+      this.minimap.height = 600;
+      this.minimap.width = Math.round((600 * (B.x1 - B.x0 + 3)) / (B.y1 - B.y0 + 3));
       mapWrap.style.aspectRatio = `${this.minimap.width} / ${this.minimap.height}`;
     }
-    this.mm = this.minimap.getContext('2d')!;
+    this.painter = new MinimapPainter(this.minimap);
+    this.painter.heroPortrait = (id) => (id === this.localHeroId ? this.portraitUrl : undefined) ?? this.heroPortraits.get(id);
     const mapPoint = (e: PointerEvent): [number, number] => {
       const r = this.minimap.getBoundingClientRect();
       return this.minimapToWorld(
@@ -749,6 +755,7 @@ export class Hud {
   }
 
   setPortrait(url: string): void {
+    this.portraitUrl = url;
     this.portrait.style.backgroundImage = `url(${url})`;
   }
 
@@ -1064,137 +1071,8 @@ export class Hud {
   }
 
   private drawMinimap(s: GameState, view: GameView, localHeroId: number): void {
-    const g = this.mm;
-    const W = this.minimap.width;
-    const H = this.minimap.height;
-    const map = MAP_ROYAL_CITY;
-    // 地圖範圍：長方形（取長邊塞進小地圖）
-    const C = map.corner;
-    const B = map.bounds;
-    const cx = (B.x0 + B.x1) / 2;
-    const cy = (B.y0 + B.y1) / 2;
-    const k = Math.min(W / (B.x1 - B.x0 + 3), H / (B.y1 - B.y0 + 3));
-    const X = (x: number) => W / 2 + (x - cx) * k;
-    const Y = (y: number) => H / 2 + (y - cy) * k;
-    // 從城牆圓心量的角度（0＝正上方）換成畫布的角度
-    const A = (a: number) => a - Math.PI / 2;
-
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = '#34482a';
-    g.fillRect(0, 0, W, H);
-    // 森林
-    g.fillStyle = '#24401e';
-    g.fillRect(X(B.x0), Y(B.y0), (B.x1 - B.x0) * k, (B.y1 - B.y0) * k);
-    // 三條路（出怪中的路閃紅）
-    const active = s.wave.phase === 'spawning' ? new Set(s.wave.queue.map((q) => q.gate)) : new Set<number>();
-    const pulse = 0.5 + Math.sin(view.vt * 8) * 0.5;
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    map.lanes.forEach((lane, li) => {
-      g.strokeStyle = active.has(li) ? `rgba(255,${120 - pulse * 60},80,1)` : '#a09276';
-      g.lineWidth = map.laneWidth * k;
-      g.beginPath();
-      g.moveTo(X(map.spawns[li].x), Y(map.spawns[li].y));
-      for (const p of lane) g.lineTo(X(p.x), Y(p.y));
-      g.lineTo(X(map.statue.x), Y(map.statue.y));
-      g.stroke();
-    });
-    // 王都
-    g.fillStyle = '#7a705e';
-    const WC = map.wallC;
-    g.beginPath();
-    g.moveTo(X(C.x), Y(C.y));
-    g.arc(X(WC.x), Y(WC.y), map.wallR * k, A(map.wallA0), A(map.wallA1));
-    g.closePath();
-    g.fill();
-    // 溫泉
-    g.fillStyle = '#6ad8e8';
-    g.beginPath();
-    g.arc(X(map.spring.x), Y(map.spring.y), map.spring.r * k, 0, Math.PI * 2);
-    g.fill();
-    // 弧形城牆（城門留空）
-    g.strokeStyle = '#d8d0c0';
-    g.lineWidth = 3;
-    const gateAng = map.gates.map((gt) => Math.atan2(gt.x - WC.x, WC.y - gt.y)).sort((a, b) => a - b);
-    const gw = map.gateHalf / map.wallR;
-    let a0 = map.wallA0;
-    for (const ga of [...gateAng, map.wallA1 + gw]) {
-      g.beginPath();
-      g.arc(X(WC.x), Y(WC.y), map.wallR * k, A(a0), A(Math.min(map.wallA1, ga - gw)));
-      g.stroke();
-      a0 = ga + gw;
-    }
-    // 三個敵營
-    g.fillStyle = `rgba(200,60,40,${s.wave.phase === 'spawning' ? 0.5 + pulse * 0.5 : 0.7})`;
-    for (const sp of map.spawns) {
-      g.beginPath();
-      g.arc(X(sp.x), Y(sp.y), 5, 0, Math.PI * 2);
-      g.fill();
-    }
-    // 商人
-    g.fillStyle = '#5ac8ff';
-    g.strokeStyle = '#002a40';
-    g.lineWidth = 1.5;
-    for (const n of map.npcs) {
-      g.fillRect(X(n.x) - 3.5, Y(n.y) - 3.5, 7, 7);
-      g.strokeRect(X(n.x) - 3.5, Y(n.y) - 3.5, 7, 7);
-    }
-    // 聖像
-    const st = s.statue;
-    const sr = st.hp / st.maxHp;
-    g.fillStyle = sr > 0.3 ? '#ffd860' : '#ff6a40';
-    g.strokeStyle = '#3a2a00';
-    g.lineWidth = 2;
-    star(g, X(st.x), Y(st.y), 9, 4.5);
-    // 敵人
-    for (const e of s.enemies) {
-      if (!view.isFogVisible(e.x, e.y)) continue; // 地圖迷霧：霧裡的敵人不顯示
-      const big = e.kind === 'earthElemental';
-      g.fillStyle = big ? '#ff8a3a' : '#ff3a2a';
-      g.strokeStyle = '#000';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.arc(X(e.x), Y(e.y), big ? 4.5 : 3, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-    }
-    // 英雄
-    for (const hh of s.heroes) {
-      const me = hh.id === localHeroId;
-      g.fillStyle = hh.alive ? (me ? '#5cff5a' : '#5ab0ff') : '#888';
-      g.strokeStyle = '#fff';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(X(hh.x), Y(hh.y), 5, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-    }
-    // 點小地圖設定的目的地：閃動的金色圈
-    if (this.minimapTarget) {
-      const [tx, ty] = this.minimapTarget;
-      const r = 6 + Math.sin(view.vt * 6) * 1.5;
-      g.strokeStyle = '#ffd84a';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.arc(X(tx), Y(ty), r, 0, Math.PI * 2);
-      g.moveTo(X(tx) - r - 3, Y(ty));
-      g.lineTo(X(tx) + r + 3, Y(ty));
-      g.moveTo(X(tx), Y(ty) - r - 3);
-      g.lineTo(X(tx), Y(ty) + r + 3);
-      g.stroke();
-    }
+    this.localHeroId = localHeroId;
+    for (const hh of s.heroes) if (!this.heroPortraits.has(hh.id)) this.heroPortraits.set(hh.id, (PORTRAITS as Record<string, string>)[hh.kind]);
+    this.painter.draw(s, view, localHeroId, this.minimapTarget);
   }
-}
-
-function star(g: CanvasRenderingContext2D, x: number, y: number, r1: number, r2: number): void {
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    const r = i % 2 === 0 ? r1 : r2;
-    if (i === 0) g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    else g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fill();
-  g.stroke();
 }
