@@ -89,6 +89,20 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
     }
   }
 
+  // 等級跟著目前波數一起升（2026-12-05 使用者：不是重生才升級，第 5 波時場上野怪全部變 Lv5）
+  const waveLevel = Math.max(1, s.wave.index + 1);
+  for (const e of s.enemies) {
+    const c = e.camp;
+    if (!c || e.hp <= 0 || c.level >= waveLevel) continue;
+    const def = ENEMIES[e.kind];
+    const size = e.maxHp / Math.round(def.maxHp * CAMP.perLevelHp ** (c.level - 1));
+    const ratio = e.hp / e.maxHp;
+    c.level = waveLevel;
+    e.maxHp = Math.round(def.maxHp * CAMP.perLevelHp ** (waveLevel - 1) * size);
+    e.hp = Math.max(1, Math.round(e.maxHp * ratio)); // 血量比例不變
+    e.atk = e.baseAtk = Math.round(def.atk * CAMP.perLevelAtk ** (waveLevel - 1));
+  }
+
   for (const e of s.enemies) {
     const c = e.camp;
     if (!c || e.hp <= 0) continue;

@@ -97,7 +97,6 @@ export class Overlay {
       if (level !== undefined) {
         const lv = document.createElement('div');
         lv.className = 'lv-tag';
-        lv.textContent = `Lv${level}`;
         root.append(lv);
       }
       this.el.appendChild(root);
@@ -111,6 +110,12 @@ export class Overlay {
     b.fill.style.width = `${Math.max(0, ratio) * 100}%`;
     b.fill.style.background = ratio > 0.5 ? '#5fd35a' : ratio > 0.25 ? '#f0c22e' : '#f0482e';
     b.stun.style.display = stunned ? 'block' : 'none';
+    // 野怪等級會跟著波數升級，文字要跟著換
+    if (level !== undefined) {
+      const lv = b.root.querySelector('.lv-tag');
+      const txt = `Lv${level}`;
+      if (lv && lv.textContent !== txt) lv.textContent = txt;
+    }
   }
 
   private readonly labels = new Map<string, HTMLDivElement>();
