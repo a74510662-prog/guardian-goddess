@@ -96,7 +96,10 @@ export class InputManager {
       taps.delete(e.pointerId);
       if (!tp || !this.enabled || e.type !== 'pointerup') return;
       if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 14 || performance.now() - tp.t > 400) return;
-      this.pickHandler(tp.x, tp.y, true);
+      if (this.pickHandler(tp.x, tp.y, true)) return;
+      // 2026-12-05 使用者：手機平板可以點螢幕移動 → 輕點地面＝走到那裡（和滑鼠點一下一樣）
+      const el = document.elementFromPoint(tp.x, tp.y);
+      if (el && ((el.tagName === 'CANVAS' && !el.classList.contains('minimap')) || el.closest('.overlay'))) this.clickPos = [tp.x, tp.y];
     };
     surface.addEventListener('pointerup', tapEnd);
     surface.addEventListener('pointercancel', tapEnd);

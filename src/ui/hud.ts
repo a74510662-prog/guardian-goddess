@@ -439,6 +439,8 @@ export class Hud {
     });
     this.minimap.addEventListener('contextmenu', (e) => e.preventDefault());
     this.minimap.title = '左鍵：前往　右鍵：切換畫面（F1 回到角色）';
+    // 2026-12-05 使用者：手機、平板的小地圖移到右上角，可放大縮小、隱藏（電腦版不變）
+    if (matchMedia('(pointer: coarse)').matches) this.floatMinimap(mapWrap);
     const side = h('div', 'c-side', main);
     const pauseBtn = h('button', 'c-sidebtn', side, SVG.pause);
     pauseBtn.type = 'button';
@@ -1055,6 +1057,38 @@ export class Hud {
 
   // ------------------------------------------------------------
   /** 小地圖畫布座標 ↔ 地圖座標（drawMinimap 用同一組換算） */
+  private mmFloat: HTMLDivElement | null = null;
+  /** 觸控裝置：小地圖浮在右上角，＋／－調大小、可收起（設定記在 localStorage） */
+  private floatMinimap(mapWrap: HTMLElement): void {
+    const box = h('div', 'mm-float', this.root);
+    this.mmFloat = box;
+    box.appendChild(mapWrap);
+    const bar = h('div', 'mm-bar', box);
+    const KEY = 'gg-mm';
+    let st = { size: 30, hidden: false };
+    try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 忽略 */ }
+    const toggle = h('button', 'mm-btn mm-toggle', box);
+    toggle.type = 'button';
+    const apply = () => {
+      st.size = Math.max(18, Math.min(60, st.size));
+      box.style.setProperty('--mm', `${st.size}vmin`);
+      box.classList.toggle('hidden', st.hidden);
+      toggle.innerHTML = st.hidden ? '地圖' : '✕';
+      toggle.setAttribute('aria-label', st.hidden ? '顯示地圖' : '隱藏地圖');
+      localStorage.setItem(KEY, JSON.stringify(st));
+    };
+    const btn = (txt: string, label: string, fn: () => void) => {
+      const b = h('button', 'mm-btn', bar, txt);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(); apply(); });
+    };
+    btn('－', '縮小地圖', () => (st.size -= 6));
+    btn('＋', '放大地圖', () => (st.size += 6));
+    toggle.addEventListener('click', (e) => { e.stopPropagation(); st.hidden = !st.hidden; apply(); });
+    apply();
+  }
+
   private minimapScale(): { k: number; cx: number; cy: number; W: number; H: number } {
     const B = MAP_ROYAL_CITY.bounds;
     const W = this.minimap.width;
@@ -1077,5 +1111,11 @@ export class Hud {
     for (const hh of s.heroes) if (!this.heroPortraits.has(hh.id)) this.heroPortraits.set(hh.id, (PORTRAITS as Record<string, string>)[hh.kind]);
     this.painter.statueHit = Math.max(0, 1 - (this.lastMinimap - this.statueHitAt) * 0.8);
     this.painter.draw(s, view, localHeroId, this.minimapTarget);
+    // 測試面板也在右上角：浮動地圖排在它下面
+    if (this.mmFloat) {
+      const tp = document.querySelector('.test-panel') as HTMLElement | null;
+      const top = tp && tp.offsetParent ? `${Math.round(tp.getBoundingClientRect().bottom + 6)}px` : '';
+      if (this.mmFloat.style.top !== top) this.mmFloat.style.top = top;
+    }
   }
 }
