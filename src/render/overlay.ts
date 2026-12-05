@@ -120,6 +120,16 @@ export class Overlay {
 
   private readonly labels = new Map<string, HTMLDivElement>();
 
+  /** 點到哪個名牌（2026-12-05：手機點名牌也能開 NPC）；pad＝四周放寬的像素 */
+  labelAt(x: number, y: number, pad = 0): string | null {
+    for (const [key, el] of this.labels) {
+      if (el.style.display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return key;
+    }
+    return null;
+  }
+
   /** NPC 名牌（hover 時發亮） */
   setLabel(key: string, text: string, sx: number, sy: number, visible: boolean, highlight: boolean): void {
     let el = this.labels.get(key);

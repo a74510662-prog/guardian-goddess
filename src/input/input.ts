@@ -17,7 +17,7 @@ export class InputManager {
   private mouseY = 0;
   enabled = true;
   /** 滑鼠左鍵按下時先問：是否點到可互動物件（回傳 true 就不移動） */
-  pickHandler: (x: number, y: number) => boolean = () => false;
+  pickHandler: (x: number, y: number, touch?: boolean) => boolean = () => false;
 
   private clickPos: [number, number] | null = null;
   /** 取出最近一次左鍵點地面的螢幕座標（快速點一下、同一格畫面內就放開也抓得到） */
@@ -84,6 +84,22 @@ export class InputManager {
     surface.addEventListener('pointerup', mouseUp);
     surface.addEventListener('pointercancel', mouseUp);
     window.addEventListener('blur', () => (this.mouseHeld = false));
+
+    // 2026-12-05 使用者：手機、平板點不到 NPC → 觸控「輕點」（移動不到 14px、0.4 秒內放開）當作點選
+    const taps = new Map<number, { x: number; y: number; t: number }>();
+    surface.addEventListener('pointerdown', (e) => {
+      if (!this.enabled || e.pointerType === 'mouse') return;
+      taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    });
+    const tapEnd = (e: PointerEvent) => {
+      const tp = taps.get(e.pointerId);
+      taps.delete(e.pointerId);
+      if (!tp || !this.enabled || e.type !== 'pointerup') return;
+      if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 14 || performance.now() - tp.t > 400) return;
+      this.pickHandler(tp.x, tp.y, true);
+    };
+    surface.addEventListener('pointerup', tapEnd);
+    surface.addEventListener('pointercancel', tapEnd);
 
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled || e.pointerType === 'mouse' || this.joyActive) return;

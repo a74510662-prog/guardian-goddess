@@ -547,9 +547,19 @@ ${pickCards(save.hero)}
     autoBest = Infinity;
     autoStuck = 0;
   }
-  input.pickHandler = (x, y) => {
+  input.pickHandler = (x, y, touch) => {
     if (!canPause() || paused) return false;
-    const t = view.pick(x, y);
+    // 觸控：手指比游標粗，點的位置附近（約一指寬）有 NPC 也算
+    let t = view.pick(x, y);
+    if (!t && touch) {
+      outer: for (const r of [12, 24]) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          t = view.pick(x + Math.cos(a) * r, y + Math.sin(a) * r);
+          if (t) break outer;
+        }
+      }
+    }
     if (!t) return false;
     openTarget(t);
     return true;

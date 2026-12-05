@@ -1644,6 +1644,9 @@ export class GameView {
     // 2026-12-04 使用者：滑鼠在倉庫、交易框等視窗上時，不能穿透去點到後面的 NPC／女神
     const top = document.elementFromPoint(sx, sy);
     if (top && top !== this.renderer.domElement && !top.closest('.overlay')) return null;
+    // 點到 NPC 名牌也算（名牌比角色好點，手機特別需要）
+    const lab = this.overlay.labelAt(sx, sy, 4);
+    if (lab?.startsWith('npc-')) return lab.slice(4) as PickTarget;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((sx - rect.left) / rect.width) * 2 - 1, -((sy - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
