@@ -8,10 +8,10 @@ export const DAMAGE_RANDOM_MAX = 1.1;
 export const CRIT_CHANCE = 0.2;
 export const CRIT_MULT = 1.5;
 
-/** 英雄倒地後復活秒數（2026-12-06 使用者定）：5＋角色等級秒，最多 30 秒 */
+/** 英雄倒地後復活秒數（2026-12-06 使用者定）：5＋角色等級秒，最多 15 秒（12-06 原定 30，同日改 15） */
 export const HERO_RESPAWN_BASE = 5;
 export const HERO_RESPAWN_PER_LEVEL = 1;
-export const HERO_RESPAWN_MAX = 30;
+export const HERO_RESPAWN_MAX = 15;
 export function heroRespawnSeconds(level: number): number {
   return Math.min(HERO_RESPAWN_MAX, HERO_RESPAWN_BASE + HERO_RESPAWN_PER_LEVEL * Math.max(1, level));
 }
