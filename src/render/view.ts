@@ -1605,9 +1605,15 @@ export class GameView {
   /** 神像在螢幕上的位置（HUD 畫畫面外的指示箭頭用） */
   statueScreen(): [number, number, boolean] {
     const sp = this.statueUnit.root.position;
-    const [x, y] = this.toScreen(sp.x, 2.5, sp.z);
+    let [x, y] = this.toScreen(sp.x, 2.5, sp.z);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    // 女神在鏡頭後方（畫面下方很遠）時，投影結果會上下左右顛倒 → 以畫面中心翻回來，並推到很遠
+    // （2026-12-05 使用者：女神在左下，指標卻指右上）
+    if (this.proj.z > 1) {
+      x = w / 2 - (x - w / 2) * 1000;
+      y = h / 2 - (y - h / 2) * 1000;
+    }
     return [x, y, x > 0 && x < w && y > 0 && y < h];
   }
 

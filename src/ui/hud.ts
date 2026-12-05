@@ -574,7 +574,7 @@ export class Hud {
     this.banner = h('div', 'banner', this.root);
     this.countdown = h('div', 'countdown', this.root);
     this.respawn = h('div', 'respawn', this.root);
-    this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"></div><div class="arrow-label">女神</div>');
+    this.arrow = h('div', 'statue-arrow', this.root, '<div class="arrow-head"><svg viewBox="0 0 48 28" width="48" height="28"><path d="M2 10 H28 V2 L46 14 L28 26 V18 H2 Z" fill="#ffd66a" stroke="#5a3a00" stroke-width="2" stroke-linejoin="round"/></svg></div><div class="arrow-label">女神</div>');
 
     document.addEventListener('pointerdown', (e) => {
       if (this.tipOwner && !this.tipOwner.contains(e.target as Node)) this.hideTip();
@@ -1073,6 +1073,7 @@ export class Hud {
   private drawMinimap(s: GameState, view: GameView, localHeroId: number): void {
     this.localHeroId = localHeroId;
     for (const hh of s.heroes) if (!this.heroPortraits.has(hh.id)) this.heroPortraits.set(hh.id, (PORTRAITS as Record<string, string>)[hh.kind]);
+    this.painter.statueHit = Math.max(0, 1 - (this.lastMinimap - this.statueHitAt) * 0.8);
     this.painter.draw(s, view, localHeroId, this.minimapTarget);
   }
 }

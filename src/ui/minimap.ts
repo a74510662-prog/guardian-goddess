@@ -48,6 +48,8 @@ export interface MinimapXform {
 export class MinimapPainter {
   private bg: HTMLCanvasElement | null = null;
   heroPortrait: (heroId: number) => string | undefined = () => undefined;
+  /** 女神剛被打：1＝剛被打，慢慢降到 0（2026-12-05 使用者：受攻擊時地圖上閃紅色光圈） */
+  statueHit = 0;
 
   private readonly canvas: HTMLCanvasElement;
   constructor(canvas: HTMLCanvasElement) {
@@ -312,17 +314,27 @@ export class MinimapPainter {
       const r = (cp.danger ? 9 : 7.5) * u;
       const x = X(cp.x);
       const y = Y(cp.y);
+      const areaR = cp.r * this.xform().k; // 野區空地在小地圖上的半徑
+      const timing = pend.length > 0;
+      // 倒數中：縮圖淡一點，讓大字看得清楚
+      g.globalAlpha = timing ? 0.45 : 1;
       this.disc(g, x, y, r, alive ? (cp.danger ? '#ff6a4a' : '#ffd060') : '#777', img(sh.url), sh, { grey: alive === 0, bw: 1.6 * u, top: 0.15 });
-      if (pend.length) {
+      g.globalAlpha = 1;
+      if (timing) {
+        // 刷新秒數：大字，寬度剛好貼齊野區範圍（2026-12-05 使用者）
         const t = Math.ceil(Math.max(0, Math.min(...pend)));
-        const txt = `${t}s`;
-        g.font = `bold ${(alive ? 7.5 : 9) * u}px sans-serif`;
-        const ty = alive ? y + r + 5 * u : y;
-        g.lineWidth = 3 * u;
+        const txt = `${t}`;
+        let fs = areaR * 1.25;
+        g.font = `900 ${fs}px sans-serif`;
+        const tw = g.measureText(txt).width;
+        if (tw > areaR * 1.8) fs *= (areaR * 1.8) / tw;
+        g.font = `900 ${fs}px sans-serif`;
+        g.lineJoin = 'round';
+        g.lineWidth = Math.max(3 * u, fs * 0.14);
         g.strokeStyle = 'rgba(0,0,0,0.85)';
-        g.strokeText(txt, x, ty);
-        g.fillStyle = alive ? '#ffe08a' : '#fff';
-        g.fillText(txt, x, ty);
+        g.strokeText(txt, x, y + fs * 0.05);
+        g.fillStyle = alive ? '#ffe08a' : '#ffffff';
+        g.fillText(txt, x, y + fs * 0.05);
       }
     }
 
@@ -331,12 +343,28 @@ export class MinimapPainter {
       this.disc(g, X(n.x), Y(n.y), 6 * u, '#5ac8ff', img(NPC_THUMB[n.shop]), undefined, { bw: 1.5 * u });
     }
 
-    // 女神：縮圖＋血量環
+    // 女神：縮圖＋血量環；被攻擊時外圈閃紅色光圈
     const st = s.statue;
     const sr = Math.max(0, st.hp / st.maxHp);
     const gx = X(st.x);
     const gy = Y(st.y);
     const gr = 10 * u;
+    if (this.statueHit > 0) {
+      const blink = 0.5 + 0.5 * Math.sin(view.vt * 18);
+      const a = this.statueHit * (0.45 + 0.55 * blink);
+      const rg = g.createRadialGradient(gx, gy, gr, gx, gy, gr + 12 * u);
+      rg.addColorStop(0, `rgba(255,40,30,${a})`);
+      rg.addColorStop(1, 'rgba(255,40,30,0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(gx, gy, gr + 12 * u, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = `rgba(255,60,40,${a})`;
+      g.lineWidth = 3 * u;
+      g.beginPath();
+      g.arc(gx, gy, gr + 6 * u + blink * 2 * u, 0, Math.PI * 2);
+      g.stroke();
+    }
     this.disc(g, gx, gy, gr, '#3a2a00', img(GODDESS_THUMB), undefined, { bw: 1.5 * u });
     g.lineWidth = 2.6 * u;
     g.strokeStyle = 'rgba(0,0,0,0.6)';
