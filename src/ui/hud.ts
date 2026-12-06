@@ -6,9 +6,11 @@ import { ENEMIES } from '../core/data/enemies';
 import { makeDraggable, makeDropTarget } from './dnd';
 import { ICONS, PORTRAITS, TOMBSTONE_ICON, itemIcon } from '../assets/manifest';
 import {
-  ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
+  ITEMS, ELEMENT_STONE, BUFFS, GODDESS, describeItem, isConsumable,
 } from '../core/data/items';
-import { smiteMult } from '../core/systems/heroes';
+import { archerRangeOf, smiteMult } from '../core/systems/heroes';
+import { CAMP } from '../core/data/enemies';
+
 import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import { MinimapPainter } from './minimap';
@@ -50,6 +52,114 @@ const SVG = {
   bless: '<svg viewBox="0 0 32 32"><path d="M16 2l3 10 10 4-10 4-3 10-3-10-10-4 10-4z" fill="#ffe680" stroke="#a07010" stroke-width="1.5"/></svg>',
   down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
 };
+
+const STATUS_SVG = {
+  stun: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="12" ry="5" fill="none" stroke="#ffd84a" stroke-width="2"/><path d="M8 13l1.5-3 1.5 3-3-1.5h3zM22 21l1.5-3 1.5 3-3-1.5h3z" fill="#fff4a0" stroke="#fff4a0" stroke-width="1.2"/></svg>',
+  bleed: '<svg viewBox="0 0 32 32"><path d="M16 3c5 8 9 12 9 18a9 9 0 0 1-18 0c0-6 4-10 9-18z" fill="#c8202a" stroke="#3a0008" stroke-width="1.5"/><path d="M12 21a4 4 0 0 0 4 4" stroke="#ff8a8a" stroke-width="2" fill="none"/></svg>',
+  loot: '<svg viewBox="0 0 32 32"><path d="M5 13h22v14H5z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M5 13l3-7h16l3 7" fill="#a8743a" stroke="#222" stroke-width="1.5"/><path d="M14 13h4v5h-4z" fill="#ffd84a" stroke="#222"/><path d="M24 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#fff4a0"/></svg>',
+  heavy: '<svg viewBox="0 0 32 32"><path d="M24 3l5 5-15 15-5-5z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M7 19l6 6-3 3-6-6z" fill="#c9962e" stroke="#222" stroke-width="1.5"/><path d="M3 8l4 2M6 3l2 4M2 14h4" stroke="#ffd84a" stroke-width="2" stroke-linecap="round"/></svg>',
+  egg: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="11" fill="#ffb050" stroke="#7a2a08" stroke-width="1.5"/><path d="M10 15q3 3 6 0t6 0" stroke="#ff5a1a" stroke-width="2" fill="none"/></svg>',
+};
+
+/** 狀態列的一項：增益／減益／被動／技能效果 */
+interface StatusEntry {
+  id: string;
+  type: 'buff' | 'debuff' | 'passive' | 'skill';
+  /** 圖片網址或 SVG 字串 */
+  icon: string;
+  name: string;
+  /** 效果說明（提示框用，可含 HTML） */
+  desc: string;
+  /** 剩餘秒數；undefined＝沒有時間限制 */
+  left?: number;
+  /** 圖示上的文字（不填就顯示剩餘時間） */
+  label?: string;
+}
+
+function fmtLeft(sec: number): string {
+  if (sec >= 60) return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  return sec < 10 ? `${Math.max(0, sec).toFixed(1)}` : `${Math.ceil(sec)}`;
+}
+
+const pct = (v: number) => `${+(v * 100).toFixed(1)}%`;
+
+/** 整理英雄目前所有狀態（減益在前、再來技能效果與增益、最後被動） */
+function collectStatuses(hero: Hero, t: number, s: GameState): StatusEntry[] {
+  const out: StatusEntry[] = [];
+  const timed = (id: string, type: StatusEntry['type'], icon: string, name: string, desc: string, until: number) => {
+    if (until > t) out.push({ id, type, icon, name, desc, left: until - t });
+  };
+  // 減益
+  if (!hero.alive) {
+    out.push({ id: 'down', type: 'debuff', icon: SVG.down, name: '倒地', desc: '時間到會在溫泉復活', left: Math.max(0, hero.respawnAt - t) });
+  } else {
+    timed('stun', 'debuff', STATUS_SVG.stun, '暈眩', '不能移動、攻擊、施放技能', hero.stunUntil);
+    if (hero.bleedStacks > 0) {
+      timed('bleed', 'debuff', STATUS_SVG.bleed, `流血（${hero.bleedStacks} 層）`,
+        `每秒受到 ${Math.round(hero.bleedDmg * hero.bleedStacks)} 點傷害（每層 ${Math.round(hero.bleedDmg)}）`, hero.bleedUntil);
+      const b = out.find((e) => e.id === 'bleed');
+      if (b) b.label = `${hero.bleedStacks}層`;
+    }
+  }
+  // 技能效果
+  if (hero.alive && hero.casting) out.push({ id: 'cast', type: 'skill', icon: SVG.cast, name: '詠唱中', desc: '正在施放技能', label: '詠唱' });
+  if (hero.alive) {
+    timed('guard', 'skill', ICONS.shieldTaunt, '挑釁之盾', `受到的傷害減少 ${pct(hero.guardReduce)}`, hero.guardUntil);
+    timed('spin', 'skill', ICONS.whirlwind, '旋風迴旋斬', '旋轉揮劍，持續傷害周圍的敵人', hero.spinUntil);
+  }
+  for (const sm of s.summons) {
+    if (sm.ownerId !== hero.id || sm.kind !== 'phoenix') continue;
+    if (sm.phase === 'alive') {
+      timed(`phoenix${sm.id}`, 'skill', ICONS.phoenix, '祕法★火鳳凰',
+        `火鳳凰在召喚處附近作戰（生命 ${Math.ceil(sm.hp)} / ${Math.round(sm.maxHp)}）；被打倒會變成鳳凰蛋，孵化後時間重算`, sm.phaseEndsAt);
+    } else {
+      timed(`phoenix${sm.id}`, 'skill', STATUS_SVG.egg, '鳳凰蛋',
+        `時間到就孵化成火鳳凰（蛋的生命 ${Math.ceil(sm.hp)}；被敵人打破就不會孵化）`, sm.phaseEndsAt);
+    }
+  }
+  timed('frenzy', 'skill', ICONS.frenzy, '藥水狂熱', `普攻攻擊速度 +${pct(hero.frenzyBonus)}`, hero.frenzyUntil);
+  timed('deathMark', 'skill', ICONS.deathArrow, '索命箭', `每支箭自動追蹤，並造成 ${ARCHER.deathArrow.hits} 次傷害`, hero.deathMarkUntil);
+  timed('invuln', 'buff', ICONS.sanctuary, '神聖祝福', '不受任何傷害', hero.invulnUntil);
+  // 增益
+  const bless = GODDESS.bless;
+  timed('bless', 'buff', SVG.bless, bless.name, `攻擊力 +${pct(bless.atkMult - 1)}（女神服務）`, hero.blessUntil);
+  timed('haste', 'buff', SVG.speed, BUFFS.haste.name, `${BUFFS.haste.text}（疾風藥劑）`, hero.hasteUntil);
+  timed('fury', 'buff', SVG.atk, BUFFS.fury.name, `${BUFFS.fury.text}（狂怒藥劑）`, hero.furyUntil);
+  // 被動
+  const eagle = hero.skillLevels.eagleEye ?? 0;
+  if (hero.kind === 'archer' && eagle > 0) {
+    out.push({ id: 'eagleEye', type: 'passive', icon: ICONS.eagleEye, name: `鷹眼 Lv${eagle}`,
+      desc: `攻擊範圍 +${+(ARCHER.eagleEye.rangePerLevel * eagle).toFixed(1)}（目前射程 ${+archerRangeOf(hero).toFixed(1)}）`, label: `Lv${eagle}` });
+  }
+  if (hero.kind === 'knightLeon') {
+    const sl = KNIGHT_LEON.slash;
+    const n = hero.swingCount % sl.heavyEvery;
+    out.push({ id: 'heavy', type: 'passive', icon: STATUS_SVG.heavy, name: '聖劍重擊',
+      desc: `每第 ${sl.heavyEvery} 下聖劍橫斬是重擊：傷害 ×${sl.heavyMult}，並擊退＋僵直 ${sl.stun} 秒<br>目前累積 ${n} / ${sl.heavyEvery} 下`, label: `${n}/${sl.heavyEvery}` });
+  }
+  const beam = hero.skillLevels.holyBeam ?? 0;
+  if (hero.kind === 'priest' && beam > 0) {
+    out.push({ id: 'beamBonus', type: 'passive', icon: ICONS.holyBeam, name: '聖光加持',
+      desc: `聖光束每一級讓懲戒術傷害 +${pct(PRIEST.smite.smiteBonusPerBeam)}，目前 +${pct(PRIEST.smite.smiteBonusPerBeam * beam)}`, label: `Lv${beam}` });
+  }
+  const stoneDesc = hero.physBonus > 0 ? `<br>元素石合計：物理技能每次傷害 +${hero.physBonus}` : '';
+  if (hero.elemFire) {
+    const E = ELEMENT_STONE;
+    out.push({ id: 'stoneFire', type: 'passive', icon: itemIcon('stoneFire'), name: '火原石・燃燒',
+      desc: `物理攻擊附帶燃燒：每秒造成攻擊力 ${pct(E.burnAtkRatio)} 的傷害，持續 ${E.burnDuration} 秒（再中只刷新時間）${stoneDesc}`, label: '' });
+  }
+  if (hero.elemIce) {
+    const E = ELEMENT_STONE;
+    out.push({ id: 'stoneIce', type: 'passive', icon: itemIcon('stoneIce'), name: '冰原石・凍結',
+      desc: `物理攻擊附帶凍結：定住 ${E.freezeDuration} 秒，再受到傷害就解凍且那一下 ×${E.shatterMult}；解凍後 ${E.freezeImmune} 秒內不會再被凍結（Boss 改成緩速）${hero.elemFire ? '' : stoneDesc}`, label: '' });
+  }
+  if (hero.lootBonus > 0) {
+    const stacks = Math.round(hero.lootBonus / CAMP.lootPerKill);
+    out.push({ id: 'loot', type: 'passive', icon: STATUS_SVG.loot, name: `掉寶增益（${stacks} 層）`,
+      desc: `打野怪累積，本場有效：掉落品質與詞條的稀有機率 +${pct(hero.lootBonus)}`, label: `${stacks}層` });
+  }
+  return out;
+}
 
 export interface SkillDef {
   key: string;
@@ -314,7 +424,6 @@ export class Hud {
   private portraitUrl: string | undefined;
   private localHeroId = 0;
   private readonly heroPortraits = new Map<number, string>();
-  private lastStatusKey = '';
   private tipOwner: HTMLElement | null = null;
   /** 按下暫停／說明按鈕 */
   onToggleMute: () => void = () => {};
@@ -409,7 +518,10 @@ export class Hud {
   private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
   private curHero: Hero | null = null;
   private lastInvKey = '';
-  private weaponEl!: HTMLDivElement;
+  private statusNone!: HTMLSpanElement;
+  private readonly statusEls = new Map<string, { el: HTMLDivElement; txt: HTMLElement }>();
+  private statusOrder = "";
+  private curStatuses = new Map<string, StatusEntry>();
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
 
@@ -557,17 +669,11 @@ export class Hud {
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
     this.statCrit = stat(SVG.crit, '暴擊率', '<b>暴擊率</b><div class="tip-desc">每次造成傷害時暴擊的機率（所有技能都算）</div>');
     this.statCritDmg = stat(SVG.critDmg, '暴擊傷害', '<b>暴擊傷害</b><div class="tip-desc">暴擊時傷害變成原本的幾倍</div>');
+    // 2026-12-06 使用者：狀態列顯示被動增益、技能持續時間、所有增／減益（含剩餘時間），滑鼠移上或點一下看效果；不再顯示武器
     const status = h('div', 'info-status', info);
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
-    this.weaponEl = h('div', 'info-weapon', status);
-    this.bindTip(this.weaponEl, () => {
-      const h = this.curHero;
-      const ws = h ? h.items.filter((it) => it && ITEMS[it.id]?.slot === 'weapon').map((it) => ITEMS[it!.id]) : [];
-      return ws.length > 0
-        ? ws.map((w) => `<b>${w.name}</b><span class="tip-tag">武器</span><div class="tip-desc">${describeStats(w.stats)}<br><span class="tip-flavor">${w.desc}</span></div>`).join('')
-        : '<b>目前沒有武器</b><div class="tip-desc">武器和道具、防具共用 6 格裝備欄，可以裝好幾把、效果疊加</div>';
-    });
+    this.statusNone = h('span', 'status-none', this.statusIcons, '正常');
 
     h('div', 'c-break', main);
 
@@ -711,6 +817,43 @@ export class Hud {
     this.tipOwner = null;
     this.tipFn = null;
     this.tooltip.style.display = 'none';
+  }
+
+  /** 狀態列：依 id 保留圖示元素（提示才不會每秒重建而消失），只更新時間文字 */
+  private updateStatus(list: StatusEntry[]): void {
+    this.curStatuses = new Map(list.map((e) => [e.id, e]));
+    for (const [id, s] of this.statusEls) {
+      if (!this.curStatuses.has(id)) { s.el.remove(); this.statusEls.delete(id); }
+    }
+    for (const e of list) {
+      let s = this.statusEls.get(e.id);
+      if (!s) {
+        const el = h('div', `status-chip ${e.type}`);
+        h('div', 'status-art', el, e.icon.startsWith('<') ? e.icon : '').style.backgroundImage = e.icon.startsWith('<') ? '' : `url(${e.icon})`;
+        const txt = h('em', 'status-time', el);
+        this.bindTip(el, () => this.statusTip(e.id));
+        s = { el, txt };
+        this.statusEls.set(e.id, s);
+      }
+      const label = e.label ?? (e.left !== undefined ? fmtLeft(e.left) : '');
+      if (s.txt.textContent !== label) s.txt.textContent = label;
+      s.el.classList.toggle('ending', e.left !== undefined && e.left < 3);
+    }
+    const order = list.map((e) => e.id).join(',');
+    if (order !== this.statusOrder) {
+      this.statusOrder = order;
+      for (const e of list) this.statusIcons.appendChild(this.statusEls.get(e.id)!.el);
+      this.statusNone.style.display = list.length === 0 ? '' : 'none';
+      if (list.length === 0) this.statusIcons.appendChild(this.statusNone);
+    }
+  }
+
+  private statusTip(id: string): string {
+    const e = this.curStatuses.get(id);
+    if (!e) return '<b>效果已結束</b>';
+    const tag = { buff: '增益', debuff: '減益', passive: '被動', skill: '技能效果' }[e.type];
+    const time = e.left !== undefined ? `<br><span class="tip-time">剩餘 ${Math.max(0, e.left).toFixed(1)} 秒</span>` : e.type === 'passive' ? '<br><span class="tip-time">常駐效果</span>' : '';
+    return `<b>${e.name}</b><span class="tip-tag">${tag}</span><div class="tip-desc">${e.desc}${time}</div>`;
   }
 
   /** 換頭像（外觀） */
@@ -955,7 +1098,7 @@ export class Hud {
     }
 
     const hero = s.heroes.find((x) => x.id === localHeroId);
-    if (hero) this.updateConsole(hero, view);
+    if (hero) this.updateConsole(hero, view, s);
     this.refreshTip();
     if (now - this.lastMinimap > 0.08) {
       this.lastMinimap = now;
@@ -1006,7 +1149,7 @@ export class Hud {
     this.respawn.style.top = `${H * 0.55}px`;
   }
 
-  private updateConsole(hero: Hero, view: GameView): void {
+  private updateConsole(hero: Hero, view: GameView, s: GameState): void {
     const t = view.displayTime;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.hpText.textContent = `${Math.ceil(hero.hp)} / ${Math.round(hero.maxHp)}`;
@@ -1061,31 +1204,7 @@ export class Hud {
     if (this.learnMode && hero.skillPoints <= 0) this.toggleLearn(false);
     this.setUnspentPoints(hero.skillPoints);
 
-    // 狀態圖示
-    const status: string[] = [];
-    if (!hero.alive) status.push('down');
-    else if (hero.casting) status.push('cast');
-    const guardLeft = Math.ceil(Math.max(0, hero.guardUntil - t));
-    if (hero.alive && guardLeft > 0) status.push(`guard:${guardLeft}`);
-    const blessLeft = Math.ceil(Math.max(0, hero.blessUntil - t));
-    if (blessLeft > 0) status.push(`bless:${blessLeft}`);
-    const hasteLeft = Math.ceil(Math.max(0, hero.hasteUntil - t));
-    if (hasteLeft > 0) status.push(`haste:${hasteLeft}`);
-    const furyLeft = Math.ceil(Math.max(0, hero.furyUntil - t));
-    if (furyLeft > 0) status.push(`fury:${furyLeft}`);
-    const key = status.join(',');
-    if (key !== this.lastStatusKey) {
-      this.lastStatusKey = key;
-      this.statusIcons.innerHTML = status.length === 0
-        ? '<span class="status-none">正常</span>'
-        : status.map((st) => {
-          if (st.startsWith('guard')) return `<span class="status-icon">${SVG.armor}<em class="gold">減傷 ${st.split(':')[1]}s</em></span>`;
-          if (st.startsWith('haste')) return `<span class="status-icon">${SVG.speed}<em class="gold">疾風 ${st.split(':')[1]}s</em></span>`;
-          if (st.startsWith('fury')) return `<span class="status-icon">${SVG.atk}<em class="gold">狂怒 ${st.split(':')[1]}s</em></span>`;
-          if (st.startsWith('bless')) return `<span class="status-icon">${SVG.bless}<em class="gold">祝福 ${st.split(':')[1]}s</em></span>`;
-          return `<span class="status-icon">${SVG[st as 'cast' | 'down']}<em>${st === 'cast' ? '詠唱中' : '倒地'}</em></span>`;
-        }).join('');
-    }
+    this.updateStatus(collectStatuses(hero, t, s));
 
     if (!hero.alive) {
       this.respawn.style.display = 'block';
@@ -1108,12 +1227,6 @@ export class Hud {
       s.el.style.backgroundImage = it ? `url(${itemIcon(it.id)})` : '';
       s.charges.textContent = it && it.charges > 1 ? String(it.charges) : '';
     });
-    const ws = weaponSlot(hero.items);
-    const w = ws >= 0 ? ITEMS[hero.items[ws]!.id] : null;
-    const more = hero.items.filter((it) => it && ITEMS[it.id]?.slot === 'weapon').length - 1;
-    this.weaponEl.innerHTML = w
-      ? `<span class="weapon-icon" style="background-image:url(${itemIcon(w.id)})"></span><span>${w.name}${more > 0 ? ` 等 ${more + 1} 把` : ''}</span>`
-      : '<span class="weapon-none">未裝備武器</span>';
     if (this.tipOwner && this.invSlots.some((s) => s.el === this.tipOwner)) {
       const i = this.invSlots.findIndex((s) => s.el === this.tipOwner);
       const fn = this.tipFn;
