@@ -382,7 +382,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
       const { amount, crit } = rollDamage(ctx, h.atk, ww.damageMult * skillLevelMult(lv));
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: h.id, skill: 'whirlwind',
-        knock: { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback },
+        knock: ww.knockback > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback } : undefined,
       });
     }
   }

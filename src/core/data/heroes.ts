@@ -308,8 +308,8 @@ export const KNIGHT_LEON = {
     radius: 3.4,
     tick: 0.25,
     damageMult: 0.55,
-    /** 每次命中把敵人往外推 */
-    knockback: 2.5,
+    /** 2026-12-07 使用者：旋風不外推（0＝不推） */
+    knockback: 0,
     /** 2026-12-03 使用者：取消施放條件，範圍內有敵人就轉 */
   },
 };
