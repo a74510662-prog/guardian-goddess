@@ -149,3 +149,30 @@
 .es-confirm-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .es-confirm-btns button[data-c="leave"] { background: linear-gradient(#e8d8c8, #a89078); border-color: #f0e4d8; }
 .es-confirm-btns button[data-c="cancel"] { background: rgba(255, 255, 255, 0.08); color: #eadfc4; border-color: #6a5a3a; }
+
+/* 2026-12-06 使用者：手機直向的結算畫面擠成兩欄、字被擠成直排 → 直向改成單欄、整頁捲動 */
+@media (max-width: 600px) {
+  .end-card.es-card {
+    width: 100vw; max-height: 100dvh; border-radius: 0;
+    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .es-card .end-title { font-size: 26px; }
+  .es-card .end-sub { font-size: 13px; margin: 2px 0 6px; }
+  .es-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .es-stats div { padding: 4px 2px; }
+  .es-stats span { font-size: 10px; line-height: 1.3; }
+  .es-stats b { font-size: 15px; gap: 3px; }
+  .es-keep { font-size: 12px; margin-bottom: 6px; }
+  .es-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .es-col { gap: 8px; }
+  .es-box { padding: 7px 8px; }
+  .es-panel { min-height: 0; }
+  .es-tab { padding: 4px 9px; font-size: 12px; }
+  .es-row { grid-template-columns: 6.2em minmax(0, 1fr) 3.9em 3em; gap: 5px; font-size: 12px; }
+  .es-loot .es-items { max-height: none; overflow: visible; }
+  .es-item { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; padding: 5px 6px; }
+  .es-icon { width: 40px; height: 40px; }
+  .es-buy, .es-pick, .es-free { padding: 4px 7px; }
+  .es-card .end-record { margin-bottom: 6px; font-size: 12px; }
+  .es-card .end-buttons button { font-size: 15px; padding: 7px 16px; }
+}
