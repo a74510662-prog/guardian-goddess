@@ -176,3 +176,56 @@
   .es-card .end-record { margin-bottom: 6px; font-size: 12px; }
   .es-card .end-buttons button { font-size: 15px; padding: 7px 16px; }
 }
+
+/* 2026-12-06 使用者：手機的角色介面太大 → 橫向三欄縮小、直向改單欄 */
+.cs-gap { margin-top: 12px; }
+@media (max-width: 600px), (max-height: 480px) {
+  .screen.char { align-items: flex-start; padding: 0; }
+  .char-card { margin: auto; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-radius: 10px; }
+  .char-close { width: 28px; height: 28px; font-size: 16px; right: 8px; top: 6px; }
+  .char-title { font-size: 17px; }
+  .char-main { gap: 12px; margin-top: 6px; }
+  .cs-head { font-size: 14px; margin: 2px 0 4px; }
+  .cs-head small { font-size: 10px; }
+  .cs-gap { margin-top: 6px; }
+  /* 頭像在左、名字與外觀在右 */
+  .cs-id { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 10px; align-items: center; text-align: left; }
+  .cs-id > .cs-portrait { grid-row: span 4; width: 72px; height: 84px; border-radius: 36px 36px 6px 6px; border-width: 2px; }
+  .cs-id > .cs-head { border: 0; margin: 2px 0 0; padding: 0; font-size: 12px; }
+  .cs-id > .cs-head small { display: none; }
+  .cs-name { margin-top: 0; font-size: 16px; }
+  .cs-rename { margin-top: 0; justify-content: flex-start; }
+  .cs-skins { justify-content: flex-start; }
+  .cs-skin { width: 46px; padding: 2px; }
+  .cs-skin-img { height: 34px; }
+  .cs-skin span { font-size: 9px; }
+  .cs-row { padding: 1px 0; font-size: 12px; gap: 4px; }
+  .cs-row span { width: 6.5em; flex: none; }
+  .cs-row b { font-size: 13px; }
+  .cs-row em { font-size: 11px; }
+  .cs-detail { margin-top: 6px; min-height: 0; padding: 6px; font-size: 12px; }
+  .cs-skill { font-size: 12px; line-height: 1.5; }
+  .cs-upgrade { font-size: 12px; padding: 4px 10px; }
+  .char-foot { margin-top: 8px; font-size: 11px; gap: 4px 12px; }
+}
+/* 橫向手機：保留三欄，各欄縮窄 */
+@media (max-height: 480px) and (min-width: 601px) {
+  .char-card { width: 98vw; }
+  .char-main { grid-template-columns: 200px minmax(0, 1fr) 252px; }
+  .cs-grid { grid-template-columns: repeat(3, 44px); gap: 5px; }
+  .cs-grid .cs-slot { width: 44px; height: 44px; }
+  .cs-bag { grid-template-columns: repeat(6, 36px); gap: 4px; padding: 4px; }
+  .cs-bag .cs-slot { width: 36px; height: 36px; }
+}
+/* 直向手機：單欄，能力值兩欄、裝備欄一排 6 格、倉庫 6 欄撐滿 */
+@media (max-width: 600px) {
+  .char-card { width: 100vw; border-radius: 0; border-width: 0 0 2px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  .char-close { top: calc(6px + env(safe-area-inset-top)); }
+  .char-main { grid-template-columns: minmax(0, 1fr); }
+  .cs-stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  .cs-row span { width: 5.6em; }
+  .cs-equip { display: block; }
+  .cs-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .cs-grid .cs-slot, .cs-bag .cs-slot { width: auto; height: auto; aspect-ratio: 1; }
+  .cs-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+}

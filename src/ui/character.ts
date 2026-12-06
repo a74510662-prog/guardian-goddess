@@ -241,18 +241,21 @@ export class CharacterScreen {
         <div class="char-title">角色</div>
         <div class="char-main">
           <div class="cs-left">
+            <div class="cs-id">
             <div class="cs-portrait" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div>
             ${this.renaming
               ? `<div class="cs-rename"><input class="cs-name-input" maxlength="${NAME_MAX}" value="${esc(heroName(save, this.hero))}" placeholder="${base.name}">
                  <button type="button" data-name="ok">確定</button><button type="button" data-name="reset" title="改回職業名">預設</button></div>`
               : `<div class="cs-name">${esc(heroName(save, this.hero))}<button type="button" class="cs-rename-btn" data-name="edit" title="自訂名字">✎</button></div>`}
             <div class="cs-sub">${save.names[this.hero] ? `${base.name}・` : ''}${base.title}</div>
-            <div class="cs-head" style="margin-top:12px">外觀 <small>純外觀，不影響數值</small></div>
+            <div class="cs-head cs-gap">外觀 <small>純外觀，不影響數值</small></div>
             <div class="cs-skins">${HERO_SKINS[this.hero].map((sk) => `
               <div class="cs-skin${heroSkin(this.hero, save.skins[this.hero]).id === sk.id ? ' on' : ''}" data-skin="${sk.id}" title="${sk.name}">
                 <div class="cs-skin-img" style="${spriteThumbCss(sk.sprite)}"></div><span>${sk.name}</span></div>`).join('')}
             </div>
-            <div class="cs-head" style="margin-top:12px">能力值（只算裝備欄）</div>
+            </div>
+            <div class="cs-head cs-gap">能力值（只算裝備欄）</div>
+            <div class="cs-stats">
             ${row('攻擊力', st.atk, base.atk)}
             ${row('護甲', st.armor, 0)}
             ${row('生命上限', st.maxHp, base.maxHp)}
@@ -267,6 +270,7 @@ export class CharacterScreen {
             ${st.elemDmg.holy > 0 ? row('聖光傷害', st.elemDmg.holy, 0, pct) : ''}
             ${st.areaMult > 1 ? row('傷害範圍', st.areaMult - 1, 0, pct) : ''}
             ${row('暴擊傷害', CRIT_MULT, CRIT_MULT, (n) => `×${n}`)}
+            </div>
           </div>
           <div class="cs-mid">
             <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（同一件可以重複裝、效果疊加），擺上去才會生效</small></div>
