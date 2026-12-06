@@ -582,8 +582,39 @@ export class Hud {
       slot.addEventListener('pointerenter', (e) => {
         if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(slot, () => this.itemTip(i));
       });
-      slot.addEventListener('pointerleave', () => this.hideTip());
-      slot.addEventListener('click', () => {
+      slot.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') this.hideTip();
+      });
+      // 2026-12-06 使用者第二輪：平板在關卡內點裝備欄要能看裝備資訊。
+      // 觸控：點一下＝顯示說明（含詞條）；說明開著時再點一下＝使用（藥水等）；長按＝卸下放進臨時包包。滑鼠照舊（點擊使用、右鍵卸下）
+      let pressTimer = 0;
+      let longPressed = false;
+      slot.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
+        longPressed = false;
+        window.clearTimeout(pressTimer);
+        pressTimer = window.setTimeout(() => {
+          if (!this.curHero?.items[i]) return;
+          longPressed = true;
+          this.hideTip();
+          this.onUnequip(i);
+        }, 550);
+      });
+      const cancelPress = () => window.clearTimeout(pressTimer);
+      slot.addEventListener('pointerup', cancelPress);
+      slot.addEventListener('pointercancel', cancelPress);
+      slot.addEventListener('dragstart', cancelPress);
+      slot.addEventListener('click', (e) => {
+        const touch = (e as PointerEvent).pointerType !== undefined && (e as PointerEvent).pointerType !== 'mouse' && (e as PointerEvent).pointerType !== '';
+        if (touch) {
+          if (longPressed) {
+            longPressed = false;
+            return;
+          }
+          if (this.tipOwner !== slot) return this.showTip(slot, () => this.itemTip(i, true));
+          if (this.curHero?.items[i] && isConsumable(ITEMS[this.curHero.items[i]!.id])) this.onUseItem(i);
+          return;
+        }
         if (this.curHero?.items[i]) this.onUseItem(i);
       });
       slot.addEventListener('contextmenu', (e) => {
@@ -1085,17 +1116,21 @@ export class Hud {
       : '<span class="weapon-none">未裝備武器</span>';
     if (this.tipOwner && this.invSlots.some((s) => s.el === this.tipOwner)) {
       const i = this.invSlots.findIndex((s) => s.el === this.tipOwner);
-      this.showTip(this.tipOwner, () => this.itemTip(i));
+      const fn = this.tipFn;
+      this.showTip(this.tipOwner, fn ?? (() => this.itemTip(i)));
     }
   }
 
-  private itemTip(i: number): string {
+  private itemTip(i: number, touch = false): string {
     const it = this.curHero?.items[i];
     if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格，同一件可以重複裝。到商人處購買，或從臨時包包（B）拖過來，擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
     const eff = describeItem(def);
-    const use = (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
-      + '<div class="tip-key">右鍵：卸下放進臨時包包</div>';
+    const use = touch
+      ? (isConsumable(def) ? `<div class="tip-key">再點一下使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
+        + '<div class="tip-key">長按：卸下放進臨時包包</div>'
+      : (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
+        + '<div class="tip-key">右鍵：卸下放進臨時包包</div>';
     return `<b>${stackNameHtml(it)}</b><div class="tip-desc">${eff}${affixHtml(it) || '<br>'}<span class="tip-flavor">${def.desc}</span></div>${use}`;
   }
 

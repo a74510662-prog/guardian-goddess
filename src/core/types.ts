@@ -240,14 +240,16 @@ export interface Hero extends Positioned {
   roll: { tx: number; ty: number; endAt: number } | null;
   /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
   invulnUntil: number;
-  /** 裝備詞條（recomputeStats 算）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍、各技能數量 +N */
+  /** 裝備詞條（recomputeStats 算）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍、
+   *  技能數量 +N（有數量標籤的技能）、召喚物 +N（有召喚標籤的技能） */
   critBonus: number;
   atkSpeed: number;
   physDmg: number;
   spellDmg: number;
   elemDmg: { fire: number; holy: number };
   areaMult: number;
-  skillExtra: Record<string, number>;
+  countExtra: number;
+  summonExtra: number;
   /** 本場統計（結算畫面用） */
   stats: HeroRunStats;
 }
@@ -280,13 +282,12 @@ export type Quality = 0 | 1 | 2 | 3;
 /** 詞條代號（見 data/affixes.ts） */
 export type AffixKey =
   | 'atkPct' | 'armor' | 'maxHp' | 'regen' | 'speedPct' | 'cdr' | 'crit'
-  | 'atkSpeed' | 'physDmg' | 'spellDmg' | 'elemDmg' | 'area' | 'skillCount';
+  | 'atkSpeed' | 'physDmg' | 'spellDmg' | 'elemDmg' | 'area' | 'skillCount' | 'summon';
 
-/** 一條詞條：代號、階數 1～4；技能數量指定的技能、元素傷害的元素 */
+/** 一條詞條：代號、階數 1～4；元素傷害的元素 */
 export interface AffixRoll {
   k: AffixKey;
   t: 1 | 2 | 3 | 4;
-  skill?: string;
   elem?: 'fire' | 'holy';
 }
 

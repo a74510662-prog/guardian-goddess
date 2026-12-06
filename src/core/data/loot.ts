@@ -1,6 +1,7 @@
 // 掉落四層判定（2026-12-06 使用者定，開發指令 七之六）：掉落率 → 掉落數量 → 道具／裝備與哪一件 → 品質。
 // 第 3 層的裝備沿用簡易掉寶（商人販售的武器／防具／飾品，便宜的較常見）；品質與詞條見 data/affixes.ts。
-import type { HeroKind, ItemId } from '../types';
+import type { HeroKind, ItemId, ItemStack } from '../types';
+import { QUALITY_BUYBACK_MULT, qualityOf } from './affixes';
 import { ITEMS, SHOP_STOCK } from './items';
 
 export const LOOT = {
@@ -22,7 +23,7 @@ export const LOOT = {
   materialRate: 0,
   /** 會掉落的商店（武器／防具／飾品；道具商人的消耗品與元素石不掉） */
   shops: ['weapon', 'armor', 'accessory'] as const,
-  /** 沒選的掉落裝備自動以市價幾成賣掉（七之四） */
+  /** 掉落裝備賣出＝市價幾成（七之四；2026-12-06 第二輪：結算時玩家按「賣出其餘」才賣，不再自動賣） */
   sellRate: 0.5,
   /** 沒過關時買回價＝市價 × 2，最多 1 件（七之四） */
   buybackMult: 2,
@@ -49,12 +50,12 @@ export function marketPrice(id: ItemId): number {
   return ITEMS[id]?.price ?? 0;
 }
 
-/** 自動賣掉拿到的金幣 */
+/** 賣出拿到的金幣（市價 50%；2026-12-06 使用者第二輪：賣價不受品質影響） */
 export function lootSellPrice(id: ItemId): number {
   return Math.floor(marketPrice(id) * LOOT.sellRate);
 }
 
-/** 沒過關的買回價 */
-export function lootBuybackPrice(id: ItemId): number {
-  return marketPrice(id) * LOOT.buybackMult;
+/** 沒過關的買回價＝市價 × 2 × 品質倍率（普通 1／精良 3／稀有 10／傳說 50，暫定） */
+export function lootBuybackPrice(st: Pick<ItemStack, 'id' | 'q'>): number {
+  return marketPrice(st.id) * LOOT.buybackMult * (QUALITY_BUYBACK_MULT[qualityOf(st)] ?? 1);
 }

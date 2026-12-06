@@ -216,5 +216,5 @@ console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', 
   console.log(`生命恢復=[${fmt(h0.stats.heal)}] 治療輸出=${JSON.stringify(Object.fromEntries(Object.entries(h0.stats.healDone).map(([k, v]) => [skillDisplayName(k), { 自己: Math.round(v.self), 隊友: Math.round(v.ally), 女神: Math.round(v.goddess) }])))}`);
   const loot = collectLoot(h0);
   console.log(`掉落事件 ${lootDrops} 件（含被賣掉的） 來源=${JSON.stringify(lootBySrc)} 擊殺分類=${JSON.stringify(killBy)} 掉寶增益=${s.heroes[0].lootBonus.toFixed(1)} 品質(普/精/稀/傳)=${lootByQ.join('/')}`);
-  console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}${l.stack.q ? `[q${l.stack.q}:${(l.stack.affixes ?? []).map((a) => `${a.k}${a.t}${a.skill ? `@${a.skill}` : ''}`).join(',')}]` : ''}(${l.where})`).join('、') || '無'}`);
+  console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}${l.stack.q ? `[q${l.stack.q}:${(l.stack.affixes ?? []).map((a) => `${a.k}${a.t}`).join(',')}]` : ''}(${l.where})`).join('、') || '無'}`);
 }

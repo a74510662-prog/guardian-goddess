@@ -2,7 +2,9 @@
 // - 上方：時間、擊殺、女神剩餘生命、本場金幣、EXP；裝備欄／倉庫格數
 // - 左邊：統計表改成分頁（對敵人傷害｜對 Boss 傷害｜承受傷害｜生命恢復｜祭司另有治療輸出），一次看一張，1280×720 也放得下
 // - 右邊：本次獲得的裝備（2026-12-06 第三次改回玩家自選）：列出本場全部掉落，可依品質篩選；
-//   過關自選 3 件免費帶回、沒過關自選 1 件用 2 倍價買回（可以不買）；沒選的離開時以市價 50% 自動賣出
+//   過關自選 3 件免費帶回、沒過關自選 1 件用 2 倍價（×品質倍率）買回（可以不買）。
+//   2026-12-06 第二輪：不再自動賣出；玩家選完後按「賣出其餘 N 件」才賣（市價 50%），
+//   沒賣也沒選就離開時跳確認（賣出並離開／直接離開／取消），直接離開的會消失
 import { itemIcon } from '../assets/manifest';
 import { QUALITY_COLORS, QUALITY_NAMES, qualityOf } from '../core/data/affixes';
 import { ITEMS, describeItem } from '../core/data/items';
@@ -27,7 +29,7 @@ export interface EndScreenData {
   loot: LootEntry[];
   /** 倉庫還剩幾格（穿在身上的掉落選了會繼續穿著，不佔倉庫） */
   storageFree: number;
-  /** 場外金幣（已把全部掉落當成賣掉算進去） */
+  /** 目前的場外金幣（掉落還沒賣） */
   bankGold: number;
   /** 臨時包包裡自己的東西因倉庫滿了被自動賣出（件數、金幣） */
   overflowCount: number;
@@ -82,8 +84,12 @@ function healDoneTable(st: HeroRunStats): string {
 
 export function renderEndScreen(
   root: HTMLElement, d: EndScreenData,
-  /** 離開結算畫面：picks＝玩家選的掉落（d.loot 的索引） */
+  /** 按「賣出其餘」：把這些掉落（d.loot 的索引）賣掉，回傳賣完後的場外金幣 */
+  onSell: (indices: number[]) => number,
+  /** 離開結算畫面：picks＝玩家選的掉落（d.loot 的索引），由外面領取（沒過關要付買回價） */
   onDone: (action: 'again' | 'menu', picks: number[]) => void,
+  /** 讓外面在網頁關閉時也能領取已選的（回傳一個「現在領取」的函式） */
+  onRegister?: (commitNow: () => void) => void,
 ): void {
   const min = Math.floor(d.time / 60);
   const sec = Math.floor(d.time % 60);
@@ -100,7 +106,7 @@ export function renderEndScreen(
   const max = d.victory ? LOOT.keepMax : LOOT.buybackMax;
   const tipLine = d.victory
     ? `過關：自選 ${max} 件免費帶回（穿在身上的繼續穿著，其餘放進倉庫）`
-    : `沒有守住：可自選 1 件用市價 ${LOOT.buybackMult} 倍買回（付場外金幣，可以不買）`;
+    : `沒有守住：可自選 1 件買回（市價 ${LOOT.buybackMult} 倍 × 品質倍率，付場外金幣，可以不買）`;
   root.innerHTML = `
     <div class="end-card es-card ${d.victory ? 'win' : 'lose'}">
       <div class="end-title">${d.victory ? '守護成功' : '女神倒下了'}</div>
@@ -125,6 +131,7 @@ export function renderEndScreen(
             <div class="es-items"></div>
             <div class="es-warn"></div>
             <div class="es-sell"></div>
+            <div class="es-sellbar"></div>
           </div>
         </div>
       </div>
@@ -133,6 +140,7 @@ export function renderEndScreen(
         <button type="button" class="btn-again">再玩一次</button>
         <button type="button" class="btn-menu">回到標題</button>
       </div>
+      <div class="es-confirm" style="display:none"></div>
     </div>`;
 
   // 分頁切換
@@ -146,29 +154,36 @@ export function renderEndScreen(
   const order = d.loot.map((_, i) => i).sort((x, y) => qualityOf(d.loot[y].stack) - qualityOf(d.loot[x].stack)
     || marketPrice(d.loot[y].stack.id) - marketPrice(d.loot[x].stack.id));
   const picks: number[] = [];
+  const sold = new Set<number>();
+  let bank = d.bankGold;
   let filter = -1; // -1＝全部，0～3＝品質
-  const cost = (i: number) => lootSellPrice(d.loot[i].stack.id) + lootBuybackPrice(d.loot[i].stack.id);
+  const cost = (i: number) => lootBuybackPrice(d.loot[i].stack);
   const storageNeed = (arr: number[]) => arr.filter((i) => d.loot[i].where !== 'slot').length;
+  /** 沒選也還沒賣的 */
+  const leftover = () => d.loot.map((_, i) => i).filter((i) => !picks.includes(i) && !sold.has(i));
   /** 這件現在能不能選（回傳原因；null＝可以） */
   const blockReason = (i: number): string | null => {
     if (picks.includes(i)) return null;
     const l = d.loot[i];
     if (l.where !== 'slot' && storageNeed(picks) >= d.storageFree) return '倉庫已滿';
-    if (!d.victory && d.bankGold < cost(i)) return '金幣不足';
+    if (!d.victory && bank < cost(i)) return '金幣不足';
     if (picks.length >= max && max > 1) return `最多 ${max} 件`;
     return null;
   };
   const list = root.querySelector('.es-items') as HTMLElement;
   const qtabs = root.querySelector('.es-qtabs') as HTMLElement | null;
+  const sellbar = root.querySelector('.es-sellbar') as HTMLElement;
   const draw = () => {
+    const alive = d.loot.map((_, i) => i).filter((i) => !sold.has(i));
     if (qtabs) {
       const cnt = [0, 0, 0, 0];
-      for (const l of d.loot) cnt[qualityOf(l.stack)]++;
+      for (const i of alive) cnt[qualityOf(d.loot[i].stack)]++;
       const tab = (q: number, label: string, n: number, color = '') => `<button type="button" class="es-qtab${filter === q ? ' on' : ''}" data-q="${q}"${n ? '' : ' disabled'}${color ? ` style="--qc:${color}"` : ''}>${label}<b>${n}</b></button>`;
-      qtabs.innerHTML = tab(-1, '全部', d.loot.length) + [3, 2, 1, 0].map((q) => tab(q, QUALITY_NAMES[q], cnt[q], QUALITY_COLORS[q])).join('');
+      qtabs.innerHTML = tab(-1, '全部', alive.length) + [3, 2, 1, 0].map((q) => tab(q, QUALITY_NAMES[q], cnt[q], QUALITY_COLORS[q])).join('');
     }
-    const shown = order.filter((i) => filter < 0 || qualityOf(d.loot[i].stack) === filter);
+    const shown = order.filter((i) => !sold.has(i) && (filter < 0 || qualityOf(d.loot[i].stack) === filter));
     if (!d.loot.length) list.innerHTML = '<div class="es-none">這場沒有撿到裝備</div>';
+    else if (!alive.length) list.innerHTML = '<div class="es-none">其餘的掉落都賣掉了</div>';
     else if (!shown.length) list.innerHTML = '<div class="es-none">這個品質沒有掉落</div>';
     else {
       list.innerHTML = shown.map((i) => {
@@ -178,31 +193,47 @@ export function renderEndScreen(
         const why = blockReason(i);
         const act = d.victory
           ? `<span class="es-pick${on ? ' on' : ''}">${on ? '✓ 帶回' : why ?? '選擇'}</span>`
-          : `<span class="es-buy${on ? ' on' : why ? ' poor' : ''}">${on ? '✓ 買回' : why ?? `${LOOT.buybackMult} 倍價買回`}<br><small>${'<span class="coin-ic"></span>'}${fmtGold(lootBuybackPrice(l.stack.id))}</small></span>`;
-        return `<div class="es-item es-sel ${qClass(l.stack)}${on ? ' on' : ''}${why ? ' off' : ''}" data-i="${i}" title="${esc(stackTooltip(l.stack, `市價 ${def?.price ?? 0} 金`))}">
+          : `<span class="es-buy${on ? ' on' : why ? ' poor' : ''}">${on ? '✓ 買回' : why ?? '買回'}<br><small>${coin}${fmtGold(cost(i))}</small></span>`;
+        return `<div class="es-item es-sel ${qClass(l.stack)}${on ? ' on' : ''}${why ? ' off' : ''}" data-i="${i}" title="${esc(stackTooltip(l.stack, `市價 ${fmtGold(def?.price ?? 0)} 金・賣出 ${fmtGold(lootSellPrice(l.stack.id))} 金`))}">
           <div class="es-icon" style="background-image:url(${itemIcon(l.stack.id)})"></div>
           <div class="es-info"><b>${stackNameHtml(l.stack)}</b><span class="es-where">${l.where === 'slot' ? '穿在身上' : '臨時包包'}</span>
             <small>${esc(def ? describeItem(def) : '')}</small>${affixHtml(l.stack)}</div>
           <div class="es-act">${act}</div></div>`;
       }).join('');
     }
-    // 底部：已選幾件、其餘自動賣出
     const warn: string[] = [];
     if (d.loot.length && d.storageFree <= 0) warn.push('倉庫已滿，只能選穿在身上的掉落（角色介面可以升級倉庫）');
     if (d.overflowCount) warn.push(`倉庫已滿，臨時包包裡自己的 ${d.overflowCount} 件東西已自動賣出 +${fmtGold(d.overflowGold)}`);
     (root.querySelector('.es-warn') as HTMLElement).innerHTML = warn.join('<br>');
-    const rest = d.loot.filter((_, i) => !picks.includes(i));
-    const restGold = rest.reduce((a, l) => a + lootSellPrice(l.stack.id), 0);
-    const pay = d.victory ? 0 : picks.reduce((a, i) => a + lootBuybackPrice(d.loot[i].stack.id), 0);
+    // 已選幾件、買回要付多少
+    const pay = d.victory ? 0 : picks.reduce((a, i) => a + cost(i), 0);
+    const soldGold = [...sold].reduce((a, i) => a + lootSellPrice(d.loot[i].stack.id), 0);
     (root.querySelector('.es-sell') as HTMLElement).innerHTML = d.loot.length
-      ? `已選 <b>${picks.length} / ${max}</b> 件${pay ? `（買回 <span class="es-cost">${coin}-${fmtGold(pay)}</span>）` : ''}・`
-        + (rest.length ? `其餘 ${rest.length} 件離開時自動賣出 <b class="t-gold">${coin}+${fmtGold(restGold)}</b>` : '沒有要賣出的')
-        + '<small class="es-sub">按下方按鈕離開時才會帶回；沒選的以市價 50% 賣掉</small>'
+      ? `已選 <b>${picks.length} / ${max}</b> 件${pay ? `（買回 <span class="es-cost">${coin}-${fmtGold(pay)}</span>）` : ''}`
+        + (sold.size ? `・已賣出 ${sold.size} 件 <b class="t-gold">${coin}+${fmtGold(soldGold)}</b>` : '')
+        + `・場外金幣 ${coin}${fmtGold(bank)}`
+        + '<small class="es-sub">按下方「再玩一次／回到標題」時才帶回；沒選的可以按「賣出其餘」換金幣（市價 50%），不賣的離開後會消失</small>'
+      : '';
+    // 賣出其餘按鈕
+    const rest = leftover();
+    const restGold = rest.reduce((a, i) => a + lootSellPrice(d.loot[i].stack.id), 0);
+    sellbar.innerHTML = d.loot.length && rest.length
+      ? `<button type="button" class="es-sellrest">賣出其餘 ${rest.length} 件 <span class="es-sellgold">${coin}+${fmtGold(restGold)}</span></button>`
       : '';
     const eq = d.equipUsed + picks.filter((i) => d.loot[i].where === 'slot').length;
     const stUsed = d.storageUsed + storageNeed(picks);
     (root.querySelector('.es-keep') as HTMLElement).textContent = `裝備欄 ${eq} 格・倉庫 ${stUsed} / ${d.storageCap} 格`;
   };
+  const sellRest = () => {
+    const rest = leftover();
+    if (!rest.length) return;
+    bank = onSell(rest);
+    for (const i of rest) sold.add(i);
+    draw();
+  };
+  sellbar.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.es-sellrest')) sellRest();
+  });
   list.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('.es-sel[data-i]');
     if (!el) return;
@@ -231,6 +262,36 @@ export function renderEndScreen(
     done = true;
     onDone(action, picks.slice());
   };
-  root.querySelector('.btn-again')!.addEventListener('click', () => finish('again'));
-  root.querySelector('.btn-menu')!.addEventListener('click', () => finish('menu'));
+  // 離開前：還有沒選也沒賣的 → 確認（賣出並離開／直接離開／取消）
+  const box = root.querySelector('.es-confirm') as HTMLElement;
+  const tryLeave = (action: 'again' | 'menu') => {
+    const rest = leftover();
+    if (!rest.length) return finish(action);
+    const gold = rest.reduce((a, i) => a + lootSellPrice(d.loot[i].stack.id), 0);
+    box.innerHTML = `<div class="es-confirm-card">
+        <div class="es-confirm-title">還有 ${rest.length} 件未選也未賣出</div>
+        <div class="es-confirm-text">離開後這些裝備會消失。要先賣掉嗎？</div>
+        <div class="es-confirm-btns">
+          <button type="button" data-c="sell">賣出並離開 <span class="es-sellgold">${coin}+${fmtGold(gold)}</span></button>
+          <button type="button" data-c="leave">直接離開</button>
+          <button type="button" data-c="cancel">取消</button>
+        </div></div>`;
+    box.style.display = '';
+    box.onclick = (e) => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-c]')?.dataset.c;
+      if (!c) return;
+      box.style.display = 'none';
+      if (c === 'cancel') return;
+      if (c === 'sell') sellRest();
+      finish(action);
+    };
+  };
+  root.querySelector('.btn-again')!.addEventListener('click', () => tryLeave('again'));
+  root.querySelector('.btn-menu')!.addEventListener('click', () => tryLeave('menu'));
+  // 網頁被關掉時：已選的照樣領取（沒賣的消失，和「直接離開」一樣），不會因為中途關網頁而吃掉玩家選好的裝備
+  onRegister?.(() => {
+    if (done) return;
+    done = true;
+    onDone('menu', picks.slice());
+  });
 }

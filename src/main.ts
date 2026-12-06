@@ -13,8 +13,8 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { claimLoot, getLoadout, heroName, loadSave, recordResult, storageCap, writeSave } from './save/storage';
-import { collectLoot, lootSellTotal, type LootEntry } from './core/systems/loot';
+import { addGold, claimLoot, getLoadout, heroName, loadSave, recordResult, storageCap, writeSave } from './save/storage';
+import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
 import { renderEndScreen } from './ui/end-screen';
@@ -258,17 +258,23 @@ ${pickCards(save.hero)}
     const s = sim.state;
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
-    // 結算（2026-12-06）：先把本場掉落「全部當作自動賣掉」記好（中途關掉網頁也不會掉東西），
-    // 臨時包包裡自己的東西放回倉庫；再由玩家自選要帶回的掉落（過關 3 件免費；沒過關 1 件 2 倍價買回），離開畫面時才領取
+    // 結算（2026-12-06 第二輪）：先記結算（打怪金幣、裝備欄、臨時包包裡自己的東西放回倉庫）；掉落不先賣。
+    // 存檔時序：①「賣出其餘」按下就立刻把那幾件的錢寫進存檔，畫面上同時拿掉（不能再賣第二次）；
+    // ② 選的掉落在離開（或網頁關閉 pagehide）時才領取，沒過關的買回價和物品在同一次寫檔裡扣／給，
+    //   中途關網頁不會「扣了錢沒拿到」或「拿了東西沒扣錢」；沒選也沒賣的就消失（不會白拿錢）
     const loot = collectLoot(hero);
     const strip = <T extends { loot?: boolean } | null>(it: T) => (it && !it.loot ? { ...it, loot: undefined } : null);
     const baseItems = hero.items.map(strip);
     const returned = hero.bag.filter((b) => !b.loot);
-    const { save, overflow } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned + lootSellTotal(loot), { items: baseItems }, returned);
+    const { save, overflow } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned, { items: baseItems }, returned);
     const cap = storageCap(save);
     const equipUsed = (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length;
     const storageUsed = save.storage.length;
     const toPick = (l: LootEntry) => ({ stack: l.stack, ...(l.where === 'slot' ? { slot: l.index } : {}) });
+    const sold = new Set<number>();
+    let commitOnHide: (() => void) | null = null;
+    const onHide = () => commitOnHide?.();
+    window.addEventListener('pagehide', onHide);
     dialog?.close();
     bag.toggle(false);
     renderEndScreen(endScreen, {
@@ -278,11 +284,18 @@ ${pickCards(save.hero)}
       overflowCount: overflow.count, overflowGold: overflow.gold,
       equipUsed, storageUsed, storageCap: cap,
       bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
+    }, (indices) => {
+      // 賣出其餘：每件只能賣一次
+      const fresh = indices.filter((i) => loot[i] && !sold.has(i));
+      fresh.forEach((i) => sold.add(i));
+      return addGold(fresh.reduce((a, i) => a + lootSellPrice(loot[i].stack.id), 0));
     }, (action, picks) => {
-      // 領取玩家選的掉落：扣回已算進去的賣出金額（沒過關再加買回價，付場外金幣）
-      const chosen = picks.map((i) => loot[i]).filter(Boolean).slice(0, victory ? LOOT.keepMax : LOOT.buybackMax);
+      commitOnHide = null;
+      window.removeEventListener('pagehide', onHide);
+      // 領取玩家選的掉落（沒過關付買回價）
+      const chosen = picks.filter((i) => !sold.has(i)).map((i) => loot[i]).filter(Boolean).slice(0, victory ? LOOT.keepMax : LOOT.buybackMax);
       if (chosen.length) {
-        const cost = chosen.reduce((a, l) => a + lootSellPrice(l.stack.id) + (victory ? 0 : lootBuybackPrice(l.stack.id)), 0);
+        const cost = victory ? 0 : chosen.reduce((a, l) => a + lootBuybackPrice(l.stack), 0);
         if (victory || loadSave().gold >= cost) claimLoot(hero.kind, chosen.map(toPick), -cost);
       }
       if (action === 'again') return startGame();
@@ -292,7 +305,7 @@ ${pickCards(save.hero)}
       sound.setMusic('title');
       renderStart();
       startScreen.style.display = '';
-    });
+    }, (commit) => { commitOnHide = commit; });
     endScreen.style.display = '';
   }
 

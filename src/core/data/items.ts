@@ -52,10 +52,8 @@ export const ELEMENT_STONE = {
 /** 物理技能（元素石只對這些有效）。法術（火焰法師的火系）不算 */
 export const PHYSICAL_SKILLS = new Set(['slash', 'shieldThrow', 'shieldCharge', 'whirlwind', 'arrow', 'tumble', 'deathArrow']);
 
-/** 普攻（「物理／法術技能傷害」詞條不加普攻；普攻吃「普攻攻速」） */
-export const BASIC_ATTACKS = new Set(['slash', 'arrow', 'fireball', 'holyBolt']);
-/** 法術技能（「法術技能傷害」詞條）；普攻不算 */
-export const SPELL_SKILLS = new Set(['fireArrow', 'fireStorm', 'fireNova', 'phoenix', 'fireBomb', 'burnGround', 'smite']);
+/** 法術（「法術技能傷害」詞條）；2026-12-06 使用者第二輪：普攻也吃技能傷害（火球術、聖光彈算法術，橫斬、箭矢算物理） */
+export const SPELL_SKILLS = new Set(['fireball', 'holyBolt', 'fireArrow', 'fireStorm', 'fireNova', 'phoenix', 'fireBomb', 'burnGround', 'smite']);
 /** 技能的元素（「元素傷害」詞條，含普攻） */
 export const SKILL_ELEMENT: Record<string, 'fire' | 'holy'> = {
   fireball: 'fire', fireArrow: 'fire', fireStorm: 'fire', fireNova: 'fire', phoenix: 'fire', fireBomb: 'fire', burnGround: 'fire',
@@ -270,14 +268,15 @@ export interface HeroStats {
   physBonus: number;
   fire: boolean;
   ice: boolean;
-  /** 裝備詞條（2026-12-06）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍倍率、各技能數量 +N */
+  /** 裝備詞條（2026-12-06）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍倍率、技能數量 +N、召喚物 +N */
   critBonus: number;
   atkSpeed: number;
   physDmg: number;
   spellDmg: number;
   elemDmg: { fire: number; holy: number };
   areaMult: number;
-  skillExtra: Record<string, number>;
+  countExtra: number;
+  summonExtra: number;
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
@@ -287,7 +286,7 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   const out: HeroStats = {
     atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
     speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
-    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, skillExtra: {},
+    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0,
   };
   let atkPct = 0;
   let speedPct = 0;
@@ -311,7 +310,8 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
         case 'spellDmg': out.spellDmg += v; break;
         case 'elemDmg': if (a.elem) out.elemDmg[a.elem] += v; break;
         case 'area': area += v; break;
-        case 'skillCount': if (a.skill) out.skillExtra[a.skill] = (out.skillExtra[a.skill] ?? 0) + v; break;
+        case 'skillCount': out.countExtra += v; break;
+        case 'summon': out.summonExtra += v; break;
       }
     }
     const el = ITEMS[id]?.element;

@@ -305,7 +305,7 @@ export class CharacterScreen {
           </div>
         </div>
         <div class="char-foot">
-          <span class="t-gold"><i></i>${save.gold}</span>
+          <span class="t-gold"><i></i>${fmtGold(save.gold)}</span>
           <span>每場結算後，金錢、裝備欄與倉庫都會保留到下一場</span>
           <span>遊玩 ${save.plays} 次・最佳第 ${save.bestWave[1] ?? 0} 波</span>
         </div>

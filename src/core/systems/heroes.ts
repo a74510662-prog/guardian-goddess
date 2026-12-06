@@ -134,7 +134,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1) + (h.skillExtra.fireArrow ?? 0);
+  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1) + h.countExtra;
   if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
@@ -199,21 +199,28 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   if (lv <= 0 || !wants(h, 'fireStorm') || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
-  const dx = target.x - h.x;
-  const dy = target.y - h.y;
-  const len = Math.hypot(dx, dy) || 1;
-  // 從法師身前 1 公尺處生成，朝目標出發
-  const x = h.x + (dx / len) * 1;
-  const y = h.y + (dy / len) * 1;
-  const id = ctx.s.nextId++;
-  ctx.s.zones.push({
-    id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
-    radius: fs.radius * h.areaMult, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
-    damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: target.id,
-  });
+  // 技能數量 +N（數量標籤）：多 N 道龍捲風，依距離追不同的敵人
+  const n = 1 + h.countExtra;
+  const targets = [target, ...enemiesInRange(ctx, h.x, h.y, fs.range).filter((e) => e !== target)
+    .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))].slice(0, n);
+  for (let i = 0; i < n; i++) {
+    const t = targets[i % targets.length];
+    const dx = t.x - h.x;
+    const dy = t.y - h.y;
+    const len = Math.hypot(dx, dy) || 1;
+    // 從法師身前 1 公尺處生成，朝目標出發
+    const x = h.x + (dx / len) * 1;
+    const y = h.y + (dy / len) * 1;
+    const id = ctx.s.nextId++;
+    ctx.s.zones.push({
+      id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
+      radius: fs.radius * h.areaMult, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
+      damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: t.id,
+    });
+    ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
+  }
   h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireStorm ?? 1);
-  h.facing = dx >= 0 ? 1 : -1;
-  ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
+  h.facing = target.x >= h.x ? 1 : -1;
   return true;
 }
 
@@ -248,7 +255,9 @@ function castPhoenix(ctx: Ctx, h: Hero): boolean {
   h.facing = target.x >= h.x ? 1 : -1;
   // 召喚完就開始冷卻，場上可以同時有多隻鳳凰
   h.skillReadyAt.phoenix = now + ph.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.phoenix ?? 1);
-  summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y);
+  // 召喚物 +N（召喚標籤）：一次多召喚 N 隻，排在法師身旁
+  const n = 1 + h.summonExtra;
+  for (let i = 0; i < n; i++) summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y + (i - (n - 1) / 2) * 1.4);
   return true;
 }
 
@@ -336,7 +345,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     hits.push({ e, ex, ey, d: el - e.radius });
   }
   hits.sort((a, b) => a.d - b.d);
-  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + (h.skillExtra.slash ?? 0))) {
+  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + h.countExtra)) {
     const { amount, crit } = rollDamage(ctx, h.atk, sl.damageMult * (heavy ? sl.heavyMult : 1));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'slash',
@@ -358,7 +367,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, ww.radius * h.areaMult);
     if (near.length > 0) {
-      const duration = ww.duration + (h.skillExtra.whirlwind ?? 0) * ww.tick;
+      const duration = ww.duration + h.countExtra * ww.tick;
       h.spinUntil = now + duration;
       h.spinTickAt = now;
       h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.whirlwind ?? 1);
@@ -488,18 +497,25 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   }
   const dx = best.x - h.x;
   const dy = best.y - h.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const id = s.nextId++;
-  s.projectiles.push({
-    id, kind: 'shield', team: 'hero', ownerId: h.id, targetId: 0,
-    x: h.x, y: h.y, px: h.x, py: h.y, speed: st.speed,
-    vx: (dx / len) * st.speed, vy: (dy / len) * st.speed,
-    damageMult: st.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 4,
-    returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
-  });
+  const base = Math.atan2(dy, dx);
+  // 技能數量 +N（數量標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
+  const n = 1 + h.countExtra;
+  for (let i = 0; i < n; i++) {
+    const off = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 9);
+    const ux = Math.cos(base + off);
+    const uy = Math.sin(base + off);
+    const id = s.nextId++;
+    s.projectiles.push({
+      id, kind: 'shield', team: 'hero', ownerId: h.id, targetId: 0,
+      x: h.x, y: h.y, px: h.x, py: h.y, speed: st.speed,
+      vx: ux * st.speed, vy: uy * st.speed,
+      damageMult: st.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 4,
+      returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
+    });
+    ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: ux, dirY: uy });
+  }
   h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.shieldThrow ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
-  ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: dx / len, dirY: dy / len });
 }
 
 // ================= 攻箭手 =================
@@ -560,7 +576,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
     id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
     damageMult: dmg, baseAtk: h.atk, splash: 0, expireAt: now + (death ? 8 : 2),
-    skill, hitsLeft: death ? A.deathArrow.hits + (h.skillExtra.deathArrow ?? 0) : 1, nextHitAt: 0, seekRange: range,
+    skill, hitsLeft: death ? A.deathArrow.hits + h.countExtra : 1, nextHitAt: 0, seekRange: range,
   });
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire, ice: h.elemIce });
@@ -618,7 +634,7 @@ function updateRoll(ctx: Ctx, h: Hero): void {
   h.moving = false;
   // 3 支箭：3 隻以上各打一隻；2 隻＝2＋1；1 隻＝3 支都打牠
   const range = archerRangeOf(h);
-  const arrows = T.arrows + (h.skillExtra.tumble ?? 0);
+  const arrows = T.arrows + h.countExtra;
   const targets = enemiesInRange(ctx, h.x, h.y, range)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))
     .slice(0, arrows);
@@ -689,13 +705,14 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
   const B = PRIEST.holyBeam;
   const lv = h.skillLevels.holyBeam ?? 0;
   if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0)) return false;
-  if (enemiesInRange(ctx, h.x, h.y, B.radius).length === 0) return false;
+  const radius = B.radius * h.areaMult;
+  if (enemiesInRange(ctx, h.x, h.y, radius).length === 0) return false;
   const amount = h.atk * B.healMult * skillLevelMult(lv);
-  const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= B.radius);
+  const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= radius);
   for (const o of targets) healHero(ctx, h, 'holyBeam', o, amount);
   // 2026-12-05 使用者特例：聖光束可以幫女神回血，量只有一般角色的 2%
   const st = ctx.s.statue;
-  const statueIn = st.hp > 0 && dist(h.x, h.y, st.x, st.y) - st.radius <= B.radius;
+  const statueIn = st.hp > 0 && dist(h.x, h.y, st.x, st.y) - st.radius <= radius;
   if (statueIn) {
     const amt = Math.min(st.maxHp - st.hp, Math.round(amount * B.goddessRatio));
     if (amt > 0) {
@@ -705,7 +722,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
     }
   }
   h.skillReadyAt.holyBeam = now + cdOf(h, 'holyBeam', B.cooldown);
-  ctx.events.push({ type: 'holyBeam', time: now, heroId: h.id, x: h.x, y: h.y, radius: B.radius, targets: targets.map((o) => o.id), statue: statueIn });
+  ctx.events.push({ type: 'holyBeam', time: now, heroId: h.id, x: h.x, y: h.y, radius, targets: targets.map((o) => o.id), statue: statueIn });
   return true;
 }
 
@@ -763,7 +780,7 @@ function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   let from: Hero = h;
   let cur = pick(h.x, h.y, -1);
   if (!cur) return false;
-  for (let i = 0; i < W.hops + (h.skillExtra.healWind ?? 0) && cur; i++) {
+  for (let i = 0; i < W.hops + h.countExtra && cur; i++) {
     schedule(ctx, { type: 'healWindHop', at: now + i * W.hopGap, heroId: h.id, fromId: from.id, toId: cur.id, index: i, amount });
     hp.set(cur.id, Math.min(cur.maxHp, (hp.get(cur.id) ?? 0) + amount));
     from = cur;

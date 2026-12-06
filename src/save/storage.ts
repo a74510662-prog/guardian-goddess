@@ -171,6 +171,14 @@ export function getLoadout(data: SaveData, hero: HeroKind): Loadout {
   return data.loadouts[hero] ?? emptyLoadout();
 }
 
+/** 場外金幣加減（結算畫面「賣出其餘」用），回傳新的金幣。金幣用一般數字（double），1 京以內都精確，不做 32 位元運算 */
+export function addGold(delta: number): number {
+  const data = loadSave();
+  data.gold = Math.max(0, Math.floor(data.gold + delta));
+  writeSave(data);
+  return data.gold;
+}
+
 /** 升級倉庫：扣 30 萬場外金幣加一頁。成功回傳 null，失敗回傳原因 */
 export function upgradeStorage(): string | null {
   const data = loadSave();

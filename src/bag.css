@@ -105,10 +105,10 @@
 .cs-upgrade.confirm { background: linear-gradient(#ffd0b0, #e07040); }
 .cs-up-max, .cs-up-poor { font-size: 12px; color: #a89878; }
 
-/* ---------- 裝備品質（2026-12-06 掉落四層判定；顏色暫定：白、綠、藍、橘） ---------- */
-.bag-cell.q1, .cs-slot.q1, .slot.inv.q1, .es-item.q1 .es-icon { border-color: #5fd35f; box-shadow: inset 0 0 8px rgba(95, 211, 95, 0.55); }
-.bag-cell.q2, .cs-slot.q2, .slot.inv.q2, .es-item.q2 .es-icon { border-color: #4aa8ff; box-shadow: inset 0 0 9px rgba(74, 168, 255, 0.6); }
-.bag-cell.q3, .cs-slot.q3, .slot.inv.q3, .es-item.q3 .es-icon { border-color: #ff9a2e; box-shadow: inset 0 0 10px rgba(255, 154, 46, 0.7), 0 0 6px rgba(255, 154, 46, 0.45); }
+/* ---------- 裝備品質（2026-12-06 第二輪使用者定：白、藍、金、橘） ---------- */
+.bag-cell.q1, .cs-slot.q1, .slot.inv.q1, .es-item.q1 .es-icon { border-color: #4aa8ff; box-shadow: inset 0 0 9px rgba(74, 168, 255, 0.6); }
+.bag-cell.q2, .cs-slot.q2, .slot.inv.q2, .es-item.q2 .es-icon { border-color: #ffd84a; box-shadow: inset 0 0 10px rgba(255, 216, 74, 0.65); }
+.bag-cell.q3, .cs-slot.q3, .slot.inv.q3, .es-item.q3 .es-icon { border-color: #ff8a1e; box-shadow: inset 0 0 10px rgba(255, 138, 30, 0.75), 0 0 6px rgba(255, 138, 30, 0.5); }
 .q-name { font-weight: 700; }
 .q-tag { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: 1px; background: rgba(255, 255, 255, 0.08); color: #d8cdb4; }
 .affix-list { margin: 3px 0 2px; font-size: 12px; line-height: 1.45; color: #9ad0ff; text-align: left; }
@@ -131,3 +131,21 @@
   color: #eadfc4; background: rgba(255, 255, 255, 0.06); border: 1.5px solid #6a5a3a;
 }
 .es-pick.on { color: #10301a; background: linear-gradient(#c8ffc0, #60c050); border-color: #e8ffe0; }
+
+/* 結算：賣出其餘、離開確認（2026-12-06 第二輪） */
+.es-sellbar:empty { display: none; }
+.es-sellbar { margin-top: 8px; text-align: right; }
+.es-sellrest, .es-confirm-btns button {
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 6px 14px; border-radius: 8px;
+  color: #2a1400; background: linear-gradient(#ffe9a0, #e0a830); border: 1.5px solid #fff2c0; white-space: nowrap;
+}
+.es-sellrest:hover, .es-confirm-btns button:hover { filter: brightness(1.1); }
+.es-sellgold { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; }
+.es-card { position: relative; }
+.es-confirm { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 12, 0.6); border-radius: inherit; }
+.es-confirm-card { background: #231b2c; border: 1.5px solid var(--gold); border-radius: 12px; padding: 18px 22px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); max-width: 460px; }
+.es-confirm-title { font-family: var(--serif); font-weight: 900; font-size: 19px; color: var(--gold); margin-bottom: 6px; }
+.es-confirm-text { font-size: 14px; color: #eadfc4; margin-bottom: 14px; }
+.es-confirm-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.es-confirm-btns button[data-c="leave"] { background: linear-gradient(#e8d8c8, #a89078); border-color: #f0e4d8; }
+.es-confirm-btns button[data-c="cancel"] { background: rgba(255, 255, 255, 0.08); color: #eadfc4; border-color: #6a5a3a; }

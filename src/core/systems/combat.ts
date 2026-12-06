@@ -1,7 +1,7 @@
 import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
 import { ELITE, ENEMIES, CAMP } from '../data/enemies';
-import { BASIC_ATTACKS, ELEMENT_STONE, PHYSICAL_SKILLS, SKILL_ELEMENT, SPELL_SKILLS } from '../data/items';
+import { ELEMENT_STONE, PHYSICAL_SKILLS, SKILL_ELEMENT, SPELL_SKILLS } from '../data/items';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
@@ -55,12 +55,10 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
       crit = true;
       amount = Math.round(amount * CRIT_MULT);
     }
-    // 物理／法術技能傷害（不含普攻）、元素傷害（含普攻）
+    // 物理／法術技能傷害、元素傷害（都含普攻；2026-12-06 使用者第二輪）
     let bonus = 0;
-    if (!BASIC_ATTACKS.has(o.skill)) {
-      if (PHYSICAL_SKILLS.has(o.skill)) bonus += src.physDmg;
-      else if (SPELL_SKILLS.has(o.skill)) bonus += src.spellDmg;
-    }
+    if (PHYSICAL_SKILLS.has(o.skill)) bonus += src.physDmg;
+    else if (SPELL_SKILLS.has(o.skill)) bonus += src.spellDmg;
     const el = SKILL_ELEMENT[o.skill];
     if (el) bonus += src.elemDmg[el];
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));

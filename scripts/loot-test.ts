@@ -2,7 +2,7 @@
 // 用法：npx tsx scripts/loot-test.ts
 import { AFFIXES, AFFIX_COUNT, rollAffixes, rollQuality, describeAffix } from '../src/core/data/affixes';
 import { ITEMS, computeStats } from '../src/core/data/items';
-import { lootPool } from '../src/core/data/loot';
+import { lootBuybackPrice, lootPool } from '../src/core/data/loot';
 import type { HeroKind, ItemStack } from '../src/core/types';
 
 let seed = 12345;
@@ -36,6 +36,7 @@ for (const h of heroes) {
         const aff = rollAffixes(rnd, id, q, 0, h);
         check(aff.length === AFFIX_COUNT[q] || aff.length < AFFIX_COUNT[q], `${id} q${q} 條數 ${aff.length}`);
         check(new Set(aff.map((a) => a.k)).size === aff.length, `${id} 重複詞條`);
+        check(aff.filter((a) => AFFIXES[a.k].skillGroup).length <= 1, `${id} 技能類（數量／範圍／召喚物）超過 1 條`);
         for (const a of aff) {
           tierCount[a.t - 1]++;
           keyCount[a.k] = (keyCount[a.k] ?? 0) + 1;
@@ -54,11 +55,15 @@ console.log('詞條階分布（全部品質混合）:', tierCount.join(' / '));
 console.log('詞條出現次數:', JSON.stringify(keyCount));
 
 // 3. 套用到數值
-const sword: ItemStack = { id: 'swordIron', charges: 1, q: 3, affixes: [{ k: 'atkPct', t: 4 }, { k: 'crit', t: 2 }, { k: 'skillCount', t: 1, skill: 'whirlwind' }] };
+const sword: ItemStack = { id: 'swordIron', charges: 1, q: 3, affixes: [{ k: 'atkPct', t: 4 }, { k: 'crit', t: 2 }, { k: 'skillCount', t: 1 }] };
 const base = computeStats('knightLeon', [{ id: 'swordIron', charges: 1 }]);
 const st = computeStats('knightLeon', [sword]);
-console.log(`騎士長劍 普通 atk=${base.atk}；傳說（攻擊 4 階、暴擊 2 階、旋風 +1 段）atk=${st.atk} crit=${st.critBonus} extra=${JSON.stringify(st.skillExtra)}`);
-check(st.atk > base.atk && Math.abs(st.critBonus - 0.045) < 1e-9 && st.skillExtra.whirlwind === 1, '詞條沒有套用');
+console.log(`騎士長劍 普通 atk=${base.atk}；傳說（攻擊 4 階、暴擊 2 階、技能數量 +1）atk=${st.atk} crit=${st.critBonus} countExtra=${st.countExtra}`);
+check(st.atk > base.atk && Math.abs(st.critBonus - 0.045) < 1e-9 && st.countExtra === 1, '詞條沒有套用');
+const staff = computeStats('fireMage', [{ id: 'staffRuby', charges: 1, q: 2, affixes: [{ k: 'summon', t: 1 }, { k: 'spellDmg', t: 1 }] }]);
+check(staff.summonExtra === 1 && staff.spellDmg > 0, '召喚物 +1 沒有套用');
+// 買回價：品質倍率
+for (const q of [0, 1, 2, 3] as const) console.log(`  紅玉法杖（市價 320）${['普通', '精良', '稀有', '傳說'][q]} 買回價 ${lootBuybackPrice({ id: 'staffRuby', q })}`);
 for (const a of sword.affixes!) console.log('  ', describeAffix(a));
 
 console.log(fail ? `失敗 ${fail} 項` : '全部通過');
