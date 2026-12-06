@@ -38,7 +38,7 @@ export const RACE_PACKS: RacePack[] = [
   {
     id: 'human', name: '人類', chapter: 1,
     heroes: [
-      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、挑釁之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬' },
+      { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、堅守之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬' },
       { file: 'priest.svg', name: '祭司・米拉', role: '補', status: 'done', note: '2026-12-06 程式畫替代圖（含頭像、5 個技能圖示 skills/{priest_bolt,holy_beam,smite,heal_wind,sanctuary}_icon.svg），等 GPT 正式圖。技能：聖光彈｜聖光束、懲戒術、治癒之風｜神聖祝福' },
       { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
       { file: 'fire_mage_painted.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切）' },

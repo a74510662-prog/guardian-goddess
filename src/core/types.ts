@@ -211,7 +211,7 @@ export interface Hero extends Positioned {
   spinUntil: number;
   /** 旋風迴旋斬下一次造成傷害的時間 */
   spinTickAt: number;
-  /** 減傷狀態結束時間（騎士：挑釁之盾） */
+  /** 減傷狀態結束時間（騎士：堅守之盾） */
   guardUntil: number;
   /** 減傷比例 0..1 */
   guardReduce: number;

@@ -109,7 +109,7 @@ export function frenzyBonus(level: number): number {
   return t[Math.max(0, Math.min(t.length - 1, level - 1))];
 }
 
-/** 挑釁之盾各等級：持續時間與減傷 */
+/** 堅守之盾各等級：持續時間與減傷 */
 export function tauntAt(level: number): { duration: number; reduce: number } {
   const t = KNIGHT_LEON.taunt;
   const k = Math.max(0, level - 1);
@@ -259,9 +259,12 @@ export const KNIGHT_LEON = {
     stun: 0.3,
   },
   taunt: {
-    name: '挑釁之盾',
+    name: '堅守之盾',
     cooldown: 7,
+    /** 周圍這麼遠有敵人才舉盾（嘲諷範圍也沿用） */
     radius: 6.5,
+    /** 2026-12-06 使用者：挑釁之盾改成堅守之盾，嘲諷改由天賦提供（本體只剩減傷） */
+    tauntEnemies: false,
     duration: 3,
     /** 期間自己受到的傷害減少比例 */
     reduce: 0.4,
@@ -275,9 +278,9 @@ export const KNIGHT_LEON = {
     /** 範圍傷害（2026-12-03 使用者定）：飛行直線左右各這麼寬內的敵人都會被打到（整條路線約 3.6 公尺寬） */
     hitRadius: 1.8,
     damageMult: 1.1,
-    /** 去程擊退＋僵直 */
-    knockback: 4,
-    stun: 0.5,
+    /** 2026-12-06 使用者：飛盾本體只剩範圍傷害，擊退／僵直改由天賦提供（0＝沒有） */
+    knockback: 0,
+    stun: 0,
   },
   /** 盾牌衝鋒（2026-12-03 使用者定）：舉盾向前高速衝撞，撞飛路線上的敵人，抵達時落地範圍傷害並暈眩 2 秒 */
   shieldCharge: {
@@ -289,11 +292,13 @@ export const KNIGHT_LEON = {
     /** 路線上被撞到的判定寬度、傷害、擊退（往兩側撞開） */
     pathWidth: 1.2,
     pathMult: 0.8,
-    pathKnock: 9,
+    /** 2026-12-06 使用者：衝鋒的特殊效果（撞開、暈眩）改由天賦提供，本體只剩傷害（0＝沒有） */
+    pathKnock: 0,
     /** 抵達時的落地衝擊 */
     impactRadius: 2.8,
     impactMult: 1.4,
-    impactStun: 2,
+    impactKnock: 0,
+    impactStun: 0,
   },
   /** 大招：旋風迴旋斬，以自己為中心揮劍旋轉，周圍敵人持續受傷（可以邊轉邊走） */
   whirlwind: {

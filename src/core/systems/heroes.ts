@@ -294,14 +294,14 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   const now = s.time;
   const def = KNIGHT_LEON;
 
-  // 挑釁之盾：附近有敵人就自動施放，嘲諷範圍內所有敵人並減傷
+  // 堅守之盾：附近有敵人就自動舉盾減傷（嘲諷要天賦才有，tauntEnemies）
   const tt = def.taunt;
   const tlv = h.skillLevels.taunt ?? 0;
   const ta = tauntAt(tlv);
   if (tlv > 0 && wants(h, 'taunt') && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
-      for (const e of near) {
+      if (tt.tauntEnemies) for (const e of near) {
         e.tauntUntil = now + ta.duration;
         e.tauntBy = h.id;
         e.targetHeroId = h.id;
@@ -447,7 +447,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const { amount, crit } = rollDamage(ctx, h.atk, sc.pathMult * lm);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
-      knock: { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock },
+      knock: sc.pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock } : undefined,
     });
   }
   if (len - step > 0.05 && now < c.endAt) return;
@@ -459,7 +459,8 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const { amount, crit } = rollDamage(ctx, h.atk, sc.impactMult * lm);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
-      knock: { dx: e.x - h.x, dy: e.y - h.y, speed: 3 }, stun: sc.impactStun,
+      knock: sc.impactKnock > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: sc.impactKnock } : undefined,
+      stun: sc.impactStun > 0 ? sc.impactStun : undefined,
     });
   }
   ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: impactR });

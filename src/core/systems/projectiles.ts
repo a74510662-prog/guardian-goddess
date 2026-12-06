@@ -148,8 +148,8 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
     const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow',
-      knock: p.returning ? undefined : { dx: p.vx, dy: p.vy, speed: st.knockback },
-      stun: p.returning ? undefined : st.stun,
+      knock: p.returning || st.knockback <= 0 ? undefined : { dx: p.vx, dy: p.vy, speed: st.knockback },
+      stun: p.returning || st.stun <= 0 ? undefined : st.stun,
     });
   }
   return true;

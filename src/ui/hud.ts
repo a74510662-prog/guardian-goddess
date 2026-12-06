@@ -104,7 +104,7 @@ function collectStatuses(hero: Hero, t: number): StatusEntry[] {
   // 技能效果
   if (hero.alive && hero.casting) out.push({ id: 'cast', type: 'skill', icon: SVG.cast, name: '詠唱中', desc: '正在施放技能', label: '詠唱' });
   if (hero.alive) {
-    timed('guard', 'skill', ICONS.shieldTaunt, '挑釁之盾', `受到的傷害減少 ${pct(hero.guardReduce)}`, hero.guardUntil);
+    timed('guard', 'skill', ICONS.shieldTaunt, KNIGHT_LEON.taunt.name, `受到的傷害減少 ${pct(hero.guardReduce)}`, hero.guardUntil);
     timed('spin', 'skill', ICONS.whirlwind, '旋風迴旋斬', '旋轉揮劍，持續傷害周圍的敵人', hero.spinUntil);
   }
   // 2026-12-06 使用者：技能持續只顯示作用在自己身上的效果（火鳳凰等召喚物不算）
@@ -190,20 +190,20 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       },
       {
         key: 'taunt', icon: ICONS.shieldTaunt, name: K.taunt.name, tag: '招牌技', signature: true,
-        stats: (hero, lv) => { const t = tauntAt(Math.max(1, lv)); return `嘲諷 <b>${t.duration}</b> 秒｜減傷 <b>${Math.round(t.reduce * 100)}%</b>｜冷卻 <b>${cdOf(K.taunt.cooldown)(hero, lv)}</b> 秒`; },
-        desc: () => `舉盾嘲諷周圍 ${K.taunt.radius} 公尺的敵人，讓牠們只打你。`,
+        stats: (hero, lv) => { const t = tauntAt(Math.max(1, lv)); return `持續 <b>${t.duration}</b> 秒｜減傷 <b>${Math.round(t.reduce * 100)}%</b>｜冷卻 <b>${cdOf(K.taunt.cooldown)(hero, lv)}</b> 秒`; },
+        desc: () => `周圍 ${K.taunt.radius} 公尺內有敵人時舉盾，減少自己受到的傷害。`,
         cooldown: ready('taunt', K.taunt.cooldown),
       },
       {
         key: 'shieldThrow', icon: ICONS.shieldThrow, name: K.shieldThrow.name, tag: '技能',
         stats: (hero, lv) => `傷害 <b>${n(hero, K.shieldThrow.damageMult, lv)}</b>（去回各一次）｜冷卻 <b>${cdOf(K.shieldThrow.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `盾牌直線飛出 ${K.shieldThrow.range} 公尺再飛回，路線寬 ${K.shieldThrow.hitRadius * 2} 公尺內的敵人都受傷，去程擊退。`,
+        desc: () => `盾牌直線飛出 ${K.shieldThrow.range} 公尺再飛回，路線寬 ${K.shieldThrow.hitRadius * 2} 公尺內的敵人都受傷。`,
         cooldown: ready('shieldThrow', K.shieldThrow.cooldown),
       },
       {
         key: 'shieldCharge', icon: ICONS.shieldCharge, name: K.shieldCharge.name, tag: '技能',
         stats: (hero, lv) => `衝撞 <b>${n(hero, K.shieldCharge.pathMult, lv)}</b>｜落地 <b>${n(hero, K.shieldCharge.impactMult, lv)}</b>｜冷卻 <b>${cdOf(K.shieldCharge.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `衝向敵群撞開路上的敵人，落地範圍傷害並暈眩 ${K.shieldCharge.impactStun} 秒。`,
+        desc: () => `衝向敵群，路上的敵人受傷，落地時造成範圍傷害。`,
         cooldown: ready('shieldCharge', K.shieldCharge.cooldown),
       },
       {

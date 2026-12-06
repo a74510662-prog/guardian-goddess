@@ -910,7 +910,7 @@ export class GameView {
           });
         }
       }
-      // 挑釁之盾減傷中：腳下金色護盾光點
+      // 堅守之盾減傷中：腳下金色護盾光點
       if (h.alive && s.time < h.guardUntil && Math.random() < 0.5) {
         const ang = Math.random() * Math.PI * 2;
         this.additive.emit({
