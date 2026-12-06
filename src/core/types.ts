@@ -240,6 +240,14 @@ export interface Hero extends Positioned {
   roll: { tx: number; ty: number; endAt: number } | null;
   /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
   invulnUntil: number;
+  /** 裝備詞條（recomputeStats 算）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍、各技能數量 +N */
+  critBonus: number;
+  atkSpeed: number;
+  physDmg: number;
+  spellDmg: number;
+  elemDmg: { fire: number; holy: number };
+  areaMult: number;
+  skillExtra: Record<string, number>;
   /** 本場統計（結算畫面用） */
   stats: HeroRunStats;
 }
@@ -266,11 +274,31 @@ export type LootSource = 'boss' | 'boarKing' | 'camp' | 'elite' | 'normal';
 /** 傷害來源分類（自身承受傷害統計用） */
 export type DamageFrom = 'enemy' | 'boss' | 'camp';
 
+/** 裝備品質：0 普通、1 精良、2 稀有、3 傳說（2026-12-06 掉落四層判定） */
+export type Quality = 0 | 1 | 2 | 3;
+
+/** 詞條代號（見 data/affixes.ts） */
+export type AffixKey =
+  | 'atkPct' | 'armor' | 'maxHp' | 'regen' | 'speedPct' | 'cdr' | 'crit'
+  | 'atkSpeed' | 'physDmg' | 'spellDmg' | 'elemDmg' | 'area' | 'skillCount';
+
+/** 一條詞條：代號、階數 1～4；技能數量指定的技能、元素傷害的元素 */
+export interface AffixRoll {
+  k: AffixKey;
+  t: 1 | 2 | 3 | 4;
+  skill?: string;
+  elem?: 'fire' | 'holy';
+}
+
 export interface ItemStack {
   id: ItemId;
   charges: number;
   /** 本場掉落撿到的（結算時列出；沒被選的自動賣掉）。存檔時會被清掉 */
   loot?: boolean;
+  /** 品質（沒寫＝普通；商人買的都是普通） */
+  q?: Quality;
+  /** 詞條（條數＝品質決定） */
+  affixes?: AffixRoll[];
 }
 
 export interface Enemy extends Positioned {
@@ -537,7 +565,7 @@ export type GameEvent =
   | { type: 'statueRegen'; time: number; amount: number }
   | { type: 'campLoot'; time: number; heroId: EntityId; bonus: number }
   /** 掉寶（2026-12-06 簡易掉寶）：從 (x, y) 掉出、飛向英雄；equipped＝直接穿上，否則放進臨時包包 */
-  | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean; src: LootSource }
+  | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean; src: LootSource; quality: Quality }
   | { type: 'campReset'; time: number; enemyId: EntityId }
   /** 野豬突擊：預警（直線，從 f 到 t、寬 width）與開始衝刺 */
   | { type: 'campChargeWarn'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; width: number; until: number }

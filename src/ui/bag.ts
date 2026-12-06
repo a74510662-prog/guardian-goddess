@@ -7,6 +7,7 @@ import { ITEMS, SELL_RATE, describeItem, sellPrice } from '../core/data/items';
 import type { Hero } from '../core/types';
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget } from './dnd';
+import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 
 export class BagPanel {
   readonly el: HTMLDivElement;
@@ -85,7 +86,7 @@ export class BagPanel {
     if (!this.isOpen || !hero) return;
     this.hero = hero;
     this.el.style.bottom = `${bottomPx + 14}px`;
-    const key = hero.bag.map((b) => `${b.id}:${b.charges}:${b.loot ? 1 : 0}`).join(',');
+    const key = hero.bag.map((b) => `${b.id}:${b.charges}:${b.loot ? 1 : 0}:${b.q ?? 0}`).join(',');
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.sel = -1;
@@ -104,8 +105,8 @@ export class BagPanel {
       ? hero.bag.map((it, i) => {
         const def = ITEMS[it.id];
         const wrong = def?.heroes && !def.heroes.includes(hero.kind);
-        const tip = def ? `${def.name}（${def.slot === 'weapon' ? '武器' : '物品'}）\n${describeItem(def)}${wrong ? '\n這個英雄無法使用' : ''}\n點一下選取、雙擊裝上` : '';
-        return `<div class="bag-cell" draggable="true" data-i="${i}" title="${tip.replace(/"/g, '&quot;')}" style="background-image:url(${itemIcon(it.id)})">${it.charges > 1 ? `<span>${it.charges}</span>` : ''}${it.loot ? '<em class="loot-tag">掉落</em>' : ''}</div>`;
+        const tip = def ? stackTooltip(it, `${wrong ? '這個英雄無法使用\n' : ''}點一下選取、雙擊裝上`) : '';
+        return `<div class="bag-cell ${qClass(it)}" draggable="true" data-i="${i}" title="${tip.replace(/"/g, '&quot;')}" style="background-image:url(${itemIcon(it.id)})">${it.charges > 1 ? `<span>${it.charges}</span>` : ''}${it.loot ? '<em class="loot-tag">掉落</em>' : ''}</div>`;
       }).join('')
       : '<div class="bag-empty">包包是空的</div>';
     // 也可以拖到裝備欄指定的格子（有東西就互換，換下來的回到臨時包包）
@@ -119,8 +120,8 @@ export class BagPanel {
     const def = it ? ITEMS[it.id] : undefined;
     if (it && def) {
       const wrong = def.heroes && !def.heroes.includes(hero.kind);
-      this.detail.innerHTML = `<div class="bd-name">${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}${it.loot ? '<em class="bd-loot">本場掉落</em>' : ''}</div>
-        <div class="bd-desc">${describeItem(def)}${wrong ? '　<b class="warn">這個英雄無法使用</b>' : ''}</div>
+      this.detail.innerHTML = `<div class="bd-name">${stackNameHtml(it)}${it.charges > 1 ? ` ×${it.charges}` : ''}${it.loot ? '<em class="bd-loot">本場掉落</em>' : ''}</div>
+        <div class="bd-desc">${describeItem(def)}${wrong ? '　<b class="warn">這個英雄無法使用</b>' : ''}</div>${affixHtml(it)}
         <div class="bd-act">
           <button type="button" class="char-btn" data-do="equip"${wrong ? ' disabled' : ''}>裝上</button>
           <button type="button" class="char-btn sell" data-do="sell">賣出 <span class="coin-ic"></span>+${fmtGold(sellPrice(it))}</button>

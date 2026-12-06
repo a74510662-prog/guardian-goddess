@@ -20,6 +20,7 @@ const waveLog: string[] = [];
 let fireArrowChecked = false;
 let lootDrops = 0;
 const lootBySrc: Record<string, number> = {};
+const lootByQ = [0, 0, 0, 0];
 const killBy: Record<string, number> = {};
 
 // 波次之間的補給：請女神回血、換更好的武器、空格買飾品防具（測試用：直接瞬移到 NPC 旁邊）
@@ -172,7 +173,7 @@ while (tick < 20 * 60 * 30) {
       if (ev.crit) stats.crit++;
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
-    if (ev.type === 'lootDrop') { lootDrops++; lootBySrc[ev.src] = (lootBySrc[ev.src] ?? 0) + 1; }
+    if (ev.type === 'lootDrop') { lootDrops++; lootBySrc[ev.src] = (lootBySrc[ev.src] ?? 0) + 1; lootByQ[ev.quality]++; }
     // Boss 統計（2026-12-04 新 Boss 獸人戰士）
     if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
     if (ev.type === 'phoenixDeath') bossStat.phoenixToEgg = (bossStat.phoenixToEgg ?? 0) + 1;
@@ -214,6 +215,6 @@ console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', 
   console.log(`結算統計：EXP=${h0.stats.expEarned} 對敵人=[${fmt(h0.stats.dmgEnemy)}] 對Boss=[${fmt(h0.stats.dmgBoss)}] 承受=${JSON.stringify(h0.stats.taken)}`);
   console.log(`生命恢復=[${fmt(h0.stats.heal)}] 治療輸出=${JSON.stringify(Object.fromEntries(Object.entries(h0.stats.healDone).map(([k, v]) => [skillDisplayName(k), { 自己: Math.round(v.self), 隊友: Math.round(v.ally), 女神: Math.round(v.goddess) }])))}`);
   const loot = collectLoot(h0);
-  console.log(`掉落事件 ${lootDrops} 件（含被賣掉的） 來源=${JSON.stringify(lootBySrc)} 擊殺分類=${JSON.stringify(killBy)} 掉寶增益=${s.heroes[0].lootBonus.toFixed(1)}`);
-  console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}(${l.where})`).join('、') || '無'}`);
+  console.log(`掉落事件 ${lootDrops} 件（含被賣掉的） 來源=${JSON.stringify(lootBySrc)} 擊殺分類=${JSON.stringify(killBy)} 掉寶增益=${s.heroes[0].lootBonus.toFixed(1)} 品質(普/精/稀/傳)=${lootByQ.join('/')}`);
+  console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}${l.stack.q ? `[q${l.stack.q}:${(l.stack.affixes ?? []).map((a) => `${a.k}${a.t}${a.skill ? `@${a.skill}` : ''}`).join(',')}]` : ''}(${l.where})`).join('、') || '無'}`);
 }

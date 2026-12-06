@@ -6,6 +6,11 @@ import {
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
+import { affixLines, stackNameHtml } from './item-text';
+import type { ItemStack } from '../core/types';
+
+/** 詞條附在說明後面（賣東西的卡片） */
+const affixText = (it: ItemStack) => (it.affixes?.length ? `；${affixLines(it).join('、')}` : '');
 
 export type DialogKind = ShopId | 'goddess';
 export type TradeRequest =
@@ -234,16 +239,16 @@ export class TradeDialog {
         any = true;
         const def = ITEMS[it.id];
         html += card({
-          act: 'sell', slot: i, icon: itemIcon(it.id), name: def.name + (it.charges > 1 ? ` ×${it.charges}` : ''),
-          price: sellPrice(it), desc: describeItem(def), disabled: !near, sell: true,
+          act: 'sell', slot: i, icon: itemIcon(it.id), name: stackNameHtml(it) + (it.charges > 1 ? ` ×${it.charges}` : ''),
+          price: sellPrice(it), desc: describeItem(def) + affixText(it), disabled: !near, sell: true,
         });
       });
       h.bag.forEach((it, i) => {
         any = true;
         const def = ITEMS[it.id];
         html += card({
-          act: 'sell', bag: i, icon: itemIcon(it.id), name: `${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">包包</span>`,
-          price: sellPrice(it), desc: describeItem(def), disabled: !near, sell: true,
+          act: 'sell', bag: i, icon: itemIcon(it.id), name: `${stackNameHtml(it)}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">包包</span>`,
+          price: sellPrice(it), desc: describeItem(def) + affixText(it), disabled: !near, sell: true,
         });
       });
       if (!any) html = '<div class="t-empty">裝備欄和臨時包包都沒有可以出售的東西</div>';

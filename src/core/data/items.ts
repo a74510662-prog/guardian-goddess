@@ -1,6 +1,7 @@
 // 商店物品、武器、女神服務的數值表。
 import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId } from '../types';
 import { HEROES } from './heroes';
+import { affixValue } from './affixes';
 
 export interface ItemStats {
   atk?: number;
@@ -50,6 +51,16 @@ export const ELEMENT_STONE = {
 
 /** 物理技能（元素石只對這些有效）。法術（火焰法師的火系）不算 */
 export const PHYSICAL_SKILLS = new Set(['slash', 'shieldThrow', 'shieldCharge', 'whirlwind', 'arrow', 'tumble', 'deathArrow']);
+
+/** 普攻（「物理／法術技能傷害」詞條不加普攻；普攻吃「普攻攻速」） */
+export const BASIC_ATTACKS = new Set(['slash', 'arrow', 'fireball', 'holyBolt']);
+/** 法術技能（「法術技能傷害」詞條）；普攻不算 */
+export const SPELL_SKILLS = new Set(['fireArrow', 'fireStorm', 'fireNova', 'phoenix', 'fireBomb', 'burnGround', 'smite']);
+/** 技能的元素（「元素傷害」詞條，含普攻） */
+export const SKILL_ELEMENT: Record<string, 'fire' | 'holy'> = {
+  fireball: 'fire', fireArrow: 'fire', fireStorm: 'fire', fireNova: 'fire', phoenix: 'fire', fireBomb: 'fire', burnGround: 'fire',
+  holyBolt: 'holy', smite: 'holy',
+};
 
 /** 藥劑的暫時效果 */
 export const BUFFS: Record<BuffKind, { name: string; duration: number; speed?: number; atkMult?: number; text: string }> = {
@@ -259,6 +270,14 @@ export interface HeroStats {
   physBonus: number;
   fire: boolean;
   ice: boolean;
+  /** 裝備詞條（2026-12-06）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍倍率、各技能數量 +N */
+  critBonus: number;
+  atkSpeed: number;
+  physDmg: number;
+  spellDmg: number;
+  elemDmg: { fire: number; holy: number };
+  areaMult: number;
+  skillExtra: Record<string, number>;
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
@@ -268,10 +287,33 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   const out: HeroStats = {
     atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
     speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
+    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, skillExtra: {},
   };
-  const ids = items.map((i) => i?.id ?? null);
-  for (const id of ids) {
-    if (!id) continue;
+  let atkPct = 0;
+  let speedPct = 0;
+  let area = 0;
+  for (const it of items) {
+    if (!it) continue;
+    const id = it.id;
+    // 詞條（掉落的精良以上才有）
+    for (const a of it.affixes ?? []) {
+      const v = affixValue(a);
+      switch (a.k) {
+        case 'atkPct': atkPct += v; break;
+        case 'armor': out.armor += v; break;
+        case 'maxHp': out.maxHp += v; break;
+        case 'regen': out.regen += v; break;
+        case 'speedPct': speedPct += v; break;
+        case 'cdr': out.cdr += v; break;
+        case 'crit': out.critBonus += v; break;
+        case 'atkSpeed': out.atkSpeed += v; break;
+        case 'physDmg': out.physDmg += v; break;
+        case 'spellDmg': out.spellDmg += v; break;
+        case 'elemDmg': if (a.elem) out.elemDmg[a.elem] += v; break;
+        case 'area': area += v; break;
+        case 'skillCount': if (a.skill) out.skillExtra[a.skill] = (out.skillExtra[a.skill] ?? 0) + v; break;
+      }
+    }
     const el = ITEMS[id]?.element;
     if (el) {
       out.physBonus += ELEMENT_STONE.physBonus;
@@ -287,8 +329,12 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
     out.regen += st.regen ?? 0;
     out.cdr += st.cdr ?? 0;
   }
-  out.atk = Math.round(out.atk * atkMult);
+  out.atk = Math.round(out.atk * (1 + atkPct) * atkMult);
+  out.speed *= 1 + speedPct;
+  out.maxHp = Math.round(out.maxHp);
+  out.areaMult = 1 + area;
   out.cdr = Math.min(0.5, out.cdr);
+  out.critBonus = Math.min(0.8, out.critBonus);
   return out;
 }
 

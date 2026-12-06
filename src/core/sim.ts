@@ -129,13 +129,14 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       radius: def.radius, alive: true, respawnAt: 0, attackReadyAt: 0, skillReadyAt: {},
       autoCast: {}, castQueue: null, castQueueUntil: 0,
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
-      items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
+      items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]!, affixes: ps.items[i]!.affixes?.map((a) => ({ ...a })) } : null)),
       bag: (ps.bag ?? []).map((b) => ({ ...b })),
       regen: 0, cdr: 0, armor: 0, blessUntil: 0, goddessReadyAt: { repair: 0, bless: 0 }, goldEarned: 0, goldMult: Math.max(1, ps.goldMult ?? 1), swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, stunUntil: 0, bleedStacks: 0, bleedUntil: 0, bleedNextAt: 0, bleedDmg: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
       frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,
+      critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, skillExtra: {},
       stats: { expEarned: 0, dmgEnemy: {}, dmgBoss: {}, taken: { enemy: 0, boss: 0, camp: 0 }, heal: {}, healDone: {} },
     };
     heroes.push(hero);

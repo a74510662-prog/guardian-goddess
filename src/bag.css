@@ -104,3 +104,30 @@
 .cs-upgrade small { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 400; }
 .cs-upgrade.confirm { background: linear-gradient(#ffd0b0, #e07040); }
 .cs-up-max, .cs-up-poor { font-size: 12px; color: #a89878; }
+
+/* ---------- 裝備品質（2026-12-06 掉落四層判定；顏色暫定：白、綠、藍、橘） ---------- */
+.bag-cell.q1, .cs-slot.q1, .slot.inv.q1, .es-item.q1 .es-icon { border-color: #5fd35f; box-shadow: inset 0 0 8px rgba(95, 211, 95, 0.55); }
+.bag-cell.q2, .cs-slot.q2, .slot.inv.q2, .es-item.q2 .es-icon { border-color: #4aa8ff; box-shadow: inset 0 0 9px rgba(74, 168, 255, 0.6); }
+.bag-cell.q3, .cs-slot.q3, .slot.inv.q3, .es-item.q3 .es-icon { border-color: #ff9a2e; box-shadow: inset 0 0 10px rgba(255, 154, 46, 0.7), 0 0 6px rgba(255, 154, 46, 0.45); }
+.q-name { font-weight: 700; }
+.q-tag { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: 1px; background: rgba(255, 255, 255, 0.08); color: #d8cdb4; }
+.affix-list { margin: 3px 0 2px; font-size: 12px; line-height: 1.45; color: #9ad0ff; text-align: left; }
+.es-info .affix-list { font-size: 11px; margin: 1px 0 0; }
+/* 結算畫面：品質篩選分頁、掉落清單可捲動、選擇鈕 */
+.es-qtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.es-qtab {
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 3px 10px; border-radius: 999px;
+  color: var(--qc, #eadfc4); background: rgba(0, 0, 0, 0.35); border: 1.5px solid rgba(255, 255, 255, 0.12);
+}
+.es-qtab b { margin-left: 5px; color: #fff; font-weight: 900; }
+.es-qtab.on { border-color: var(--qc, var(--gold)); background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 6px var(--qc, #c8a050); }
+.es-qtab[disabled] { opacity: 0.35; cursor: default; }
+.es-loot .es-items { max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.es-item.es-sel { cursor: pointer; }
+.es-item.es-sel:hover { border-color: #c8a050; }
+.es-item.es-sel.off:not(.on) { opacity: 0.5; }
+.es-pick {
+  display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+  color: #eadfc4; background: rgba(255, 255, 255, 0.06); border: 1.5px solid #6a5a3a;
+}
+.es-pick.on { color: #10301a; background: linear-gradient(#c8ffc0, #60c050); border-color: #e8ffe0; }

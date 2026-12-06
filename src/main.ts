@@ -14,8 +14,9 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { claimLoot, getLoadout, heroName, loadSave, recordResult, storageCap, writeSave } from './save/storage';
-import { autoPickLoot, collectLoot, lootSellTotal, type LootEntry } from './core/systems/loot';
-import { lootBuybackPrice, lootSellPrice } from './core/data/loot';
+import { collectLoot, lootSellTotal, type LootEntry } from './core/systems/loot';
+import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
+import { QUALITY_NAMES } from './core/data/affixes';
 import { renderEndScreen } from './ui/end-screen';
 import { ITEMS } from './core/data/items';
 import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
@@ -258,41 +259,32 @@ ${pickCards(save.hero)}
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
     // 結算（2026-12-06）：先把本場掉落「全部當作自動賣掉」記好（中途關掉網頁也不會掉東西），
-    // 臨時包包裡自己的東西放回倉庫；再由系統挑要帶回的掉落（過關：市價最高 3 件免費；沒過關：付得起的最好 1 件，玩家按了才買回）
+    // 臨時包包裡自己的東西放回倉庫；再由玩家自選要帶回的掉落（過關 3 件免費；沒過關 1 件 2 倍價買回），離開畫面時才領取
     const loot = collectLoot(hero);
     const strip = <T extends { loot?: boolean } | null>(it: T) => (it && !it.loot ? { ...it, loot: undefined } : null);
     const baseItems = hero.items.map(strip);
-    const returned = hero.bag.filter((b) => !b.loot).map((b) => ({ id: b.id, charges: b.charges }));
+    const returned = hero.bag.filter((b) => !b.loot);
     const { save, overflow } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned + lootSellTotal(loot), { items: baseItems }, returned);
     const cap = storageCap(save);
     const equipUsed = (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length;
     const storageUsed = save.storage.length;
-    const auto = autoPickLoot(loot, victory, cap - storageUsed, save.gold);
-    const shown = auto.picks.map((i) => loot[i]);
-    const toPick = (l: LootEntry) => ({ id: l.stack.id, ...(l.where === 'slot' ? { slot: l.index } : {}) });
-    // 過關：系統選的直接帶回（扣回已算進去的賣出金額）
-    if (victory && shown.length) claimLoot(hero.kind, shown.map(toPick), -shown.reduce((a, l) => a + lootSellPrice(l.stack.id), 0));
-    // 「其餘自動賣出」不含畫面上那幾件（過關＝已帶回；沒過關＝還沒決定要不要買回）
-    const rest = loot.filter((l) => !shown.includes(l));
+    const toPick = (l: LootEntry) => ({ stack: l.stack, ...(l.where === 'slot' ? { slot: l.index } : {}) });
     dialog?.close();
     bag.toggle(false);
     renderEndScreen(endScreen, {
       victory, reached, time: s.time, kills: hero.kills, statueRatio: s.statue.hp / s.statue.maxHp,
       goldEarned: hero.goldEarned, stats: hero.stats,
-      shown, lootTotal: loot.length, soldCount: rest.length, soldGold: lootSellTotal(rest),
-      cantAfford: !victory && loot.length > 0 && shown.length === 0 && auto.blocked === 0,
-      storageBlocked: victory ? auto.blocked : 0, overflowCount: overflow.count, overflowGold: overflow.gold,
+      loot, storageFree: cap - storageUsed, bankGold: save.gold,
+      overflowCount: overflow.count, overflowGold: overflow.gold,
       equipUsed, storageUsed, storageCap: cap,
       bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
-    }, () => {
-      // 沒過關的 2 倍價買回：扣回已算進去的賣出金額＋買回價（付場外金幣）
-      const l = shown[0];
-      if (!l) return false;
-      const cost = lootSellPrice(l.stack.id) + lootBuybackPrice(l.stack.id);
-      if (loadSave().gold < cost) return false;
-      claimLoot(hero.kind, [toPick(l)], -cost);
-      return true;
-    }, (action) => {
+    }, (action, picks) => {
+      // 領取玩家選的掉落：扣回已算進去的賣出金額（沒過關再加買回價，付場外金幣）
+      const chosen = picks.map((i) => loot[i]).filter(Boolean).slice(0, victory ? LOOT.keepMax : LOOT.buybackMax);
+      if (chosen.length) {
+        const cost = chosen.reduce((a, l) => a + lootSellPrice(l.stack.id) + (victory ? 0 : lootBuybackPrice(l.stack.id)), 0);
+        if (victory || loadSave().gold >= cost) claimLoot(hero.kind, chosen.map(toPick), -cost);
+      }
       if (action === 'again') return startGame();
       endScreen.style.display = 'none';
       hud.root.style.display = 'none';
@@ -333,7 +325,7 @@ ${pickCards(save.hero)}
     if (ev.type === 'trade' && ev.heroId === localHeroId) hud.toast(ev.message, ev.ok);
     if (ev.type === 'campLoot' && ev.heroId === localHeroId) hud.toast(`擊敗野怪：本場掉寶機率 +10%（共 +${Math.round(ev.bonus * 100)}%）`, true);
     if (ev.type === 'lootDrop' && ev.heroId === localHeroId) {
-      hud.toast(`獲得 ${ITEMS[ev.itemId]?.name ?? '裝備'}${ev.equipped ? '（已裝上）' : '（放進臨時包包，按 B 查看）'}`, true);
+      hud.toast(`獲得 ${ev.quality > 0 ? `【${QUALITY_NAMES[ev.quality]}】` : ''}${ITEMS[ev.itemId]?.name ?? '裝備'}${ev.equipped ? '（已裝上）' : '（放進臨時包包，按 B 查看）'}`, true);
     }
     if ((ev.type === 'victory' || ev.type === 'defeat') && !ended) {
       ended = true;

@@ -16,6 +16,7 @@ import { fmtGold, fmtMult } from './format';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
 import { heroName, loadSave } from '../save/storage';
+import { affixHtml, stackNameHtml } from './item-text';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -1005,7 +1006,7 @@ export class Hud {
     }
     this.statExp.innerHTML = hero.skillPoints > 0 ? `<b class="sp-has">${hero.skillPoints}</b> 點未配` : '0';
     this.statKill.textContent = String(hero.kills);
-    this.statCrit.textContent = `${Math.round(CRIT_CHANCE * 100)}%`;
+    this.statCrit.textContent = `${+((CRIT_CHANCE + hero.critBonus) * 100).toFixed(1)}%`;
     this.statCritDmg.textContent = `×${CRIT_MULT}（${Math.round(CRIT_MULT * 100)}%）`;
 
     for (const s of this.skillEls) {
@@ -1064,13 +1065,14 @@ export class Hud {
   }
 
   private updateInventory(hero: Hero): void {
-    const key = hero.items.map((i) => (i ? `${i.id}:${i.charges}` : '-')).join(',');
+    const key = hero.items.map((i) => (i ? `${i.id}:${i.charges}:${i.q ?? 0}` : '-')).join(',');
     if (key === this.lastInvKey) return;
     this.lastInvKey = key;
     hero.items.forEach((it, i) => {
       const s = this.invSlots[i];
       if (!s) return;
       s.el.classList.toggle('empty', !it);
+      for (const q of [1, 2, 3]) s.el.classList.toggle(`q${q}`, (it?.q ?? 0) === q);
       s.el.classList.toggle('usable', !!it && isConsumable(ITEMS[it.id]));
       s.el.style.backgroundImage = it ? `url(${itemIcon(it.id)})` : '';
       s.charges.textContent = it && it.charges > 1 ? String(it.charges) : '';
@@ -1094,7 +1096,7 @@ export class Hud {
     const eff = describeItem(def);
     const use = (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
       + '<div class="tip-key">右鍵：卸下放進臨時包包</div>';
-    return `<b>${def.name}</b><div class="tip-desc">${eff}<br><span class="tip-flavor">${def.desc}</span></div>${use}`;
+    return `<b>${stackNameHtml(it)}</b><div class="tip-desc">${eff}${affixHtml(it) || '<br>'}<span class="tip-flavor">${def.desc}</span></div>${use}`;
   }
 
   /** 交易結果等短訊息 */

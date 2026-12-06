@@ -32,6 +32,13 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.physBonus = st.physBonus;
   h.elemFire = st.fire;
   h.elemIce = st.ice;
+  h.critBonus = st.critBonus;
+  h.atkSpeed = st.atkSpeed;
+  h.physDmg = st.physDmg;
+  h.spellDmg = st.spellDmg;
+  h.elemDmg = st.elemDmg;
+  h.areaMult = st.areaMult;
+  h.skillExtra = st.skillExtra;
 }
 
 type Say = (m: string) => void;
@@ -136,6 +143,19 @@ export function addToBag(bag: ItemStack[], id: string, charges = 1, cap = Infini
   }
   if (bag.length >= cap) return false;
   bag.push({ id, charges });
+  return true;
+}
+
+/** 放進包包（保留品質與詞條）；消耗品先疊到同種的格子。回傳是否成功 */
+export function addStackToBag(bag: ItemStack[], st: ItemStack, cap = Infinity): boolean {
+  if (ITEMS[st.id]?.maxCharges) return addToBag(bag, st.id, Math.max(1, st.charges), cap);
+  if (bag.length >= cap) return false;
+  const copy: ItemStack = { id: st.id, charges: Math.max(1, st.charges) };
+  if (st.q) {
+    copy.q = st.q;
+    copy.affixes = st.affixes?.map((a) => ({ ...a }));
+  }
+  bag.push(copy);
   return true;
 }
 

@@ -11,6 +11,7 @@ import type { HeroKind, ItemStack } from '../core/types';
 import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
+import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 
 
 type Sel = { from: 'slot' | 'bag'; index: number } | null;
@@ -189,11 +190,12 @@ export class CharacterScreen {
     const row = (label: string, v: number, b: number, fmt: (n: number) => string = (n) => String(n)) =>
       `<div class="cs-row"><span>${label}</span><b>${fmt(v)}</b>${v > b + 1e-6 ? `<em class="bonus">+${fmt(v - b)}</em>` : ''}</div>`;
 
+    const pct = (n: number) => `${+(n * 100).toFixed(1)}%`;
     const cell = (from: 'slot' | 'bag', index: number, it: ItemStack | null, label = '') => {
       const def = it ? ITEMS[it.id] : null;
-      const tip = def ? `${def.name}：${describeItem(def)}` : label || '空';
+      const tip = it && def ? stackTooltip(it).replace(/"/g, '&quot;') : label || '空';
       const selected = this.sel && this.sel.from === from && this.sel.index === index;
-      return `<div class="cs-slot${it ? '' : ' empty'}${selected ? ' sel' : ''}" data-from="${from}" data-index="${index}"
+      return `<div class="cs-slot ${qClass(it)}${it ? '' : ' empty'}${selected ? ' sel' : ''}" data-from="${from}" data-index="${index}"
         ${it ? 'draggable="true"' : ''} title="${tip}" style="${it ? `background-image:url(${itemIcon(it.id)})` : ''}">
         ${it && it.charges > 1 ? `<span>${it.charges}</span>` : ''}${!it && label ? `<i>${label}</i>` : ''}</div>`;
     };
@@ -206,9 +208,9 @@ export class CharacterScreen {
       if (stack) {
         const def = ITEMS[stack.id];
         const wrong = def.heroes && !def.heroes.includes(this.hero);
-        detail = `<div class="cs-detail-name">${def.name}${stack.charges > 1 ? ` ×${stack.charges}` : ''}
+        detail = `<div class="cs-detail-name">${stackNameHtml(stack)}${stack.charges > 1 ? ` ×${stack.charges}` : ''}
             <span class="cs-where">${sel.from === 'bag' ? '倉庫（未生效）' : '裝備中（生效）'}</span></div>
-          <div class="cs-detail-desc">${describeItem(def)}${isConsumable(def) ? '（消耗品）' : ''}</div>
+          <div class="cs-detail-desc">${describeItem(def)}${isConsumable(def) ? '（消耗品）' : ''}</div>${affixHtml(stack)}
           <div class="cs-detail-flavor">${def.desc}${wrong ? '　<b class="warn">這個英雄無法使用</b>' : ''}</div>
           <div class="cs-actions">
             ${sel.from === 'bag' ? '<button type="button" class="char-btn" data-do="equip">裝上</button>' : '<button type="button" class="char-btn" data-do="unequip">卸下到倉庫</button>'}
@@ -257,7 +259,13 @@ export class CharacterScreen {
             ${row('移動速度', st.speed, base.speed, (n) => String(+n.toFixed(1)))}
             ${row('每秒回血', st.regen, 0)}
             ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
-            ${row('暴擊率', CRIT_CHANCE, CRIT_CHANCE, (n) => `${Math.round(n * 100)}%`)}
+            ${row('暴擊率', CRIT_CHANCE + st.critBonus, CRIT_CHANCE, (n) => `${+(n * 100).toFixed(1)}%`)}
+            ${st.atkSpeed > 0 ? row('普攻攻速', st.atkSpeed, 0, pct) : ''}
+            ${st.physDmg > 0 ? row('物理技能傷害', st.physDmg, 0, pct) : ''}
+            ${st.spellDmg > 0 ? row('法術技能傷害', st.spellDmg, 0, pct) : ''}
+            ${st.elemDmg.fire > 0 ? row('火焰傷害', st.elemDmg.fire, 0, pct) : ''}
+            ${st.elemDmg.holy > 0 ? row('聖光傷害', st.elemDmg.holy, 0, pct) : ''}
+            ${st.areaMult > 1 ? row('傷害範圍', st.areaMult - 1, 0, pct) : ''}
             ${row('暴擊傷害', CRIT_MULT, CRIT_MULT, (n) => `×${n}`)}
           </div>
           <div class="cs-mid">

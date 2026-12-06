@@ -1,7 +1,8 @@
 // 進度存檔（localStorage）。所有讀寫都包 try/catch：
 // 無痕模式、儲存空間滿、資料損毀時都不會讓遊戲當掉。
 import { BAG_SIZE, INVENTORY_SIZE, ITEMS, STORAGE, sellPrice } from '../core/data/items';
-import { addToBag } from '../core/systems/trade';
+import { addStackToBag } from '../core/systems/trade';
+import { sanitizeAffixes } from '../core/data/affixes';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
 
@@ -66,6 +67,20 @@ export function emptyLoadout(): Loadout {
   return { items: Array.from({ length: INVENTORY_SIZE }, () => null) };
 }
 
+/** 清理一格物品：不存在的 ID 回傳 null；保留品質與詞條（2026-12-06；舊存檔沒有＝普通） */
+function cleanStack(it: unknown): ItemStack | null {
+  const r = it as Partial<ItemStack> | null;
+  if (!r || typeof r.id !== 'string' || !ITEMS[r.id]) return null;
+  const max = ITEMS[r.id].maxCharges ?? 1;
+  const out: ItemStack = { id: r.id, charges: Math.max(1, Math.min(max, Math.floor(Number(r.charges) || 1))) };
+  const qa = sanitizeAffixes(r.q, r.affixes);
+  if (qa.q) {
+    out.q = qa.q;
+    out.affixes = qa.affixes;
+  }
+  return out;
+}
+
 /** 清掉不存在的物品 ID、補齊格數，避免舊存檔或手動改壞的資料造成錯誤 */
 function sanitizeLoadout(raw: unknown): Loadout {
   const out = emptyLoadout();
@@ -73,11 +88,7 @@ function sanitizeLoadout(raw: unknown): Loadout {
   const r = raw as Partial<Loadout>;
   if (Array.isArray(r.items)) {
     for (let i = 0; i < INVENTORY_SIZE; i++) {
-      const it = r.items[i];
-      if (it && typeof it.id === 'string' && ITEMS[it.id]) {
-        const max = ITEMS[it.id].maxCharges ?? 1;
-        out.items[i] = { id: it.id, charges: Math.max(1, Math.min(max, Math.floor(Number(it.charges) || 1))) };
-      }
+      out.items[i] = cleanStack(r.items[i]);
     }
   }
   return out;
@@ -98,10 +109,8 @@ function sanitizeStorage(raw: unknown, cap: number): ItemStack[] {
   const out: ItemStack[] = [];
   for (const it of raw) {
     if (out.length >= cap) break;
-    if (it && typeof it.id === 'string' && ITEMS[it.id]) {
-      const max = ITEMS[it.id].maxCharges ?? 1;
-      out.push({ id: it.id, charges: Math.max(1, Math.min(max, Math.floor(Number(it.charges) || 1))) });
-    }
+    const st = cleanStack(it);
+    if (st) out.push(st);
   }
   return out;
 }
@@ -189,7 +198,7 @@ export function recordResult(
   const overflow = { count: 0, gold: 0 };
   for (const it of returned) {
     if (!ITEMS[it.id]) continue;
-    if (!addToBag(data.storage, it.id, Math.max(1, it.charges), storageCap(data))) {
+    if (!addStackToBag(data.storage, it, storageCap(data))) {
       overflow.count += 1;
       overflow.gold += sellPrice(it);
     }
@@ -201,16 +210,17 @@ export function recordResult(
 
 /**
  * 結算時領取本場掉落（2026-12-06）。recordResult 已經先把所有掉落當成「全部自動賣掉」記好；
- * 這裡把系統選的放回來：原本穿在身上的放回原本的格子（空的話），其餘放進倉庫；goldDelta 是要補扣的金幣
- * （扣回已算進去的賣出金額＋沒過關的買回價）。回傳新的存檔。
+ * 這裡把玩家選的放回來：原本穿在身上的放回原本的格子（空的話），其餘放進倉庫；goldDelta 是要補扣的金幣
+ * （扣回已算進去的賣出金額＋沒過關的買回價）。品質與詞條一起保存。回傳新的存檔。
  */
-export function claimLoot(hero: HeroKind, picks: { id: string; slot?: number }[], goldDelta: number): SaveData {
+export function claimLoot(hero: HeroKind, picks: { stack: ItemStack; slot?: number }[], goldDelta: number): SaveData {
   const data = loadSave();
   const lo = data.loadouts[hero] ?? emptyLoadout();
   for (const p of picks) {
-    if (!ITEMS[p.id]) continue;
-    if (p.slot !== undefined && p.slot >= 0 && p.slot < INVENTORY_SIZE && !lo.items[p.slot]) lo.items[p.slot] = { id: p.id, charges: 1 };
-    else if (data.storage.length < storageCap(data)) data.storage.push({ id: p.id, charges: 1 });
+    const st = cleanStack({ ...p.stack, loot: undefined });
+    if (!st) continue;
+    if (p.slot !== undefined && p.slot >= 0 && p.slot < INVENTORY_SIZE && !lo.items[p.slot]) lo.items[p.slot] = st;
+    else if (data.storage.length < storageCap(data)) data.storage.push(st);
   }
   data.loadouts[hero] = lo;
   data.gold = Math.max(0, Math.floor(data.gold + goldDelta));
