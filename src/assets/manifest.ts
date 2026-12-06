@@ -46,7 +46,7 @@ export const SPRITES = {
   archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
   // 祭司・米拉（批次015 HUM-H04-A1～A3，洋紅底 action-sheet.py 切，見 scripts/priest-sheets.sh）
   // height 以「頭頂到腳底」和待機圖一樣高換算（約 2.1 公尺，含法杖頂 2.2，和其他英雄相近）
-  /** 待機 4 格；選角縮圖 priest_thumb.webp 是 HUM-H04 立繪去背 */
+  /** 待機 4 格；選角縮圖 priest_thumb.webp 是待機第 1 格（同其他英雄） */
   priest: { url: packUrl('human', 'heroes', 'priest_idle.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 4 },
   priestWalk: { url: packUrl('human', 'heroes', 'priest_walk.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 6 },
   /** 普攻・聖光彈 6 格 */
@@ -196,7 +196,7 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
     { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', walkBack: 'knightLeonBackWalk', idleBack: 'knightLeonBackIdle', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
   ],
   archer: [
-    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', walkBack: 'archerBackWalk', idleBack: 'archerBackIdle', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
+    { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', walkBack: 'archerBackWalk', idleBack: 'archerBackIdle', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', death: 'archerDeath', portrait: packUrl('human', 'portraits', 'archer.webp') },
   ],
   priest: [
     { id: 'painted', name: '手繪插畫', sprite: 'priest', walk: 'priestWalk', walkBack: 'priestBackWalk', idleBack: 'priestBackIdle', attack: 'priestAttack', cast: 'priestCast', ult: 'priestUlt', death: 'priestDeath', portrait: packUrl('human', 'portraits', 'priest.webp') },

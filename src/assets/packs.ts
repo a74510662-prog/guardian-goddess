@@ -39,7 +39,7 @@ export const RACE_PACKS: RacePack[] = [
     id: 'human', name: '人類', chapter: 1,
     heroes: [
       { file: 'knight_leon.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、堅守之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬' },
-      { file: 'priest_idle.webp', name: '祭司・米拉', role: '補', status: 'done', note: 'AI 畫圖（GPT）批次015 HUM-H04-A1～A3，scripts/priest-sheets.sh 切成 priest_{idle,walk,attack,cast,ult,death,back_walk,back_idle}.webp；立繪 HUM-H04 去背成 priest_thumb.webp 與頭像 portraits/priest.webp（2026-12-07 替代圖 priest.svg 下架）。5 個技能圖示 skills/{priest_bolt,holy_beam,smite,heal_wind,sanctuary}_icon.svg 仍是程式替代圖。技能：聖光彈｜聖光束、懲戒術、治癒之風｜神聖祝福' },
+      { file: 'priest_idle.webp', name: '祭司・米拉', role: '補', status: 'done', note: 'AI 畫圖（GPT）批次015 HUM-H04-A1～A3，scripts/priest-sheets.sh 切成 priest_{idle,walk,attack,cast,ult,death,back_walk,back_idle}.webp；選角縮圖 priest_thumb.webp＝待機第 1 格；立繪 HUM-H04 去背成頭像 portraits/priest.webp（2026-12-07 替代圖 priest.svg 下架）。5 個技能圖示 skills/{priest_bolt,holy_beam,smite,heal_wind,sanctuary}_icon.svg 仍是程式替代圖。技能：聖光彈｜聖光束、懲戒術、治癒之風｜神聖祝福' },
       { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
       { file: 'fire_mage_painted.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切）' },
       { file: 'fire_mage_flame.webp', name: '火焰法師・艾琳（3D 火焰外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
