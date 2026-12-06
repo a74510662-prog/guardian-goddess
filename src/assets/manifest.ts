@@ -228,12 +228,12 @@ export const ICONS = {
   frenzy: packUrl('human', 'skills', 'frenzy_icon.webp'),
   tumble: packUrl('human', 'skills', 'tumble_icon.webp'),
   deathArrow: packUrl('human', 'skills', 'death_arrow_icon.webp'),
-  // 祭司（2026-12-06 程式畫替代圖，等 GPT 正式圖）
-  priestBolt: packUrl('human', 'skills', 'priest_bolt_icon.svg'),
-  holyBeam: packUrl('human', 'skills', 'holy_beam_icon.svg'),
-  smite: packUrl('human', 'skills', 'smite_icon.svg'),
-  healWind: packUrl('human', 'skills', 'heal_wind_icon.svg'),
-  sanctuary: packUrl('human', 'skills', 'sanctuary_icon.svg'),
+  // 祭司（批次017 HUM-S17，scripts/skill-sheet-priest.py 切；2026-12-07 取代程式替代圖）
+  priestBolt: packUrl('human', 'skills', 'priest_bolt_icon.webp'),
+  holyBeam: packUrl('human', 'skills', 'holy_beam_icon.webp'),
+  smite: packUrl('human', 'skills', 'smite_icon.webp'),
+  healWind: packUrl('human', 'skills', 'heal_wind_icon.webp'),
+  sanctuary: packUrl('human', 'skills', 'sanctuary_icon.webp'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */
@@ -315,6 +315,23 @@ export const FX = {
   orcTornado: { url: packUrl('orc', 'skills', 'fx_tornado.webp'), aspect: 0.862, frames: 4 },
   orcBleed: { url: packUrl('orc', 'skills', 'fx_bleed.webp'), aspect: 1.099, frames: 4 },
   orcStun: { url: packUrl('orc', 'skills', 'fx_stun_stars.webp'), aspect: 1.8802, frames: 4 },
+  // 祭司（批次017 HUM-S17～S22，scripts/skill-sheet-priest.py 切，2026-12-07）
+  // ax／ay＝對齊點在格子裡的位置（由左、由上的比例；地面特效＝地面橢圓中心，懲戒術落下＝長釘尖端）；
+  // ringW＝地面圈寬佔格子寬的比例（量過實際圖：懲戒術第 3～6 格外圈＝範圍，神聖祝福三張的底環＝同一個光罩）
+  priestBolt: { url: packUrl('human', 'skills', 'fx_priest_bolt.webp'), aspect: 1.8438, frames: 4 },
+  priestBoltHit: { url: packUrl('human', 'skills', 'fx_priest_bolt_hit.webp'), aspect: 1.013, frames: 4 },
+  holyBeamCast: { url: packUrl('human', 'skills', 'fx_holy_beam_cast.webp'), aspect: 1.2266, frames: 4, ax: 0.5, ay: 0.604, ringW: 0.96 },
+  holyBeamRain: { url: packUrl('human', 'skills', 'fx_holy_beam_rain.webp'), aspect: 0.6615, frames: 4, ax: 0.5, ay: 0.841, ringW: 0.85 },
+  smiteFall: { url: packUrl('human', 'skills', 'fx_smite_fall.webp'), aspect: 0.599, frames: 4, ax: 0.4775, ay: 0.9 },
+  smiteImpact: { url: packUrl('human', 'skills', 'fx_smite_impact.webp'), aspect: 1.7083, frames: 6, ax: 0.5, ay: 0.66, ringW: 0.92 },
+  /** 水流帶：4 條「直排」疊在一張（每條左右無縫），程式沿著兩人之間的拱形重複貼；aspect＝單條寬/高 */
+  healWindFlow: { url: packUrl('human', 'skills', 'fx_heal_wind_flow.webp'), aspect: 13.9091, frames: 4 },
+  healWindCast: { url: packUrl('human', 'skills', 'fx_heal_wind_cast.webp'), aspect: 1.5495, frames: 4, ax: 0.4622, ay: 0.4207 },
+  healWindSplash: { url: packUrl('human', 'skills', 'fx_heal_wind_splash.webp'), aspect: 1.3307, frames: 4, ax: 0.5, ay: 0.8 },
+  sanctuaryDescend: { url: packUrl('human', 'skills', 'fx_sanctuary_descend.webp'), aspect: 0.7422, frames: 6, ax: 0.5, ay: 0.873, ringW: 0.876 },
+  sanctuaryEnd: { url: packUrl('human', 'skills', 'fx_sanctuary_end.webp'), aspect: 0.8555, frames: 4, ax: 0.5, ay: 0.874, ringW: 0.884 },
+  sanctuaryWings: { url: packUrl('human', 'skills', 'fx_sanctuary_wings.webp'), aspect: 1.9258, frames: 4, ax: 0.5, ay: 0.6 },
+  sanctuaryDome: { url: packUrl('human', 'skills', 'fx_sanctuary_dome.webp'), aspect: 1.0273, frames: 4, ax: 0.5, ay: 0.838, ringW: 0.916 },
   burnGround: { url: packUrl('human', 'skills', 'fx_burn_ground.webp'), aspect: 1.6463, frames: 1, centerY: 0.613, ellipseW: 0.913, ellipseRatio: 0.45 },
 } as const;
 

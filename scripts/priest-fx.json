@@ -1,0 +1,90 @@
+{
+ "priestBolt": {
+  "frames": 4,
+  "aspect": 1.8438,
+  "ax": 0.4952,
+  "ay": 0.5292,
+  "cellW": 1.181
+ },
+ "priestBoltHit": {
+  "frames": 4,
+  "aspect": 1.013,
+  "ax": 0.5,
+  "ay": 0.5897,
+  "cellW": 1.1772
+ },
+ "holyBeamCast": {
+  "frames": 4,
+  "aspect": 1.2266,
+  "ax": 0.5,
+  "ay": 0.7835,
+  "cellW": 1.0
+ },
+ "holyBeamRain": {
+  "frames": 4,
+  "aspect": 0.6615,
+  "ax": 0.4983,
+  "ay": 0.8943,
+  "cellW": 1.2277
+ },
+ "smiteFall": {
+  "frames": 4,
+  "aspect": 0.599,
+  "ax": 0.4775,
+  "ay": 0.9,
+  "cellW": 1.6757
+ },
+ "smiteImpact": {
+  "frames": 6,
+  "aspect": 1.7083,
+  "ax": 0.5,
+  "ay": 0.62,
+  "cellW": 1.0
+ },
+ "healWindFlow": {
+  "frames": 4,
+  "aspect": 13.9091
+ },
+ "healWindCast": {
+  "frames": 4,
+  "aspect": 1.5495,
+  "ax": 0.4622,
+  "ay": 0.4207,
+  "cellW": 1.0756
+ },
+ "healWindSplash": {
+  "frames": 4,
+  "aspect": 1.3307,
+  "ax": 0.5046,
+  "ay": 0.6071,
+  "cellW": 1.1246
+ },
+ "sanctuaryDescend": {
+  "frames": 6,
+  "aspect": 0.7422,
+  "ax": 0.5,
+  "ay": 0.9409,
+  "cellW": 1.0
+ },
+ "sanctuaryEnd": {
+  "frames": 4,
+  "aspect": 0.8555,
+  "ax": 0.5,
+  "ay": 1.074,
+  "cellW": 1.1288
+ },
+ "sanctuaryWings": {
+  "frames": 4,
+  "aspect": 1.9258,
+  "ax": 0.5,
+  "ay": 0.6136,
+  "cellW": 1.0885
+ },
+ "sanctuaryDome": {
+  "frames": 4,
+  "aspect": 1.0273,
+  "ax": 0.5014,
+  "ay": 1.158,
+  "cellW": 1.0027
+ }
+}

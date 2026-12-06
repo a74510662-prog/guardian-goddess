@@ -73,7 +73,7 @@ export function updateProjectiles(ctx: Ctx): void {
 function impact(ctx: Ctx, p: Projectile): void {
   const s = ctx.s;
   const now = s.time;
-  ctx.events.push({ type: 'explode', time: now, x: p.x, y: p.y, kind: p.kind });
+  ctx.events.push({ type: 'explode', time: now, x: p.x, y: p.y, kind: p.kind, ownerId: p.ownerId });
   if (p.kind === 'fireBomb') {
     // 燃燒彈：只炸主目標，落點留下燃燒地面
     const main = findEnemy(s, p.targetId);

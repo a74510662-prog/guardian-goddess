@@ -553,7 +553,7 @@ export type GameEvent =
   | { type: 'phoenixBreath'; time: number; summonId: EntityId; targets: { x: number; y: number; hit: boolean; /** 打到的第一隻敵人（0＝空噴） */ targetId: EntityId }[] }
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
-  | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind }
+  | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind; /** 發射者（畫面用：祭司的聖光彈與女神的分開畫） */ ownerId?: EntityId }
   | { type: 'bossSpawn'; time: number; enemyId: EntityId; name: string }
   | { type: 'bossSpin'; time: number; enemyId: EntityId; radius: number; duration: number }
   /** Boss 出招預警：地上顯示範圍（圓形），until 時出手 */

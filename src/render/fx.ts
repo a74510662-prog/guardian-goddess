@@ -128,6 +128,8 @@ export class SheetFx implements Effect {
   private readonly loop: number;
   private readonly follow?: () => THREE.Vector3 | null;
   private readonly followY: number;
+  /** 整體透明度倍數（例如女神身上的聖光束縮小變淡） */
+  alphaMul = 1;
 
   constructor(
     scene: THREE.Scene, sheet: THREE.Texture, frames: number, pos: THREE.Vector3,
@@ -156,6 +158,14 @@ export class SheetFx implements Effect {
     scene.add(this.mesh);
   }
 
+  /** 對齊點：把貼片裡 (ax, ay)（由左、由上的比例）移到 position 上，例如地面橢圓中心貼在地上 */
+  anchor(ax: number, ay: number): this {
+    const g = this.mesh.geometry as THREE.PlaneGeometry;
+    const { width, height } = g.parameters;
+    g.translate((0.5 - ax) * width, (ay - 0.5) * height, 0);
+    return this;
+  }
+
   /** 提早結束（0.15 秒內淡出） */
   kill(vt: number): void {
     this.dur = Math.max(0.01, (vt + 0.15 - this.start));
@@ -172,7 +182,7 @@ export class SheetFx implements Effect {
     const at = this.follow?.();
     if (at) this.mesh.position.set(at.x, this.followY, at.z);
     // 最後 15% 淡出；被 kill 的話 0.15 秒內淡出
-    this.mat.opacity = this.killAt >= 0 ? Math.max(0, 1 - (vt - this.killAt) / 0.15) : Math.min(1, (1 - k) / 0.15);
+    this.mat.opacity = this.alphaMul * (this.killAt >= 0 ? Math.max(0, 1 - (vt - this.killAt) / 0.15) : Math.min(1, (1 - k) / 0.15));
     return true;
   }
 
@@ -506,6 +516,136 @@ export class LiquidStream implements Effect {
       k = (1 * n + i) * 2 * 3;
       p[k] = cx; p[k + 1] = cy + w; p[k + 2] = cz;
       p[k + 3] = cx; p[k + 4] = cy - w; p[k + 5] = cz;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    return true;
+  }
+
+  dispose(): void {
+    this.scene.remove(this.mesh);
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** 祭司治癒之風的金色水流帶（批次017 HUM-S20）：
+ *  水流帶貼圖是 4 條直排、每條左右無縫，沿著「從上一位到下一位」的拱形曲線重複貼（面向鏡頭的緞帶）；
+ *  起點與終點同一人時（只有自己）彎成一圈。前 GROW 秒伸出去，最後 FADE 秒淡出。 */
+export class FlowRibbon implements Effect {
+  static readonly GROW = 0.14;
+  static readonly FADE = 0.16;
+  private static readonly SEG = 40;
+  private readonly mesh: THREE.Mesh;
+  private readonly geo: THREE.BufferGeometry;
+  private readonly pos: Float32Array;
+  private readonly mat: THREE.ShaderMaterial;
+  private readonly pts: THREE.Vector3[] = [];
+  private readonly tmp = new THREE.Vector3();
+  private readonly side = new THREE.Vector3();
+  private readonly scene: THREE.Scene;
+
+  private readonly from: () => THREE.Vector3 | null;
+  private readonly to: () => THREE.Vector3 | null;
+  private readonly camera: THREE.Camera;
+  private readonly start: number;
+  private readonly dur: number;
+  /** 緞帶粗細（公尺） */
+  private readonly thick: number;
+
+  constructor(
+    scene: THREE.Scene, tex: THREE.Texture, frames: number, aspect: number,
+    from: () => THREE.Vector3 | null, to: () => THREE.Vector3 | null, camera: THREE.Camera,
+    start: number, dur: number, thick = 0.55,
+  ) {
+    this.scene = scene;
+    this.from = from;
+    this.to = to;
+    this.camera = camera;
+    this.start = start;
+    this.dur = dur;
+    this.thick = thick;
+    const n = FlowRibbon.SEG + 1;
+    for (let i = 0; i < n; i++) this.pts.push(new THREE.Vector3());
+    this.pos = new Float32Array(n * 2 * 3);
+    const uv = new Float32Array(n * 2 * 2);
+    const idx: number[] = [];
+    for (let i = 0; i < n; i++) {
+      uv.set([i / (n - 1), 0, i / (n - 1), 1], i * 4);
+      if (i < n - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.geo.setIndex(idx);
+    tex.wrapS = THREE.RepeatWrapping;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: tex }, uFrame: { value: 0 }, uFrames: { value: frames },
+        uRepeat: { value: 1 }, uScroll: { value: 0 }, uAlpha: { value: 1 }, uAspect: { value: aspect },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap; uniform float uFrame; uniform float uFrames;
+        uniform float uRepeat; uniform float uScroll; uniform float uAlpha;
+        varying vec2 vUv;
+        void main() {
+          // 直排第 uFrame 條（第 0 條在最上面）；橫向沿著曲線重複
+          float v = (uFrames - 1.0 - uFrame + clamp(vUv.y, 0.01, 0.99)) / uFrames;
+          vec4 t = texture2D(uMap, vec2(vUv.x * uRepeat - uScroll, v));
+          float ends = smoothstep(0.0, 0.05, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
+          gl_FragColor = vec4(t.rgb, t.a * ends * uAlpha);
+        }`,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+    });
+    this.mesh = new THREE.Mesh(this.geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 8;
+    scene.add(this.mesh);
+  }
+
+  update(vt: number): boolean {
+    const t = vt - this.start;
+    if (t >= this.dur) return false;
+    const a = this.from();
+    const b = this.to();
+    if (!a || !b) return false;
+    const grow = Math.min(1, t / FlowRibbon.GROW);
+    const k = Math.min(1, Math.max(0, (this.dur - t) / FlowRibbon.FADE));
+    this.mat.uniforms.uAlpha.value = k * k * (3 - 2 * k);
+    this.mat.uniforms.uFrame.value = Math.floor(vt * 12) % this.mat.uniforms.uFrames.value;
+    this.mat.uniforms.uScroll.value = vt * 0.9;
+    const n = FlowRibbon.SEG + 1;
+    const same = Math.hypot(b.x - a.x, b.z - a.z) < 0.3;
+    // 曲線上的點（拱形或繞一圈）
+    let len = 0;
+    for (let i = 0; i < n; i++) {
+      const u = (i / (n - 1)) * grow;
+      const p = this.pts[i];
+      if (same) {
+        const ang = u * Math.PI * 2 - Math.PI / 2;
+        p.set(b.x + Math.cos(ang) * 1.0, b.y + 0.3 + Math.sin(u * Math.PI) * 0.6, b.z + Math.sin(ang) * 0.6);
+      } else {
+        const d = Math.hypot(b.x - a.x, b.z - a.z);
+        p.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + Math.sin(u * Math.PI) * Math.min(2.2, 0.6 + d * 0.18), a.z + (b.z - a.z) * u);
+      }
+      if (i > 0) len += p.distanceTo(this.pts[i - 1]);
+    }
+    // 一段貼圖長＝粗細 × 單條寬高比；總長除以它＝重複次數
+    this.mat.uniforms.uRepeat.value = Math.max(0.3, len / (this.thick * this.mat.uniforms.uAspect.value));
+    // 側向＝切線 × 鏡頭視線（緞帶永遠面向鏡頭）
+    const view = this.tmp;
+    this.camera.getWorldDirection(view);
+    const half = this.thick / 2;
+    for (let i = 0; i < n; i++) {
+      const p = this.pts[i];
+      const q = this.pts[Math.min(n - 1, i + 1)];
+      const o = this.pts[Math.max(0, i - 1)];
+      this.side.subVectors(q, o).cross(view).normalize().multiplyScalar(half);
+      const j = i * 6;
+      this.pos[j] = p.x + this.side.x; this.pos[j + 1] = p.y + this.side.y; this.pos[j + 2] = p.z + this.side.z;
+      this.pos[j + 3] = p.x - this.side.x; this.pos[j + 4] = p.y - this.side.y; this.pos[j + 5] = p.z - this.side.z;
     }
     this.geo.attributes.position.needsUpdate = true;
     return true;

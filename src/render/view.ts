@@ -10,7 +10,7 @@ import type { Enemy, EnemyKind, GameEvent, GameState, Hero, HeroKind, ShopId } f
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
-import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
+import { Decal, FireArrowStreak, FlowRibbon, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
 import { FX, itemIcon } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
@@ -26,6 +26,9 @@ const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
 const BASE_DISTANCE = 20; // 2026-12-03 使用者：視角不要拉太遠（原 24）
 
+/** 祭司（批次017）的特效貼圖：祭司出場時先載入 */
+const PRIEST_FX = ['priestBolt', 'priestBoltHit', 'holyBeamCast', 'holyBeamRain', 'smiteFall', 'smiteImpact', 'healWindFlow',
+  'healWindCast', 'healWindSplash', 'sanctuaryDescend', 'sanctuaryEnd', 'sanctuaryWings', 'sanctuaryDome'] as const;
 const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon', archer: 'archer', priest: 'priest' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
@@ -229,6 +232,64 @@ export class GameView {
   private fx(key: keyof typeof FX, pos: THREE.Vector3, w: number, dur: number, loop = 0,
     follow?: () => THREE.Vector3 | null, followY = 0, flip = false): SheetFx {
     return this.sheetFx(this.fxt(key), key, pos, w, dur, loop, follow, followY, flip);
+  }
+  /** 有對齊點的手繪特效（FX 的 ax／ay）：對齊點貼在 at 上（地面特效＝地面橢圓中心貼地）；height 不給就照圖的比例 */
+  private anchoredFx(key: keyof typeof FX, at: THREE.Vector3, w: number, dur: number,
+    opt: { loop?: number; follow?: () => THREE.Vector3 | null; height?: number; flip?: boolean } = {}): SheetFx {
+    const f = FX[key] as { aspect: number; frames: number; ax?: number; ay?: number };
+    const h = opt.height ?? w / f.aspect;
+    const fx = new SheetFx(this.scene, this.fxt(key), f.frames, at, w, h, this.vt, dur, opt.loop ?? 0, opt.follow, at.y);
+    fx.anchor(f.ax ?? 0.5, f.ay ?? 0.5);
+    fx.mesh.quaternion.copy(this.camera.quaternion);
+    if (opt.flip) fx.mesh.scale.x = -1;
+    this.effects.push(fx);
+    return fx;
+  }
+  /** 祭司神聖祝福（批次017）：光罩底環寬（公尺，三張圖共用）、光罩循環圖往上拉長的倍數（跟降臨圖的光罩一樣高）、
+   *  頭頂小翅膀：中心高度與寬度 */
+  private static readonly SANCT_RING = 2.2;
+  private static readonly SANCT_DOME_STRETCH = 1.25;
+  private static readonly SANCT_WING_Y = 2.56;
+  private static readonly SANCT_WING_W = 2.0;
+  /** 神聖祝福降臨的時間（畫面時間）：降臨 6 格播完才換成循環的翅膀＋光罩 */
+  private sanctAt = new Map<number, number>();
+  /** 上一幀是不是在神聖祝福中（結束那一刻播結束 4 格） */
+  private sanctOn = new Map<number, boolean>();
+  /** 神聖祝福持續中的翅膀與光罩（面向鏡頭的貼片，center 對齊到地面腳底） */
+  private sanctuaryLoop(v: UnitVis, on: boolean, left: number): void {
+    v.status ??= {};
+    const keys = ['sanctuaryDome', 'sanctuaryWings'] as const;
+    for (const key of keys) {
+      let spr = v.status[key];
+      if (!on) {
+        if (spr) spr.visible = false;
+        continue;
+      }
+      const f = FX[key];
+      if (!spr) {
+        if (key === 'sanctuaryDome') {
+          const w = GameView.SANCT_RING / FX.sanctuaryDome.ringW;
+          const h = (w / f.aspect) * GameView.SANCT_DOME_STRETCH;
+          spr = this.fxSprite(key, h);
+          spr.scale.set(w, h, 1);
+          spr.center.set(f.ax, 1 - f.ay);
+        } else {
+          const w = GameView.SANCT_WING_W;
+          const h = w / f.aspect;
+          spr = this.fxSprite(key, h);
+          // 翅膀中心在腳底往上 SANCT_WING_Y（沿畫面往上）
+          spr.center.set(f.ax, 1 - f.ay - GameView.SANCT_WING_Y / h);
+        }
+        spr.renderOrder = 7;
+        this.scene.add(spr);
+        v.status[key] = spr;
+      }
+      spr.visible = true;
+      spr.position.set(v.pos.x, 0.05, v.pos.z + 0.02);
+      this.setFxFrame(spr, key, this.fxFrame(key, key === 'sanctuaryWings' ? 7 : 6, v.idlePhase * 3));
+      // 最後 2 秒閃爍提醒
+      spr.material.opacity = left < 2 ? 0.675 + 0.325 * Math.cos(this.vt * 14) : 1;
+    }
   }
   private world!: WorldRefs;
   /** 地圖迷霧（2026-12-04 使用者；測試面板可開關） */
@@ -574,19 +635,6 @@ export class GameView {
   }
 
   /** 身上的持續狀態特效（燃燒、凍結、祝福、藥水狂熱）：on 時顯示並循環播放 */
-  /** 祭司技能的光柱（程式替代特效）：從天而降的一串光點 */
-  private holyPillar(pos: THREE.Vector3 | undefined, color: number, width = 1): void {
-    if (!pos) return;
-    for (let i = 0; i < 22; i++) {
-      const r = Math.random() * 0.35 * width;
-      const ang = Math.random() * Math.PI * 2;
-      this.additive.emit({
-        x: pos.x + Math.cos(ang) * r, y: 0.2 + Math.random() * 4.5, z: pos.z + Math.sin(ang) * r,
-        vy: -2.5, life: 0.55, size: 0.55 * width, sizeEnd: 0.08, color: 0xffffff, colorEnd: color,
-      });
-    }
-  }
-
   private statusFx(v: UnitVis, key: keyof typeof FX, on: boolean, height: number, y: number, fps = 10, dz = 0.05): void {
     v.status ??= {};
     let spr = v.status[key];
@@ -844,6 +892,10 @@ export class GameView {
         if (anims) v.unit.setSheets(anims);
         // 騎士旋風迴旋斬的轉圈動作（批次008）
         if (h.kind === 'knightLeon') v.unit.setSheets({ spinStart: 'knightLeonWwStart', spin: 'knightLeonWwSpin' });
+        // 祭司的特效圖先載好（第一次放技能時才載會有一兩幀是空的）
+        if (h.kind === 'priest') {
+          for (const k of PRIEST_FX) this.fxt(k);
+        }
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);
@@ -885,15 +937,17 @@ export class GameView {
       if (h.alive && h.roll && Math.random() < 0.7) {
         this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.4, life: 0.5, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5 });
       }
-      // 祭司絕招・神聖祝福（無敵中）：金白色光點環繞（程式替代特效，等 GPT 圖）
-      if (h.alive && s.time < h.invulnUntil) {
-        for (let i = 0; i < 2; i++) {
-          const ang = this.vt * 4 + i * Math.PI + Math.random() * 0.4;
-          this.additive.emit({
-            x: v.pos.x + Math.cos(ang) * 0.85, y: 0.2 + Math.random() * 1.8, z: v.pos.z + Math.sin(ang) * 0.85,
-            vy: 0.9, life: 0.7, size: 0.45, sizeEnd: 0.05, color: 0xfffbe0, colorEnd: 0xffc030,
-          });
+      // 祭司絕招・神聖祝福（批次017 HUM-S21～S22）：降臨 6 格播完後，頭頂小翅膀＋淡透明光罩循環；結束時播結束 4 格
+      {
+        const inv = h.alive && s.time < h.invulnUntil;
+        const since = this.vt - (this.sanctAt.get(h.id) ?? -99);
+        this.sanctuaryLoop(v, inv && since > 0.55, h.invulnUntil - s.time);
+        if (this.sanctOn.get(h.id) && !inv) {
+          const hv0 = v;
+          this.anchoredFx('sanctuaryEnd', new THREE.Vector3(v.pos.x, 0.05, v.pos.z + 0.02), GameView.SANCT_RING / FX.sanctuaryEnd.ringW, 0.55,
+            { follow: () => hv0.pos });
         }
+        this.sanctOn.set(h.id, inv);
       }
       // 索命箭開啟中：暗紅紫色氣息
       if (h.alive && s.time < h.deathMarkUntil && Math.random() < 0.5) {
@@ -1109,9 +1163,12 @@ export class GameView {
           });
           v = { obj: spr, kind: p.kind };
         } else if (p.kind === 'holyBolt') {
-          // 女神聖光彈（批次002 HUM-S06）4 格循環，依飛行方向旋轉
-          const spr = this.fxSprite('holyBolt', 0.85);
-          spr.userData.fxKey = 'holyBolt';
+          // 女神聖光彈（批次002 HUM-S06）4 格循環，依飛行方向旋轉；
+          // 祭司的聖光彈（批次017 HUM-S17 四芒星光彈）：發射者是英雄就用這個
+          const priest = s.heroes.some((h) => h.id === p.ownerId);
+          const key = priest ? 'priestBolt' : 'holyBolt';
+          const spr = this.fxSprite(key, priest ? 1.0 : 0.85);
+          spr.userData.fxKey = key;
           v = { obj: spr, kind: 'holyBolt' };
         } else if (p.kind === 'fireBomb') {
           const spr = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1134,11 +1191,17 @@ export class GameView {
       const x = p.px + (p.x - p.px) * a;
       const z = p.py + (p.y - p.py) * a;
       if (v.kind === 'holyBolt') {
-        // 女神的聖光彈：從手上的高度往下飛
-        const d = Math.hypot(x - s.statue.x, z - s.statue.y);
-        v.obj.position.set(x, Math.max(1.1, 3.9 - d * 0.45), z);
         const bolt = v.obj as THREE.Sprite;
-        this.setFxFrame(bolt, 'holyBolt', this.fxFrame('holyBolt', 12, p.id));
+        const key = bolt.userData.fxKey as 'holyBolt' | 'priestBolt';
+        if (key === 'priestBolt') {
+          // 祭司：從杖頭的高度平飛
+          v.obj.position.set(x, 1.5, z);
+        } else {
+          // 女神的聖光彈：從手上的高度往下飛
+          const d = Math.hypot(x - s.statue.x, z - s.statue.y);
+          v.obj.position.set(x, Math.max(1.1, 3.9 - d * 0.45), z);
+        }
+        this.setFxFrame(bolt, key, this.fxFrame(key, 12, p.id));
         bolt.material.rotation = this.screenAngle(p.x - p.px, p.y - p.py, bolt.material.rotation);
         this.additive.emit({
           x, y: v.obj.position.y, z, vy: 0.4, life: 0.35, size: 0.45, sizeEnd: 0.05, color: 0xffffff, colorEnd: 0xffc040,
@@ -2051,7 +2114,7 @@ export class GameView {
         this.fx('shatter', new THREE.Vector3(ev.x, 1.0, ev.y + 0.15), 1.9, 0.4);
         break;
       }
-      // ===== 祭司（程式替代特效，等 GPT 圖） =====
+      // ===== 祭司（批次017 HUM-S17～S22 手繪特效，2026-12-07） =====
       case 'priestBolt': {
         // 普攻聖光彈：有攻擊動作圖（批次015 6 格）就播攻擊，0.4 秒內播完（普攻間隔 0.45 秒）
         const hv = this.heroVis.get(ev.heroId);
@@ -2063,47 +2126,69 @@ export class GameView {
       }
       case 'holyBeam': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
-        // 施法者腳下擴散一圈金光，每位被治療的人頭上降下光柱
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff2b0, new THREE.Vector3(ev.x, 0.6, ev.y), ev.radius * 1.6, vt, 0.45));
-        for (const id of ev.targets) this.holyPillar(this.heroVis.get(id)?.pos, 0x9affb0);
+        if (hv) {
+          this.playAct(hv, 'cast', ACT_DUR.cast);
+          // 祭司腳下的施放法陣（約 3 公尺寬）
+          const hv0 = hv;
+          this.anchoredFx('holyBeamCast', new THREE.Vector3(hv.pos.x, 0.05, hv.pos.z), 3 / FX.holyBeamCast.ringW, 0.6, { follow: () => hv0.pos });
+        }
+        // 範圍（半徑 7）不畫大圈：程式補一圈淡淡擴散的光
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xb0ffe0, new THREE.Vector3(ev.x, 0.6, ev.y), ev.radius * 1.6, vt, 0.45));
+        // 每位被治療者身上：細碎光雨（腳下小光環約 1.2 公尺）
+        for (const id of ev.targets) {
+          const tv = this.heroVis.get(id);
+          if (!tv) continue;
+          this.anchoredFx('holyBeamRain', new THREE.Vector3(tv.pos.x, 0.05, tv.pos.z + 0.02), 1.3 / FX.holyBeamRain.ringW, 0.7, { follow: () => tv.pos });
+        }
         if (ev.statue) {
+          // 女神被補到：同一組光雨，縮小變淡
           const st = this.sim?.state.statue;
-          if (st) this.holyPillar(new THREE.Vector3(st.x, 0, st.y), 0xfff2b0);
+          if (st) this.anchoredFx('holyBeamRain', new THREE.Vector3(st.x, 0.05, st.y + 0.6), 1.0 / FX.holyBeamRain.ringW, 0.7).alphaMul = 0.55;
         }
         break;
       }
       case 'smite': {
         const hv = this.heroVis.get(ev.heroId);
         if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
-        const p = new THREE.Vector3(ev.x, 0, ev.y);
-        this.holyPillar(p, 0xffe070, 2.2);
-        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffe070, new THREE.Vector3(ev.x, 0.5, ev.y), ev.radius * 2.2, vt, 0.4));
-        this.lights.flash(ev.x, 1.5, ev.y, 0xffe090, 26, vt, 0.3);
-        this.shake(0.12);
+        // 光之長釘從天上刺下（約 4 公尺高，尖端落在目標點）→ 落地衝擊 6 格（第 3～6 格外圈＝半徑）
+        const at = new THREE.Vector3(ev.x, 0.05, ev.y);
+        this.anchoredFx('smiteFall', at, 4 * FX.smiteFall.aspect, 0.26);
+        const r = ev.radius;
+        this.later(vt + 0.2, () => {
+          this.anchoredFx('smiteImpact', at, (r * 2) / FX.smiteImpact.ringW, 0.7);
+          this.lights.flash(at.x, 1.5, at.z, 0xffe090, 26, this.vt, 0.3);
+          this.shake(0.12);
+        });
         break;
       }
       case 'healWindCast': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        if (hv) {
+          this.playAct(hv, 'cast', ACT_DUR.cast);
+          // 杖頭金色水旋（約 1.5 公尺）：朝面向那一邊甩出去
+          const left = hv.unit.material.uniforms.flip.value > 0.5;
+          const side = left ? -0.35 : 0.35;
+          const hv0 = hv;
+          const off = new THREE.Vector3(Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side);
+          const fx = this.anchoredFx('healWindCast', new THREE.Vector3(hv.pos.x + off.x, 2.0, hv.pos.z + off.z), 1.7, 0.5,
+            { flip: left, follow: () => hv0.pos.clone().add(off) });
+          fx.mesh.renderOrder = 9;
+        }
         break;
       }
       case 'healWindHop': {
-        // 金色水流：從上一位連到下一位（只有自己時從頭頂繞一圈落下）
-        const a0 = this.heroVis.get(ev.fromId)?.pos;
-        const b0 = this.heroVis.get(ev.toId)?.pos;
-        if (b0) {
-          const a1 = a0 ?? b0;
-          const n = 26;
-          for (let i = 0; i <= n; i++) {
-            const t = i / n;
-            const same = a1 === b0 || a1.distanceTo(b0) < 0.3;
-            const x = same ? b0.x + Math.cos(t * Math.PI * 2) * 0.9 : a1.x + (b0.x - a1.x) * t;
-            const z = same ? b0.z + Math.sin(t * Math.PI * 2) * 0.9 : a1.z + (b0.z - a1.z) * t;
-            const y = 1.2 + Math.sin(t * Math.PI) * (same ? 0.8 : 1.6);
-            this.additive.emit({ x, y, z, vy: 0.2, life: 0.45 + t * 0.15, size: 0.5, sizeEnd: 0.08, color: 0xfff4b0, colorEnd: 0xffb020 });
-          }
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xbfffa0, new THREE.Vector3(b0.x, 1.1, b0.z), 2.4, vt, 0.35));
+        // 金色水流帶：從上一位拱到下一位（只有自己時繞一圈），到達時在對方身上濺起水花
+        const fromV = this.heroVis.get(ev.fromId);
+        const toV = this.heroVis.get(ev.toId);
+        if (toV) {
+          const a = fromV ?? toV;
+          const ribbon = new FlowRibbon(this.scene, this.fxt('healWindFlow'), FX.healWindFlow.frames, FX.healWindFlow.aspect,
+            () => new THREE.Vector3(a.pos.x, 1.4, a.pos.z), () => new THREE.Vector3(toV.pos.x, 1.2, toV.pos.z),
+            this.camera, vt, 0.5, 0.6);
+          this.effects.push(ribbon);
+          this.later(vt + FlowRibbon.GROW, () => {
+            this.anchoredFx('healWindSplash', new THREE.Vector3(toV.pos.x, 0.05, toV.pos.z + 0.03), 1.9, 0.5, { follow: () => toV.pos });
+          });
         }
         break;
       }
@@ -2116,8 +2201,11 @@ export class GameView {
         }
         const tv = this.heroVis.get(ev.targetId);
         if (tv) {
-          this.holyPillar(tv.pos, 0xfffbe0, 3);
-          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff6c0, new THREE.Vector3(tv.pos.x, 1.2, tv.pos.z), 6, vt, 0.7));
+          // 降臨 6 格（0.6 秒）→ 之後由英雄迴圈接頭頂小翅膀＋光罩循環
+          this.sanctAt.set(ev.targetId, vt);
+          this.anchoredFx('sanctuaryDescend', new THREE.Vector3(tv.pos.x, 0.05, tv.pos.z + 0.02), GameView.SANCT_RING / FX.sanctuaryDescend.ringW, 0.6,
+            { follow: () => tv.pos });
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff6c0, new THREE.Vector3(tv.pos.x, 1.2, tv.pos.z), 5, vt, 0.6));
           this.lights.flash(tv.pos.x, 2, tv.pos.z, 0xfff0c0, 36, vt, 0.5);
         }
         break;
@@ -2134,7 +2222,10 @@ export class GameView {
       }
       case 'explode': {
         const p = new THREE.Vector3(ev.x, ev.kind === 'axe' ? 0.8 : 1.1, ev.y);
-        if (ev.kind === 'holyBolt') {
+        if (ev.kind === 'holyBolt' && ev.ownerId !== undefined && this.heroVis.has(ev.ownerId)) {
+          // 祭司聖光彈命中（批次017 HUM-S17 第 3 列）
+          this.fx('priestBoltHit', p.clone().setZ(p.z + 0.1), 1.6, 0.3);
+        } else if (ev.kind === 'holyBolt') {
           this.fx('holyBoltHit', p.clone().setZ(p.z + 0.1), 2.2, 0.35);
         } else if (ev.kind === 'fireBomb') {
           // 燃燒彈爆炸：大火球＋黑煙＋光＋震動
