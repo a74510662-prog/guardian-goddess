@@ -12,6 +12,7 @@ import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, storageCap, upgrad
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
+import { skillTagBadges } from '../core/data/skill-tags';
 
 
 type Sel = { from: 'slot' | 'bag'; index: number } | null;
@@ -235,6 +236,9 @@ export class CharacterScreen {
           title="每次花 ${fmtGold(STORAGE.upgradeCost)} 場外金幣，增加一頁 ${BAG_SIZE} 格（最多 ${STORAGE.maxPages} 頁）">
           ${this.confirmUpgrade ? `確定花 ${fmtGold(STORAGE.upgradeCost)} 金？` : `升級倉庫 +${BAG_SIZE} 格`}<small><span class="coin-ic"></span>${fmtGold(STORAGE.upgradeCost)}</small></button>`;
 
+    // 技能標籤徽章（含裝備追加的；天賦還沒實作）
+    const tagHolder = { extraSkillTags: { item: st.addTags, talent: {} } };
+    const tg = (skill: string) => skillTagBadges(tagHolder, skill);
     this.el.innerHTML = `
       <div class="char-card">
         <button type="button" class="char-close" aria-label="關閉">×</button>
@@ -278,28 +282,28 @@ export class CharacterScreen {
               <div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div>
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
-            <div class="cs-head">技能</div>
+            <div class="cs-head">技能 <small>標籤決定裝備詞條能不能套用；虛線框＝裝備／天賦追加</small></div>
             ${this.hero === 'priest' ? `
-            <div class="cs-skill"><b>${PRIEST.basic.name}</b>（普攻・自動）射向最近的敵人，攻擊力 × ${PRIEST.basic.damageMult}，聖屬性</div>
-            <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>（招牌・自動）治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${PRIEST.smite.name}</b>（自動）聖光落在敵群，攻擊力 × ${PRIEST.smite.damageMult}，聖光束每級再 +${PRIEST.smite.smiteBonusPerBeam * 100}%，冷卻 ${+(PRIEST.smite.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${PRIEST.healWind.name}</b>（自動）金色光流在友方之間連鎖跳 ${PRIEST.healWind.hops} 次，每跳攻擊力 × ${PRIEST.healWind.healMult}，冷卻 ${+(PRIEST.healWind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${PRIEST.sanctuary.name}</b>（大招・自動／按 R 指定，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）補滿一位友方的生命並無敵 ${PRIEST.sanctuary.duration} 秒，冷卻 ${+(PRIEST.sanctuary.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'archer' ? `
-            <div class="cs-skill"><b>${ARCHER.basic.name}</b>（普攻・自動）射向最近的敵人，攻擊力 × ${ARCHER.basic.damageMult}；裝備元素石時帶燃燒／凍結</div>
-            <div class="cs-skill"><b>${ARCHER.eagleEye.name}</b>（被動，最高 10 級）射程 ${ARCHER.basic.range} 起，每級 +${ARCHER.eagleEye.rangePerLevel}</div>
-            <div class="cs-skill"><b>${ARCHER.frenzy.name}</b>（自動，最高 5 級）攻速 +5／15／30／60／100%，持續 ${ARCHER.frenzy.duration} 秒，冷卻 ${+(ARCHER.frenzy.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${ARCHER.tumble.name}</b>（自動／按 E 往滑鼠方向）翻滾後射出 ${ARCHER.tumble.arrows} 支箭，每支攻擊力 × ${ARCHER.tumble.damageMult}，冷卻 ${+(ARCHER.tumble.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${ARCHER.deathArrow.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）${ARCHER.deathArrow.duration} 秒內的箭都會追蹤並造成 ${ARCHER.deathArrow.hits} 次傷害，冷卻 ${+(ARCHER.deathArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'knightLeon' ? `
-            <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
-            <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${KNIGHT_LEON.shieldThrow.name}</b>（自動）盾牌直線飛出 ${KNIGHT_LEON.shieldThrow.range} 公尺再飛回，去回各打一次，攻擊力 × ${KNIGHT_LEON.shieldThrow.damageMult}，冷卻 ${+(KNIGHT_LEON.shieldThrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${KNIGHT_LEON.shieldCharge.name}</b>（自動）舉盾衝向敵群，撞開路上的敵人，落地範圍傷害並暈眩 ${KNIGHT_LEON.shieldCharge.impactStun} 秒，冷卻 ${+(KNIGHT_LEON.shieldCharge.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${KNIGHT_LEON.whirlwind.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）旋轉 ${KNIGHT_LEON.whirlwind.duration} 秒，每 ${KNIGHT_LEON.whirlwind.tick} 秒打周圍所有敵人，攻擊力 × ${KNIGHT_LEON.whirlwind.damageMult}，冷卻 ${+(KNIGHT_LEON.whirlwind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
-            <div class="cs-skill"><b>${FIRE_MAGE.basic.name}</b>（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
-            <div class="cs-skill"><b>火焰箭</b>（招牌・自動）3 支，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>（自動）周圍有敵人就爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
+            <div class="cs-skill"><b>${PRIEST.basic.name}</b>${tg('holyBolt')}（普攻・自動）射向最近的敵人，攻擊力 × ${PRIEST.basic.damageMult}，聖屬性</div>
+            <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>${tg('holyBeam')}（招牌・自動）治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.smite.name}</b>${tg('smite')}（自動）聖光落在敵群，攻擊力 × ${PRIEST.smite.damageMult}，聖光束每級再 +${PRIEST.smite.smiteBonusPerBeam * 100}%，冷卻 ${+(PRIEST.smite.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.healWind.name}</b>${tg('healWind')}（自動）金色光流在友方之間連鎖跳 ${PRIEST.healWind.hops} 次，每跳攻擊力 × ${PRIEST.healWind.healMult}，冷卻 ${+(PRIEST.healWind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.sanctuary.name}</b>${tg('sanctuary')}（大招・自動／按 R 指定，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）補滿一位友方的生命並無敵 ${PRIEST.sanctuary.duration} 秒，冷卻 ${+(PRIEST.sanctuary.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'archer' ? `
+            <div class="cs-skill"><b>${ARCHER.basic.name}</b>${tg('arrow')}（普攻・自動）射向最近的敵人，攻擊力 × ${ARCHER.basic.damageMult}；裝備元素石時帶燃燒／凍結</div>
+            <div class="cs-skill"><b>${ARCHER.eagleEye.name}</b>${tg('eagleEye')}（被動，最高 10 級）射程 ${ARCHER.basic.range} 起，每級 +${ARCHER.eagleEye.rangePerLevel}</div>
+            <div class="cs-skill"><b>${ARCHER.frenzy.name}</b>${tg('frenzy')}（自動，最高 5 級）攻速 +5／15／30／60／100%，持續 ${ARCHER.frenzy.duration} 秒，冷卻 ${+(ARCHER.frenzy.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${ARCHER.tumble.name}</b>${tg('tumble')}（自動／按 E 往滑鼠方向）翻滾後射出 ${ARCHER.tumble.arrows} 支箭，每支攻擊力 × ${ARCHER.tumble.damageMult}，冷卻 ${+(ARCHER.tumble.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${ARCHER.deathArrow.name}</b>${tg('deathArrow')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）${ARCHER.deathArrow.duration} 秒內的箭都會追蹤並造成 ${ARCHER.deathArrow.hits} 次傷害，冷卻 ${+(ARCHER.deathArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'knightLeon' ? `
+            <div class="cs-skill"><b>${KNIGHT_LEON.slash.name}</b>${tg('slash')}（普攻・自動）前方扇形斬擊，攻擊力 × ${KNIGHT_LEON.slash.damageMult}，每第 ${KNIGHT_LEON.slash.heavyEvery} 下擊退</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.taunt.name}</b>${tg('taunt')}（招牌・自動）嘲諷周圍敵人 ${KNIGHT_LEON.taunt.duration} 秒並減傷 ${KNIGHT_LEON.taunt.reduce * 100}%，冷卻 ${+(KNIGHT_LEON.taunt.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.shieldThrow.name}</b>${tg('shieldThrow')}（自動）盾牌直線飛出 ${KNIGHT_LEON.shieldThrow.range} 公尺再飛回，去回各打一次，攻擊力 × ${KNIGHT_LEON.shieldThrow.damageMult}，冷卻 ${+(KNIGHT_LEON.shieldThrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.shieldCharge.name}</b>${tg('shieldCharge')}（自動）舉盾衝向敵群，撞開路上的敵人，落地範圍傷害並暈眩 ${KNIGHT_LEON.shieldCharge.impactStun} 秒，冷卻 ${+(KNIGHT_LEON.shieldCharge.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${KNIGHT_LEON.whirlwind.name}</b>${tg('whirlwind')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）旋轉 ${KNIGHT_LEON.whirlwind.duration} 秒，每 ${KNIGHT_LEON.whirlwind.tick} 秒打周圍所有敵人，攻擊力 × ${KNIGHT_LEON.whirlwind.damageMult}，冷卻 ${+(KNIGHT_LEON.whirlwind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : `
+            <div class="cs-skill"><b>${FIRE_MAGE.basic.name}</b>${tg('fireball')}（普攻・自動）攻擊力 × ${FIRE_MAGE.basic.damageMult}，範圍爆炸</div>
+            <div class="cs-skill"><b>火焰箭</b>${tg('fireArrow')}（招牌・自動）3 支，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>${tg('fireStorm')}（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>${tg('fireNova')}（自動）周圍有敵人就爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>${tg('phoenix')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${storageCap(save)}・${pages} 頁・放著不生效</small></div>

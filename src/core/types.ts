@@ -2,6 +2,14 @@
 
 export type EntityId = number;
 export type HeroKind = 'fireMage' | 'knightLeon' | 'archer' | 'priest';
+
+/** 技能標籤（2026-12-06；說明與各技能的基本標籤見 data/skill-tags.ts） */
+export type SkillTag = 'spell' | 'physical' | 'fire' | 'holy' | 'single' | 'area' | 'count' | 'wave' | 'duration' | 'summon' | 'heal' | 'buff' | 'passive';
+/** 動態追加的技能標籤：技能代號 → 追加的標籤。item＝裝備（技能質變等，recomputeStats 每次重算）；talent＝天賦（之後實作） */
+export interface ExtraSkillTags {
+  item: Record<string, SkillTag[]>;
+  talent: Record<string, SkillTag[]>;
+}
 export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker' | 'crystalBoar' | 'mossWolf' | 'boarKing';
 
 /** 野區野怪的狀態（2026-12-05）：不主動攻擊、被打才反擊，離開據點太遠就走回去並補滿血 */
@@ -250,6 +258,8 @@ export interface Hero extends Positioned {
   areaMult: number;
   countExtra: number;
   summonExtra: number;
+  /** 動態追加的技能標籤（裝備／天賦），查詢一律用 data/skill-tags.ts 的 hasSkillTag／skillTags */
+  extraSkillTags: ExtraSkillTags;
   /** 本場統計（結算畫面用） */
   stats: HeroRunStats;
 }

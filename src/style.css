@@ -865,6 +865,19 @@ html, body {
 .c-tooltip b { color: var(--gold); font-size: 14px; }
 .tip-tag { margin-left: 8px; font-size: 11px; color: #9ad8ff; }
 .tip-desc { margin-top: 3px; }
+/* 技能標籤徽章（2026-12-06）：類型藍、元素橘、形態綠、功能紫；裝備／天賦追加的用虛線外框＋角標 */
+.sk-tags { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0 1px; line-height: 1.2; }
+.cs-skill .sk-tags { display: inline-flex; margin: 0 4px; vertical-align: 1px; }
+.sk-tag { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 11px; font-weight: normal; white-space: nowrap;
+  border: 1px solid currentColor; background: rgba(255, 255, 255, 0.06); }
+.sk-tag.g-type { color: #8fc8ff; }
+.sk-tag.g-element { color: #ffaa5a; }
+.sk-tag.g-shape { color: #9be38a; }
+.sk-tag.g-func { color: #d6a8ff; }
+.sk-tag.from-item, .sk-tag.from-talent { border-style: dashed; background: rgba(255, 216, 74, 0.14); }
+.sk-tag.from-item::after { content: '裝'; margin-left: 2px; font-size: 9px; color: #ffd84a; }
+.sk-tag.from-talent::after { content: '天'; margin-left: 2px; font-size: 9px; color: #ffd84a; }
+.affix-for { font-size: 11px; color: #8a9bb0; }
 
 /* 操作台上方的提示往上避開 */
 .combo { top: 26%; }

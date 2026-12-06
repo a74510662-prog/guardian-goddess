@@ -40,6 +40,7 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.areaMult = st.areaMult;
   h.countExtra = st.countExtra;
   h.summonExtra = st.summonExtra;
+  h.extraSkillTags.item = st.addTags;
 }
 
 type Say = (m: string) => void;

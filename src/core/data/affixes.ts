@@ -31,36 +31,7 @@ export const HERO_ELEMENT: Partial<Record<HeroKind, { key: 'fire' | 'holy'; name
   priest: { key: 'holy', name: '聖光' },
 };
 
-/** 技能標籤（2026-12-06 使用者第二輪：詞條不綁職業，看技能有沒有對應標籤）
- *  - count：「技能數量 +1」有效（count 寫 +1 的實際效果）
- *  - area：「傷害範圍 +%」有效
- *  - summon：「召喚物 +1」有效（一次多召喚 1 隻，可超過原本的數量上限） */
-export interface SkillTag { count?: string; area?: boolean; summon?: boolean }
-export const SKILL_TAGS: Record<string, SkillTag> = {
-  // 火焰法師
-  fireball: { area: true },
-  fireArrow: { count: '多 1 支' },
-  fireStorm: { count: '多 1 道龍捲風（追別的敵人）', area: true },
-  fireNova: { area: true },
-  phoenix: { summon: true },
-  // 騎士團長
-  slash: { count: '多打 1 個目標' },
-  shieldThrow: { count: '多丟 1 面盾（偏 20 度）' },
-  shieldCharge: { area: true },
-  whirlwind: { count: '多轉 1 段', area: true },
-  // 攻箭手
-  tumble: { count: '多射 1 支箭' },
-  deathArrow: { count: '每支箭多追蹤 1 次' },
-  // 祭司
-  smite: { area: true },
-  holyBeam: { area: true },
-  healWind: { count: '多跳 1 次' },
-};
-
-/** 有某個標籤的技能（顯示用） */
-export function skillsWithTag(tag: keyof SkillTag): string[] {
-  return Object.keys(SKILL_TAGS).filter((k) => SKILL_TAGS[k][tag]);
-}
+// 技能標籤（數量／範圍／召喚物等）已改到 data/skill-tags.ts（唯一來源）
 
 type Part = 'weapon' | 'armor' | 'accessory';
 

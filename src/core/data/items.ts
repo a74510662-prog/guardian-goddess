@@ -1,5 +1,5 @@
 // 商店物品、武器、女神服務的數值表。
-import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId } from '../types';
+import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId, SkillTag } from '../types';
 import { HEROES } from './heroes';
 import { affixValue } from './affixes';
 
@@ -30,6 +30,9 @@ export interface ItemDef {
   heroes?: HeroKind[];
   /** 元素石：物理技能附帶的元素（傷害加成見 ELEMENT_STONE） */
   element?: 'fire' | 'ice';
+  /** 技能質變（之後的裝備用，目前沒有物品帶這個）：裝在裝備欄時，替這些技能追加標籤。
+   *  例：{ skill: 'fireArrow', tags: ['area'] } → 火焰箭多「範圍」標籤，「傷害範圍 +%」就能套用 */
+  addTags?: { skill: string; tags: SkillTag[] }[];
 }
 
 /** 元素石（2026-12-04 使用者定）：放裝備欄、不消耗、只對物理技能有效。
@@ -49,16 +52,7 @@ export const ELEMENT_STONE = {
   bossSlowMult: 0.6,
 };
 
-/** 物理技能（元素石只對這些有效）。法術（火焰法師的火系）不算 */
-export const PHYSICAL_SKILLS = new Set(['slash', 'shieldThrow', 'shieldCharge', 'whirlwind', 'arrow', 'tumble', 'deathArrow']);
-
-/** 法術（「法術技能傷害」詞條）；2026-12-06 使用者第二輪：普攻也吃技能傷害（火球術、聖光彈算法術，橫斬、箭矢算物理） */
-export const SPELL_SKILLS = new Set(['fireball', 'holyBolt', 'fireArrow', 'fireStorm', 'fireNova', 'phoenix', 'fireBomb', 'burnGround', 'smite']);
-/** 技能的元素（「元素傷害」詞條，含普攻） */
-export const SKILL_ELEMENT: Record<string, 'fire' | 'holy'> = {
-  fireball: 'fire', fireArrow: 'fire', fireStorm: 'fire', fireNova: 'fire', phoenix: 'fire', fireBomb: 'fire', burnGround: 'fire',
-  holyBolt: 'holy', smite: 'holy',
-};
+// 物理／法術／元素的技能分類已改到 data/skill-tags.ts（2026-12-06 技能標籤）
 
 /** 藥劑的暫時效果 */
 export const BUFFS: Record<BuffKind, { name: string; duration: number; speed?: number; atkMult?: number; text: string }> = {
@@ -277,6 +271,8 @@ export interface HeroStats {
   areaMult: number;
   countExtra: number;
   summonExtra: number;
+  /** 裝備追加的技能標籤（技能質變；技能代號 → 標籤） */
+  addTags: Record<string, SkillTag[]>;
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
@@ -286,7 +282,7 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   const out: HeroStats = {
     atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
     speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
-    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0,
+    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0, addTags: {},
   };
   let atkPct = 0;
   let speedPct = 0;
@@ -313,6 +309,11 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
         case 'skillCount': out.countExtra += v; break;
         case 'summon': out.summonExtra += v; break;
       }
+    }
+    // 技能質變：追加標籤（同技能多件裝備合併、不重複）
+    for (const at of ITEMS[id]?.addTags ?? []) {
+      const cur = (out.addTags[at.skill] ??= []);
+      for (const t of at.tags) if (!cur.includes(t)) cur.push(t);
     }
     const el = ITEMS[id]?.element;
     if (el) {

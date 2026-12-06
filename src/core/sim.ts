@@ -17,6 +17,7 @@ import { updateWaves } from './systems/waves';
 import { updateZones } from './systems/zones';
 import { updateSummons } from './systems/summons';
 import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
+import { emptyExtraTags } from './data/skill-tags';
 
 export interface PlayerSetup {
   id: number;
@@ -136,7 +137,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
       frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,
-      critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0,
+      critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0, extraSkillTags: emptyExtraTags(),
       stats: { expEarned: 0, dmgEnemy: {}, dmgBoss: {}, taken: { enemy: 0, boss: 0, camp: 0 }, heal: {}, healDone: {} },
     };
     heroes.push(hero);

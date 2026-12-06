@@ -1,7 +1,8 @@
 import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
 import { ELITE, ENEMIES, CAMP } from '../data/enemies';
-import { ELEMENT_STONE, PHYSICAL_SKILLS, SKILL_ELEMENT, SPELL_SKILLS } from '../data/items';
+import { ELEMENT_STONE } from '../data/items';
+import { elementStoneApplies, skillDamageBonus } from '../data/skill-tags';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
@@ -48,7 +49,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   const E = ELEMENT_STONE;
   // 元素石：只對物理技能有效，每顆 +5 傷害（可累加）
   const src = findHero(ctx.s, o.sourceHeroId);
-  const phys = !!src && PHYSICAL_SKILLS.has(o.skill);
+  const phys = !!src && elementStoneApplies(src, o.skill);
   if (src) {
     // 裝備詞條（2026-12-06）：額外暴擊率（基礎 20% 沒暴擊的那 80% 裡再擲一次，合計＝20%＋詞條）
     if (!crit && src.critBonus > 0 && random(ctx.s) < src.critBonus / (1 - CRIT_CHANCE)) {
@@ -56,11 +57,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
       amount = Math.round(amount * CRIT_MULT);
     }
     // 物理／法術技能傷害、元素傷害（都含普攻；2026-12-06 使用者第二輪）
-    let bonus = 0;
-    if (PHYSICAL_SKILLS.has(o.skill)) bonus += src.physDmg;
-    else if (SPELL_SKILLS.has(o.skill)) bonus += src.spellDmg;
-    const el = SKILL_ELEMENT[o.skill];
-    if (el) bonus += src.elemDmg[el];
+    // 看技能標籤（含裝備／天賦追加的），見 data/skill-tags.ts
+    const bonus = skillDamageBonus(src, o.skill);
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
   if (phys && src!.physBonus > 0) amount += src!.physBonus;

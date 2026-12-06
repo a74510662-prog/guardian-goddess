@@ -19,6 +19,7 @@ import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
 import { heroName, loadSave } from '../save/storage';
 import { affixHtml, stackNameHtml } from './item-text';
+import { skillTagBadges } from '../core/data/skill-tags';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -950,7 +951,7 @@ export class Hud {
         const how = leveled && !this.learnMode
           ? `<div class="tip-key">${auto ? '自動施放中' : '手動施放：點技能或按 ' + hotkey}｜右鍵／長按切換${auto ? '手動' : '自動'}</div>`
           : '';
-        return `<b>${def.name}</b><span class="tip-tag">${def.tag}${lvText ? `・${lvText}` : ''}</span>${top}<div class="tip-desc">${def.desc()}</div>${how}`;
+        return `<b>${def.name}</b><span class="tip-tag">${def.tag}${lvText ? `・${lvText}` : ''}</span>${skillTagBadges(hero, def.key)}${top}<div class="tip-desc">${def.desc()}</div>${how}`;
       };
       if (!leveled) {
         // 普攻：一直自動，點一下只看說明

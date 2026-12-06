@@ -10,6 +10,7 @@ import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
+import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -134,7 +135,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1) + h.countExtra;
+  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1) + countExtraFor(h, 'fireArrow');
   if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
@@ -181,7 +182,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
         x: h.x, y: h.y, px: h.x, py: h.y,
         speed: def.basic.projectileSpeed,
         vx: (dx / len) * def.basic.projectileSpeed, vy: (dy / len) * def.basic.projectileSpeed,
-        damageMult: def.basic.damageMult, baseAtk: h.atk, splash: def.basic.splash * h.areaMult,
+        damageMult: def.basic.damageMult, baseAtk: h.atk, splash: def.basic.splash * areaMultFor(h, 'fireball'),
         expireAt: now + 2,
       });
       h.attackReadyAt = now + def.basic.interval / (1 + h.atkSpeed);
@@ -200,7 +201,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
   // 技能數量 +N（數量標籤）：多 N 道龍捲風，依距離追不同的敵人
-  const n = 1 + h.countExtra;
+  const n = 1 + countExtraFor(h, 'fireStorm');
   const targets = [target, ...enemiesInRange(ctx, h.x, h.y, fs.range).filter((e) => e !== target)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))].slice(0, n);
   for (let i = 0; i < n; i++) {
@@ -214,7 +215,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     const id = ctx.s.nextId++;
     ctx.s.zones.push({
       id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
-      radius: fs.radius * h.areaMult, endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
+      radius: fs.radius * areaMultFor(h, 'fireStorm'), endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
       damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: t.id,
     });
     ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
@@ -230,7 +231,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
   const fn = FIRE_MAGE.fireNova;
   const lv = h.skillLevels.fireNova ?? 0;
   if (lv <= 0 || !wants(h, 'fireNova') || now < (h.skillReadyAt.fireNova ?? 0)) return false;
-  const radius = fn.radius * h.areaMult;
+  const radius = fn.radius * areaMultFor(h, 'fireNova');
   const near = enemiesInRange(ctx, h.x, h.y, radius);
   if (near.length === 0) return false;
   for (const e of near) {
@@ -256,7 +257,7 @@ function castPhoenix(ctx: Ctx, h: Hero): boolean {
   // 召喚完就開始冷卻，場上可以同時有多隻鳳凰
   h.skillReadyAt.phoenix = now + ph.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.phoenix ?? 1);
   // 召喚物 +N（召喚標籤）：一次多召喚 N 隻，排在法師身旁
-  const n = 1 + h.summonExtra;
+  const n = 1 + summonExtraFor(h, 'phoenix');
   for (let i = 0; i < n; i++) summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y + (i - (n - 1) / 2) * 1.4);
   return true;
 }
@@ -345,7 +346,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     hits.push({ e, ex, ey, d: el - e.radius });
   }
   hits.sort((a, b) => a.d - b.d);
-  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + h.countExtra)) {
+  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + countExtraFor(h, 'slash'))) {
     const { amount, crit } = rollDamage(ctx, h.atk, sl.damageMult * (heavy ? sl.heavyMult : 1));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'slash',
@@ -365,19 +366,19 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const ww = KNIGHT_LEON.whirlwind;
   const lv = h.skillLevels.whirlwind ?? 0;
   if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
-    const near = enemiesInRange(ctx, h.x, h.y, ww.radius * h.areaMult);
+    const near = enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind'));
     if (near.length > 0) {
-      const duration = ww.duration + h.countExtra * ww.tick;
+      const duration = ww.duration + countExtraFor(h, 'whirlwind') * ww.tick;
       h.spinUntil = now + duration;
       h.spinTickAt = now;
       h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.whirlwind ?? 1);
-      ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius * h.areaMult, duration });
+      ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius * areaMultFor(h, 'whirlwind'), duration });
     }
   }
   if (now >= h.spinUntil) return false;
   if (now >= h.spinTickAt) {
     h.spinTickAt += ww.tick;
-    for (const e of enemiesInRange(ctx, h.x, h.y, ww.radius * h.areaMult + h.radius)) {
+    for (const e of enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind') + h.radius)) {
       const { amount, crit } = rollDamage(ctx, h.atk, ww.damageMult * skillLevelMult(lv));
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: h.id, skill: 'whirlwind',
@@ -453,7 +454,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   // 落地衝擊
   h.charge = null;
   h.moving = false;
-  const impactR = sc.impactRadius * h.areaMult;
+  const impactR = sc.impactRadius * areaMultFor(h, 'shieldCharge');
   for (const e of enemiesInRange(ctx, h.x, h.y, impactR)) {
     const { amount, crit } = rollDamage(ctx, h.atk, sc.impactMult * lm);
     damageEnemy(ctx, e, amount, crit, {
@@ -499,7 +500,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const dy = best.y - h.y;
   const base = Math.atan2(dy, dx);
   // 技能數量 +N（數量標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
-  const n = 1 + h.countExtra;
+  const n = 1 + countExtraFor(h, 'shieldThrow');
   for (let i = 0; i < n; i++) {
     const off = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 9);
     const ux = Math.cos(base + off);
@@ -576,7 +577,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
     id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
     damageMult: dmg, baseAtk: h.atk, splash: 0, expireAt: now + (death ? 8 : 2),
-    skill, hitsLeft: death ? A.deathArrow.hits + h.countExtra : 1, nextHitAt: 0, seekRange: range,
+    skill, hitsLeft: death ? A.deathArrow.hits + countExtraFor(h, 'deathArrow') : 1, nextHitAt: 0, seekRange: range,
   });
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire, ice: h.elemIce });
@@ -634,7 +635,7 @@ function updateRoll(ctx: Ctx, h: Hero): void {
   h.moving = false;
   // 3 支箭：3 隻以上各打一隻；2 隻＝2＋1；1 隻＝3 支都打牠
   const range = archerRangeOf(h);
-  const arrows = T.arrows + h.countExtra;
+  const arrows = T.arrows + countExtraFor(h, 'tumble');
   const targets = enemiesInRange(ctx, h.x, h.y, range)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))
     .slice(0, arrows);
@@ -705,7 +706,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
   const B = PRIEST.holyBeam;
   const lv = h.skillLevels.holyBeam ?? 0;
   if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0)) return false;
-  const radius = B.radius * h.areaMult;
+  const radius = B.radius * areaMultFor(h, 'holyBeam');
   if (enemiesInRange(ctx, h.x, h.y, radius).length === 0) return false;
   const amount = h.atk * B.healMult * skillLevelMult(lv);
   const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= radius);
@@ -734,7 +735,7 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   if (lv <= 0 || !wants(h, 'smite') || now < (h.skillReadyAt.smite ?? 0)) return false;
   const cands = enemiesInRange(ctx, h.x, h.y, S.range);
   if (cands.length === 0) return false;
-  const sr = S.radius * h.areaMult;
+  const sr = S.radius * areaMultFor(h, 'smite');
   let best = cands[0];
   let bestN = -1;
   for (const c of cands) {
@@ -780,7 +781,7 @@ function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   let from: Hero = h;
   let cur = pick(h.x, h.y, -1);
   if (!cur) return false;
-  for (let i = 0; i < W.hops + h.countExtra && cur; i++) {
+  for (let i = 0; i < W.hops + countExtraFor(h, 'healWind') && cur; i++) {
     schedule(ctx, { type: 'healWindHop', at: now + i * W.hopGap, heroId: h.id, fromId: from.id, toId: cur.id, index: i, amount });
     hp.set(cur.id, Math.min(cur.maxHp, (hp.get(cur.id) ?? 0) + amount));
     from = cur;
