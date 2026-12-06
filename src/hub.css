@@ -182,11 +182,15 @@
   position: relative; flex: 1; min-height: 360px; border-radius: 14px; overflow: hidden;
   background: radial-gradient(ellipse at 50% 50%, #bfe3f2, #8cc6e0); border: 2px solid var(--t-line);
 }
-.hub-map-land { position: absolute; inset: 4%; width: 92%; height: 92%; }
+.hub-map-land { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hub-map-land path { fill: #e9dcb0; stroke: #c8b27a; stroke-width: 0.6; }
 .hub-map-land path.r-forest { fill: #a8d29a; stroke: none; }
 .hub-map-land path.r-steppe { fill: #e2cf86; stroke: none; }
 .hub-map-land path.r-waste { fill: #b8a8b8; stroke: none; }
+.hub-map-land path.r-plain { fill: #cfe3a0; stroke: none; }
+.hub-map-land path.r-holy { fill: #f2d6a8; stroke: #e0a860; stroke-width: 0.4; }
+.hub-map-land path.r-deep { fill: #5aa8c8; stroke: none; opacity: 0.7; }
+.hub-map-land .route { fill: none; stroke: #8a5a20; stroke-width: 0.7; stroke-dasharray: 1.6 1.2; stroke-linecap: round; opacity: 0.75; }
 .hub-node {
   position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
   background: none; border: 0; font: inherit; cursor: pointer; padding: 0;

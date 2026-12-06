@@ -328,10 +328,14 @@ export class Hub {
       <div class="hub-mapwrap">
         <div class="hub-map">
           <svg class="hub-map-land" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M14 30 C10 16 30 6 46 9 C60 4 80 10 88 24 C96 36 92 52 94 64 C96 80 84 92 66 90 C52 96 38 90 30 92 C18 94 8 84 12 70 C4 60 8 44 14 30 Z" />
-            <path class="r-forest" d="M30 12 C40 6 56 8 58 20 C56 30 40 32 32 26 Z" />
-            <path class="r-steppe" d="M62 26 C74 20 88 26 88 40 C84 50 68 50 62 42 Z" />
-            <path class="r-waste" d="M64 64 C76 60 90 66 88 80 C82 90 66 88 62 78 Z" />
+            <path d="M10 34 C8 18 30 6 48 8 C64 4 84 8 92 22 C98 36 94 52 96 64 C98 78 86 84 72 82 C60 80 50 76 40 78 C28 80 12 76 9 64 C4 54 6 44 10 34 Z" />
+            <path class="r-plain" d="M10 46 C14 40 26 42 30 50 C32 60 26 70 16 70 C8 68 6 56 10 46 Z" />
+            <path class="r-steppe" d="M24 22 C32 14 48 16 50 26 C50 36 38 40 30 38 C22 36 20 28 24 22 Z" />
+            <path class="r-forest" d="M54 10 C64 4 82 8 84 20 C82 30 66 32 58 28 C52 24 50 16 54 10 Z" />
+            <path class="r-waste" d="M72 46 C82 42 94 48 94 62 C92 74 80 76 72 70 C66 64 66 52 72 46 Z" />
+            <path class="r-holy" d="M46 44 C52 40 62 42 62 50 C62 58 54 62 48 60 C42 58 42 48 46 44 Z" />
+            <path class="r-deep" d="M34 84 C40 80 54 82 56 90 C54 98 38 98 34 92 Z" />
+            <polyline class="route" points="${"20,58 38,30 66,18 82,58 54,52 44,88"}" />
           </svg>
           ${nodes}
         </div>
