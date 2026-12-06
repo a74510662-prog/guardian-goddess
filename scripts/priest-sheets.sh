@@ -15,4 +15,4 @@ python scripts/action-sheet.py "$S/HUM-H04-A2.png" $O/priest_death.webp $(row6 6
 python scripts/action-sheet.py "$S/HUM-H04-A3.png" $O/priest_back_walk.webp $(row4 5 507)   # 背面走路 4
 python scripts/action-sheet.py "$S/HUM-H04-A3.png" $O/priest_back_idle.webp $(row4 515 1019) # 背面待機 4
 python scripts/priest-portrait.py "$S/HUM-H04.png"                                          # 立繪 → 縮圖、頭像
-python -c "from PIL import Image; i=Image.open('$O/priest_idle.webp'); i.crop((0,0,i.width//4,i.height)).save('$O/priest_thumb.webp', quality=92)"   # 選角縮圖＝待機第 1 格（同攻箭手）
+python -c "from PIL import Image; i=Image.open('$O/priest_idle.webp'); i.crop((0,0,i.width//4,i.height)).save('$O/priest_thumb.webp', quality=92)"   # 選角縮圖＝待機第 1 格（同弓箭手）

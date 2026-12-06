@@ -19,7 +19,7 @@ def background_mask(im):
         # 環境變數 MAGENTA_TOL：衣服是紫色時要調小（2026-12-04 商人的紫色罩衫被挖掉，用 45）
         cand = np.abs(im - np.array([255, 0, 255])).max(axis=2) < int(__import__('os').environ.get('MAGENTA_TOL', 90))
     elif corner.max() < 40:
-        # 黑底（2026-12-04 攻箭手）：只從外框往內填「幾乎全黑」的像素，深色衣服、靴子不會被挖空
+        # 黑底（2026-12-04 弓箭手）：只從外框往內填「幾乎全黑」的像素，深色衣服、靴子不會被挖空
         cand = mx < 14
     else:
         # 白底／灰白格子：很亮、幾乎沒有顏色

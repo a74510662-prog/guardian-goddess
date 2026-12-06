@@ -36,9 +36,9 @@ SOURCES = {
     'S05': ART / '火鳳凰' / 'phoenix_gold_breath.png',
     'S06': ART / '女神' / 'goddess_fx_sheet.png',
     'S07': ART / '英雄共通' / 'hero_common_fx_sheet.png',
-    'S08': ART / '攻箭手' / 'archer_icons_arrows.png',
-    'S09': ART / '攻箭手' / 'archer_hit_status_fx.png',
-    'S10': ART / '攻箭手' / 'archer_buff_roll_ult_fx.png',
+    'S08': ART / '弓箭手' / 'archer_icons_arrows.png',
+    'S09': ART / '弓箭手' / 'archer_hit_status_fx.png',
+    'S10': ART / '弓箭手' / 'archer_buff_roll_ult_fx.png',
     'S11': GAME.parent.parent / 'AI遊戲工作室' / '美術' / '定稿' / '人類' / '技能特效' / 'HUM-S11.png',
     'S12': GAME.parent.parent / 'AI遊戲工作室' / '美術' / '定稿' / '人類' / '技能特效' / 'HUM-S12.png',
 }
@@ -77,7 +77,7 @@ SHEETS = {
         [('fx_heal', 4, 'h')],
         [('fx_haste', 4, 'h'), ('fx_rage', 4, 'h')],
     ],
-    # 攻箭手圖示與箭矢：圖示 7（5 技能＋2 元素石）、普通箭 1、火箭 4、冰箭 4、索命箭 4
+    # 弓箭手圖示與箭矢：圖示 7（5 技能＋2 元素石）、普通箭 1、火箭 4、冰箭 4、索命箭 4
     'S08': [
         [('archer_arrow_icon|eagle_eye_icon|frenzy_icon|tumble_icon|death_arrow_icon|item:stoneFire|item:stoneIce', 7, 'icons')],
         [('fx_arrow', 1, 'one')],
@@ -85,14 +85,14 @@ SHEETS = {
         [('fx_arrow_ice', 4, 'h')],
         [('fx_arrow_death', 4, 'h')],
     ],
-    # 攻箭手命中與狀態：命中 4、燃燒 4、凍結冰塊 1｜碎冰 4、索命箭命中 4
+    # 弓箭手命中與狀態：命中 4、燃燒 4、凍結冰塊 1｜碎冰 4、索命箭命中 4
     'S09': [
         [('fx_arrow_hit', 4, 'h')],
         [('fx_burn', 4, 'h')],
         [('fx_frozen', 1, 'one'), ('fx_shatter', 4, 'h')],
         [('fx_death_hit', 4, 'h')],
     ],
-    # 攻箭手增益：藥水狂熱光環 4、翻滾揚塵 4、索命箭開啟 4
+    # 弓箭手增益：藥水狂熱光環 4、翻滾揚塵 4、索命箭開啟 4
     'S10': [
         [('fx_frenzy_aura', 4, 'h')],
         [('fx_roll_dust', 4, 'h')],

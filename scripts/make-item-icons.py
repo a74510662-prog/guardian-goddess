@@ -114,7 +114,7 @@ ICONS = {
                      '<circle cx="88" cy="30" r="24" fill="#fff0a0" opacity="0.4"/>'
                      '<path d="M70 30 Q88 2 106 30 Q88 54 70 30Z" fill="none" stroke="#ffd040" stroke-width="5"/>'
                      '<path d="M88 16 L91 27 L102 30 L91 33 L88 44 L85 33 L74 30 L85 27Z" fill="#ffffff"/>'),
-    # 2026-12-04 攻箭手：弓（替代圖）與元素石（替代圖，GPT 圖交來後換掉）
+    # 2026-12-04 弓箭手：弓（替代圖）與元素石（替代圖，GPT 圖交來後換掉）
     'bowHunter': ('#2a2414', '<path d="M40 16 Q100 64 40 112" fill="none" stroke="#9a6a34" stroke-width="8" stroke-linecap="round"/><line x1="40" y1="16" x2="40" y2="112" stroke="#e8e0c8" stroke-width="2"/>'),
     'bowLong': ('#24301a', '<path d="M36 8 Q108 64 36 120" fill="none" stroke="#7a4a24" stroke-width="9" stroke-linecap="round"/><line x1="36" y1="8" x2="36" y2="120" stroke="#e8e0c8" stroke-width="2"/><circle cx="70" cy="64" r="5" fill="#c89a40"/>'),
     'bowComposite': ('#3a2414', '<path d="M38 10 Q60 30 64 50 Q96 64 64 78 Q60 98 38 118" fill="none" stroke="#c8a060" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><line x1="38" y1="10" x2="38" y2="118" stroke="#f0e8d0" stroke-width="2"/>'),

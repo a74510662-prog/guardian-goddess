@@ -260,7 +260,7 @@ def make():
     S['SFX-KNT-08'] = lambda: reverb(mix(shimmer(0.8, 660) * 0.6, sweep_bp(noise(0.8), 300, 4000, 2) * hump(0.8, 0.3) * 1.8, boom(0.5, 100, 50, 600) * 0.5), 0.9, 0.35)
     S['SFX-KNT-09'] = lambda: loopable(lambda d: sweep_saw(d, 4) * 1.6, 1.0)
     S['SFX-KNT-10'] = lambda: reverb(mix(whoosh(0.4, 300, 5000, 0.5) * 1.2, (shimmer(0.6, 1320, up=False) * 0.4, 0.2), (thud(0.3, 110) * 0.5, 0.15)), 0.8, 0.3)
-    # 三、攻箭手
+    # 三、弓箭手
     S['SFX-ARC-01'] = lambda: thwip(0.2)
     S['SFX-ARC-02'] = lambda: mix(kick(0.05, 110, 50, 0.018) * 0.5, snap(0.035, 1800, 7000) * 1.2, lp(noise(0.05), 900) * env(0.05, 0.0008, curve=8) * 0.6)
     S['SFX-ARC-03'] = lambda: reverb(mix(gulp(0.5, 3) * 0.9, (shimmer(0.6, 660) * 0.6, 0.4)), 0.6, 0.25)

@@ -8,14 +8,14 @@
 | heroes/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）（打） | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切） |
 | heroes/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | heroes/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）（打） | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
-| heroes/archer.webp | 攻箭手（打） | ✅ 已有替代圖 | AI 畫圖（GPT），定稿圖/英雄/攻箭手/archer_{walk,draw_attack,death}.png（黑底 6 格）經 scripts/action-sheet.py 切成 archer*.webp；待機＝拉弓第 1 格。技能：元素箭矢｜鷹眼、藥水狂熱、翻滾射擊｜索命箭 |
+| heroes/archer.webp | 弓箭手（打） | ✅ 已有替代圖 | AI 畫圖（GPT），定稿圖/英雄/弓箭手/archer_{walk,draw_attack,death}.png（黑底 6 格）經 scripts/action-sheet.py 切成 archer*.webp；待機＝拉弓第 1 格。技能：元素箭矢｜鷹眼、藥水狂熱、翻滾射擊｜索命箭 |
 | portraits/knight_leon.webp | 騎士團長・雷歐恩頭像 | ✅ 已有替代圖 | AI 畫圖（GPT）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、堅守之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬 |
 | portraits/priest_idle.webp | 祭司・米拉頭像 | ✅ 已有替代圖 | AI 畫圖（GPT）批次015 HUM-H04-A1～A3，scripts/priest-sheets.sh 切成 priest_{idle,walk,attack,cast,ult,death,back_walk,back_idle}.webp；選角縮圖 priest_thumb.webp＝待機第 1 格；立繪 HUM-H04 去背成頭像 portraits/priest.webp（2026-12-07 替代圖 priest.svg 下架）。5 個技能圖示 skills/{priest_bolt,holy_beam,smite,heal_wind,sanctuary}_icon.svg 仍是程式替代圖。技能：聖光彈｜聖光束、懲戒術、治癒之風｜神聖祝福 |
 | portraits/fire_mage.svg | 火焰法師・艾琳頭像 | ✅ 已有替代圖 |  |
 | portraits/fire_mage_painted.webp | 火焰法師・艾琳（手繪插畫，預設）頭像 | ✅ 已有替代圖 | AI 畫圖（GPT），已去背對齊；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切） |
 | portraits/fire_mage_flame.webp | 火焰法師・艾琳（3D 火焰外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
 | portraits/fire_mage_arcane.webp | 火焰法師・艾琳（3D 秘法外觀）頭像 | ✅ 已有替代圖 | Blender 渲染：tools/blender/models/mage.py |
-| portraits/archer.webp | 攻箭手頭像 | ✅ 已有替代圖 | AI 畫圖（GPT），定稿圖/英雄/攻箭手/archer_{walk,draw_attack,death}.png（黑底 6 格）經 scripts/action-sheet.py 切成 archer*.webp；待機＝拉弓第 1 格。技能：元素箭矢｜鷹眼、藥水狂熱、翻滾射擊｜索命箭 |
+| portraits/archer.webp | 弓箭手頭像 | ✅ 已有替代圖 | AI 畫圖（GPT），定稿圖/英雄/弓箭手/archer_{walk,draw_attack,death}.png（黑底 6 格）經 scripts/action-sheet.py 切成 archer*.webp；待機＝拉弓第 1 格。技能：元素箭矢｜鷹眼、藥水狂熱、翻滾射擊｜索命箭 |
 | guardian/radiance_goddess_idle.webp | 光輝女神的化身（守護神，活體） | ✅ 已有替代圖 | AI 畫圖（GPT）：待機＋施法（_cast）各 4 格；舊的 radiance_goddess.svg 留作備用 |
 | monsters/lumberjack.svg | 人類伐木軍 | ⬜ 待製作 | 第 2 章敵人 |
 | monsters/settler.svg | 人類拓荒軍 | ⬜ 待製作 | 第 3 章敵人 |
