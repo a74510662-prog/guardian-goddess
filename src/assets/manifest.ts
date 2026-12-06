@@ -44,8 +44,20 @@ export const SPRITES = {
   archerWalk: { url: packUrl('human', 'heroes', 'archer_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 6 },
   archerAttack: { url: packUrl('human', 'heroes', 'archer_draw_attack.webp'), height: 2.57, footY: 0.04, shadow: 0.6, frames: 6 },
   archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
-  /** 祭司（2026-12-06 程式畫替代圖，等 GPT 正式圖） */
-  priest: { url: packUrl('human', 'heroes', 'priest.svg'), height: 2.1, footY: 0.06, shadow: 0.55 },
+  // 祭司・米拉（批次015 HUM-H04-A1～A3，洋紅底 action-sheet.py 切，見 scripts/priest-sheets.sh）
+  // height 以「頭頂到腳底」和待機圖一樣高換算（約 2.1 公尺，含法杖頂 2.2，和其他英雄相近）
+  /** 待機 4 格；選角縮圖 priest_thumb.webp 是 HUM-H04 立繪去背 */
+  priest: { url: packUrl('human', 'heroes', 'priest_idle.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 4 },
+  priestWalk: { url: packUrl('human', 'heroes', 'priest_walk.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 6 },
+  /** 普攻・聖光彈 6 格 */
+  priestAttack: { url: packUrl('human', 'heroes', 'priest_attack.webp'), height: 2.43, footY: 0.04, shadow: 0.55, frames: 6 },
+  /** 舉杖施法 4 格（聖光束、懲戒術、治癒之風共用） */
+  priestCast: { url: packUrl('human', 'heroes', 'priest_cast.webp'), height: 2.62, footY: 0.04, shadow: 0.55, frames: 4 },
+  /** 大招・神聖祝福 4 格（跪地祈禱→起身→舉杖→指向） */
+  priestUlt: { url: packUrl('human', 'heroes', 'priest_ult.webp'), height: 3.25, footY: 0.04, shadow: 0.55, frames: 4 },
+  priestDeath: { url: packUrl('human', 'heroes', 'priest_death.webp'), height: 2.6, footY: 0.04, shadow: 0.55, frames: 6 },
+  priestBackWalk: { url: packUrl('human', 'heroes', 'priest_back_walk.webp'), height: 2.5, footY: 0.04, shadow: 0.55, frames: 4 },
+  priestBackIdle: { url: packUrl('human', 'heroes', 'priest_back_idle.webp'), height: 2.44, footY: 0.04, shadow: 0.55, frames: 4 },
   fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
@@ -147,7 +159,7 @@ export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),
   knightLeon: packUrl('human', 'portraits', 'knight_leon.webp'),
   archer: packUrl('human', 'portraits', 'archer.webp'),
-  priest: packUrl('human', 'portraits', 'priest.svg'),
+  priest: packUrl('human', 'portraits', 'priest.webp'),
 } as const;
 
 /** 英雄外觀：同一位英雄可以換不同的圖（純外觀，不影響數值） */
@@ -166,6 +178,10 @@ export interface HeroSkin {
   /** 背面走路、背面待機（往畫面上方走時用；批次010） */
   walkBack?: SpriteKey;
   idleBack?: SpriteKey;
+  /** 大招動作（播一次；沒有就用施法動作） */
+  ult?: SpriteKey;
+  /** 倒地動作（播一次後換成墓碑；沒有就用程式把待機圖放倒） */
+  death?: SpriteKey;
   portrait: string;
 }
 
@@ -183,7 +199,7 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
     { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', walkBack: 'archerBackWalk', idleBack: 'archerBackIdle', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
   ],
   priest: [
-    { id: 'classic', name: '簡易替代圖', sprite: 'priest', portrait: packUrl('human', 'portraits', 'priest.svg') },
+    { id: 'painted', name: '手繪插畫', sprite: 'priest', walk: 'priestWalk', walkBack: 'priestBackWalk', idleBack: 'priestBackIdle', attack: 'priestAttack', cast: 'priestCast', ult: 'priestUlt', death: 'priestDeath', portrait: packUrl('human', 'portraits', 'priest.webp') },
   ],
 };
 

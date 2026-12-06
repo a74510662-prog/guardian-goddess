@@ -64,13 +64,15 @@ const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
 const IDLE_FRAME_SEC = 0.4;
 /** 英雄倒下後幾秒換成墓碑（先讓倒地姿勢播一下） */
 const TOMB_DELAY = 0.9;
+/** 有倒地動作圖的英雄：6 格 × 0.14 秒播完後再躺約 0.5 秒 */
+const TOMB_DELAY_SHEET = 1.35;
 
 interface UnitVis {
   unit: BillboardUnit;
   pos: THREE.Vector3;
   flashUntil: number;
   /** 正在做的動作（攻擊／施法）；null＝沒有 */
-  act: 'attack' | 'cast' | 'roll' | null;
+  act: 'attack' | 'cast' | 'roll' | 'ult' | null;
   /** 身上的狀態特效（燃燒、凍結）：名稱 → 面向鏡頭的貼片 */
   status?: Record<string, THREE.Sprite>;
   actStart: number;
@@ -563,7 +565,7 @@ export class GameView {
   }
 
   /** 開始一個攻擊／施法動作（正在做的會被打斷重來） */
-  private playAct(v: UnitVis, act: 'attack' | 'cast' | 'roll', dur: number, dx = 0, dz = 0): void {
+  private playAct(v: UnitVis, act: 'attack' | 'cast' | 'roll' | 'ult', dur: number, dx = 0, dz = 0): void {
     v.act = act;
     v.actStart = this.vt;
     v.actDur = dur;
@@ -816,14 +818,16 @@ export class GameView {
       this.scene.add(t.unit.root);
       this.tombs.set(h.id, t);
     }
-    const show = this.vt - t.downAt > TOMB_DELAY;
+    // 有倒地動作圖時多等一下，讓 6 格播完、躺一會兒再換墓碑
+    const delay = v.unit.hasSheet('death') ? TOMB_DELAY_SHEET : TOMB_DELAY;
+    const show = this.vt - t.downAt > delay;
     v.unit.root.visible = !show;
     t.unit.root.visible = show;
     if (show) {
       t.unit.root.position.copy(v.pos);
       t.unit.face(this.camera);
       // 升起 4 格（每格 0.1 秒）播一次，之後星紋明暗 2 格來回
-      const el = this.vt - t.downAt - TOMB_DELAY;
+      const el = this.vt - t.downAt - delay;
       if (el < 0.4) t.unit.show('attack', Math.floor(el / 0.1));
       else t.unit.show('idle', Math.floor((el - 0.4) / 0.6));
     }
@@ -847,7 +851,22 @@ export class GameView {
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
       // 翻滾射擊中：整個人轉一圈（翻滾時間約 0.3 秒）
-      this.poseUnit(v, h.facing, h.moving, dt, h.alive ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      // 有倒地動作圖（祭司，批次015）時不把圖放倒，改播倒地 6 格（每格 0.14 秒，最後一格停住）
+      const deathSheet = v.unit.hasSheet('death');
+      if (h.alive) v.deadAt = -1;
+      else if (v.deadAt < 0) v.deadAt = this.vt;
+      this.poseUnit(v, h.facing, h.moving && h.alive, dt, h.alive || deathSheet ? 0 : (h.facing > 0 ? 1 : -1) * Math.PI * 0.5);
+      if (!h.alive && deathSheet) {
+        v.act = null;
+        v.unit.body.position.set(0, 0, 0);
+        v.unit.body.scale.set(1, 1, 1);
+        const dt0 = this.vt - v.deadAt;
+        v.unit.show('death', Math.min(v.unit.sheetFrames('death') - 1, Math.floor(dt0 / 0.14)));
+        // 倒下過程保留原色，倒完才慢慢變灰、變淡
+        const k = Math.max(0, Math.min(1, (dt0 - 0.7) / 0.4));
+        m.grey.value = 0.85 * k;
+        m.opacity.value = 1 - 0.35 * k;
+      }
       this.syncTomb(h, v);
       // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
       this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
@@ -2034,8 +2053,12 @@ export class GameView {
       }
       // ===== 祭司（程式替代特效，等 GPT 圖） =====
       case 'priestBolt': {
+        // 普攻聖光彈：有攻擊動作圖（批次015 6 格）就播攻擊，0.4 秒內播完（普攻間隔 0.45 秒）
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast * 0.7);
+        if (hv) {
+          if (hv.unit.hasSheet('attack')) this.playAct(hv, 'attack', 0.4);
+          else this.playAct(hv, 'cast', ACT_DUR.cast * 0.7);
+        }
         break;
       }
       case 'holyBeam': {
@@ -2086,7 +2109,11 @@ export class GameView {
       }
       case 'sanctuary': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast * 1.2);
+        // 大招動作（批次015 HUM-H04-A2 第 2 列 4 格）；沒有圖就用施法動作
+        if (hv) {
+          if (hv.unit.hasSheet('ult')) this.playAct(hv, 'ult', 0.9);
+          else this.playAct(hv, 'cast', ACT_DUR.cast * 1.2);
+        }
         const tv = this.heroVis.get(ev.targetId);
         if (tv) {
           this.holyPillar(tv.pos, 0xfffbe0, 3);
