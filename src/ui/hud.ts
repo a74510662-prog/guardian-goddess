@@ -682,36 +682,63 @@ export class Hud {
       slot.addEventListener('pointerleave', (e) => {
         if (e.pointerType === 'mouse') this.hideTip();
       });
-      // 2026-12-06 使用者第二輪：平板在關卡內點裝備欄要能看裝備資訊。
-      // 觸控：點一下＝顯示說明（含詞條）；說明開著時再點一下＝使用（藥水等）；長按＝卸下放進臨時包包。滑鼠照舊（點擊使用、右鍵卸下）
+      // 2026-12-06 使用者第三輪（手機平板）：長按＝看裝備說明；快點兩下＝卸下放進臨時包包；點一下＝使用藥水等消耗品。
+      // 只用 pointer 事件判斷觸控（iOS 的 click 事件不一定帶 pointerType，會被當成滑鼠而直接使用）。滑鼠照舊（點擊使用、右鍵卸下）
       let pressTimer = 0;
+      let singleTimer = 0;
       let longPressed = false;
+      let lastTouchAt = -1e9;
+      let lastTapAt = -1e9;
+      let down: { x: number; y: number } | null = null;
+      let secondTap = false;
       slot.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse') return;
+        lastTouchAt = performance.now();
         longPressed = false;
+        down = { x: e.clientX, y: e.clientY };
+        // 第二下按下時離上一下放開不到 350ms → 這是「點兩下」，取消等待中的單擊
+        secondTap = lastTouchAt - lastTapAt < 350;
+        if (secondTap) window.clearTimeout(singleTimer);
         window.clearTimeout(pressTimer);
         pressTimer = window.setTimeout(() => {
-          if (!this.curHero?.items[i]) return;
           longPressed = true;
-          this.hideTip();
-          this.onUnequip(i);
-        }, 550);
+          window.clearTimeout(singleTimer);
+          this.showTip(slot, () => this.itemTip(i, true));
+        }, 450);
       });
-      const cancelPress = () => window.clearTimeout(pressTimer);
-      slot.addEventListener('pointerup', cancelPress);
-      slot.addEventListener('pointercancel', cancelPress);
-      slot.addEventListener('dragstart', cancelPress);
-      slot.addEventListener('click', (e) => {
-        const touch = (e as PointerEvent).pointerType !== undefined && (e as PointerEvent).pointerType !== 'mouse' && (e as PointerEvent).pointerType !== '';
-        if (touch) {
-          if (longPressed) {
-            longPressed = false;
-            return;
-          }
-          if (this.tipOwner !== slot) return this.showTip(slot, () => this.itemTip(i, true));
-          if (this.curHero?.items[i] && isConsumable(ITEMS[this.curHero.items[i]!.id])) this.onUseItem(i);
+      slot.addEventListener('pointermove', (e) => {
+        if (down && e.pointerType !== 'mouse' && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) {
+          window.clearTimeout(pressTimer);
+          down = null;
+        }
+      });
+      slot.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse') return;
+        lastTouchAt = performance.now();
+        window.clearTimeout(pressTimer);
+        if (longPressed || !down) { down = null; return; }
+        down = null;
+        const now = performance.now();
+        if (secondTap) {
+          secondTap = false;
+          // 快點兩下：卸下
+          lastTapAt = -1e9;
+          window.clearTimeout(singleTimer);
+          if (this.curHero?.items[i]) { this.hideTip(); this.onUnequip(i); }
           return;
         }
+        lastTapAt = now;
+        window.clearTimeout(singleTimer);
+        // 等一下確定不是點兩下，才算點一下（只有消耗品會使用）
+        singleTimer = window.setTimeout(() => {
+          const it = this.curHero?.items[i];
+          if (it && isConsumable(ITEMS[it.id])) this.onUseItem(i);
+        }, 350);
+      });
+      slot.addEventListener('pointercancel', () => { window.clearTimeout(pressTimer); down = null; });
+      slot.addEventListener('dragstart', () => window.clearTimeout(pressTimer));
+      slot.addEventListener('click', () => {
+        if (performance.now() - lastTouchAt < 900) return; // 觸控已在 pointerup 處理
         if (this.curHero?.items[i]) this.onUseItem(i);
       });
       slot.addEventListener('contextmenu', (e) => {
@@ -1231,8 +1258,8 @@ export class Hud {
     const def = ITEMS[it.id];
     const eff = describeItem(def);
     const use = touch
-      ? (isConsumable(def) ? `<div class="tip-key">再點一下使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
-        + '<div class="tip-key">長按：卸下放進臨時包包</div>'
+      ? (isConsumable(def) ? `<div class="tip-key">點一下使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
+        + '<div class="tip-key">快點兩下：卸下放進臨時包包</div>'
       : (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
         + '<div class="tip-key">右鍵：卸下放進臨時包包</div>';
     return `<b>${stackNameHtml(it)}</b><div class="tip-desc">${eff}${affixHtml(it) || '<br>'}<span class="tip-flavor">${def.desc}</span></div>${use}`;

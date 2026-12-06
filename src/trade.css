@@ -256,3 +256,7 @@
 @media (pointer: coarse) {
   .trade-foot .t-hint { display: none; }
 }
+/* 觸控時交易框內容可以上下滑動捲動（輕點才會買賣） */
+.trade-body { touch-action: pan-y; overscroll-behavior: contain; }
+/* 裝備欄長按看說明：避免 iOS 跳出系統選單、選取文字 */
+.slot.inv { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }

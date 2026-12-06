@@ -78,32 +78,56 @@ export class TradeDialog {
         this.lastKey = '';
       }
     });
+    // 2026-12-06 使用者：手機平板上下滑看商品時，手指一按下就買／賣了
+    // → 滑鼠照舊按下觸發；觸控改成「輕點」（放開時移動不到 10px、0.5 秒內）才觸發，滑動交給捲動
+    let touchTap: { id: number; x: number; y: number; t: number; d: DOMStringMap } | null = null;
     this.body.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       const card = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!card || card.classList.contains('disabled')) return;
+      if (e.pointerType !== 'mouse') {
+        touchTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), d: { ...card.dataset } };
+        return;
+      }
       e.preventDefault();
-      // 按下的回饋：卡片閃一下（重畫後的新卡片也接著閃，連點時看得出每一下都有按到）
-      this.pressed = { act: card.dataset.act!, id: card.dataset.id, slot: card.dataset.slot, bag: card.dataset.bag, until: performance.now() + 160 };
-      this.flashPressed();
-      const act = card.dataset.act!;
-      if (act === 'buy' && this.kind && this.kind !== 'goddess') this.onRequest({ type: 'buy', shop: this.kind, itemId: card.dataset.id! });
-      else if (act === 'sell') {
-        if (card.dataset.bag !== undefined) this.onRequest({ type: 'sell', bagIndex: Number(card.dataset.bag) });
-        else this.onRequest({ type: 'sell', slot: Number(card.dataset.slot) });
-      }
-      else if (act === 'repair' || act === 'bless' || act === 'regen') this.onRequest({ type: 'goddess', service: act });
-      else if (act === 'talk') {
-        this.lineIndex = (this.lineIndex + 1) % GODDESS_LINES.length;
-        this.lastKey = '';
-      }
+      this.doAct(card.dataset);
     });
+    this.body.addEventListener('pointermove', (e) => {
+      if (touchTap && e.pointerId === touchTap.id && Math.hypot(e.clientX - touchTap.x, e.clientY - touchTap.y) > 10) touchTap = null;
+    });
+    this.body.addEventListener('pointerup', (e) => {
+      const tp = touchTap;
+      touchTap = null;
+      if (!tp || e.pointerId !== tp.id) return;
+      if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 10 || performance.now() - tp.t > 500) return;
+      this.doAct(tp.d);
+    });
+    // 瀏覽器開始捲動時會送 pointercancel → 這一下不算
+    this.body.addEventListener('pointercancel', () => (touchTap = null));
     // 關閉鈕在 head 裡、head 也會重畫 → 用委派＋按下觸發
     this.head.addEventListener('pointerdown', (e) => {
       if (e.button === 0 && (e.target as HTMLElement).closest('.trade-close')) this.close();
     });
     // 交易框內的點擊不要穿透到地面
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+
+  /** 執行卡片動作（買、賣、女神服務、對話） */
+  private doAct(d: DOMStringMap): void {
+    // 按下的回饋：卡片閃一下（重畫後的新卡片也接著閃，連點時看得出每一下都有按到）
+    this.pressed = { act: d.act!, id: d.id, slot: d.slot, bag: d.bag, until: performance.now() + 160 };
+    this.flashPressed();
+    const act = d.act!;
+    if (act === 'buy' && this.kind && this.kind !== 'goddess') this.onRequest({ type: 'buy', shop: this.kind, itemId: d.id! });
+    else if (act === 'sell') {
+      if (d.bag !== undefined) this.onRequest({ type: 'sell', bagIndex: Number(d.bag) });
+      else this.onRequest({ type: 'sell', slot: Number(d.slot) });
+    }
+    else if (act === 'repair' || act === 'bless' || act === 'regen') this.onRequest({ type: 'goddess', service: act });
+    else if (act === 'talk') {
+      this.lineIndex = (this.lineIndex + 1) % GODDESS_LINES.length;
+      this.lastKey = '';
+    }
   }
 
   private flashPressed(): void {
