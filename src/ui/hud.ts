@@ -302,7 +302,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
     {
       key: 'fireStorm', icon: ICONS.fireStorm, name: fm.fireStorm.name, tag: '技能',
       stats: (hero, lv) => `每下 <b>${n(hero, fm.fireStorm.damageMult, lv)}</b>（${fm.fireStorm.duration} 秒內每 ${fm.fireStorm.tickInterval} 秒）｜冷卻 <b>${cdOf(fm.fireStorm.cooldown)(hero, lv)}</b> 秒`,
-      desc: () => `召喚追著敵人跑的火焰龍捲風，把敵人往中心吸。`,
+      desc: () => `召喚追著敵人跑的火焰龍捲風，持續灼燒範圍內的敵人。`,
       cooldown: ready('fireStorm', fm.fireStorm.cooldown),
     },
     {

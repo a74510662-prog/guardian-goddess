@@ -26,7 +26,7 @@ export function updateZones(ctx: Ctx): void {
   s.zones = keep;
 }
 
-/** 龍捲風：追最近的敵人，並把周圍的敵人往中心吸 */
+/** 龍捲風：追最近的敵人（吸引效果 2026-12-06 取消，pull＝0） */
 function moveStorm(ctx: Ctx, z: Zone): void {
   const s = ctx.s;
   let target = findEnemy(s, z.targetId);
@@ -56,7 +56,7 @@ function moveStorm(ctx: Ctx, z: Zone): void {
       z.y += (dy / len) * step;
     }
   }
-  pull(s.enemies, z);
+  if (FIRE_MAGE.fireStorm.pull > 0) pull(s.enemies, z);
 }
 
 function pull(enemies: Enemy[], z: Zone): void {
