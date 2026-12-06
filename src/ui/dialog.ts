@@ -40,6 +40,8 @@ export class TradeDialog {
   private readonly body: HTMLDivElement;
   private readonly foot: HTMLDivElement;
   onRequest: (r: TradeRequest) => void = () => {};
+  /** 剛按下的卡片（重畫後用來找回同一張卡片繼續閃） */
+  private pressed: { act: string; id?: string; slot?: string; bag?: string; until: number } | null = null;
   onClose: () => void = () => {};
 
   private readonly map: MapDef;
@@ -59,16 +61,25 @@ export class TradeDialog {
     this.tabs = this.el.querySelector('.trade-tabs')!;
     this.body = this.el.querySelector('.trade-body')!;
     this.foot = this.el.querySelector('.trade-foot')!;
-    this.tabs.addEventListener('click', (e) => {
+    // 2026-12-06 使用者：點了有時沒反應、要能快速連點 → 一律在「按下」時觸發。
+    // 交易框會因為金錢、女神血量、冷卻秒數變動而一直重畫，用 click（按下＋放開在同一個元素）時，
+    // 按下和放開之間剛好重畫，元素被換掉，那一下就不算。
+    this.tabs.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       const t = (e.target as HTMLElement).dataset.tab as 'buy' | 'sell' | undefined;
       if (t) {
         this.tab = t;
         this.lastKey = '';
       }
     });
-    this.body.addEventListener('click', (e) => {
+    this.body.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       const card = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!card || card.classList.contains('disabled')) return;
+      e.preventDefault();
+      // 按下的回饋：卡片閃一下（重畫後的新卡片也接著閃，連點時看得出每一下都有按到）
+      this.pressed = { act: card.dataset.act!, id: card.dataset.id, slot: card.dataset.slot, bag: card.dataset.bag, until: performance.now() + 160 };
+      this.flashPressed();
       const act = card.dataset.act!;
       if (act === 'buy' && this.kind && this.kind !== 'goddess') this.onRequest({ type: 'buy', shop: this.kind, itemId: card.dataset.id! });
       else if (act === 'sell') {
@@ -81,8 +92,25 @@ export class TradeDialog {
         this.lastKey = '';
       }
     });
+    // 關閉鈕在 head 裡、head 也會重畫 → 用委派＋按下觸發
+    this.head.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 && (e.target as HTMLElement).closest('.trade-close')) this.close();
+    });
     // 交易框內的點擊不要穿透到地面
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+
+  private flashPressed(): void {
+    const p = this.pressed;
+    if (!p || performance.now() > p.until) return;
+    for (const c of this.body.querySelectorAll<HTMLElement>('[data-act]')) {
+      const d = c.dataset;
+      if (d.act === p.act && d.id === p.id && d.slot === p.slot && d.bag === p.bag) {
+        c.classList.remove('pressed');
+        void c.offsetWidth;
+        c.classList.add('pressed');
+      }
+    }
   }
 
   get isOpen(): boolean {
@@ -140,7 +168,7 @@ export class TradeDialog {
       <div class="trade-portrait ${kind}" style="background-image:url(${portrait})"></div>
       <div class="trade-who"><div class="trade-name">${name}</div><div class="trade-line">「${line}」</div></div>
       <button type="button" class="trade-close" aria-label="關閉">×</button>`;
-    this.head.querySelector('.trade-close')!.addEventListener('click', () => this.close());
+
 
     this.tabs.style.display = isShop ? '' : 'none';
     for (const b of this.tabs.querySelectorAll<HTMLButtonElement>('button')) b.classList.toggle('on', b.dataset.tab === this.tab);
@@ -222,6 +250,7 @@ export class TradeDialog {
       if (!any) html = '<div class="t-empty">裝備欄和倉庫都沒有可以出售的東西</div>';
     }
     this.body.innerHTML = html;
+    this.flashPressed();
 
     const rangeMsg = !h.alive
       ? '<span class="t-warn">倒地中，無法交易</span>'

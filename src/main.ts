@@ -214,12 +214,14 @@ ${pickCards(save.hero)}
         if (!sim) return;
         const tick = sim.state.tick + 1;
         if (r.type === 'buy') pendingCmds.push({ type: 'buy', tick, playerId: LOCAL_PLAYER, shop: r.shop, itemId: r.itemId });
-        else if (r.type === 'sell') pendingCmds.push({ type: 'sell', tick, playerId: LOCAL_PLAYER, slot: r.slot });
+        // 倉庫的東西用 bagIndex（之前漏傳，點倉庫物品賣出沒有反應）
+        else if (r.type === 'sell') pendingCmds.push({ type: 'sell', tick, playerId: LOCAL_PLAYER, slot: r.slot, bagIndex: r.bagIndex });
         else pendingCmds.push({ type: 'goddess', tick, playerId: LOCAL_PLAYER, service: r.service });
       };
       dialog.onClose = () => {
         autoTarget = null;
       };
+      if (import.meta.env.DEV) (window as unknown as { __dialog: TradeDialog }).__dialog = dialog;
     }
     dialog.close();
     bag.toggle(false);
