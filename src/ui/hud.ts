@@ -870,14 +870,14 @@ export class Hud {
     if (boss) {
       const br = boss.hp / boss.maxHp;
       this.bossFill.style.width = `${br * 100}%`;
-      this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+      this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${Math.round(boss.maxHp)}`;
       // 半血以下：絕招「龍捲風」解放（血條變紅）
       const enraged = br < 0.5;
       this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（龍捲風解放）' : ''}`;
       this.bossBar.classList.toggle('enraged', enraged);
     }
     this.statueFill.classList.toggle('danger', ratio < 0.3);
-    this.statueText.textContent = `${Math.ceil(st.hp)} / ${st.maxHp}`;
+    this.statueText.textContent = `${Math.ceil(st.hp)} / ${Math.round(st.maxHp)}`;
 
     const w = s.wave;
     const waveNo = Math.min(w.index + 1, w.total);
@@ -976,7 +976,7 @@ export class Hud {
   private updateConsole(hero: Hero, view: GameView): void {
     const t = view.displayTime;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
-    this.hpText.textContent = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+    this.hpText.textContent = `${Math.ceil(hero.hp)} / ${Math.round(hero.maxHp)}`;
     this.curHero = hero;
     this.setHero(hero.kind);
     this.portrait.classList.toggle('dead', !hero.alive);

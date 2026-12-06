@@ -46,6 +46,9 @@ export class Overlay {
   spawnNumber(id: number, amount: number, style: NumberStyle, now: number): void {
     const g = this.groups.get(id);
     if (!g) return;
+    // 2026-12-06 使用者：傷害與治癒數字不顯示小數點（四捨五入；治療不到 1 就不跳）
+    amount = Math.round(amount);
+    if (style === 'heal' && amount < 1) return;
     // 找最低的空格；全滿就把最舊的提早移除
     let slot = g.slots.findIndex((s) => !s);
     if (slot === -1) {
