@@ -1774,6 +1774,15 @@ export class GameView {
     this.zoomTarget = Math.max(0.55, Math.min(1.15, this.zoomTarget * Math.exp(delta * 0.0012)));
   }
 
+  /** 雙指捏合縮放：ratio > 1 拉遠（範圍同滾輪） */
+  zoomScale(ratio: number): void {
+    this.zoomTarget = Math.max(0.55, Math.min(1.15, this.zoomTarget * ratio));
+  }
+  /** 雙指轉動：直接加角度（弧度），畫面跟著手指轉 */
+  rotateRad(rad: number): void {
+    this.yawTarget += rad;
+  }
+
   /** 點選判定：游標下是女神、道具商人、武器鍛造師，或什麼都沒有 */
   pick(sx: number, sy: number): PickTarget {
     // 2026-12-04 使用者：滑鼠在倉庫、交易框等視窗上時，不能穿透去點到後面的 NPC／女神

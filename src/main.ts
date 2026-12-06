@@ -618,6 +618,10 @@ ${pickCards(save.hero)}
     rotDrag = null;
   });
   window.addEventListener('blur', () => (rotDrag = null));
+  // 2026-12-06 使用者：手機平板雙指捏合縮放、轉動旋轉、兩指輕點轉回預設
+  input.onPinchZoom = (r) => view.zoomScale(r);
+  input.onTwist = (rad) => view.rotateRad(rad);
+  input.onTwoFingerTap = () => view.resetRotation();
   // 滑鼠滾輪縮放視角
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();

@@ -18,6 +18,10 @@ export class InputManager {
   enabled = true;
   /** 滑鼠左鍵按下時先問：是否點到可互動物件（回傳 true 就不移動） */
   pickHandler: (x: number, y: number, touch?: boolean) => boolean = () => false;
+  /** 雙指手勢（2026-12-06 使用者：手機平板調視距、轉視角）：縮放倍率（>1 拉遠）、旋轉（弧度）、兩指輕點＝轉回預設 */
+  onPinchZoom: (ratio: number) => void = () => {};
+  onTwist: (rad: number) => void = () => {};
+  onTwoFingerTap: () => void = () => {};
 
   private clickPos: [number, number] | null = null;
   /** 取出最近一次左鍵點地面的螢幕座標（快速點一下、同一格畫面內就放開也抓得到） */
@@ -88,7 +92,7 @@ export class InputManager {
     // 2026-12-05 使用者：手機、平板點不到 NPC → 觸控「輕點」（移動不到 14px、0.4 秒內放開）當作點選
     const taps = new Map<number, { x: number; y: number; t: number }>();
     surface.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || e.pointerType === 'mouse') return;
+      if (!this.enabled || e.pointerType === 'mouse' || this.gesture) return;
       taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
     });
     const tapEnd = (e: PointerEvent) => {
@@ -105,7 +109,7 @@ export class InputManager {
     surface.addEventListener('pointercancel', tapEnd);
 
     surface.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || e.pointerType === 'mouse' || this.joyActive) return;
+      if (!this.enabled || e.pointerType === 'mouse' || this.joyActive || this.gesture || this.touches.size > 1) return;
       if (e.clientX > surface.clientWidth * 0.6) return;
       this.joyActive = true;
       this.joyId = e.pointerId;
@@ -146,7 +150,58 @@ export class InputManager {
     };
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
+
+    // ---- 雙指手勢：捏合縮放、轉動旋轉、兩指輕點轉回預設 ----
+    // 第二根手指放上去就收起搖桿、取消輕點；兩指都放開才恢復移動，避免縮放時角色亂走
+    surface.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size === 2 && !this.gesture) {
+        const [a, b] = [...this.touches.values()];
+        const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+        this.gesture = { dist, ang: Math.atan2(b.y - a.y, b.x - a.x), t0: performance.now(), moved: 0, startDist: dist };
+        this.joyActive = false;
+        this.joyId = -1;
+        this.joyX = this.joyY = 0;
+        this.base.style.display = 'none';
+        taps.clear();
+        this.clickPos = null;
+      }
+    });
+    surface.addEventListener('pointermove', (e) => {
+      const tp = this.touches.get(e.pointerId);
+      if (!tp) return;
+      const g = this.gesture;
+      if (g) g.moved += Math.hypot(e.clientX - tp.x, e.clientY - tp.y);
+      tp.x = e.clientX;
+      tp.y = e.clientY;
+      if (!g || this.touches.size < 2 || !this.enabled) return;
+      const [a, b] = [...this.touches.values()];
+      const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      let da = ang - g.ang;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      this.onPinchZoom(g.dist / dist);
+      this.onTwist(da);
+      g.dist = dist;
+      g.ang = ang;
+    });
+    const touchEnd = (e: PointerEvent) => {
+      if (!this.touches.delete(e.pointerId)) return;
+      const g = this.gesture;
+      if (g && this.touches.size === 0) {
+        this.gesture = null;
+        // 兩指輕點：0.3 秒內放開、幾乎沒移動
+        if (e.type === 'pointerup' && performance.now() - g.t0 < 300 && g.moved < 24 && this.enabled) this.onTwoFingerTap();
+      }
+    };
+    surface.addEventListener('pointerup', touchEnd);
+    surface.addEventListener('pointercancel', touchEnd);
   }
+
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private gesture: { dist: number; ang: number; t0: number; moved: number; startDist: number } | null = null;
 
   /** 搖桿或鍵盤的移動方向（未正規化，規則層會修正斜走速度）；滑鼠方向由主程式換算 */
   direction(): [number, number] {
