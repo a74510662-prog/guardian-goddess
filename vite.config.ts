@@ -4,5 +4,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   server: { host: true, port: 5180 },
-  build: { chunkSizeWarningLimit: 800 },
+  // cssTarget：保留舊式 @media (max-width: …) 寫法，較舊的 iPhone Safari 不認得 (width<=600px) 範圍語法
+  build: { chunkSizeWarningLimit: 800, cssTarget: ['safari14', 'chrome90'] },
 });

@@ -212,7 +212,7 @@
 @media (max-height: 480px) and (min-width: 601px) {
   .char-card { width: 98vw; }
   .char-main { grid-template-columns: 200px minmax(0, 1fr) 252px; }
-  .cs-grid { grid-template-columns: repeat(3, 44px); gap: 5px; }
+  .cs-grid { grid-template-columns: repeat(6, 44px); gap: 5px; }
   .cs-grid .cs-slot { width: 44px; height: 44px; }
   .cs-bag { grid-template-columns: repeat(6, 36px); gap: 4px; padding: 4px; }
   .cs-bag .cs-slot { width: 36px; height: 36px; }
