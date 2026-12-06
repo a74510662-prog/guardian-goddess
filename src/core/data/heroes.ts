@@ -90,6 +90,13 @@ export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
     { key: 'tumble', startLevel: 0 },
     { key: 'deathArrow', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
   ],
+  // 2026-12-05 使用者定案技能；數值 2026-12-06 暫定
+  priest: [
+    { key: 'holyBeam', startLevel: 0 },
+    { key: 'smite', startLevel: 0 },
+    { key: 'healWind', startLevel: 0 },
+    { key: 'sanctuary', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
+  ],
 };
 
 /** 攻箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
@@ -349,11 +356,36 @@ export const ARCHER = {
   },
 };
 
+/** 祭司・米拉（補，也要有傷害）：2026-12-05 使用者定案技能，數值 2026-12-06 暫定 */
+export const PRIEST = {
+  name: '祭司',
+  title: '人類・大聖堂',
+  maxHp: 200,
+  atk: 36,
+  speed: 5.8,
+  radius: 0.45,
+  growth: { atk: 3, maxHp: 12, armor: 0 },
+  /** 普攻・聖光彈：遠程單體，聖屬性 */
+  basic: { name: '聖光彈', interval: 0.45, range: 7, damageMult: 1.0, projectileSpeed: 15 },
+  /** 聖光束：治療範圍內的友方（含召喚物）；女神只回一般角色的 2%（使用者特例） */
+  holyBeam: { name: '聖光束', cooldown: 8, radius: 7, healMult: 1.6, goddessRatio: 0.02 },
+  /** 懲戒術：對目標周圍的敵人造成傷害；聖光束每級再加 smiteBonusPerBeam 倍 */
+  smite: { name: '懲戒術', cooldown: 5, range: 8, radius: 2.8, damageMult: 2.0, smiteBonusPerBeam: 0.12 },
+  /** 治癒之風：連鎖跳 5 次（一人時只跳一次）；跳躍範圍＝攻擊範圍 × 2 */
+  healWind: { name: '治癒之風', cooldown: 12, hops: 5, hopGap: 0.22, healMult: 1.0 },
+  /** 絕招・神聖祝福：補滿生命並無敵 8 秒 */
+  sanctuary: { name: '神聖祝福', cooldown: 60, duration: 8 },
+};
+
+/** 治癒之風的跳躍範圍（攻擊範圍的 2 倍） */
+export const HEAL_WIND_HOP_RANGE = PRIEST.basic.range * 2;
+
 export const HEROES: Record<HeroKind, HeroBase> = {
   fireMage: FIRE_MAGE,
   knightLeon: KNIGHT_LEON,
   archer: ARCHER,
+  priest: PRIEST,
 };
 
 /** 可選的英雄（開始畫面順序） */
-export const PLAYABLE_HEROES: HeroKind[] = ['fireMage', 'knightLeon', 'archer'];
+export const PLAYABLE_HEROES: HeroKind[] = ['fireMage', 'knightLeon', 'archer', 'priest'];

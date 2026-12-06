@@ -7,7 +7,8 @@ import { ICONS, PORTRAITS, TOMBSTONE_ICON, itemIcon } from '../assets/manifest';
 import {
   ITEMS, describeStats, weaponSlot, describeItem, isConsumable,
 } from '../core/data/items';
-import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { smiteMult } from '../core/systems/heroes';
+import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import { MinimapPainter } from './minimap';
 import { fmtGold, fmtMult } from './format';
@@ -103,6 +104,42 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
         stats: (hero, lv) => `每下 <b>${n(hero, K.whirlwind.damageMult, lv)}</b>（${K.whirlwind.duration} 秒內每 ${K.whirlwind.tick} 秒）｜冷卻 <b>${cdOf(K.whirlwind.cooldown)(hero, lv)}</b> 秒`,
         desc: () => `邊走邊旋轉，打周圍 ${K.whirlwind.radius} 公尺所有敵人。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
         cooldown: ready('whirlwind', K.whirlwind.cooldown),
+      },
+    ];
+  }
+  if (kind === 'priest') {
+    const P = PRIEST;
+    const heal = (hero: Hero, mult: number, lv: number) => Math.round(hero.atk * mult * skillLevelMult(Math.max(1, lv)));
+    return [
+      {
+        key: 'priestBolt', icon: ICONS.priestBolt, name: P.basic.name, tag: '普攻',
+        stats: (hero) => `傷害 <b>${n(hero, P.basic.damageMult, 1)}</b>｜間隔 <b>${P.basic.interval}</b> 秒｜射程 <b>${P.basic.range}</b>`,
+        desc: () => `射向最近的敵人（單體，聖屬性）。`,
+        cooldown: (hero, now) => [Math.max(0, hero.attackReadyAt - now), P.basic.interval],
+      },
+      {
+        key: 'holyBeam', icon: ICONS.holyBeam, name: P.holyBeam.name, tag: '招牌技', signature: true,
+        stats: (hero, lv) => `治療 <b>${heal(hero, P.holyBeam.healMult, lv)}</b>｜女神 <b>${Math.max(1, Math.round(heal(hero, P.holyBeam.healMult, lv) * P.holyBeam.goddessRatio))}</b>｜冷卻 <b>${cdOf(P.holyBeam.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `治療周圍 ${P.holyBeam.radius} 公尺內的友方；女神只回一般角色的 ${P.holyBeam.goddessRatio * 100}%。等級越高，懲戒術傷害越高。`,
+        cooldown: ready('holyBeam', P.holyBeam.cooldown),
+      },
+      {
+        key: 'smite', icon: ICONS.smite, name: P.smite.name, tag: '技能',
+        stats: (hero, lv) => `傷害 <b>${Math.round(hero.atk * smiteMult({ skillLevels: { ...hero.skillLevels, smite: Math.max(1, lv) } }))}</b>｜冷卻 <b>${cdOf(P.smite.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `聖光落在 ${P.smite.range} 公尺內敵人最多的地方，打半徑 ${P.smite.radius} 公尺內所有敵人。聖光束每 1 級，傷害再 +${P.smite.smiteBonusPerBeam * 100}%。`,
+        cooldown: ready('smite', P.smite.cooldown),
+      },
+      {
+        key: 'healWind', icon: ICONS.healWind, name: P.healWind.name, tag: '技能',
+        stats: (hero, lv) => `每跳治療 <b>${heal(hero, P.healWind.healMult, lv)}</b> × ${P.healWind.hops}｜冷卻 <b>${cdOf(P.healWind.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `金色光流在友方之間連鎖跳 ${P.healWind.hops} 次（跳躍範圍 ${HEAL_WIND_HOP_RANGE} 公尺），先跳最缺血的人；只有自己時只治療自己一次。`,
+        cooldown: ready('healWind', P.healWind.cooldown),
+      },
+      {
+        key: 'sanctuary', icon: ICONS.sanctuary, name: P.sanctuary.name, tag: '大招',
+        stats: (hero, lv) => `補滿生命＋無敵 <b>${P.sanctuary.duration}</b> 秒｜冷卻 <b>${cdOf(P.sanctuary.cooldown)(hero, lv)}</b> 秒`,
+        desc: () => `自動：放在範圍內生命比例最低的隊友身上（沒有隊友就放自己）。手動：按 R 放在滑鼠位置最近的角色身上。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        cooldown: ready('sanctuary', P.sanctuary.cooldown),
       },
     ];
   }

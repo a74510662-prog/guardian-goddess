@@ -102,6 +102,18 @@ ICONS = {
     'svcBless': ('#5a4a10', '<circle cx="64" cy="64" r="40" fill="#ffd860" opacity="0.25"/>'
                  '<path d="M64 12 L74 52 L114 64 L74 76 L64 116 L54 76 L14 64 L54 52 Z" fill="#fff4c0" stroke="#c89a20" stroke-width="3"/>'
                  '<circle cx="64" cy="64" r="12" fill="#fff"/>'),
+    # 2026-12-06 祭司：聖杖（替代圖）
+    'rodPrayer': ('#3a3420', '<line x1="34" y1="112" x2="84" y2="32" stroke="#c8b48a" stroke-width="8" stroke-linecap="round"/>'
+                  '<circle cx="88" cy="28" r="11" fill="none" stroke="#f2d27a" stroke-width="5"/>'),
+    'rodSilver': ('#2e3440', '<line x1="32" y1="114" x2="84" y2="34" stroke="#d8dce6" stroke-width="9" stroke-linecap="round"/>'
+                  '<circle cx="88" cy="28" r="14" fill="none" stroke="#e8ecf4" stroke-width="5"/><circle cx="88" cy="28" r="5" fill="#bfe0ff"/>'),
+    'rodDawn': ('#5a4410', '<line x1="30" y1="114" x2="82" y2="38" stroke="#f0e2c0" stroke-width="9" stroke-linecap="round"/>'
+                '<circle cx="88" cy="30" r="20" fill="#ffd060" opacity="0.35"/>'
+                '<path d="M88 10 L93 25 L108 30 L93 35 L88 50 L83 35 L68 30 L83 25Z" fill="#fff4c0" stroke="#b88a20" stroke-width="3"/>'),
+    'rodCathedral': ('#6a5014', '<line x1="30" y1="114" x2="80" y2="40" stroke="#fbf6e6" stroke-width="10" stroke-linecap="round"/>'
+                     '<circle cx="88" cy="30" r="24" fill="#fff0a0" opacity="0.4"/>'
+                     '<path d="M70 30 Q88 2 106 30 Q88 54 70 30Z" fill="none" stroke="#ffd040" stroke-width="5"/>'
+                     '<path d="M88 16 L91 27 L102 30 L91 33 L88 44 L85 33 L74 30 L85 27Z" fill="#ffffff"/>'),
     # 2026-12-04 攻箭手：弓（替代圖）與元素石（替代圖，GPT 圖交來後換掉）
     'bowHunter': ('#2a2414', '<path d="M40 16 Q100 64 40 112" fill="none" stroke="#9a6a34" stroke-width="8" stroke-linecap="round"/><line x1="40" y1="16" x2="40" y2="112" stroke="#e8e0c8" stroke-width="2"/>'),
     'bowLong': ('#24301a', '<path d="M36 8 Q108 64 36 120" fill="none" stroke="#7a4a24" stroke-width="9" stroke-linecap="round"/><line x1="36" y1="8" x2="36" y2="120" stroke="#e8e0c8" stroke-width="2"/><circle cx="70" cy="64" r="5" fill="#c89a40"/>'),

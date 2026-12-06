@@ -135,7 +135,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
-      frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0,
+      frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };

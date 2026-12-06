@@ -1,6 +1,6 @@
 import { DT } from '../constants';
 import { tickBleed } from './boss';
-import { ARCHER, FIRE_MAGE, KNIGHT_LEON, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
+import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -66,6 +66,7 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
 
     if (h.kind === 'knightLeon') updateKnight(ctx, h);
     else if (h.kind === 'archer') updateArcher(ctx, h, map);
+    else if (h.kind === 'priest') updatePriest(ctx, h);
     else updateFireMage(ctx, h);
     resolveCastQueue(ctx, h);
   }
@@ -619,6 +620,173 @@ function updateRoll(ctx: Ctx, h: Hero): void {
   }
 }
 
+// ================= 祭司 =================
+
+/** 冷卻秒數（含冷卻縮減與技能等級） */
+function cdOf(h: Hero, key: string, base: number): number {
+  return base * (1 - h.cdr) * skillCdMult(h.skillLevels[key] ?? 1);
+}
+
+/** 治療一位英雄（不超過生命上限），跳綠色數字 */
+function healHero(ctx: Ctx, h: Hero, amount: number, time = ctx.s.time): void {
+  if (!h.alive) return;
+  const amt = Math.min(h.maxHp - h.hp, Math.round(amount));
+  if (amt <= 0) return; // 滿血不跳「+0」
+  h.hp += amt;
+  ctx.events.push({ type: 'heal', time, heroId: h.id, amount: amt, source: 'priest' });
+}
+
+function hpRatio(h: Hero): number {
+  return h.hp / Math.max(1, h.maxHp);
+}
+
+function updatePriest(ctx: Ctx, h: Hero): void {
+  const s = ctx.s;
+  const now = s.time;
+  const P = PRIEST;
+  const range = P.basic.range;
+  const enemyNear = enemiesInRange(ctx, h.x, h.y, range).length > 0;
+
+  // 技能（含絕招）：冷卻好＋範圍內有敵人就放；兩個法術之間至少隔 spellGap 秒（手動按的不受限）
+  if (now >= (h.skillReadyAt.spell ?? 0) || h.castQueue !== null) {
+    if (castSanctuary(ctx, h, enemyNear) || castHolyBeam(ctx, h) || castHealWind(ctx, h, enemyNear) || castSmite(ctx, h)) {
+      h.skillReadyAt.spell = now + FIRE_MAGE.spellGap;
+    }
+  }
+
+  // 普攻・聖光彈
+  if (now < h.attackReadyAt) return;
+  const target = nearestEnemy(ctx, h.x, h.y, range);
+  if (!target) return;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const sp = P.basic.projectileSpeed;
+  const id = s.nextId++;
+  s.projectiles.push({
+    id, kind: 'holyBolt', team: 'hero', ownerId: h.id, targetId: target.id,
+    x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
+    damageMult: P.basic.damageMult, baseAtk: h.atk, splash: 0, expireAt: now + 2, skill: 'holyBolt',
+  });
+  h.attackReadyAt = now + P.basic.interval;
+  h.facing = dx >= 0 ? 1 : -1;
+  ctx.events.push({ type: 'priestBolt', time: now, heroId: h.id, projectileId: id });
+}
+
+/** 聖光束：範圍內有敵人就放，治療範圍內所有英雄（女神只回 2%） */
+function castHolyBeam(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const B = PRIEST.holyBeam;
+  const lv = h.skillLevels.holyBeam ?? 0;
+  if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0)) return false;
+  if (enemiesInRange(ctx, h.x, h.y, B.radius).length === 0) return false;
+  const amount = h.atk * B.healMult * skillLevelMult(lv);
+  const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= B.radius);
+  for (const o of targets) healHero(ctx, o, amount);
+  // 2026-12-05 使用者特例：聖光束可以幫女神回血，量只有一般角色的 2%
+  const st = ctx.s.statue;
+  const statueIn = st.hp > 0 && dist(h.x, h.y, st.x, st.y) - st.radius <= B.radius;
+  if (statueIn) {
+    const amt = Math.min(st.maxHp - st.hp, Math.round(amount * B.goddessRatio));
+    if (amt > 0) {
+      st.hp += amt;
+      ctx.events.push({ type: 'statueRegen', time: now, amount: amt });
+    }
+  }
+  h.skillReadyAt.holyBeam = now + cdOf(h, 'holyBeam', B.cooldown);
+  ctx.events.push({ type: 'holyBeam', time: now, heroId: h.id, x: h.x, y: h.y, radius: B.radius, targets: targets.map((o) => o.id), statue: statueIn });
+  return true;
+}
+
+/** 懲戒術：落在範圍內敵人最密集的地方；聖光束等級越高傷害越高 */
+function castSmite(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const S = PRIEST.smite;
+  const lv = h.skillLevels.smite ?? 0;
+  if (lv <= 0 || !wants(h, 'smite') || now < (h.skillReadyAt.smite ?? 0)) return false;
+  const cands = enemiesInRange(ctx, h.x, h.y, S.range);
+  if (cands.length === 0) return false;
+  let best = cands[0];
+  let bestN = -1;
+  for (const c of cands) {
+    let n = 0;
+    for (const e of cands) if (dist(c.x, c.y, e.x, e.y) <= S.radius) n++;
+    if (n > bestN) {
+      bestN = n;
+      best = c;
+    }
+  }
+  const mult = smiteMult(h);
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0 || dist(best.x, best.y, e.x, e.y) - e.radius > S.radius) continue;
+    const { amount, crit } = rollDamage(ctx, h.atk, mult);
+    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: 0.2 });
+  }
+  h.skillReadyAt.smite = now + cdOf(h, 'smite', S.cooldown);
+  h.facing = best.x >= h.x ? 1 : -1;
+  ctx.events.push({ type: 'smite', time: now, heroId: h.id, x: best.x, y: best.y, radius: S.radius });
+  return true;
+}
+
+/** 懲戒術的傷害倍率（技能等級＋聖光束等級加成） */
+export function smiteMult(h: Pick<Hero, 'skillLevels'>): number {
+  const S = PRIEST.smite;
+  return S.damageMult * skillLevelMult(Math.max(1, h.skillLevels.smite ?? 1)) * (1 + S.smiteBonusPerBeam * (h.skillLevels.holyBeam ?? 0));
+}
+
+/** 治癒之風：範圍內有敵人就放。先跳生命比例最低的友方，之後在角色之間輪流跳，共 5 次；只有自己一人時只跳一次 */
+function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
+  const now = ctx.s.time;
+  const W = PRIEST.healWind;
+  const lv = h.skillLevels.healWind ?? 0;
+  if (lv <= 0 || !wants(h, 'healWind') || now < (h.skillReadyAt.healWind ?? 0) || !enemyNear) return false;
+  const alive = ctx.s.heroes.filter((o) => o.alive);
+  const amount = Math.round(h.atk * W.healMult * skillLevelMult(lv));
+  // 預估治療後的生命，讓之後幾跳去找還缺血的人
+  const hp = new Map(alive.map((o) => [o.id, o.hp]));
+  const ratio = (o: Hero) => (hp.get(o.id) ?? 0) / Math.max(1, o.maxHp);
+  const pick = (cx: number, cy: number, notId: EntityIdLike) => alive
+    .filter((o) => o.id !== notId && dist(cx, cy, o.x, o.y) <= HEAL_WIND_HOP_RANGE)
+    .sort((a, b) => ratio(a) - ratio(b))[0];
+  let from: Hero = h;
+  let cur = pick(h.x, h.y, -1);
+  if (!cur) return false;
+  for (let i = 0; i < W.hops && cur; i++) {
+    schedule(ctx, { type: 'healWindHop', at: now + i * W.hopGap, heroId: h.id, fromId: from.id, toId: cur.id, index: i, amount });
+    hp.set(cur.id, Math.min(cur.maxHp, (hp.get(cur.id) ?? 0) + amount));
+    from = cur;
+    cur = pick(from.x, from.y, from.id);
+  }
+  h.skillReadyAt.healWind = now + cdOf(h, 'healWind', W.cooldown);
+  ctx.events.push({ type: 'healWindCast', time: now, heroId: h.id });
+  return true;
+}
+type EntityIdLike = number;
+
+/** 絕招・神聖祝福：補滿生命＋無敵 8 秒。
+ *  自動：範圍內生命比例較低的友軍 > 生命較高的友軍 > 自己；手動：放在滑鼠點的位置最近的角色身上 */
+function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
+  const now = ctx.s.time;
+  const U = PRIEST.sanctuary;
+  const lv = h.skillLevels.sanctuary ?? 0;
+  if (lv <= 0 || !wants(h, 'sanctuary') || now < (h.skillReadyAt.sanctuary ?? 0) || !enemyNear) return false;
+  const inRange = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= HEAL_WIND_HOP_RANGE);
+  let target: Hero | undefined;
+  if (h.castQueue === 'sanctuary' && h.castTx !== null && h.castTy !== null) {
+    const tx = h.castTx;
+    const ty = h.castTy;
+    target = inRange.slice().sort((a, b) => dist(tx, ty, a.x, a.y) - dist(tx, ty, b.x, b.y))[0];
+  }
+  if (!target) target = inRange.filter((o) => o.id !== h.id).sort((a, b) => hpRatio(a) - hpRatio(b))[0] ?? h;
+  h.castTx = h.castTy = null;
+  healHero(ctx, target, target.maxHp);
+  target.invulnUntil = now + U.duration;
+  h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown);
+  if (target.id !== h.id) h.facing = target.x >= h.x ? 1 : -1;
+  ctx.events.push({ type: 'sanctuary', time: now, heroId: h.id, targetId: target.id, until: target.invulnUntil });
+  return true;
+}
+
 function schedule(ctx: Ctx, a: Scheduled): void {
   ctx.s.scheduled.push(a);
 }
@@ -632,6 +800,13 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'healWindHop') {
+      const to = s.heroes.find((x) => x.id === a.toId);
+      if (!to || !to.alive) continue;
+      ctx.events.push({ type: 'healWindHop', time: a.at, heroId: a.heroId, fromId: a.fromId, toId: a.toId, index: a.index });
+      healHero(ctx, to, a.amount, a.at);
+      continue;
+    }
     if (a.type === 'fireArrowLaunch') {
       // 原目標死了 → 改打法師射程內、離原目標最近的敵人
       let target = findEnemy(s, a.targetId);

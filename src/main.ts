@@ -14,7 +14,7 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
-import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, archerRange } from './core/data/heroes';
+import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
 import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
@@ -162,7 +162,6 @@ async function boot(): Promise<void> {
         <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 ${WAVES_CH1.length} 波攻勢。</p>
         <div class="hero-pick">
 ${pickCards(save.hero)}
-          <div class="pick-card locked"><div class="pick-lock">？</div><div class="pick-name">祭司</div><div class="pick-desc">M2 開放</div></div>
         </div>
         <div class="start-buttons">
           <button class="btn-start" type="button">開始守護</button>
@@ -497,7 +496,7 @@ ${pickCards(save.hero)}
   hud.onCast = (skill) => {
     if (!sim || !canPause() || paused) return;
     // 翻滾射擊（攻箭手）：手動施放時往滑鼠在地面上的位置翻
-    const g = skill === 'tumble' ? view.groundPoint(mouseX, mouseY) : null;
+    const g = skill === 'tumble' || skill === 'sanctuary' ? view.groundPoint(mouseX, mouseY) : null;
     pendingCmds.push({ type: 'castSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill, ...(g ? { tx: g[0], ty: g[1] } : {}) });
   };
   hud.onSetAuto = (skill, auto) => {
@@ -526,7 +525,7 @@ ${pickCards(save.hero)}
 
   /** 遠程英雄的射程（自動戰鬥／原地警戒停下來的距離用） */
   const rangedReach = (hero: { kind: string; skillLevels: Record<string, number> }) =>
-    hero.kind === 'archer' ? archerRange(hero.skillLevels.eagleEye ?? 0) : FIRE_MAGE.basic.range;
+    hero.kind === 'archer' ? archerRange(hero.skillLevels.eagleEye ?? 0) : hero.kind === 'priest' ? PRIEST.basic.range : FIRE_MAGE.basic.range;
   // ---- 點選商人、女神 ----
   function openTarget(t: Exclude<PickTarget, null>): void {
     if (!dialog || !sim) return;

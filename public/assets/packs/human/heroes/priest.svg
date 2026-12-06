@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 祭司（替代圖，原創）。朝右。等 GPT 正式圖 -->
+  <defs>
+    <radialGradient id="orb" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fffdf0"/><stop offset="0.5" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffd040" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf8ee"/><stop offset="1" stop-color="#cfc6ad"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#3a2e1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <line x1="186" y1="74" x2="178" y2="236" stroke="#7a5a2a" stroke-width="9"/>
+    <line x1="186" y1="74" x2="178" y2="236" stroke="#d9b25a" stroke-width="4"/>
+    <path d="M88 138 Q80 200 64 238 L170 238 Q156 196 150 138 Z" fill="url(#robe)"/>
+    <path d="M110 140 L104 236 M128 140 L134 236" stroke="#d6a83a" stroke-width="6"/>
+    <path d="M66 236 L168 236" stroke="#d6a83a" stroke-width="6"/>
+    <path d="M146 150 Q166 160 180 150" fill="none" stroke="#e8e0c8" stroke-width="14"/>
+    <circle cx="182" cy="148" r="9" fill="#f6d2b0"/>
+    <path d="M82 120 Q78 70 120 64 Q162 70 158 120 Q160 150 146 156 L94 156 Q80 150 82 120Z" fill="#9b6b3a"/>
+    <ellipse cx="124" cy="112" rx="30" ry="32" fill="#f6d2b0"/>
+    <path d="M94 104 Q100 70 126 72 Q152 74 154 104 Q140 90 124 92 Q106 92 94 104Z" fill="#9b6b3a"/>
+    <circle cx="134" cy="112" r="3.5" fill="#3a2e1c" stroke="none"/>
+    <path d="M100 74 Q124 56 150 74" fill="none" stroke="#ffe27a" stroke-width="5"/>
+  </g>
+  <circle cx="186" cy="68" r="26" fill="url(#orb)"/>
+  <path d="M186 52 L190 64 L202 68 L190 72 L186 84 L182 72 L170 68 L182 64Z" fill="#fffbe6" stroke="#c99a2a" stroke-width="2"/>
+</svg>

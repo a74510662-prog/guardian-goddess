@@ -26,7 +26,7 @@ const CAMERA_PITCH = (36 * Math.PI) / 180;
 const CAMERA_FOV = 40;
 const BASE_DISTANCE = 20; // 2026-12-03 使用者：視角不要拉太遠（原 24）
 
-const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon', archer: 'archer' };
+const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon', archer: 'archer', priest: 'priest' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
 /** 英雄外觀的動作圖（走路、攻擊、施法） */
@@ -572,6 +572,19 @@ export class GameView {
   }
 
   /** 身上的持續狀態特效（燃燒、凍結、祝福、藥水狂熱）：on 時顯示並循環播放 */
+  /** 祭司技能的光柱（程式替代特效）：從天而降的一串光點 */
+  private holyPillar(pos: THREE.Vector3 | undefined, color: number, width = 1): void {
+    if (!pos) return;
+    for (let i = 0; i < 22; i++) {
+      const r = Math.random() * 0.35 * width;
+      const ang = Math.random() * Math.PI * 2;
+      this.additive.emit({
+        x: pos.x + Math.cos(ang) * r, y: 0.2 + Math.random() * 4.5, z: pos.z + Math.sin(ang) * r,
+        vy: -2.5, life: 0.55, size: 0.55 * width, sizeEnd: 0.08, color: 0xffffff, colorEnd: color,
+      });
+    }
+  }
+
   private statusFx(v: UnitVis, key: keyof typeof FX, on: boolean, height: number, y: number, fps = 10, dz = 0.05): void {
     v.status ??= {};
     let spr = v.status[key];
@@ -798,6 +811,7 @@ export class GameView {
     }
     if (!t) {
       t = { unit: new BillboardUnit('tombstone', this.tex.shadow), downAt: this.vt };
+      t.unit.setSheets({ attack: 'tombstoneRise' });
       t.unit.root.visible = false;
       this.scene.add(t.unit.root);
       this.tombs.set(h.id, t);
@@ -808,6 +822,10 @@ export class GameView {
     if (show) {
       t.unit.root.position.copy(v.pos);
       t.unit.face(this.camera);
+      // 升起 4 格（每格 0.1 秒）播一次，之後星紋明暗 2 格來回
+      const el = this.vt - t.downAt - TOMB_DELAY;
+      if (el < 0.4) t.unit.show('attack', Math.floor(el / 0.1));
+      else t.unit.show('idle', Math.floor((el - 0.4) / 0.6));
     }
   }
 
@@ -847,6 +865,16 @@ export class GameView {
       this.statusFx(v, 'orcBleed', h.alive && s.time < h.bleedUntil && h.bleedStacks > 0, 1.0, 1.2, 8, 0.08);
       if (h.alive && h.roll && Math.random() < 0.7) {
         this.smoke.emit({ x: v.pos.x, y: 0.2, z: v.pos.z, vy: 0.4, life: 0.5, size: 0.5, sizeEnd: 1.1, color: 0xc8b490, colorEnd: 0x8a7a60, alpha: 0.5 });
+      }
+      // 祭司絕招・神聖祝福（無敵中）：金白色光點環繞（程式替代特效，等 GPT 圖）
+      if (h.alive && s.time < h.invulnUntil) {
+        for (let i = 0; i < 2; i++) {
+          const ang = this.vt * 4 + i * Math.PI + Math.random() * 0.4;
+          this.additive.emit({
+            x: v.pos.x + Math.cos(ang) * 0.85, y: 0.2 + Math.random() * 1.8, z: v.pos.z + Math.sin(ang) * 0.85,
+            vy: 0.9, life: 0.7, size: 0.45, sizeEnd: 0.05, color: 0xfffbe0, colorEnd: 0xffc030,
+          });
+        }
       }
       // 索命箭開啟中：暗紅紫色氣息
       if (h.alive && s.time < h.deathMarkUntil && Math.random() < 0.5) {
@@ -1932,6 +1960,69 @@ export class GameView {
       }
       case 'shatter': {
         this.fx('shatter', new THREE.Vector3(ev.x, 1.0, ev.y + 0.15), 1.9, 0.4);
+        break;
+      }
+      // ===== 祭司（程式替代特效，等 GPT 圖） =====
+      case 'priestBolt': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast * 0.7);
+        break;
+      }
+      case 'holyBeam': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        // 施法者腳下擴散一圈金光，每位被治療的人頭上降下光柱
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff2b0, new THREE.Vector3(ev.x, 0.6, ev.y), ev.radius * 1.6, vt, 0.45));
+        for (const id of ev.targets) this.holyPillar(this.heroVis.get(id)?.pos, 0x9affb0);
+        if (ev.statue) {
+          const st = this.sim?.state.statue;
+          if (st) this.holyPillar(new THREE.Vector3(st.x, 0, st.y), 0xfff2b0);
+        }
+        break;
+      }
+      case 'smite': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        const p = new THREE.Vector3(ev.x, 0, ev.y);
+        this.holyPillar(p, 0xffe070, 2.2);
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffe070, new THREE.Vector3(ev.x, 0.5, ev.y), ev.radius * 2.2, vt, 0.4));
+        this.lights.flash(ev.x, 1.5, ev.y, 0xffe090, 26, vt, 0.3);
+        this.shake(0.12);
+        break;
+      }
+      case 'healWindCast': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        break;
+      }
+      case 'healWindHop': {
+        // 金色水流：從上一位連到下一位（只有自己時從頭頂繞一圈落下）
+        const a0 = this.heroVis.get(ev.fromId)?.pos;
+        const b0 = this.heroVis.get(ev.toId)?.pos;
+        if (b0) {
+          const a1 = a0 ?? b0;
+          const n = 26;
+          for (let i = 0; i <= n; i++) {
+            const t = i / n;
+            const same = a1 === b0 || a1.distanceTo(b0) < 0.3;
+            const x = same ? b0.x + Math.cos(t * Math.PI * 2) * 0.9 : a1.x + (b0.x - a1.x) * t;
+            const z = same ? b0.z + Math.sin(t * Math.PI * 2) * 0.9 : a1.z + (b0.z - a1.z) * t;
+            const y = 1.2 + Math.sin(t * Math.PI) * (same ? 0.8 : 1.6);
+            this.additive.emit({ x, y, z, vy: 0.2, life: 0.45 + t * 0.15, size: 0.5, sizeEnd: 0.08, color: 0xfff4b0, colorEnd: 0xffb020 });
+          }
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xbfffa0, new THREE.Vector3(b0.x, 1.1, b0.z), 2.4, vt, 0.35));
+        }
+        break;
+      }
+      case 'sanctuary': {
+        const hv = this.heroVis.get(ev.heroId);
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast * 1.2);
+        const tv = this.heroVis.get(ev.targetId);
+        if (tv) {
+          this.holyPillar(tv.pos, 0xfffbe0, 3);
+          this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xfff6c0, new THREE.Vector3(tv.pos.x, 1.2, tv.pos.z), 6, vt, 0.7));
+          this.lights.flash(tv.pos.x, 2, tv.pos.z, 0xfff0c0, 36, vt, 0.5);
+        }
         break;
       }
       case 'fireballLaunch': {

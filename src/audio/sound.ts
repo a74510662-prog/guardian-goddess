@@ -512,6 +512,11 @@ export class Sound {
       case 'arrowHit': this.sfx(ev.death ? 'SFX-ARC-08' : 'SFX-ARC-02', 'arrowHit', ev.x, ev.y); break;
       case 'frenzy': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-03', 'heal'); break;
       case 'deathMark': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-06', 'deathArrow'); break;
+      // 祭司（暫用現有音效，之後再合成專屬音效）
+      case 'priestBolt': this.sfx('SFX-GOD-01', null, L.x, L.y, 0.7); break;
+      case 'holyBeam': case 'sanctuary': this.sfx('SFX-GOD-03', 'heal', L.x, L.y); break;
+      case 'healWindCast': this.sfx('SFX-ARC-03', 'heal', L.x, L.y, 0.8); break;
+      case 'smite': this.sfx('SFX-MAGE-03', 'boom', ev.x, ev.y); break;
       // 元素石
       case 'freeze': this.sfx(ev.slow ? 'SFX-ELM-04' : 'SFX-ELM-02', 'ice', L.x, L.y, 0.8); break;
       case 'shatter': this.sfx('SFX-ELM-03', 'shatter', ev.x, ev.y); break;

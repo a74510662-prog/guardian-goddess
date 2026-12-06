@@ -1,7 +1,7 @@
 // 規則層的資料型別。這裡只描述「遊戲狀態」，不含任何畫面資訊。
 
 export type EntityId = number;
-export type HeroKind = 'fireMage' | 'knightLeon' | 'archer';
+export type HeroKind = 'fireMage' | 'knightLeon' | 'archer' | 'priest';
 export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker' | 'crystalBoar' | 'mossWolf' | 'boarKing';
 
 /** 野區野怪的狀態（2026-12-05）：不主動攻擊、被打才反擊，離開據點太遠就走回去並補滿血 */
@@ -235,6 +235,8 @@ export interface Hero extends Positioned {
   deathMarkUntil: number;
   /** 攻箭手：翻滾中（目標點、結束時間）；null＝沒有在翻滾 */
   roll: { tx: number; ty: number; endAt: number } | null;
+  /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
+  invulnUntil: number;
 }
 
 export interface ItemStack {
@@ -406,7 +408,9 @@ export interface Statue {
 /** 排程動作：讓技能可以精確到毫秒的時間軸 */
 export type Scheduled =
   | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number }
-  | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number };
+  | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number }
+  /** 祭司・治癒之風：第 index 跳，從 fromId 跳到 toId 並治療 */
+  | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number };
 
 export type WavePhase = 'prepare' | 'spawning' | 'clearing' | 'break' | 'victory' | 'defeat';
 
@@ -499,7 +503,7 @@ export type GameEvent =
   | { type: 'victory'; time: number }
   | { type: 'defeat'; time: number }
   | { type: 'trade'; time: number; heroId: EntityId; ok: boolean; message: string }
-  | { type: 'heal'; time: number; heroId: EntityId; amount: number; /** potion＝喝藥水（畫面放回復特效）；沒有＝噴泉慢慢回 */ source?: 'potion' }
+  | { type: 'heal'; time: number; heroId: EntityId; amount: number; /** potion＝喝藥水（畫面放回復特效）；沒有＝噴泉慢慢回 */ source?: 'potion' | 'priest' }
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'statueRegen'; time: number; amount: number }
   | { type: 'campLoot'; time: number; heroId: EntityId; bonus: number }
@@ -511,6 +515,18 @@ export type GameEvent =
   | { type: 'buff'; time: number; heroId: EntityId; kind: BuffKind; until: number }
   | { type: 'statueRepair'; time: number; amount: number }
   | { type: 'bless'; time: number; heroId: EntityId; until: number }
+  /** 祭司：射出聖光彈 */
+  | { type: 'priestBolt'; time: number; heroId: EntityId; projectileId: EntityId }
+  /** 祭司：聖光束（治療範圍內友方；statue＝女神也有回到） */
+  | { type: 'holyBeam'; time: number; heroId: EntityId; x: number; y: number; radius: number; targets: EntityId[]; statue: boolean }
+  /** 祭司：懲戒術落在 (x, y) */
+  | { type: 'smite'; time: number; heroId: EntityId; x: number; y: number; radius: number }
+  /** 祭司：治癒之風開始施放 */
+  | { type: 'healWindCast'; time: number; heroId: EntityId }
+  /** 祭司：治癒之風跳一次（金色水流從 fromId 連到 toId） */
+  | { type: 'healWindHop'; time: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number }
+  /** 祭司絕招：神聖祝福（targetId 補滿並無敵到 until） */
+  | { type: 'sanctuary'; time: number; heroId: EntityId; targetId: EntityId; until: number }
   | { type: 'arrowLaunch'; time: number; heroId: EntityId; projectileId: EntityId; skill: string; death: boolean; fire: boolean; ice: boolean }
   | { type: 'arrowHit'; time: number; x: number; y: number; death: boolean }
   | { type: 'archerRoll'; time: number; heroId: EntityId; fromX: number; fromY: number; tx: number; ty: number; endAt: number }

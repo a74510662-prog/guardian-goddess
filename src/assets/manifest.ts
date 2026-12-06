@@ -44,6 +44,8 @@ export const SPRITES = {
   archerWalk: { url: packUrl('human', 'heroes', 'archer_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 6 },
   archerAttack: { url: packUrl('human', 'heroes', 'archer_draw_attack.webp'), height: 2.57, footY: 0.04, shadow: 0.6, frames: 6 },
   archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
+  /** 祭司（2026-12-06 程式畫替代圖，等 GPT 正式圖） */
+  priest: { url: packUrl('human', 'heroes', 'priest.svg'), height: 2.1, footY: 0.06, shadow: 0.55 },
   fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
   // Blender 渲染的 3D 版本（tools/blender/）
   fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
@@ -57,8 +59,9 @@ export const SPRITES = {
   phoenix: { url: packUrl('human', 'skills', 'phoenix_fly.webp'), height: 4.2, footY: 0.285, shadow: 0.9, frames: 4 },
   /** 鳳凰蛋 4 格（越來越亮→裂開），依孵化進度播放 */
   phoenixEgg: { url: packUrl('human', 'skills', 'phoenix_egg.webp'), height: 3.0, footY: 0.289, shadow: 0.5, frames: 4 },
-  // 英雄倒地後的墓碑（2026-12-06 程式畫替代圖，之後換 GPT 圖：換檔名即可）
-  tombstone: { url: packUrl('human', 'scene', 'tombstone.svg'), height: 1.5, footY: 0.06, shadow: 0.5 },
+  // 英雄倒地後的墓碑（批次013 HUM-E15）：升起 4 格播一次，之後待機 2 格（星紋明暗）來回
+  tombstone: { url: packUrl('human', 'scene', 'tombstone_idle.webp'), height: 1.5, footY: 0.04, shadow: 0.5, frames: 2 },
+  tombstoneRise: { url: packUrl('human', 'scene', 'tombstone_rise.webp'), height: 1.5, footY: 0.04, shadow: 0.5, frames: 4 },
   flyingShield: { url: packUrl('human', 'skills', 'flying_shield.webp'), height: 1.0, footY: 0.5, shadow: 0.3 },
   // 商人待機 4 格（批次004 HUM-N01，洋紅底用 MAGENTA_EDGE_ONLY=1 切）；舊 SVG 留著備用
   npcItem: { url: packUrl('human', 'npcs', 'npc_item_idle.webp'), height: 2.3, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -129,20 +132,22 @@ export type SpriteKey = keyof typeof SPRITES;
 /** 2026-12-03 使用者：人物縮小一些。英雄、商人、怪物一起縮（比例不變）；女神與技能物件（鳳凰、飛盾）不變 */
 export const CHARACTER_SCALE = 0.8;
 for (const [key, asset] of Object.entries(SPRITES) as [string, SpriteAsset][]) {
-  if (/^(fireMage|knightLeon|archer|npc|orc|earthElemental)/.test(key)) {
+  if (/^(fireMage|knightLeon|archer|priest|npc|orc|earthElemental)/.test(key)) {
     asset.height *= CHARACTER_SCALE;
     asset.shadow *= CHARACTER_SCALE;
   }
 }
 
-/** 墓碑小圖示（小地圖、頭像蓋圖用；替代圖和地圖墓碑同一張） */
-export const TOMBSTONE_ICON = packUrl('human', 'scene', 'tombstone.svg');
+/** 墓碑小圖示（批次013 HUM-E15）：頭像蓋圖、小地圖各一張 */
+export const TOMBSTONE_ICON = packUrl('human', 'scene', 'tombstone_icon.webp');
+export const TOMBSTONE_MAP_ICON = packUrl('human', 'scene', 'tombstone_map.webp');
 
 /** 英雄頭像（正方形） */
 export const PORTRAITS = {
   fireMage: packUrl('human', 'portraits', 'fire_mage.svg'),
   knightLeon: packUrl('human', 'portraits', 'knight_leon.webp'),
   archer: packUrl('human', 'portraits', 'archer.webp'),
+  priest: packUrl('human', 'portraits', 'priest.svg'),
 } as const;
 
 /** 英雄外觀：同一位英雄可以換不同的圖（純外觀，不影響數值） */
@@ -177,6 +182,9 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   archer: [
     { id: 'painted', name: '手繪插畫', sprite: 'archer', walk: 'archerWalk', walkBack: 'archerBackWalk', idleBack: 'archerBackIdle', attack: 'archerAttack', cast: 'archerPotion', roll: 'archerRoll', portrait: packUrl('human', 'portraits', 'archer.webp') },
   ],
+  priest: [
+    { id: 'classic', name: '簡易替代圖', sprite: 'priest', portrait: packUrl('human', 'portraits', 'priest.svg') },
+  ],
 };
 
 /** 依存檔的選擇取得外觀；找不到就用第一個 */
@@ -204,6 +212,12 @@ export const ICONS = {
   frenzy: packUrl('human', 'skills', 'frenzy_icon.webp'),
   tumble: packUrl('human', 'skills', 'tumble_icon.webp'),
   deathArrow: packUrl('human', 'skills', 'death_arrow_icon.webp'),
+  // 祭司（2026-12-06 程式畫替代圖，等 GPT 正式圖）
+  priestBolt: packUrl('human', 'skills', 'priest_bolt_icon.svg'),
+  holyBeam: packUrl('human', 'skills', 'holy_beam_icon.svg'),
+  smite: packUrl('human', 'skills', 'smite_icon.svg'),
+  healWind: packUrl('human', 'skills', 'heal_wind_icon.svg'),
+  sanctuary: packUrl('human', 'skills', 'sanctuary_icon.svg'),
 } as const;
 
 /** 技能特效貼圖（GPT 黑底圖經 scripts/fx-sheet.py 轉成透明 RGBA，一般混合顯示）。aspect＝寬/高（多格圖是單格的寬/高） */

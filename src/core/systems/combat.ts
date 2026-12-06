@@ -147,6 +147,8 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
 
 export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string): void {
   if (!h.alive) return;
+  // 祭司絕招・神聖祝福：無敵期間不受任何傷害
+  if (time < h.invulnUntil) return;
   const guard = time < h.guardUntil ? 1 - h.guardReduce : 1;
   const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
   h.hp -= amount;

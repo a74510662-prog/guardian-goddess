@@ -119,6 +119,23 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'bowWindsong', name: '風語者之弓', shop: 'weapon', slot: 'weapon', price: 1300,
     desc: '弓弦一響，風會替箭指路。', stats: { atk: 44, cdr: 0.2, maxHp: 60 }, heroes: ['archer'],
   },
+  // 2026-12-06 祭司武器（暫定，比照法杖四階）
+  rodPrayer: {
+    id: 'rodPrayer', name: '祈禱木杖', shop: 'weapon', slot: 'weapon', price: 120,
+    desc: '大聖堂見習神職者的木杖，杖頭繞著一圈銅環。', stats: { atk: 7, maxHp: 20 }, heroes: ['priest'],
+  },
+  rodSilver: {
+    id: 'rodSilver', name: '白銀聖杖', shop: 'weapon', slot: 'weapon', price: 320,
+    desc: '銀環中央嵌著一顆清澈的晶石。', stats: { atk: 15, maxHp: 40 }, heroes: ['priest'],
+  },
+  rodDawn: {
+    id: 'rodDawn', name: '晨星權杖', shop: 'weapon', slot: 'weapon', price: 680,
+    desc: '杖頭的四芒星在黎明時最亮。', stats: { atk: 24, maxHp: 60, cdr: 0.1 }, heroes: ['priest'],
+  },
+  rodCathedral: {
+    id: 'rodCathedral', name: '大聖堂聖杖', shop: 'weapon', slot: 'weapon', price: 1300,
+    desc: '歷代大祭司傳承的聖杖，據說點燃過聖火。', stats: { atk: 40, maxHp: 100, cdr: 0.2 }, heroes: ['priest'],
+  },
   swordHarvest: {
     id: 'swordHarvest', name: '豐穰聖劍', shop: 'weapon', slot: 'weapon', price: 1300,
     desc: '劍身浮現麥穗紋路，據說是大地親手鍛造。', stats: { atk: 38, armor: 18, maxHp: 140, cdr: 0.2 }, heroes: ['knightLeon'],
@@ -202,7 +219,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 export const SHOP_STOCK: Record<ShopId, ItemId[]> = {
-  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest', 'bowHunter', 'bowLong', 'bowComposite', 'bowWindsong'],
+  weapon: ['staffApprentice', 'staffRuby', 'scepterLava', 'staffEternal', 'swordIron', 'swordOak', 'swordOath', 'swordHarvest', 'bowHunter', 'bowLong', 'bowComposite', 'bowWindsong', 'rodPrayer', 'rodSilver', 'rodDawn', 'rodCathedral'],
   item: ['potionHeal', 'potionGreater', 'elixirHaste', 'elixirFury', 'stoneFire', 'stoneIce'],
   armor: ['armorLeather', 'bootsWind', 'shieldBuckler', 'armorChain', 'cloakGuardian', 'armorPlate'],
   accessory: ['amuletGuard', 'ringPower', 'ringGuard', 'necklaceRegen', 'ringSwift', 'hourglass'],

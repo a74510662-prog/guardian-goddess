@@ -1,7 +1,7 @@
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { HERO_SKINS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
-import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL } from '../core/data/heroes';
+import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL, PRIEST } from '../core/data/heroes';
 import {
   BAG_SIZE, ITEMS, computeStats, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
@@ -219,7 +219,12 @@ export class CharacterScreen {
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
             <div class="cs-head">技能</div>
-            ${this.hero === 'archer' ? `
+            ${this.hero === 'priest' ? `
+            <div class="cs-skill"><b>${PRIEST.basic.name}</b>（普攻・自動）射向最近的敵人，攻擊力 × ${PRIEST.basic.damageMult}，聖屬性</div>
+            <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>（招牌・自動）治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.smite.name}</b>（自動）聖光落在敵群，攻擊力 × ${PRIEST.smite.damageMult}，聖光束每級再 +${PRIEST.smite.smiteBonusPerBeam * 100}%，冷卻 ${+(PRIEST.smite.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.healWind.name}</b>（自動）金色光流在友方之間連鎖跳 ${PRIEST.healWind.hops} 次，每跳攻擊力 × ${PRIEST.healWind.healMult}，冷卻 ${+(PRIEST.healWind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.sanctuary.name}</b>（大招・自動／按 R 指定，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）補滿一位友方的生命並無敵 ${PRIEST.sanctuary.duration} 秒，冷卻 ${+(PRIEST.sanctuary.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'archer' ? `
             <div class="cs-skill"><b>${ARCHER.basic.name}</b>（普攻・自動）射向最近的敵人，攻擊力 × ${ARCHER.basic.damageMult}；裝備元素石時帶燃燒／凍結</div>
             <div class="cs-skill"><b>${ARCHER.eagleEye.name}</b>（被動，最高 10 級）射程 ${ARCHER.basic.range} 起，每級 +${ARCHER.eagleEye.rangePerLevel}</div>
             <div class="cs-skill"><b>${ARCHER.frenzy.name}</b>（自動，最高 5 級）攻速 +5／15／30／60／100%，持續 ${ARCHER.frenzy.duration} 秒，冷卻 ${+(ARCHER.frenzy.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>

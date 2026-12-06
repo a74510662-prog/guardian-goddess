@@ -1,7 +1,7 @@
 // 小地圖（2026-12-05 使用者：優化精細度）
 // - 地形（草地紋理、森林每棵樹和岩石、道路、王都石地、城牆、溫泉、野區空地）只畫一次存起來
 // - 每幀畫：女神（縮圖＋血量環）、商人（縮圖）、野怪據點（縮圖＋刷新倒數）、敵人（紅點）、Boss（縮圖）、英雄（縮圖）
-import { SPRITES, TOMBSTONE_ICON } from '../assets/manifest';
+import { SPRITES, TOMBSTONE_MAP_ICON } from '../assets/manifest';
 import { packUrl } from '../assets/packs';
 import { CAMP } from '../core/data/enemies';
 import { FOREST_DECOR, MAP_ROYAL_CITY } from '../core/data/map';
@@ -409,7 +409,7 @@ export class MinimapPainter {
       const url = this.heroPortrait(hh.id);
       // 倒下時頭像換成墓碑（2026-12-06）
       if (!hh.alive) {
-        this.disc(g, X(hh.x), Y(hh.y), (me ? 8.5 : 7.5) * u, '#888', img(TOMBSTONE_ICON), undefined, { bw: 2 * u, top: 0.12 });
+        this.disc(g, X(hh.x), Y(hh.y), (me ? 8.5 : 7.5) * u, '#888', img(TOMBSTONE_MAP_ICON), undefined, { bw: 2 * u, top: 0.12 });
         continue;
       }
       this.disc(g, X(hh.x), Y(hh.y), (me ? 8.5 : 7.5) * u, me ? '#5cff5a' : '#5ab0ff',

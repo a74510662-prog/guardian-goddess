@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 祭司技能圖示（替代圖，原創），等 GPT 正式圖 -->
+  <defs><radialGradient id="g" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#b98a22"/></radialGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="14" fill="url(#g)" stroke="#c99a2a" stroke-width="6"/>
+  <circle cx="64" cy="64" r="22" fill="#fffdf0" stroke="#ffd040" stroke-width="6"/><path d="M20 84 L46 70 M18 64 L42 62" stroke="#fff3b0" stroke-width="6" stroke-linecap="round"/>
+</svg>

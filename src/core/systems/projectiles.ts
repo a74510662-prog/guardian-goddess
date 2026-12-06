@@ -101,7 +101,7 @@ function impact(ctx: Ctx, p: Projectile): void {
       if (!main && d > p.splash) continue;
       const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult * (main ? 1 : 0.6));
       damageEnemy(ctx, e, amount, crit, {
-        time: now, sourceHeroId: p.ownerId, skill: 'fireball',
+        time: now, sourceHeroId: p.ownerId, skill: p.skill ?? 'fireball',
         knock: { dx: e.x - p.x + p.vx * 0.01, dy: e.y - p.y + p.vy * 0.01, speed: main ? 2 : 1.2 },
       });
     }

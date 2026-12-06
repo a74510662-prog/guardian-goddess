@@ -8,7 +8,7 @@ import type { Command, GameEvent } from '../src/core/types';
 
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
-const heroKind = (process.argv[4] ?? 'fireMage') as 'fireMage' | 'knightLeon' | 'archer';
+const heroKind = (process.argv[4] ?? 'fireMage') as 'fireMage' | 'knightLeon' | 'archer' | 'priest';
 const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind }] });
 
 let tick = 0;
@@ -111,7 +111,7 @@ while (tick < 20 * 60 * 30) {
     if (target) {
       const d = Math.hypot(target.x - SX, target.y - SY) || 1;
       // 遠程保持 5 單位；近戰貼上去打
-      const keep = heroKind === 'knightLeon' ? 1.0 : heroKind === 'archer' ? 6.5 : 5;
+      const keep = heroKind === 'knightLeon' ? 1.0 : heroKind === 'archer' ? 6.5 : heroKind === 'priest' ? 6 : 5;
       const k = Math.max(heroKind === 'knightLeon' ? 0 : 3.5, d - keep) / d;
       gx = SX + (target.x - SX) * k;
       gy = SY + (target.y - SY) * k;
