@@ -166,3 +166,58 @@
   .hub-ov { grid-template-columns: 1fr; }
   .hub-ov-img { height: 160px; }
 }
+
+/* ---------- 出征：種族下拉選單、步驟、大陸地圖（2026-12-07） ---------- */
+.hub-sortie-top { display: flex; align-items: center; gap: 14px; }
+.hub-race-wrap { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--t-head-ink); }
+.hub-race { font: inherit; font-weight: 700; padding: 5px 10px; border-radius: 8px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-ink); cursor: pointer; }
+.hub-race:focus { outline: none; border-color: var(--t-accent); }
+.hub-steps { margin-left: auto; color: var(--t-sub); font-size: 14px; }
+.hub-steps b { color: var(--t-accent-d); }
+.hub-btn.small { padding: 4px 12px; font-size: 14px; }
+.hub-start:disabled { filter: grayscale(0.8); opacity: 0.55; cursor: not-allowed; }
+.hub-empty.small { padding: 30px 0; }
+.hub-mapwrap { display: flex; gap: 14px; flex: 1; min-height: 0; }
+.hub-map {
+  position: relative; flex: 1; min-height: 360px; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 50%, #bfe3f2, #8cc6e0); border: 2px solid var(--t-line);
+}
+.hub-map-land { position: absolute; inset: 4%; width: 92%; height: 92%; }
+.hub-map-land path { fill: #e9dcb0; stroke: #c8b27a; stroke-width: 0.6; }
+.hub-map-land path.r-forest { fill: #a8d29a; stroke: none; }
+.hub-map-land path.r-steppe { fill: #e2cf86; stroke: none; }
+.hub-map-land path.r-waste { fill: #b8a8b8; stroke: none; }
+.hub-node {
+  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: 0; font: inherit; cursor: pointer; padding: 0;
+}
+.hub-node-ic {
+  width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;
+  background: var(--t-panel); border: 3px solid var(--t-line); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25); transition: transform 0.12s;
+}
+.hub-node:hover .hub-node-ic { transform: scale(1.1); }
+.hub-node-name { font-size: 12px; font-weight: 700; color: var(--t-ink); background: var(--t-panel); padding: 1px 8px; border-radius: 8px; border: 1px solid var(--t-line); white-space: nowrap; }
+.hub-node.locked .hub-node-ic { filter: grayscale(1); opacity: 0.7; }
+.hub-node.locked .hub-node-name { color: var(--t-sub); }
+.hub-node.mine .hub-node-ic { border-color: var(--t-accent); }
+.hub-node.on .hub-node-ic { border-color: var(--t-accent-d); box-shadow: 0 0 0 4px var(--t-hi), 0 0 16px var(--t-accent); transform: scale(1.15); }
+.hub-node.on .hub-node-name { background: var(--t-accent); color: #fff; border-color: var(--t-accent-d); }
+.hub-node.city .hub-node-ic { border-style: dashed; }
+.hub-stage { width: 280px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.hub-stage-title { font-family: var(--serif); font-weight: 900; font-size: 20px; color: var(--t-head-ink); }
+.hub-stage-info { font-size: 14px; border-collapse: collapse; }
+.hub-stage-info th { color: var(--t-sub); font-weight: 400; text-align: left; padding: 3px 10px 3px 0; white-space: nowrap; vertical-align: top; }
+.hub-stage-info td { padding: 3px 0; }
+.hub-diffs { display: flex; gap: 6px; flex-wrap: wrap; }
+.hub-diff { font: inherit; font-weight: 700; padding: 5px 12px; border-radius: 8px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-ink); cursor: pointer; }
+.hub-diff.on { border-color: var(--t-accent); background: var(--t-hi); color: var(--t-accent-d); }
+.hub-diff:disabled { opacity: 0.5; cursor: not-allowed; }
+.hub-stage-gold { display: flex; flex-direction: column; font-size: 16px; font-weight: 700; margin-top: auto; }
+.hub-stage-gold small { font-size: 12px; font-weight: 400; color: var(--t-sub); }
+.hub-block { font-size: 13px; font-weight: 700; color: var(--t-warn, #c0602a); text-align: center; }
+@media (max-width: 900px), (max-height: 520px) {
+  .hub-mapwrap { flex-direction: column; }
+  .hub-map { min-height: 260px; }
+  .hub-stage { width: auto; }
+  .hub-steps { display: none; }
+}

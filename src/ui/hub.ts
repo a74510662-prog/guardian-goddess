@@ -6,6 +6,7 @@ import { HEROES, PLAYABLE_HEROES, ARCHER, FIRE_MAGE, KNIGHT_LEON, PRIEST } from 
 import { computeStats, ITEMS } from '../core/data/items';
 import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
+import { DIFFICULTIES, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { ICONS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
 import { getLoadout, heroName, loadSave, writeSave } from '../save/storage';
 import { CharacterScreen } from './character';
@@ -73,6 +74,11 @@ export class Hub {
   private readonly body: HTMLDivElement;
   private readonly nav: HTMLElement;
   private readonly character: CharacterScreen;
+  /** 出征分兩步（2026-12-07 使用者）：先選英雄（種族下拉選單），再到大陸地圖選關卡 */
+  private step: 'hero' | 'map' = 'hero';
+  private race: RaceId | null = null;
+  private stageId = localStorage.getItem('gg-stage') || 'ch1';
+  private diff = 'normal';
   onStart: () => void = () => {};
   /** 換了出征英雄（標題背景要換角色） */
   onHeroChange: (kind: HeroKind) => void = () => {};
@@ -110,23 +116,52 @@ export class Hub {
       if (card) return this.pickHero(card.dataset.hero as HeroKind);
       const go = t.closest<HTMLElement>('[data-go]');
       if (go) return this.go(go.dataset.go as HubPage);
-      if (t.closest('.hub-start')) return this.onStart();
+      if (t.closest('.hub-start')) return this.tryStart();
+      if (t.closest('[data-step]:not([disabled])')) {
+        this.step = (t.closest<HTMLElement>('[data-step]')!.dataset.step as 'hero' | 'map');
+        return this.render();
+      }
+      const stage = t.closest<HTMLElement>('[data-stage]');
+      if (stage) {
+        this.stageId = stage.dataset.stage!;
+        localStorage.setItem('gg-stage', this.stageId);
+        return this.render();
+      }
+      const diff = t.closest<HTMLElement>('[data-diff]:not([disabled])');
+      if (diff) {
+        this.diff = diff.dataset.diff!;
+        return this.render();
+      }
       const th = t.closest<HTMLElement>('[data-theme-mode]');
       if (th) {
         setThemeMode(th.dataset.themeMode as ThemeMode);
         return this.render();
       }
     });
+    this.body.addEventListener('change', (e) => {
+      const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('.hub-race');
+      if (!sel) return;
+      this.race = sel.value as RaceId;
+      // 換種族：自動選該族第一位英雄
+      const first = PLAYABLE_HEROES.find((k) => HERO_RACE[k] === this.race);
+      if (first && first !== loadSave().hero) this.pickHero(first);
+      else this.render();
+    });
     window.addEventListener('keydown', (e) => {
       if (!this.visible || (e.target as HTMLElement).closest('input, textarea')) return;
       if (this.page !== 'sortie') return;
-      const list = PLAYABLE_HEROES;
+      if (this.step === 'map') {
+        if (e.key === 'Enter') this.tryStart();
+        else if (e.key === 'Escape' || e.key === 'Backspace') { this.step = 'hero'; this.render(); }
+        return;
+      }
+      const list = this.heroList();
       const cur = list.indexOf(loadSave().hero);
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const d = e.key === 'ArrowLeft' ? -1 : 1;
         this.pickHero(list[(cur + d + list.length) % list.length]);
       } else if (/^[1-9]$/.test(e.key) && list[Number(e.key) - 1]) this.pickHero(list[Number(e.key) - 1]);
-      else if (e.key === 'Enter') this.onStart();
+      else if (e.key === 'Enter' && list.length) { this.step = 'map'; this.render(); }
     });
   }
 
@@ -136,6 +171,7 @@ export class Hub {
 
   show(page: HubPage = this.page): void {
     this.el.style.display = '';
+    this.step = 'hero';
     this.go(page);
   }
 
@@ -146,6 +182,34 @@ export class Hub {
   go(page: HubPage): void {
     this.page = page;
     this.render();
+  }
+
+  /** 目前種族下拉選單篩出來的英雄 */
+  private heroList(): HeroKind[] {
+    const race = this.race ?? HERO_RACE[loadSave().hero];
+    return PLAYABLE_HEROES.filter((k) => HERO_RACE[k] === race);
+  }
+
+  private get stage(): Stage {
+    return STAGES.find((s) => s.id === this.stageId) ?? STAGES[0];
+  }
+
+  /** 這個地點能不能用目前的英雄出征；不行就回傳原因 */
+  private stageBlock(st: Stage, hero: HeroKind): string {
+    const cleared = loadSave().clearedChapters;
+    if (!stageUnlocked(st, cleared)) return st.hub ? '六族全部通關後開放' : `通關第 ${st.chapter - 1} 章後開放`;
+    if (st.hub) return '世界主城之後開放';
+    if (!st.ready) return '關卡製作中';
+    if (HERO_RACE[hero] !== st.race) return `這一章只能派${raceName(st.race)}英雄出征`;
+    return '';
+  }
+
+  private tryStart(): void {
+    if (this.step !== 'map') {
+      this.step = 'map';
+      return this.render();
+    }
+    if (!this.stageBlock(this.stage, loadSave().hero)) this.onStart();
   }
 
   private pickHero(kind: HeroKind): void {
@@ -164,6 +228,8 @@ export class Hub {
       <button type="button" class="hub-nav-btn${n.id === this.page ? ' on' : ''}${n.locked ? ' locked' : ''}" data-nav="${n.id}">
         <span class="hub-nav-ic">${n.icon}</span><span>${n.label}${n.locked ? ' 🔒' : ''}</span></button>`).join('');
     this.el.querySelector('.hub-page-title')!.textContent = item.label;
+    const st = this.stage;
+    this.el.querySelector('.hub-chapter')!.textContent = st.hub ? st.name : `第 ${st.chapter} 章・${raceName(st.race)}　${st.name}`;
     const hero = loadSave().hero;
     // 裝備頁用角色介面本身；其他頁換掉內容
     for (const c of Array.from(this.body.children)) if (c !== this.character.el) c.remove();
@@ -180,12 +246,12 @@ export class Hub {
 
   private pageHtml(p: HubPage, hero: HeroKind): string {
     switch (p) {
-      case 'sortie': return this.sortieHtml(hero);
+      case 'sortie': return this.step === 'map' ? this.mapHtml(hero) : this.sortieHtml(hero);
       case 'overview': return this.overviewHtml(hero);
       case 'talent': return `<div class="hub-empty"><div class="hub-empty-ic">✨</div><b>天賦樹製作中</b>
         <p>6 條路線（普攻、技能 1～3、絕招、共用）、3 欄 × 4 排天賦樹、天賦格 4 格、5 組天賦方案。<br>天賦點數＝場外等級＋5 × 轉生次數（上限 ${TALENT_CAP}）。</p></div>`;
       case 'guild': return `<div class="hub-empty"><div class="hub-empty-ic">🏰</div><b>集會所尚未開放</b>
-        <p>全部章節通關後開放世界主城：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
+        <p>六族全部通關後開放世界主城（大陸地圖上的一個地點）：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
         <button type="button" class="hub-btn" data-go="sortie">回到出征</button></div>`;
       case 'codex': return `<div class="hub-empty"><div class="hub-empty-ic">📖</div><b>圖鑑尚未開放</b><p>之後會收錄遇過的怪物、取得過的裝備。</p></div>`;
       case 'settings': return this.settingsHtml();
@@ -195,7 +261,9 @@ export class Hub {
 
   private cardsHtml(sel: HeroKind): string {
     const save = loadSave();
-    return PLAYABLE_HEROES.map((k, i) => `
+    const list = this.heroList();
+    if (!list.length) return `<div class="hub-empty small"><b>${raceName(this.race!)}英雄製作中</b><p>完成後會出現在這裡。</p></div>`;
+    return list.map((k, i) => `
       <button type="button" class="hub-card${k === sel ? ' on' : ''}" data-hero="${k}" title="${i + 1}">
         <span class="hub-badge">轉生 0</span>
         <span class="hub-card-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></span>
@@ -210,8 +278,16 @@ export class Hub {
     const st = computeStats(hero, getLoadout(save, hero).items);
     const best = save.bestWave[this.info.chapter] ?? 0;
     const cleared = save.clearedChapters.includes(this.info.chapter);
+    const race = this.race ?? HERO_RACE[hero];
+    const count = (r: RaceId) => PLAYABLE_HEROES.filter((k) => HERO_RACE[k] === r).length;
     return `
-      <div class="hub-cards">${this.cardsHtml(hero)}</div>
+      <div class="hub-sortie-top">
+        <label class="hub-race-wrap">種族
+          <select class="hub-race">${RACES.map((r) => `<option value="${r.id}"${r.id === race ? ' selected' : ''}>${r.name}（${count(r.id) || '製作中'}）</option>`).join('')}</select>
+        </label>
+        <span class="hub-steps"><b>① 選擇英雄</b> › ② 選擇關卡</span>
+      </div>
+      <div class="hub-cards">${this.cardsHtml(hero)}</div>${this.heroList().length ? `
       <div class="hub-sortie-row">
         <table class="hub-table">
           <tr><th>名稱</th><td class="hl">${esc(heroName(save, hero))}</td><th>攻擊力</th><td>${Math.round(st.atk)}</td></tr>
@@ -223,10 +299,58 @@ export class Hub {
         <div class="hub-sortie-side">
           <div class="hub-record">${cleared ? '<span class="hub-pill">★ 已通關</span>' : ''}<span class="hub-pill">最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</span></div>
           <div class="hub-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
-          <button type="button" class="hub-start">開始守護</button>
+          <button type="button" class="hub-start" data-step="map"${this.heroList().length ? '' : ' disabled'}>選擇關卡 ›</button>
         </div>
       </div>
-      <div class="hub-hint">←／→ 或 1～${PLAYABLE_HEROES.length}：選擇英雄　・　Enter：開始守護</div>`;
+      <div class="hub-hint">←／→ 或 1～${this.heroList().length}：選擇英雄　・　Enter：選擇關卡</div>` : ''}`;
+  }
+
+  /** 大陸地圖（程式畫的暫代底圖，之後換 GPT 地圖） */
+  private mapHtml(hero: HeroKind): string {
+    const save = loadSave();
+    const st = this.stage;
+    const block = this.stageBlock(st, hero);
+    const best = save.bestWave[st.chapter] ?? 0;
+    const cleared = save.clearedChapters.includes(st.chapter);
+    const nodes = STAGES.map((s) => {
+      const open = stageUnlocked(s, save.clearedChapters);
+      const mine = !s.hub && HERO_RACE[hero] === s.race;
+      return `<button type="button" class="hub-node${s.id === st.id ? ' on' : ''}${open ? '' : ' locked'}${mine && open && s.ready ? ' mine' : ''}${s.hub ? ' city' : ''}"
+        data-stage="${s.id}" style="left:${s.x}%;top:${s.y}%">
+        <span class="hub-node-ic">${open ? s.icon : '🔒'}</span>
+        <span class="hub-node-name">${s.hub ? '' : `第${s.chapter}章・`}${s.name}${save.clearedChapters.includes(s.chapter) ? ' ★' : ''}</span></button>`;
+    }).join('');
+    return `
+      <div class="hub-sortie-top">
+        <button type="button" class="hub-btn small" data-step="hero">‹ 換英雄</button>
+        <span class="hub-steps">① ${esc(heroName(save, hero))}（${raceName(HERO_RACE[hero])}） › <b>② 選擇關卡</b></span>
+      </div>
+      <div class="hub-mapwrap">
+        <div class="hub-map">
+          <svg class="hub-map-land" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M14 30 C10 16 30 6 46 9 C60 4 80 10 88 24 C96 36 92 52 94 64 C96 80 84 92 66 90 C52 96 38 90 30 92 C18 94 8 84 12 70 C4 60 8 44 14 30 Z" />
+            <path class="r-forest" d="M30 12 C40 6 56 8 58 20 C56 30 40 32 32 26 Z" />
+            <path class="r-steppe" d="M62 26 C74 20 88 26 88 40 C84 50 68 50 62 42 Z" />
+            <path class="r-waste" d="M64 64 C76 60 90 66 88 80 C82 90 66 88 62 78 Z" />
+          </svg>
+          ${nodes}
+        </div>
+        <div class="hub-box hub-stage">
+          <div class="hub-stage-title">${st.hub ? '' : `第 ${st.chapter} 章　`}${st.name}</div>
+          <table class="hub-stage-info">
+            <tr><th>種族</th><td>${st.hub ? '各族' : raceName(st.race)}</td></tr>
+            <tr><th>場景</th><td>${st.scene}</td></tr>
+            ${st.hub ? '' : `<tr><th>守護</th><td>${st.guardian}</td></tr><tr><th>進攻</th><td>${st.attackers}</td></tr>`}
+            ${st.ready ? `<tr><th>紀錄</th><td>${cleared ? '★ 已通關　' : ''}最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</td></tr>` : ''}
+          </table>
+          ${st.hub ? '' : `<div class="hub-box-title">難度</div>
+          <div class="hub-diffs">${DIFFICULTIES.map((d) => `<button type="button" class="hub-diff${d.id === this.diff ? ' on' : ''}" data-diff="${d.id}"${d.lockedNote ? ` disabled title="${d.lockedNote}"` : ''}>${d.name}${d.lockedNote ? ' 🔒' : ''}</button>`).join('')}</div>`}
+          <div class="hub-stage-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
+          ${block ? `<div class="hub-block">${block}</div>` : ''}
+          <button type="button" class="hub-start"${block ? ' disabled' : ''}>開始守護</button>
+        </div>
+      </div>
+      <div class="hub-hint">點地圖上的地點選擇關卡　・　Enter：開始守護　・　Esc：換英雄</div>`;
   }
 
   private overviewHtml(hero: HeroKind): string {
