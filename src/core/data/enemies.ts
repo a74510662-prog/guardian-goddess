@@ -1,4 +1,5 @@
 import type { EnemyKind } from '../types';
+import { ARMOR_K } from '../constants';
 
 export interface EnemyDef {
   name: string;
@@ -14,6 +15,20 @@ export interface EnemyDef {
   stunResist: number;
   gold: number;
   exp: number;
+  /** 護甲（沒寫＝一般 ENEMY_ARMOR.normal，菁英用 ELITE.armor） */
+  armor?: number;
+}
+
+/**
+ * 敵人護甲（2026-12-07 使用者選方案 B：所有敵人都有護甲，騎士普攻天賦「破甲」可削減）。
+ * 公式和英雄一樣：實際傷害＝原傷害 × ARMOR_K ÷ (ARMOR_K＋護甲)。
+ * 為了不改變現有難度，生命上限乘上同樣的比例補償（沒破甲時打起來和加護甲前一樣）。
+ */
+export const ENEMY_ARMOR = { normal: 15, elite: 25, boss: 40 };
+
+/** 護甲 → 生命上限補償倍率（護甲 15＝×0.8、25＝×0.71、40＝×0.6） */
+export function armorHpComp(armor: number): number {
+  return ARMOR_K / (ARMOR_K + Math.max(0, armor));
 }
 
 /** 菁英：同種敵人的強化版 */
@@ -24,6 +39,7 @@ export const ELITE = {
   radius: 1.35,
   knockResist: 0.6,
   stunResist: 0.4,
+  armor: ENEMY_ARMOR.elite,
   gold: 25,
   exp: 25,
 };
@@ -170,6 +186,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ranged: false,
     knockResist: 0.95,
     stunResist: 0.85,
+    armor: ENEMY_ARMOR.boss,
     gold: 300,
     exp: 0,
   },
@@ -177,15 +194,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   //      2026-12-05 使用者：血量 ×5、傷害 ×2 ----
   crystalBoar: {
     name: '結晶野豬', maxHp: 1100, atk: 14, speed: 3.0, radius: 0.8, range: 0.6, attackCd: 1.4, ranged: false,
-    knockResist: 0.5, stunResist: 0.3, gold: 75, exp: 75,
+    knockResist: 0.5, stunResist: 0.3, gold: 75, exp: 75, armor: ENEMY_ARMOR.elite,
   },
   mossWolf: {
     name: '苔狼', maxHp: 800, atk: 12, speed: 4.0, radius: 0.7, range: 0.6, attackCd: 1.1, ranged: false,
-    knockResist: 0.3, stunResist: 0.2, gold: 75, exp: 75,
+    knockResist: 0.3, stunResist: 0.2, gold: 75, exp: 75, armor: ENEMY_ARMOR.elite,
   },
   boarKing: {
     // 2026-12-05 使用者：野豬王血 ×10、傷害 ×2（3300/28 → 33000/56）
     name: '野豬王', maxHp: 33000, atk: 56, speed: 2.8, radius: 1.3, range: 0.8, attackCd: 1.8, ranged: false,
-    knockResist: 0.85, stunResist: 0.6, gold: 150, exp: 150,
+    knockResist: 0.85, stunResist: 0.6, gold: 150, exp: 150, armor: ENEMY_ARMOR.boss,
   },
 };

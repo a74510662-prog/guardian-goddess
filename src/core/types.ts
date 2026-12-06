@@ -314,6 +314,8 @@ export interface ItemStack {
 
 export interface Enemy extends Positioned {
   kind: EnemyKind;
+  /** 護甲（2026-12-07，見 data/enemies.ts ENEMY_ARMOR） */
+  armor: number;
   facing: 1 | -1;
   moving: boolean;
   hp: number;

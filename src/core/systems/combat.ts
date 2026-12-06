@@ -62,6 +62,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
   if (phys && src!.physBonus > 0) amount += src!.physBonus;
+  // 敵人護甲（2026-12-07）：和英雄同一個公式
+  if (e.armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + e.armor)));
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
   let shattered = false;
   let shatterBonus = 0;

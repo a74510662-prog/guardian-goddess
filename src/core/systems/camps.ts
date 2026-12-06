@@ -3,7 +3,7 @@
 // - 不主動攻擊：被英雄打到才反擊（同一據點的會一起反擊）
 // - 野怪或牠追的英雄離開據點中心 CAMP.leash 公尺 → 放棄、走回出生點，生命補滿（走回去的途中不受傷害）
 import { DT } from '../constants';
-import { CAMP, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
+import { CAMP, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, armorHpComp, type EnemyDef } from '../data/enemies';
 import { distToSegment, type MapDef } from '../data/map';
 import { dist } from '../math';
 import type { Enemy, Hero } from '../types';
@@ -17,19 +17,24 @@ function slotPos(map: MapDef, campId: 'A' | 'B' | 'C', slot: number): { x: numbe
   return n === 1 ? { x: c.x, y: c.y } : { x: c.x + off, y: c.y };
 }
 
+/** 野怪基礎生命上限（乘護甲補償，2026-12-07） */
+function campBaseHp(def: EnemyDef): number {
+  return def.maxHp * armorHpComp(def.armor ?? ENEMY_ARMOR.elite);
+}
+
 function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: number): void {
   const s = ctx.s;
   const kind = CAMP.mobs[campId].kind;
   const def = ENEMIES[kind];
   const p = slotPos(map, campId, slot);
   const level = Math.max(1, s.wave.index + 1);
-  const hp = Math.round(def.maxHp * CAMP.perLevelHp ** (level - 1));
+  const hp = Math.round(campBaseHp(def) * CAMP.perLevelHp ** (level - 1));
   const atk = Math.round(def.atk * CAMP.perLevelAtk ** (level - 1));
   const elite = CAMP.mobs[campId].count > 1 && slot === 0;
   // 碰撞半徑跟著畫面上的體型（菁英 ×1.3、跟班 ×0.8）
   const size = CAMP.mobs[campId].count === 1 ? 1 : elite ? 1.3 : 0.8;
   const e: Enemy = {
-    id: s.nextId++, kind, x: p.x, y: p.y, px: p.x, py: p.y,
+    id: s.nextId++, kind, armor: def.armor ?? ENEMY_ARMOR.elite, x: p.x, y: p.y, px: p.x, py: p.y,
     facing: -1, moving: false,
     hp, maxHp: hp, atk, speed: def.speed,
     radius: def.radius * size, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
@@ -95,10 +100,10 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
     const c = e.camp;
     if (!c || e.hp <= 0 || c.level >= waveLevel) continue;
     const def = ENEMIES[e.kind];
-    const size = e.maxHp / Math.round(def.maxHp * CAMP.perLevelHp ** (c.level - 1));
+    const size = e.maxHp / Math.round(campBaseHp(def) * CAMP.perLevelHp ** (c.level - 1));
     const ratio = e.hp / e.maxHp;
     c.level = waveLevel;
-    e.maxHp = Math.round(def.maxHp * CAMP.perLevelHp ** (waveLevel - 1) * size);
+    e.maxHp = Math.round(campBaseHp(def) * CAMP.perLevelHp ** (waveLevel - 1) * size);
     e.hp = Math.max(1, Math.round(e.maxHp * ratio)); // 血量比例不變
     e.atk = e.baseAtk = Math.round(def.atk * CAMP.perLevelAtk ** (waveLevel - 1));
   }

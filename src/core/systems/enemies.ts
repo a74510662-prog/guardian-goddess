@@ -1,5 +1,5 @@
 import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_HERO_RANGE, ENEMY_MARCH_MULT } from '../constants';
-import { ELITE, ENEMIES, ENEMY_ATTACK_CD_MULT } from '../data/enemies';
+import { ELITE, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, armorHpComp } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -21,7 +21,9 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   // Boss 的數值是直接設計給最後一波的，不再乘波次倍率
   const hpMult = boss ? 1 : (wave?.hpMult ?? 1) * (elite ? ELITE.hp : 1);
   const atkMult = boss ? 1 : (wave?.atkMult ?? 1) * (elite ? ELITE.atk : 1);
-  const hp = Math.round(def.maxHp * hpMult);
+  // 護甲：Boss／菁英／一般；生命上限乘護甲補償，沒破甲時難度不變
+  const armor = boss ? (def.armor ?? ENEMY_ARMOR.boss) : elite ? Math.max(def.armor ?? 0, ELITE.armor) : (def.armor ?? ENEMY_ARMOR.normal);
+  const hp = Math.round(def.maxHp * hpMult * armorHpComp(armor));
   const atk = Math.round(def.atk * atkMult);
   // 從那一路城外的出生處出發（gate＝走哪一路）
   const lane = Math.max(0, Math.min(map.lanes.length - 1, gate));
@@ -29,7 +31,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   const x = sp.x + randRange(s, -map.spawnSpread, map.spawnSpread);
   const y = sp.y + randRange(s, -map.spawnSpread, map.spawnSpread);
   const e: Enemy = {
-    id: s.nextId++, kind, x, y, px: x, py: y,
+    id: s.nextId++, kind, armor, x, y, px: x, py: y,
     facing: x > 0 ? -1 : 1, moving: true,
     hp, maxHp: hp, atk, speed: def.speed * (boss ? 1 : randRange(s, 0.92, 1.08)),
     radius: def.radius * (elite ? ELITE.radius : 1), range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
