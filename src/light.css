@@ -1,0 +1,231 @@
+/* 2026-12-07 使用者：全部介面改亮色（操作台、商人、結算、角色介面都改），深色太沉重。
+   這個檔最後載入，覆蓋 style.css／trade.css／bag.css 的深色設定；顏色一律用 hub.css 的主題變數（三套配色）。
+   畫面上飄的字（傷害數字、波數、橫幅、NPC 名牌）留在原本的樣式，因為它們疊在 3D 場景上。 */
+:root {
+  --panel: var(--t-panel);
+  --panel-edge: var(--t-line);
+  --gold-dim: var(--t-line);
+  /* 亮底上的文字色 */
+  --t-good: #2a8a3e;
+  --t-info: #2a6fb0;
+  --t-warn: #c0602a;
+  --t-bad: #c8382a;
+  --t-money: #a8740c;
+}
+html, body { background: var(--t-bg); }
+
+/* 物品品質名稱（亮底版） */
+.qn0 { color: var(--t-ink); }
+.qn1 { color: #1f74c8; }
+.qn2 { color: #b8860b; }
+.qn3 { color: #d0650a; }
+.q-tag { background: var(--t-hi); color: var(--t-sub); }
+.affix-list { color: var(--t-info); }
+.bonus { color: var(--t-good); }
+.t-gold { color: var(--t-money); }
+.warn, .t-warn, .es-warn { color: var(--t-warn); }
+.t-ok { color: var(--t-good); }
+.cs-msg, .es-cost { color: var(--t-bad); }
+
+/* 共用按鈕 */
+.char-btn, .char-sell, .btn-start, .end-buttons button {
+  color: #fff; background: var(--t-accent); border: 1.5px solid var(--t-accent-d); text-shadow: none;
+  box-shadow: 0 3px 0 var(--t-accent-d);
+}
+.char-btn.sub, .end-buttons .btn-menu, .end-buttons .btn-sub, .btn-char {
+  color: var(--t-head-ink); background: var(--t-panel); border: 1.5px solid var(--t-line); box-shadow: 0 3px 0 var(--t-line);
+}
+.char-btn.sell { background: var(--t-badge); color: #5a3a00; border-color: #d8a830; }
+.cs-upgrade.confirm { background: #f08a50; border-color: #c05a20; }
+.trade-close, .char-close {
+  background: var(--t-panel); color: var(--t-head-ink); border: 1.5px solid var(--t-line);
+}
+.trade-close:hover, .char-close:hover { border-color: var(--t-accent); color: var(--t-accent-d); }
+
+/* ---------- 說明框 ---------- */
+.c-tooltip {
+  background: var(--t-panel); color: var(--t-ink); border: 1.5px solid var(--t-line);
+  box-shadow: 0 4px 14px var(--t-shade);
+}
+.c-tooltip b { color: var(--t-head-ink); }
+.tip-tag, .tip-time, .tip-key, .t-note, .cs-where, .bd-loot, .es-where { color: var(--t-info); }
+.tip-flavor, .t-flavor, .cs-detail-flavor { color: var(--t-sub); }
+.tip-now { background: var(--t-hi); color: var(--t-ink); }
+.tip-now b { color: var(--t-head-ink); }
+.tip-next, .tip-next b, .sp-next { color: var(--t-good); }
+.sk-tag { background: var(--t-panel); }
+.sk-tag.g-type { color: #2a6fb0; }
+.sk-tag.g-element { color: #c8601a; }
+.sk-tag.g-shape { color: #2a8a3e; }
+.sk-tag.g-func { color: #8a4ac8; }
+.sk-tag.from-item::after, .sk-tag.from-talent::after { color: #b8860b; }
+
+/* ---------- 操作台 ---------- */
+.console { color: var(--t-ink); filter: drop-shadow(0 -0.2em 0.5em var(--t-shade)); }
+.c-merlons { background: var(--t-bg); border-top-color: var(--t-line); }
+.c-body { background: var(--t-bg); border-top-color: var(--t-line); box-shadow: inset 0 0.2em 0.4em var(--t-shade); }
+.c-main {
+  background: var(--t-panel); border: 0.2em solid var(--t-line); box-shadow: 0 0.1em 0.3em var(--t-shade);
+}
+.c-recess {
+  background: var(--t-card); border: 0.15em solid var(--t-line); outline: none;
+  box-shadow: inset 0 0.1em 0.4em var(--t-shade);
+}
+.c-deco {
+  border: 0.2em solid var(--t-line); outline-color: var(--t-accent);
+  background: radial-gradient(ellipse at 50% 40%, var(--t-hi), var(--t-card) 70%);
+  box-shadow: inset 0 0.1em 0.5em var(--t-shade);
+}
+.c-deco svg { filter: drop-shadow(0 0 0.3em var(--t-shade)); }
+.c-title { color: var(--t-head-ink); }
+.c-sidebtn {
+  border-color: var(--t-line); background: radial-gradient(circle at 40% 35%, var(--t-panel), var(--t-hi));
+  box-shadow: 0 0.1em 0.25em var(--t-shade); color: var(--t-head-ink);
+}
+.c-sidebtn svg { filter: brightness(0.45) sepia(0.4); }
+.c-sidebtn:hover, .c-sidebtn.speed.on { border-color: var(--t-accent); }
+.c-sidebtn.speed, .c-sidebtn.speed.on { color: var(--t-accent-d); }
+.portrait-frame { background: linear-gradient(var(--t-accent), var(--t-accent-d)); }
+.c-bar { background: var(--t-line); }
+.c-bar-text { text-shadow: 0 0 0.2em #000, 0 0 0.2em #000; }
+.info-name { color: var(--t-head-ink); }
+.info-exp { background: var(--t-line); border-color: var(--t-line); }
+.info-label { color: var(--t-sub); }
+.info-val { color: var(--t-ink); }
+.info-icon { background: var(--t-hi); border-color: var(--t-line); }
+.info-icon svg { filter: brightness(0.5) sepia(0.4); }
+.status-none { color: var(--t-good); }
+.status-icon em { color: var(--t-warn); }
+.sp-has, .sp-lvnum { color: var(--t-warn); }
+.gold-mult { color: var(--t-money); border-color: var(--t-line); background: var(--t-hi); }
+.slot { background-color: #2a2430; border-color: var(--t-line); }
+.slot.empty { background: var(--t-panel); border-color: var(--t-line); }
+.slot.talent { background: var(--t-panel); }
+.c-main > .c-talent .slot.talent { border-color: var(--t-line); }
+.slot.inv:not(.empty) { border-color: var(--t-accent); }
+.slot-key { color: #fff; }
+.slot.inv.empty .slot-key { color: var(--t-sub); text-shadow: none; }
+.slot.mode { background: var(--t-panel); border-color: var(--t-line); }
+.slot.mode svg { filter: brightness(0.45) sepia(0.4); }
+.status-chip { background: var(--t-hi); }
+
+/* 左上女神血量 */
+.statue-bar { background: var(--t-panel); border-color: var(--t-line); box-shadow: 0 2px 8px var(--t-shade); }
+.statue-label { color: var(--t-head-ink); text-shadow: none; }
+.bar-track { background: var(--t-line); }
+
+/* 技能配點面板 */
+.skill-panel { background: var(--t-panel); border-color: var(--t-line); color: var(--t-ink); box-shadow: 0 8px 24px var(--t-shade); }
+.sp-title { color: var(--t-head-ink); }
+.sp-level, .sp-name { color: var(--t-ink); }
+.sp-points, .sp-tip, .sp-now { color: var(--t-sub); }
+.sp-points.has b { color: var(--t-bad); }
+.sp-exp { background: var(--t-line); border-color: var(--t-line); }
+.sp-row { background: var(--t-card); border: 1px solid var(--t-line); }
+.sp-icon { border-color: var(--t-line); }
+.sp-pips i { background: var(--t-panel); border-color: var(--t-line); }
+.sp-plus:disabled { background: var(--t-line); border-color: var(--t-line); color: var(--t-sub); }
+
+/* 測試面板 */
+.test-panel { background: var(--t-panel); border-color: var(--t-line); }
+.test-panel .test-title { color: var(--t-head-ink); }
+.test-panel button { background: var(--t-card); color: var(--t-ink); border-color: var(--t-line); }
+
+/* 交易結果訊息 */
+.toast { background: var(--t-panel); box-shadow: 0 4px 12px var(--t-shade); }
+.toast.ok { color: var(--t-good); border-color: var(--t-good); }
+.toast.bad { color: var(--t-bad); border-color: var(--t-bad); }
+
+/* ---------- 商人／女神對話框 ---------- */
+.trade { background: var(--t-panel); border-color: var(--t-line); box-shadow: 0 10px 30px var(--t-shade); color: var(--t-ink); }
+.trade-head { background: var(--t-head); border-bottom-color: var(--t-line); }
+.trade-portrait { border-color: var(--t-accent); background-color: var(--t-hi); }
+.trade-portrait.goddess { background-color: var(--t-hi); }
+.trade-name { color: var(--t-head-ink); }
+.trade-line, .t-talk { color: var(--t-ink); }
+.trade-tabs button { background: var(--t-card); color: var(--t-sub); border-color: var(--t-line); }
+.trade-tabs button.on { background: var(--t-hi); color: var(--t-accent-d); border-color: var(--t-accent); }
+.trade-body { background: var(--t-hi); }
+.t-card { background: var(--t-panel); border-color: var(--t-line); }
+.t-card:hover:not(.disabled) { border-color: var(--t-accent); }
+.t-icon { border-color: var(--t-line); }
+.t-name { color: var(--t-ink); }
+.t-desc { color: var(--t-good); }
+.t-price { color: var(--t-money); }
+.t-price.poor { color: var(--t-bad); }
+.t-price.sell { color: var(--t-good); }
+.t-empty, .trade-foot .t-hint { color: var(--t-sub); }
+
+/* ---------- 遊戲中的臨時包包 ---------- */
+.bag-panel { background: var(--t-panel); border-color: var(--t-line); box-shadow: 0 10px 30px var(--t-shade); color: var(--t-ink); }
+.bag-title { color: var(--t-head-ink); }
+.bag-title.loot { color: var(--t-info); }
+.bag-count, .bag-tip, .bag-empty, .bd-hint, .bd-desc { color: var(--t-sub); }
+.bag-cell, .cs-bag .cs-slot { background-color: #2a2430; border-color: var(--t-line); }
+.bag-cell.empty { background: var(--t-card); border-color: var(--t-line); }
+.bag-loot, .bag-detail { border-top-color: var(--t-line); }
+.bd-name { color: var(--t-ink); }
+
+/* ---------- 角色介面（主選單「裝備」頁） ---------- */
+.char { background: var(--t-veil); }
+.char-card { background: var(--t-panel); border-color: var(--t-line); box-shadow: 0 10px 30px var(--t-shade); color: var(--t-ink); }
+.char-title { color: var(--t-head-ink); }
+.cs-portrait { border-color: var(--t-accent); background-color: var(--t-hi); box-shadow: none; }
+.cs-name { color: var(--t-head-ink); }
+.cs-sub { color: var(--t-sub); }
+.cs-rename-btn, .cs-rename button { color: var(--t-accent-d); border-color: var(--t-line); background: var(--t-panel); }
+.cs-name-input { background: #fff; color: var(--t-ink); border-color: var(--t-accent); }
+.cs-head { color: var(--t-head-ink); border-bottom-color: var(--t-line); }
+.cs-head small, .cs-mini { color: var(--t-sub); }
+.cs-row span { color: var(--t-sub); }
+.cs-row b { color: var(--t-ink); }
+.cs-skill { color: var(--t-ink); }
+.cs-skill b { color: var(--t-accent-d); }
+.cs-slot { background-color: #2a2430; border-color: var(--t-line); }
+.cs-slot.empty { background: var(--t-card); border-color: var(--t-line); }
+.cs-slot.sel { border-color: var(--t-accent); box-shadow: 0 0 10px var(--t-accent); }
+.cs-slot i { color: var(--t-sub); }
+.cs-detail, .cs-bag { background: var(--t-card); border: 1px solid var(--t-line); }
+.cs-detail-empty { color: var(--t-sub); }
+.cs-detail-name { color: var(--t-ink); }
+.cs-detail-desc { color: var(--t-good); }
+.cs-skin { background: var(--t-card); border-color: var(--t-line); }
+.cs-skin.on { border-color: var(--t-accent); box-shadow: 0 0 8px var(--t-accent); }
+.cs-skin span { color: var(--t-ink); }
+.cs-page { background: var(--t-card); color: var(--t-ink); border-color: var(--t-line); }
+.cs-page.on { background: var(--t-accent); color: #fff; border-color: var(--t-accent-d); }
+.cs-up-max, .cs-up-poor { color: var(--t-sub); }
+.char-foot { color: var(--t-sub); }
+
+/* ---------- 暫停、結算 ---------- */
+.end, .pause { background: var(--t-veil); backdrop-filter: blur(3px); }
+.end-card, .es-confirm-card { background: var(--t-panel); border-color: var(--t-line); color: var(--t-ink); box-shadow: 0 12px 36px var(--t-shade); }
+.end-title { color: var(--t-head-ink); text-shadow: 0 0 14px var(--t-badge); }
+.end-card.lose .end-title { color: var(--t-bad); text-shadow: none; }
+.end-sub, .es-keep, .es-sell, .pause-hint, .vol-box { color: var(--t-ink); }
+.end-stats div { background: var(--t-card); border: 1px solid var(--t-line); }
+.end-stats span { color: var(--t-sub); }
+.end-stats b { color: var(--t-ink); }
+.end-record { color: var(--t-accent-d); }
+.end-keep { color: var(--t-good); }
+.vol-box input { accent-color: var(--t-accent); }
+.es-stats .es-gold { color: var(--t-money); }
+.es-stats .es-exp { color: var(--t-info); }
+.es-box { background: var(--t-card); border-color: var(--t-line); }
+.es-h { color: var(--t-head-ink); }
+.es-h small, .es-row em, .es-info small, .es-sub, .es-tip, .es-note, .es-none { color: var(--t-sub); }
+.es-name { color: var(--t-ink); }
+.es-bar { background: var(--t-line); }
+.es-row b, .es-info b { color: var(--t-ink); }
+.es-extra { color: var(--t-good); }
+.es-item { background: var(--t-panel); border-color: var(--t-line); }
+.es-item:hover { border-color: var(--t-accent); }
+.es-item.on { border-color: var(--t-accent); background: var(--t-hi); }
+.es-icon { background-color: #2a2430; border-color: var(--t-line); }
+.es-qtab { background: var(--t-card); border-color: var(--t-line); filter: brightness(0.75) saturate(1.4); }
+.es-qtab.on { background: var(--t-hi); }
+.es-tab { color: var(--t-sub); background: var(--t-card); border-color: var(--t-line); }
+.es-tab:hover { color: var(--t-ink); }
+.es-tab.on { color: var(--t-accent-d); background: var(--t-panel); border-color: var(--t-accent); }
+.es-buy.poor { background: var(--t-line); color: var(--t-sub); border-color: var(--t-line); }
+.info-exp-text, .bar-text { color: #fff; text-shadow: 0 0 0.2em #000, 0 0 0.2em #000, 0 0 0.2em #000; }

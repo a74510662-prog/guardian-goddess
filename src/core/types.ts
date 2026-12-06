@@ -118,7 +118,7 @@ export interface CastSkillCommand {
   tick: number;
   playerId: number;
   skill: string;
-  /** 指向型技能（攻箭手翻滾射擊）手動施放時的目標點：滑鼠在地面上的位置 */
+  /** 指向型技能（弓箭手翻滾射擊）手動施放時的目標點：滑鼠在地面上的位置 */
   tx?: number;
   ty?: number;
 }
@@ -239,12 +239,12 @@ export interface Hero extends Positioned {
   physBonus: number;
   elemFire: boolean;
   elemIce: boolean;
-  /** 攻箭手：藥水狂熱結束時間與攻速加成（0.05＝+5%） */
+  /** 弓箭手：藥水狂熱結束時間與攻速加成（0.05＝+5%） */
   frenzyUntil: number;
   frenzyBonus: number;
-  /** 攻箭手：索命箭（大招）結束時間 */
+  /** 弓箭手：索命箭（大招）結束時間 */
   deathMarkUntil: number;
-  /** 攻箭手：翻滾中（目標點、結束時間）；null＝沒有在翻滾 */
+  /** 弓箭手：翻滾中（目標點、結束時間）；null＝沒有在翻滾 */
   roll: { tx: number; ty: number; endAt: number } | null;
   /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
   invulnUntil: number;

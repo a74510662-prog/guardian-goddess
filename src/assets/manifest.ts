@@ -36,8 +36,8 @@ export const SPRITES = {
   knightLeonWwStart: { url: packUrl('human', 'heroes', 'knight_leon_ww_start.webp'), height: 4.3, footY: 0.04, shadow: 0.75, frames: 4 },
   knightLeonWwSpin: { url: packUrl('human', 'heroes', 'knight_leon_ww_spin.webp'), height: 4.0, footY: 0.04, shadow: 0.75, frames: 8 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
-  // 攻箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
-  /** 攻箭手待機 4 格（批次003 HUM-H03-A1）；喝藥水、翻滾各 4 格 */
+  // 弓箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
+  /** 弓箭手待機 4 格（批次003 HUM-H03-A1）；喝藥水、翻滾各 4 格 */
   archer: { url: packUrl('human', 'heroes', 'archer_idle.webp'), height: 2.46, footY: 0.04, shadow: 0.6, frames: 4 },
   archerPotion: { url: packUrl('human', 'heroes', 'archer_potion.webp'), height: 2.45, footY: 0.04, shadow: 0.6, frames: 4 },
   archerRoll: { url: packUrl('human', 'heroes', 'archer_roll.webp'), height: 2.78, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -173,7 +173,7 @@ export interface HeroSkin {
   attack?: SpriteKey;
   /** 施法動畫（橫向多格，播一次）；沒有就用程式做舉手＋前推 */
   cast?: SpriteKey;
-  /** 翻滾動畫（攻箭手） */
+  /** 翻滾動畫（弓箭手） */
   roll?: SpriteKey;
   /** 背面走路、背面待機（往畫面上方走時用；批次010） */
   walkBack?: SpriteKey;
@@ -222,7 +222,7 @@ export const ICONS = {
   shieldCharge: packUrl('human', 'skills', 'shield_charge_icon.webp'),
   shieldThrow: packUrl('human', 'skills', 'shield_throw_icon.webp'),
   whirlwind: packUrl('human', 'skills', 'whirlwind_icon.webp'),
-  // 攻箭手（批次003 HUM-S08）
+  // 弓箭手（批次003 HUM-S08）
   archerArrow: packUrl('human', 'skills', 'archer_arrow_icon.webp'),
   eagleEye: packUrl('human', 'skills', 'eagle_eye_icon.webp'),
   frenzy: packUrl('human', 'skills', 'frenzy_icon.webp'),

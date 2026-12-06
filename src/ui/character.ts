@@ -31,14 +31,17 @@ export class CharacterScreen {
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
 
-  constructor(parent: HTMLElement) {
+  /** embedded＝放在主選單「裝備」頁裡（2026-12-07），不是獨立全螢幕視窗 */
+  private readonly embedded: boolean;
+  constructor(parent: HTMLElement, embedded = false) {
+    this.embedded = embedded;
     this.el = document.createElement('div');
-    this.el.className = 'screen char';
+    this.el.className = embedded ? 'char char-embed' : 'screen char';
     this.el.style.display = 'none';
     parent.appendChild(this.el);
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('.char-close') || t === this.el) return this.close();
+      if (t.closest('.char-close') || (!this.embedded && t === this.el)) return this.close();
       const nameBtn = t.closest<HTMLElement>('[data-name]');
       if (nameBtn) return this.rename(nameBtn.dataset.name!);
       const skinBtn = t.closest<HTMLElement>('[data-skin]');
@@ -241,8 +244,7 @@ export class CharacterScreen {
     const tg = (skill: string) => skillTagBadges(tagHolder, skill);
     this.el.innerHTML = `
       <div class="char-card">
-        <button type="button" class="char-close" aria-label="關閉">×</button>
-        <div class="char-title">角色</div>
+        ${this.embedded ? '' : '<button type="button" class="char-close" aria-label="關閉">×</button><div class="char-title">角色</div>'}
         <div class="char-main">
           <div class="cs-left">
             <div class="cs-id">

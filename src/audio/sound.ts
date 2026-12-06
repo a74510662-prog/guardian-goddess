@@ -498,7 +498,7 @@ export class Sound {
         this.sfx('SFX-KNT-09', null, L.x, L.y, 1, Math.max(0.5, ev.duration - 0.5), 0.3);
         this.sfx('SFX-KNT-10', null, L.x, L.y, 1, 0, Math.max(0.5, ev.duration - 0.3));
         break;
-      // 攻箭手
+      // 弓箭手
       case 'archerRoll':
         this.sfx('SFX-ARC-04', 'roll');
         this.sfx('SFX-ARC-05', null, undefined, undefined, 1, 0, 0.25);

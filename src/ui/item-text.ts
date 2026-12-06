@@ -1,6 +1,6 @@
 // 物品的品質顏色、名稱與滑鼠提示（2026-12-06 掉落四層判定：品質＋詞條）。
 // 品質顏色暫定：普通白、精良綠、稀有藍、傳說橘（見 core/data/affixes.ts QUALITY_COLORS）
-import { QUALITY_COLORS, QUALITY_NAMES, describeAffix, qualityOf } from '../core/data/affixes';
+import { QUALITY_NAMES, describeAffix, qualityOf } from '../core/data/affixes';
 import { ITEMS, describeItem } from '../core/data/items';
 import type { AffixRoll, ItemStack } from '../core/types';
 import { affixTargetsText } from '../core/data/skill-tags';
@@ -17,7 +17,7 @@ export function stackNameHtml(st: ItemStack): string {
   const def = ITEMS[st.id];
   const q = qualityOf(st);
   const tag = q > 0 ? `<span class="q-tag">${QUALITY_NAMES[q]}</span>` : '';
-  return `<span class="q-name" style="color:${QUALITY_COLORS[q]}">${esc(def?.name ?? st.id)}</span>${tag}`;
+  return `<span class="q-name qn${q}">${esc(def?.name ?? st.id)}</span>${tag}`;
 }
 
 /** 詞條清單（純文字，每條一行） */

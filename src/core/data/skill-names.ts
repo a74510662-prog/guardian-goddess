@@ -17,7 +17,7 @@ const NAMES: Record<string, string> = {
   shieldThrow: KNIGHT_LEON.shieldThrow.name,
   shieldCharge: KNIGHT_LEON.shieldCharge.name,
   whirlwind: KNIGHT_LEON.whirlwind.name,
-  // 攻箭手
+  // 弓箭手
   arrow: ARCHER.basic.name,
   tumble: ARCHER.tumble.name,
   deathArrow: ARCHER.deathArrow.name,

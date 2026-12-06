@@ -520,9 +520,9 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   h.facing = dx >= 0 ? 1 : -1;
 }
 
-// ================= 攻箭手 =================
+// ================= 弓箭手 =================
 
-/** 攻箭手目前的攻擊範圍（鷹眼） */
+/** 弓箭手目前的攻擊範圍（鷹眼） */
 export function archerRangeOf(h: Hero): number {
   return archerRange(h.skillLevels.eagleEye ?? 0);
 }

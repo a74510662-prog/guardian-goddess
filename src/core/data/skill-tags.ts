@@ -58,7 +58,7 @@ export const SKILL_TAG_DEFS: Record<string, SkillTagDef> = {
   shieldThrow: { hero: 'knightLeon', tags: ['physical', 'projectile'], countText: '多丟 1 面盾（偏 20 度）' },
   shieldCharge: { hero: 'knightLeon', tags: ['physical', 'area'] },
   whirlwind: { hero: 'knightLeon', tags: ['physical', 'area', 'times', 'duration'], countText: '多轉 1 段' },
-  // 攻箭手
+  // 弓箭手
   arrow: { hero: 'archer', tags: ['physical', 'single'] },
   eagleEye: { hero: 'archer', tags: ['passive'] },
   frenzy: { hero: 'archer', tags: ['buff', 'duration'] },

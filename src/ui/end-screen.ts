@@ -138,7 +138,7 @@ export function renderEndScreen(
       <div class="end-record">最佳紀錄：第 ${d.bestWave} 波${d.cleared ? '（已通關）' : ''}</div>
       <div class="end-buttons">
         <button type="button" class="btn-again">再玩一次</button>
-        <button type="button" class="btn-menu">回到標題</button>
+        <button type="button" class="btn-menu">回到主選單</button>
       </div>
       <div class="es-confirm" style="display:none"></div>
     </div>`;
@@ -212,7 +212,7 @@ export function renderEndScreen(
       ? `已選 <b>${picks.length} / ${max}</b> 件${pay ? `（買回 <span class="es-cost">${coin}-${fmtGold(pay)}</span>）` : ''}`
         + (sold.size ? `・已賣出 ${sold.size} 件 <b class="t-gold">${coin}+${fmtGold(soldGold)}</b>` : '')
         + `・場外金幣 ${coin}${fmtGold(bank)}`
-        + '<small class="es-sub">按下方「再玩一次／回到標題」時才帶回；沒選的可以按「賣出其餘」換金幣（市價 50%），不賣的離開後會消失</small>'
+        + '<small class="es-sub">按下方「再玩一次／回到主選單」時才帶回；沒選的可以按「賣出其餘」換金幣（市價 50%），不賣的離開後會消失</small>'
       : '';
     // 賣出其餘按鈕
     const rest = leftover();

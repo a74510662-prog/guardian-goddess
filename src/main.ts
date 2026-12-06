@@ -1,19 +1,17 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
 import { Sound } from './audio/sound';
-import { WAVES_CH1 } from './core/data/waves';
 import './style.css';
 import './trade.css';
 import './bag.css';
-import { heroSkin, spriteThumbCss } from './assets/manifest';
+import { heroSkin } from './assets/manifest';
 import { DT, goldDropMult } from './core/constants';
-import { fmtGold, fmtMult } from './ui/format';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { addGold, claimLoot, getLoadout, heroName, loadSave, recordResult, storageCap, writeSave } from './save/storage';
+import { addGold, claimLoot, getLoadout, loadSave, recordResult, storageCap } from './save/storage';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
@@ -21,10 +19,12 @@ import { renderEndScreen } from './ui/end-screen';
 import { ITEMS } from './core/data/items';
 import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
-import type { HeroKind } from './core/types';
 import { BagPanel } from './ui/bag';
 import { SkillPanel } from './ui/skills-panel';
-import { CharacterScreen } from './ui/character';
+import { Hub } from './ui/hub';
+import { nextTheme } from './ui/theme';
+import './hub.css';
+import './light.css';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
 import { GameCursor } from './ui/cursor';
@@ -61,7 +61,6 @@ async function boot(): Promise<void> {
   const input = new InputManager(stage);
   const hud = new Hud(app);
   hud.root.style.display = 'none';
-  const character = new CharacterScreen(app);
   const bag = new BagPanel(app);
   const skillPanel = new SkillPanel(app);
   let dialog: TradeDialog | null = null;
@@ -121,10 +120,6 @@ async function boot(): Promise<void> {
   let last = performance.now();
   let localHeroId = 0;
 
-  const startScreen = document.createElement('div');
-  startScreen.className = 'screen start';
-  app.appendChild(startScreen);
-
   const endScreen = document.createElement('div');
   endScreen.className = 'screen end';
   endScreen.style.display = 'none';
@@ -143,55 +138,23 @@ async function boot(): Promise<void> {
     hud.setPortrait(skin.portrait);
     return skin.sprite;
   }
-  /** 開始畫面的英雄卡片（2026-12-03 使用者：移除特色說明，只留圖與名字） */
-  function pickCards(sel: HeroKind): string {
-    const save = loadSave();
-    return PLAYABLE_HEROES.map((k) => `
-          <div class="pick-card${k === sel ? ' selected' : ''}" data-hero="${k}">
-            <div class="pick-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></div>
-            <div class="pick-name">${heroName(save, k)}</div>
-          </div>`).join('');
-  }
-  character.onSkinChange = () => {
+  // 2026-12-07 使用者：關卡外改成左側選單＋右側大框的主選單（集會所、出征、總覽、天賦、裝備、圖鑑、設定）
+  const hub = new Hub(app, { chapter: CHAPTER, chapterName: '第一章・人類　王都城鎮', goldMult: goldDropMult });
+  hub.onStart = () => startGame();
+  hub.onSkinChange = () => {
     applySkin();
-    renderStart();
+    hub.render();
   };
-
-  function renderStart(): void {
-    const save = loadSave();
-    const best = save.bestWave[CHAPTER] ?? 0;
-    const cleared = save.clearedChapters.includes(CHAPTER);
-    startScreen.innerHTML = `
-      <div class="title-wrap">
-        <div class="title-sub">守護女神（暫名）</div>
-        <h1 class="title">守護女神</h1>
-        <div class="chapter">第一章・人類　王都城鎮</div>
-        <p class="lore">獸人部族與大地的土元素向王都進軍。<br>守護降臨在大聖堂廣場的光輝女神，撐過全部 ${WAVES_CH1.length} 波攻勢。</p>
-        <div class="hero-pick">
-${pickCards(save.hero)}
-        </div>
-        <div class="start-buttons">
-          <button class="btn-start" type="button">開始守護</button>
-          <button class="btn-char" type="button">角色</button>
-        </div>
-        <div class="start-gold">場外金幣 <span class="t-gold"><i></i>${fmtGold(save.gold)}</span>　怪物掉落金幣 <b class="t-gold">${fmtMult(goldDropMult(save.gold))}</b><br><small>每場關卡金幣從 0 開始；打怪拿到的金幣結算後存進場外金幣（之後在集會所使用）</small></div>
-        <div class="record">${cleared ? '★ 已通關　' : ''}最佳紀錄：${best > 0 ? `第 ${best} 波` : '尚無'}</div>
-        <div class="portrait-hint">手機建議橫向遊玩</div>
-      </div>`;
-    startScreen.querySelector('.btn-start')!.addEventListener('click', startGame);
-    startScreen.querySelector('.btn-char')!.addEventListener('click', () => character.open(loadSave().hero));
-    startScreen.querySelectorAll<HTMLElement>('.pick-card[data-hero]').forEach((card) => {
-      card.addEventListener('click', () => {
-        const s2 = loadSave();
-        s2.hero = card.dataset.hero as HeroKind;
-        writeSave(s2);
-        applySkin();
-        renderStart();
-        // 標題背景的角色也換掉
-        sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: s2.hero }] });
-        view.reset(sim, LOCAL_PLAYER);
-      });
-    });
+  hub.onHeroChange = (kind) => {
+    applySkin();
+    // 標題背景的角色也換掉
+    sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: kind }] });
+    view.reset(sim, LOCAL_PLAYER);
+  };
+  /** 回到主選單：依設定換一套配色 */
+  function showHub(): void {
+    nextTheme();
+    hub.show('sortie');
   }
 
   function startGame(): void {
@@ -239,7 +202,7 @@ ${pickCards(save.hero)}
     }
     autoTarget = null;
     view.reset(sim, LOCAL_PLAYER);
-    startScreen.style.display = 'none';
+    hub.hide();
     endScreen.style.display = 'none';
     hud.root.style.display = '';
     input.enabled = true;
@@ -303,8 +266,7 @@ ${pickCards(save.hero)}
       hud.root.style.display = 'none';
       running = false;
       sound.setMusic('title');
-      renderStart();
-      startScreen.style.display = '';
+      showHub();
     }, (commit) => { commitOnHide = commit; });
     endScreen.style.display = '';
   }
@@ -316,7 +278,7 @@ ${pickCards(save.hero)}
   });
   // 介面音效：點任何按鈕「喀」一聲（2026-12-05 正式音效）
   document.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('button, .btn, .pick-card, .side-btn, .slot')) sound.ui('click');
+    if ((e.target as HTMLElement).closest('button, .btn, .pick-card, .hub-card, .side-btn, .slot')) sound.ui('click');
   }, true);
   sound.enemyInfo = (id) => {
     const e = sim?.state.enemies.find((x) => x.id === id);
@@ -360,7 +322,7 @@ ${pickCards(save.hero)}
       <div class="end-buttons vertical">
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
-        <button type="button" class="btn-quit btn-sub">回到標題</button>
+        <button type="button" class="btn-quit btn-sub">回到主選單</button>
         <button type="button" class="btn-test btn-sub">測試模式：關</button>
       </div>
       <div class="vol-box">
@@ -468,8 +430,7 @@ ${pickCards(save.hero)}
     sound.setPaused(false);
     sound.setMusic('title');
     hud.root.style.display = 'none';
-    renderStart();
-    startScreen.style.display = '';
+    showHub();
   });
   // 2026-12-04 使用者：全螢幕模式（F 鍵或右上角按鈕；Esc 由瀏覽器退出）
   const toggleFullscreen = () => {
@@ -492,7 +453,6 @@ ${pickCards(save.hero)}
       return;
     }
     if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
-    if (e.code === 'Escape' && character.isOpen) return character.close();
     // 1～6：使用物品欄
     const m = /^(Digit|Numpad)([1-6])$/.exec(e.code);
     if (m && canPause() && !paused && sim) {
@@ -522,7 +482,7 @@ ${pickCards(save.hero)}
   };
   hud.onCast = (skill) => {
     if (!sim || !canPause() || paused) return;
-    // 翻滾射擊（攻箭手）：手動施放時往滑鼠在地面上的位置翻
+    // 翻滾射擊（弓箭手）：手動施放時往滑鼠在地面上的位置翻
     const g = skill === 'tumble' || skill === 'sanctuary' ? view.groundPoint(mouseX, mouseY) : null;
     pendingCmds.push({ type: 'castSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill, ...(g ? { tx: g[0], ty: g[1] } : {}) });
   };
@@ -841,7 +801,7 @@ ${pickCards(save.hero)}
   }
 
   applySkin();
-  renderStart();
+  showHub();
   // 標題畫面背後先放一個沒有敵人的場景當背景
   sim = new Simulation({ seed: 1, players: [{ id: LOCAL_PLAYER, hero: loadSave().hero }] });
   view.reset(sim, LOCAL_PLAYER);

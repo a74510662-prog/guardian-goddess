@@ -98,7 +98,7 @@ export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   ],
 };
 
-/** 攻箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
+/** 弓箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
 export function archerRange(eagleLevel: number): number {
   return ARCHER.basic.range + ARCHER.eagleEye.rangePerLevel * Math.max(0, eagleLevel);
 }
@@ -314,9 +314,9 @@ export const KNIGHT_LEON = {
   },
 };
 
-/** 攻箭手（打，物理遠程）：2026-12-04 使用者定案。單體快速射擊，元素石讓箭帶燃燒／凍結 */
+/** 弓箭手（打，物理遠程）：2026-12-04 使用者定案。單體快速射擊，元素石讓箭帶燃燒／凍結 */
 export const ARCHER = {
-  name: '攻箭手',
+  name: '弓箭手',
   title: '人類・王國弓兵',
   maxHp: 220,
   atk: 34,

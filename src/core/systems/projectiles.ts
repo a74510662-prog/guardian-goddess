@@ -155,7 +155,7 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
   return true;
 }
 
-/** 攻箭手的箭：追蹤目標。普通箭打一次就消失；索命箭打 3 次（目標死了就在攻擊範圍內找最近的敵人打剩下的次數）。回傳 false＝消失 */
+/** 弓箭手的箭：追蹤目標。普通箭打一次就消失；索命箭打 3 次（目標死了就在攻擊範圍內找最近的敵人打剩下的次數）。回傳 false＝消失 */
 function updateArrow(ctx: Ctx, p: Projectile): boolean {
   const s = ctx.s;
   const now = s.time;
