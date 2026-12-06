@@ -60,10 +60,9 @@ export function levelNeededFor(def: SkillSlotDef, lv: number): number {
   return def.unlockLevel ? def.unlockLevel * (lv + 1) : 0;
 }
 
-/** 火焰箭支數：1～3 級 3 支、4～6 級 4 支、7～9 級 5 支…… */
-export function fireArrowCount(level: number): number {
-  const fa = FIRE_MAGE.fireArrow;
-  return fa.count + Math.floor(Math.max(0, level - 1) / fa.countEvery);
+/** 火焰箭支數：固定 3 支（2026-12-06 使用者取消「每 3 級多 1 支」，多發改由天賦提供） */
+export function fireArrowCount(_level: number): number {
+  return FIRE_MAGE.fireArrow.count;
 }
 
 /** 大招（第 4 個技能）要角色幾級才能學；之後只有角色等級是它的倍數才能再升級（2026-12-03 使用者定） */
@@ -141,9 +140,8 @@ export const FIRE_MAGE = {
     cooldown: 6,
     range: 9.5,
     castTime: 0.55, // 詠唱
-    /** 2026-12-04 使用者：支數依技能等級——1 級 3 支，每 3 級多 1 支（見 fireArrowCount） */
+    /** 固定 3 支；2026-12-06 使用者取消「每 3 級多 1 支」，多發改到天賦（裝備的「數量」詞條仍有效） */
     count: 3,
-    countEvery: 3,
     interval: 0.09, // 每發間隔
     flightTime: 0.2, // 飛行時間
     damageMult: 1.0,

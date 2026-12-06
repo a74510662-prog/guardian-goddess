@@ -296,7 +296,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
     {
       key: 'fireArrow', icon: ICONS.fireArrow, name: fm.fireArrow.name, tag: '招牌技', signature: true,
       stats: (hero, lv) => `每支 <b>${n(hero, fm.fireArrow.damageMult, lv)}</b> × ${fireArrowCount(Math.max(1, lv))}｜冷卻 <b>${cdOf(fm.fireArrow.cooldown)(hero, lv)}</b> 秒`,
-      desc: () => `在 ${fm.fireArrow.range} 公尺內血最多的敵人頭上降下火焰箭（1 級 3 支，每 3 級多 1 支），擊退並僵直。`,
+      desc: () => `在 ${fm.fireArrow.range} 公尺內血最多的敵人頭上降下火焰箭（3 支），擊退並僵直。`,
       cooldown: ready('fireArrow', fm.fireArrow.cooldown),
     },
     {
