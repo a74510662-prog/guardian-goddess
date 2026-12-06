@@ -170,7 +170,7 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
         e.attackAnimUntil = now + 0.35;
         ctx.events.push({ type: 'meleeSwing', time: now, enemyId: e.id, tx: hero.x, ty: hero.y });
         const { amount } = rollDamage(ctx, e.atk, 1, false);
-        damageHero(ctx, hero, amount, now, e.kind);
+        damageHero(ctx, hero, amount, now, e.kind, 'camp');
       }
     }
     keepInCamp(e, center);
@@ -218,7 +218,7 @@ function updateCharge(ctx: Ctx, e: Enemy, hero: Hero, center: { x: number; y: nu
       if (distToSegment(h, { x: ch.fx, y: ch.fy }, e) <= C.width / 2 + h.radius) {
         ch.hit.push(h.id);
         const { amount } = rollDamage(ctx, e.atk * C.mult, 1, false);
-        damageHero(ctx, h, amount, now, 'boarCharge');
+        damageHero(ctx, h, amount, now, 'boarCharge', 'camp');
       }
     }
     if (d - step <= 1e-3) {

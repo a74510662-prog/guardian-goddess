@@ -11,7 +11,7 @@ import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
 import { Decal, FireArrowStreak, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
-import { FX } from '../assets/manifest';
+import { FX, itemIcon } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
@@ -1477,43 +1477,34 @@ export class GameView {
     }
   }
 
-  /** 掉落金幣圖案（2026-12-05 使用者：所有怪物都會掉金幣圖案）：從屍體彈出、落地彈一下，再飛向擊殺的英雄 */
-  private coinTex: THREE.Texture | null = null;
+  /** 掉落金幣圖案（2026-12-05 使用者：所有怪物都會掉金幣圖案）：從屍體彈出、落地彈一下，再飛向擊殺的英雄。
+   *  2026-12-06：改用 HUM-I04 王國星紋金幣定稿圖（coin_spin 4 格旋轉；落地彈跳時短暫用 coin_ground 平躺） */
+  private coinFrames: THREE.Texture[] | null = null;
+  private coinGround: THREE.Texture | null = null;
   private dropCoins(x: number, z: number, killerId: number, gold: number): void {
-    if (!this.coinTex) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d')!;
-      const grd = g.createRadialGradient(26, 24, 4, 32, 32, 30);
-      grd.addColorStop(0, '#fff6b0');
-      grd.addColorStop(0.45, '#ffd23a');
-      grd.addColorStop(1, '#b07a10');
-      g.fillStyle = grd;
-      g.beginPath();
-      g.arc(32, 32, 28, 0, Math.PI * 2);
-      g.fill();
-      g.lineWidth = 4;
-      g.strokeStyle = '#7a5208';
-      g.stroke();
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(255,240,170,0.9)';
-      g.beginPath();
-      g.arc(32, 32, 19, 0, Math.PI * 2);
-      g.stroke();
-      g.fillStyle = '#9a6a0a';
-      g.font = 'bold 26px serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('$', 32, 34);
-      this.coinTex = new THREE.CanvasTexture(c);
-      this.coinTex.colorSpace = THREE.SRGBColorSpace;
+    if (!this.coinFrames) {
+      const dir = `${import.meta.env.BASE_URL}assets/shared/coin/`;
+      const sheet = loadFxTexture(`${dir}coin_spin.webp`);
+      // 4 格各一份（共用同一張圖），換格時只換 map，不用改 UV
+      this.coinFrames = [0, 1, 2, 3].map((k) => {
+        const t = sheet.clone();
+        t.repeat.set(0.25, 1);
+        t.offset.set(k * 0.25, 0);
+        return t;
+      });
+      this.coinGround = loadFxTexture(`${dir}coin_ground.webp`);
     }
+    const frames = this.coinFrames;
+    const ground = this.coinGround!;
+    /** 旋轉順序：正面→斜→側面→背面→側面→斜 */
+    const SPIN = [0, 1, 2, 3, 2, 1];
     // 金幣數量：一般 1～2 枚、多的 3～6 枚（只是畫面，金幣在規則層已經加好了）
     const n = Math.min(6, 1 + Math.floor(Math.log10(1 + gold) * 1.3));
     const t0 = this.vt;
     for (let i = 0; i < n; i++) {
-      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.coinTex, transparent: true, depthWrite: false }));
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: frames[0], transparent: true, depthWrite: false }));
       spr.scale.set(0.75, 0.75, 1);
+      const phase = Math.floor(Math.random() * SPIN.length);
       spr.renderOrder = 7;
       this.scene.add(spr);
       const ang = Math.random() * Math.PI * 2;
@@ -1522,7 +1513,8 @@ export class GameView {
       const vz = Math.sin(ang) * sp;
       const vy = 4 + Math.random() * 2;
       const delay = i * 0.04;
-      const flyAt = 0.75 + i * 0.06;
+      // 落地躺一下（約 0.2 秒）再飛向英雄
+      const flyAt = Math.max(0.75, (2 * vy) / 14 + (2 * vy * 0.3) / 14 + 0.2) + i * 0.06;
       let fx = 0, fy = 0, fz = 0;
       this.effects.push({
         update: (vt) => {
@@ -1539,15 +1531,20 @@ export class GameView {
             fx = x + vx * k * 0.5;
             fz = z + vz * k * 0.5;
             fy = Math.max(0.3, y);
-            spr.position.set(fx, fy, fz);
-            spr.material.rotation = 0;
-            spr.scale.set(0.75 * (0.75 + 0.25 * Math.abs(Math.cos(t * 9))), 0.75, 1); // 旋轉感
+            // 第一次落地後、小彈跳結束（躺在地上）那段用平躺的圖，其餘時間 4 格循環轉動
+            const flat = t >= tb + (2 * vy * 0.3) / 14;
+            const map = flat ? ground : frames[SPIN[(phase + Math.floor(t * 14)) % SPIN.length]];
+            if (spr.material.map !== map) spr.material.map = map;
+            // 平躺圖的金幣在圖的下半部，放低一點才會貼地
+            spr.position.set(fx, flat ? 0.42 : fy, fz);
             return true;
           }
           // 飛向擊殺的英雄
           const hv = this.heroVis.get(killerId);
           const k = Math.min(1, (t - flyAt) / 0.35);
           if (!hv || k >= 1) return false;
+          const fm = frames[SPIN[(phase + Math.floor(t * 18)) % SPIN.length]];
+          if (spr.material.map !== fm) spr.material.map = fm;
           const tx = hv.pos.x, ty = 1.2, tz = hv.pos.z;
           const e = k * k;
           spr.position.set(fx + (tx - fx) * e, fy + (ty - fy) * e + Math.sin(k * Math.PI) * 0.8, fz + (tz - fz) * e);
@@ -1560,6 +1557,70 @@ export class GameView {
         },
       });
     }
+  }
+
+  /** 掉寶（2026-12-06 簡易掉寶）：裝備圖示從屍體彈高、落地發光一下，再飛向擊殺的英雄 */
+  private readonly lootTex = new Map<string, THREE.Texture>();
+  private dropLoot(x: number, z: number, killerId: number, itemId: string): void {
+    let tex = this.lootTex.get(itemId);
+    if (!tex) {
+      tex = loadFxTexture(itemIcon(itemId));
+      this.lootTex.set(itemId, tex);
+    }
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    spr.renderOrder = 8;
+    this.scene.add(spr);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.glow, color: 0xffd870, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.renderOrder = 7;
+    this.scene.add(glow);
+    const t0 = this.vt;
+    const ang = Math.random() * Math.PI * 2;
+    const vx = Math.cos(ang) * 0.8;
+    const vz = Math.sin(ang) * 0.8;
+    const vy = 6.5;
+    const tb = (2 * vy) / 14;
+    const flyAt = 1.25;
+    let fx = x, fy = 0.6, fz = z;
+    this.effects.push({
+      update: (vt) => {
+        const t = vt - t0;
+        const S = 0.9;
+        if (t < flyAt) {
+          let y: number;
+          if (t < tb) y = 0.6 + vy * t - 7 * t * t;
+          else { const u = t - tb; y = 0.6 + Math.max(0, vy * 0.25 * u - 7 * u * u); }
+          const k = Math.min(t, tb);
+          fx = x + vx * k;
+          fz = z + vz * k;
+          fy = Math.max(0.55, y);
+          spr.position.set(fx, fy, fz);
+          spr.scale.set(S, S, 1);
+          // 落地後光暈脈動
+          const pulse = t > tb ? 0.75 + 0.25 * Math.sin((t - tb) * 14) : 0.55;
+          glow.position.set(fx, fy, fz);
+          glow.scale.set(2.2 * pulse, 2.2 * pulse, 1);
+          glow.material.opacity = 0.85;
+          return true;
+        }
+        const hv = this.heroVis.get(killerId);
+        const k = Math.min(1, (t - flyAt) / 0.45);
+        if (!hv || k >= 1) return false;
+        const tx = hv.pos.x, ty = 1.3, tz = hv.pos.z;
+        const e = k * k;
+        const px = fx + (tx - fx) * e, py = fy + (ty - fy) * e + Math.sin(k * Math.PI) * 1.2, pz = fz + (tz - fz) * e;
+        spr.position.set(px, py, pz);
+        spr.scale.set(S * (1 - k * 0.5), S * (1 - k * 0.5), 1);
+        glow.position.set(px, py, pz);
+        glow.material.opacity = 0.85 * (1 - k);
+        return true;
+      },
+      dispose: () => {
+        spr.removeFromParent();
+        spr.material.dispose();
+        glow.removeFromParent();
+        glow.material.dispose();
+      },
+    });
   }
 
   /** 野豬突擊：衝刺到什麼時候（揚塵用） */
@@ -2508,6 +2569,10 @@ export class GameView {
       }
       case 'trade':
       case 'campLoot':
+        this.onUiEvent(ev);
+        break;
+      case 'lootDrop':
+        this.dropLoot(ev.x, ev.y, ev.heroId, ev.itemId);
         this.onUiEvent(ev);
         break;
       case 'waveStart':

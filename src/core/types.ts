@@ -61,6 +61,8 @@ export interface EquipCommand {
   playerId: number;
   bagIndex: number;
   slot?: number;
+  /** true＝從臨時包包（本場掉落）裝上，bagIndex 是臨時包包的格子 */
+  loot?: boolean;
 }
 /** 把裝備欄的東西卸下放回倉庫 */
 export interface UnequipCommand {
@@ -237,11 +239,32 @@ export interface Hero extends Positioned {
   roll: { tx: number; ty: number; endAt: number } | null;
   /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
   invulnUntil: number;
+  /** 臨時包包（2026-12-06 簡易掉寶）：本場撿到、裝備欄放不下的掉落裝備，先不限格數 */
+  lootBag: ItemStack[];
+  /** 本場統計（結算畫面用） */
+  stats: HeroRunStats;
 }
+
+/** 單場統計（2026-12-06 結算畫面）：傷害以「實際扣掉的生命」計（不含溢出） */
+export interface HeroRunStats {
+  /** 本場獲得的經驗 */
+  expEarned: number;
+  /** 各技能對一般敵人（含野怪）的傷害，key＝技能代號（見 data/skill-names.ts） */
+  dmgEnemy: Record<string, number>;
+  /** 各技能對 Boss 的傷害 */
+  dmgBoss: Record<string, number>;
+  /** 自身承受的傷害：一般敵人／Boss／野怪 */
+  taken: { enemy: number; boss: number; camp: number };
+}
+
+/** 傷害來源分類（自身承受傷害統計用） */
+export type DamageFrom = 'enemy' | 'boss' | 'camp';
 
 export interface ItemStack {
   id: ItemId;
   charges: number;
+  /** 本場掉落撿到的（結算時列出；沒被選的自動賣掉）。存檔時會被清掉 */
+  loot?: boolean;
 }
 
 export interface Enemy extends Positioned {
@@ -507,6 +530,8 @@ export type GameEvent =
   | { type: 'levelUp'; time: number; heroId: EntityId; level: number }
   | { type: 'statueRegen'; time: number; amount: number }
   | { type: 'campLoot'; time: number; heroId: EntityId; bonus: number }
+  /** 掉寶（2026-12-06 簡易掉寶）：從 (x, y) 掉出、飛向英雄；equipped＝直接穿上，否則放進臨時包包 */
+  | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean }
   | { type: 'campReset'; time: number; enemyId: EntityId }
   /** 野豬突擊：預警（直線，從 f 到 t、寬 width）與開始衝刺 */
   | { type: 'campChargeWarn'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; width: number; until: number }

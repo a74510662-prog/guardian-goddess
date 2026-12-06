@@ -1,7 +1,7 @@
 // 裝備拖曳：倉庫 ↔ 裝備欄。只處理滑鼠拖放（電腦版），點擊操作另外處理。
 
 /** 拖曳來源：倉庫第幾格，或裝備欄第幾格 */
-export type DragSrc = { from: 'bag'; index: number } | { from: 'slot'; index: number };
+export type DragSrc = { from: 'bag'; index: number } | { from: 'slot'; index: number } | { from: 'loot'; index: number };
 
 const MIME = 'application/x-guardian-item';
 let current: DragSrc | null = null;

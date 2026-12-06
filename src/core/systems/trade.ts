@@ -222,7 +222,10 @@ export function unequipGear(g: Gear, slot: number): string | null {
 }
 
 function equip(h: Hero, c: EquipCommand, fail: Say): void {
-  const err = equipGear(h, c.bagIndex, c.slot);
+  // 臨時包包（本場掉落）→ 裝備欄：換下來的東西回到臨時包包
+  const err = c.loot
+    ? equipGear({ kind: h.kind, items: h.items, bag: h.lootBag }, c.bagIndex, c.slot)
+    : equipGear(h, c.bagIndex, c.slot);
   if (err) fail(err);
 }
 

@@ -70,7 +70,7 @@ function hitArea(ctx: Ctx, e: Enemy, x: number, y: number, r: number, mult: numb
   const hit: Hero[] = [];
   for (const h of ctx.s.heroes) {
     if (!h.alive || dist(x, y, h.x, h.y) - h.radius > r) continue;
-    damageHero(ctx, h, rollDamage(ctx, e.atk, mult, false).amount, now, skill);
+    damageHero(ctx, h, rollDamage(ctx, e.atk, mult, false).amount, now, skill, 'boss');
     hit.push(h);
   }
   const st = ctx.s.statue;
@@ -98,7 +98,7 @@ export function tickBleed(ctx: Ctx, h: Hero): void {
   }
   if (now >= h.bleedNextAt) {
     h.bleedNextAt = now + 1;
-    damageHero(ctx, h, h.bleedDmg * h.bleedStacks, now, 'bleed');
+    damageHero(ctx, h, h.bleedDmg * h.bleedStacks, now, 'bleed', 'boss');
   }
 }
 

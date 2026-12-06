@@ -228,7 +228,7 @@ function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined, summon?: Summon): vo
   const { amount } = rollDamage(ctx, e.atk, 1, false);
   if (summon) damageSummon(ctx, summon, amount, e.kind);
   else if (hero) {
-    damageHero(ctx, hero, amount, now, e.kind);
+    damageHero(ctx, hero, amount, now, e.kind, e.boss ? 'boss' : 'enemy');
     // Boss 獸人戰士：普攻附加流血
     if (e.boss) applyBleed(ctx, e, hero);
   } else damageStatue(ctx, amount, now, e.kind);

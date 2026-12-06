@@ -5,7 +5,9 @@ import { ELEMENT_STONE, PHYSICAL_SKILLS } from '../data/items';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
-import type { Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
+import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
+import { statSkillKey } from '../data/skill-names';
+import { rollLoot } from './loot';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -50,13 +52,23 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   if (phys && src!.physBonus > 0) amount += src!.physBonus;
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
   let shattered = false;
+  let shatterBonus = 0;
   if (e.frozenUntil > o.time) {
+    const before = amount;
     amount = Math.round(amount * E.shatterMult);
+    shatterBonus = amount - before;
     if (e.stunUntil <= e.frozenUntil) e.stunUntil = o.time;
     e.frozenUntil = 0;
     e.freezeReadyAt = o.time + E.freezeImmune;
     shattered = true;
     ctx.events.push({ type: 'shatter', time: o.time, enemyId: e.id, x: e.x, y: e.y });
+  }
+  // 結算統計：只算實際扣掉的生命（不含溢出）；碎裂多出來的那部分另外記在「冰原石・碎裂」
+  if (src) {
+    const eff = Math.min(amount, e.hp);
+    const shatterEff = shatterBonus > 0 ? Math.round((eff * shatterBonus) / amount) : 0;
+    addDealt(src, e, statSkillKey(o.skill), eff - shatterEff);
+    if (shatterEff > 0) addDealt(src, e, 'shatter', shatterEff);
   }
   e.hp -= amount;
   ctx.events.push({
@@ -102,6 +114,13 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   }
 }
 
+/** 記一筆輸出傷害（Boss 與一般敵人分開；野怪算一般敵人） */
+function addDealt(h: Hero, e: Enemy, key: string, amount: number): void {
+  if (amount <= 0) return;
+  const t = e.boss ? h.stats.dmgBoss : h.stats.dmgEnemy;
+  t[key] = (t[key] ?? 0) + amount;
+}
+
 /** 每 tick 更新敵人身上的狀態：燃燒跳傷害、緩速 */
 export function updateEnemyStatus(ctx: Ctx): void {
   const now = ctx.s.time;
@@ -129,6 +148,7 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     killer.gold += gold;
     killer.goldEarned += gold;
     killer.exp += exp;
+    killer.stats.expEarned += exp;
     killer.kills += 1;
     checkLevelUp(ctx, killer);
     // 野怪：本場掉寶機率 +10%
@@ -143,14 +163,18 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     type: 'enemyDeath', time, enemyId: e.id, kind: e.kind, x: e.x, y: e.y,
     gold, exp, killerId,
   });
+  // 簡易掉寶（2026-12-06）：放在死亡事件之後，畫面先播死亡再噴裝備
+  if (killer) rollLoot(ctx, e, killer, time);
 }
 
-export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string): void {
+/** from：傷害來源分類（結算的「自身承受傷害」用） */
+export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string, from: DamageFrom = 'enemy'): void {
   if (!h.alive) return;
   // 祭司絕招・神聖祝福：無敵期間不受任何傷害
   if (time < h.invulnUntil) return;
   const guard = time < h.guardUntil ? 1 - h.guardReduce : 1;
   const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
+  h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
   ctx.events.push({
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,

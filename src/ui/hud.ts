@@ -31,7 +31,8 @@ const SVG = {
   auto: '<svg viewBox="0 0 32 32"><path d="M6 25L22 9l3 3L9 28z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><path d="M26 25L10 9l-3 3 16 16z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><circle cx="16" cy="18.5" r="3" fill="#ffd84a" stroke="#222" stroke-width="1.2"/></svg>',
   atk: '<svg viewBox="0 0 32 32"><path d="M26 3l3 3-15 15-3-3z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M8 17l7 7-3 3-2-2-4 4-2-2 4-4-2-2z" fill="#c9962e" stroke="#222" stroke-width="1.5"/></svg>',
   speed: '<svg viewBox="0 0 32 32"><path d="M8 4h9l-1 12 9 5v6H6l2-6z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M6 27h19" stroke="#c9962e" stroke-width="3"/></svg>',
-  gold: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="22" rx="11" ry="5" fill="#b8860b" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="17" rx="11" ry="5" fill="#e0b030" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="12" rx="11" ry="5" fill="#ffd84a" stroke="#222" stroke-width="1.5"/></svg>',
+  // 2026-12-06：改用 HUM-I04 王國星紋金幣圖示（coin_icon.webp，見 style.css .coin-ic）
+  gold: '<span class="coin-ic coin-fill"></span>',
   exp: '<svg viewBox="0 0 32 32"><path d="M16 3l3.5 8.5L28 13l-6.5 6 2 9L16 23.5 8.5 28l2-9L4 13l8.5-1.5z" fill="#9ad8ff" stroke="#222" stroke-width="1.5"/></svg>',
   kill: '<svg viewBox="0 0 32 32"><path d="M16 4c7 0 11 5 11 11 0 4-2 6-4 7v4h-4v-3h-2v3h-2v-3h-2v3H9v-4c-2-1-4-3-4-7C5 9 9 4 16 4z" fill="#e8e0d0" stroke="#222" stroke-width="1.5"/><circle cx="11.5" cy="15" r="3" fill="#222"/><circle cx="20.5" cy="15" r="3" fill="#222"/></svg>',
   // 暴擊率（準星）、暴擊傷害（爆裂星）
@@ -328,6 +329,8 @@ export class Hud {
   onUseItem: (slot: number) => void = () => {};
   /** 倉庫 → 裝備欄 */
   onEquip: (bagIndex: number, slot?: number) => void = () => {};
+  /** 臨時包包（本場掉落）拖到裝備欄某格（有東西就互換） */
+  onEquipLoot: (lootIndex: number, slot?: number) => void = () => {};
   /** 裝備欄 → 倉庫 */
   onUnequip: (slot: number) => void = () => {};
   /** 開關倉庫面板 */
@@ -590,8 +593,8 @@ export class Hud {
       });
       slot.draggable = true;
       makeDraggable(slot, () => (this.curHero?.items[i] ? { from: 'slot', index: i } : null));
-      makeDropTarget(slot, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined
-, (s) => this.onEquip(s.index, i));
+      makeDropTarget(slot, (s) => (s.from === 'bag' && this.curHero?.bag[s.index] !== undefined) || (s.from === 'loot' && this.curHero?.lootBag[s.index] !== undefined),
+        (s) => (s.from === 'loot' ? this.onEquipLoot(s.index, i) : this.onEquip(s.index, i)));
       this.invSlots.push({ el: slot, charges });
     }
 

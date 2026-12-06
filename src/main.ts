@@ -13,7 +13,10 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
+import { claimLoot, getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
+import { collectLoot, lootSellTotal } from './core/systems/loot';
+import { renderEndScreen } from './ui/end-screen';
+import { ITEMS } from './core/data/items';
 import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
 import type { HeroKind } from './core/types';
@@ -25,6 +28,8 @@ import { Hud } from './ui/hud';
 import { GameCursor } from './ui/cursor';
 
 const gameCursor = new GameCursor();
+// 介面金幣圖示（2026-12-06 HUM-I04 王國星紋金幣定稿）：CSS 用 var(--coin-icon)
+document.documentElement.style.setProperty('--coin-icon', `url(${import.meta.env.BASE_URL}assets/shared/coin/coin_icon.webp)`);
 
 const LOCAL_PLAYER = 1;
 const CHAPTER = 1;
@@ -251,32 +256,23 @@ ${pickCards(save.hero)}
     const s = sim.state;
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
-    // 結算：保留這場結束時的金錢、武器與物品
-    const bankBefore = loadSave().gold;
-    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned, { items: hero.items }, hero.bag);
+    // 結算（2026-12-06）：先把本場掉落「全部當作自動賣掉」記好（中途關掉網頁也不會掉東西），
+    // 玩家在結算畫面選好、按按鈕時再用 claimLoot 把選中的放回來
+    const loot = collectLoot(hero);
+    const strip = <T extends { loot?: boolean } | null>(it: T) => (it && !it.loot ? { ...it, loot: undefined } : null);
+    const baseItems = hero.items.map(strip);
+    const baseBag = [...hero.bag, ...hero.lootBag].filter((b) => !b.loot).map((b) => ({ id: b.id, charges: b.charges }));
+    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned + lootSellTotal(loot), { items: baseItems }, baseBag);
     dialog?.close();
     bag.toggle(false);
-    const min = Math.floor(s.time / 60);
-    const sec = Math.floor(s.time % 60);
-    endScreen.innerHTML = `
-      <div class="end-card ${victory ? 'win' : 'lose'}">
-        <div class="end-title">${victory ? '守護成功' : '女神倒下了'}</div>
-        <div class="end-sub">${victory ? '光輝女神安然無恙，王都度過了這次危機。' : `撐到第 ${reached} 波。獸人的戰吼響徹王都……`}</div>
-        <div class="end-stats">
-          <div><span>時間</span><b>${min}:${String(sec).padStart(2, '0')}</b></div>
-          <div><span>擊殺</span><b>${hero.kills}</b></div>
-          <div><span>女神剩餘生命</span><b>${Math.round((s.statue.hp / s.statue.maxHp) * 100)}%</b></div>
-          <div><span>本場獲得金幣</span><b>${fmtGold(hero.goldEarned)}</b></div>
-        </div>
-        <div class="end-keep">場外金幣 ${fmtGold(bankBefore)} → <b>${fmtGold(save.gold)}</b>（下一場掉落 ${fmtMult(goldDropMult(save.gold))}）・裝備欄 ${hero.items.filter((i) => i).length} 格・倉庫 ${hero.bag.length} 格</div>
-        <div class="end-record">最佳紀錄：第 ${save.bestWave[CHAPTER] ?? reached} 波${save.clearedChapters.includes(CHAPTER) ? '（已通關）' : ''}</div>
-        <div class="end-buttons">
-          <button type="button" class="btn-again">再玩一次</button>
-          <button type="button" class="btn-menu">回到標題</button>
-        </div>
-      </div>`;
-    endScreen.querySelector('.btn-again')!.addEventListener('click', startGame);
-    endScreen.querySelector('.btn-menu')!.addEventListener('click', () => {
+    renderEndScreen(endScreen, {
+      victory, reached, time: s.time, kills: hero.kills, statueRatio: s.statue.hp / s.statue.maxHp,
+      goldEarned: hero.goldEarned, stats: hero.stats, loot, bankGold: save.gold,
+      equipUsed: (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length, storageUsed: save.storage.length,
+      bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
+    }, (r, action) => {
+      if (r.picks.length || r.goldDelta) claimLoot(hero.kind, r.picks, r.goldDelta);
+      if (action === 'again') return startGame();
       endScreen.style.display = 'none';
       hud.root.style.display = 'none';
       running = false;
@@ -315,6 +311,9 @@ ${pickCards(save.hero)}
     hud.handleEvent(ev, view, localHeroId);
     if (ev.type === 'trade' && ev.heroId === localHeroId) hud.toast(ev.message, ev.ok);
     if (ev.type === 'campLoot' && ev.heroId === localHeroId) hud.toast(`擊敗野怪：本場掉寶機率 +10%（共 +${Math.round(ev.bonus * 100)}%）`, true);
+    if (ev.type === 'lootDrop' && ev.heroId === localHeroId) {
+      hud.toast(`獲得 ${ITEMS[ev.itemId]?.name ?? '裝備'}${ev.equipped ? '（已裝上）' : '（放進臨時包包，按 B 查看）'}`, true);
+    }
     if ((ev.type === 'victory' || ev.type === 'defeat') && !ended) {
       ended = true;
       input.enabled = false;
@@ -521,6 +520,10 @@ ${pickCards(save.hero)}
   };
   bag.onEquip = (i, slot) => hud.onEquip(i, slot);
   bag.onUnequip = (slot) => hud.onUnequip(slot);
+  bag.onEquipLoot = (i, slot) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'equip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, bagIndex: i, slot, loot: true });
+  };
+  hud.onEquipLoot = (i, slot) => bag.onEquipLoot(i, slot);
   hud.onUseItem = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };

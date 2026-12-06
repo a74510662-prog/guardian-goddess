@@ -5,6 +5,8 @@ import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
 import { gateDetour } from '../src/core/data/map';
 import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
+import { skillDisplayName } from '../src/core/data/skill-names';
+import { collectLoot } from '../src/core/systems/loot';
 
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
@@ -200,3 +202,11 @@ console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit 
 console.log(`等級=${s.heroes[0].level} 技能=${JSON.stringify(s.heroes[0].skillLevels)} 剩餘點數=${s.heroes[0].skillPoints} 攻擊=${s.heroes[0].atk} 生命=${s.heroes[0].maxHp}`);
 console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));
 console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', JSON.stringify(bossDmg));
+// 2026-12-06 結算統計（規則層 hero.stats）與掉寶
+{
+  const h0 = s.heroes[0];
+  const fmt = (t: Record<string, number>) => Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${skillDisplayName(k)} ${Math.round(v)}`).join('、') || '無';
+  console.log(`結算統計：EXP=${h0.stats.expEarned} 對敵人=[${fmt(h0.stats.dmgEnemy)}] 對Boss=[${fmt(h0.stats.dmgBoss)}] 承受=${JSON.stringify(h0.stats.taken)}`);
+  const loot = collectLoot(h0);
+  console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}(${l.where})`).join('、') || '無'}`);
+}

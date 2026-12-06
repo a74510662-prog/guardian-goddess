@@ -162,3 +162,22 @@ export function recordResult(
   writeSave(data);
   return data;
 }
+
+/**
+ * 結算時領取本場掉落（2026-12-06）。recordResult 已經先把所有掉落當成「全部自動賣掉」記好；
+ * 這裡把玩家選的放回來：原本穿在身上的放回原本的格子（空的話），其餘放進倉庫；goldDelta 是要補扣的金幣
+ * （扣回已算進去的賣出金額＋沒過關的買回價）。回傳新的存檔。
+ */
+export function claimLoot(hero: HeroKind, picks: { id: string; slot?: number }[], goldDelta: number): SaveData {
+  const data = loadSave();
+  const lo = data.loadouts[hero] ?? emptyLoadout();
+  for (const p of picks) {
+    if (!ITEMS[p.id]) continue;
+    if (p.slot !== undefined && p.slot >= 0 && p.slot < INVENTORY_SIZE && !lo.items[p.slot]) lo.items[p.slot] = { id: p.id, charges: 1 };
+    else if (data.storage.length < BAG_SIZE) data.storage.push({ id: p.id, charges: 1 });
+  }
+  data.loadouts[hero] = lo;
+  data.gold = Math.max(0, Math.floor(data.gold + goldDelta));
+  writeSave(data);
+  return data;
+}
