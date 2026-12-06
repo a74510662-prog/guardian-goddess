@@ -3,7 +3,7 @@
 // 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
 import { GUARDIAN, regenUpgradeCost } from '../constants';
 import {
-  BAG_SIZE, BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
+  BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
 } from '../data/items';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
@@ -13,6 +13,7 @@ import type {
 import type { Ctx } from './combat';
 import { checkLevelUp, learnSkill } from './leveling';
 import { expForLevel } from '../data/heroes';
+import { recordHeal } from './stats';
 
 /** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
 export function recomputeStats(ctx: Ctx, h: Hero): void {
@@ -121,8 +122,8 @@ function nearShop(map: MapDef, h: Hero, shop?: ShopId): boolean {
   return map.npcs.some((n) => (!shop || n.shop === shop) && dist(h.x, h.y, n.x, n.y) <= SHOP_RANGE);
 }
 
-/** 放進倉庫；消耗品會先疊到同種的格子。回傳是否成功 */
-export function addToBag(bag: ItemStack[], id: string, charges = 1): boolean {
+/** 放進包包；消耗品會先疊到同種的格子。cap＝格數上限（關卡內的臨時包包不限）。回傳是否成功 */
+export function addToBag(bag: ItemStack[], id: string, charges = 1, cap = Infinity): boolean {
   const max = ITEMS[id]?.maxCharges;
   if (max) {
     const stack = bag.find((b) => b.id === id && b.charges < max);
@@ -133,7 +134,7 @@ export function addToBag(bag: ItemStack[], id: string, charges = 1): boolean {
       if (charges <= 0) return true;
     }
   }
-  if (bag.length >= BAG_SIZE) return false;
+  if (bag.length >= cap) return false;
   bag.push({ id, charges });
   return true;
 }
@@ -163,17 +164,19 @@ function buy(map: MapDef, h: Hero, c: BuyCommand, ok: Say, fail: Say): void {
       return ok(`${def.slot === 'weapon' ? '裝備' : '買'}了${def.name}`);
     }
   }
-  // 4. 沒有位置 → 放進倉庫（不生效，要自己裝上）
-  if (!addToBag(h.bag, def.id)) return fail('裝備欄和倉庫都滿了');
+  // 4. 沒有位置 → 放進臨時包包（不生效，要自己裝上；結算時放回倉庫）
+  if (!addToBag(h.bag, def.id)) return fail('裝備欄和包包都滿了');
   h.gold -= def.price;
-  ok(`買了${def.name}，已放進倉庫（裝上才會生效）`);
+  ok(`買了${def.name}，已放進臨時包包（裝上才會生效）`);
 }
 
 function sell(map: MapDef, h: Hero, c: SellCommand, ok: Say, fail: Say): void {
-  if (!nearShop(map, h)) return fail('要在商人旁邊才能賣東西');
+  // 2026-12-06 使用者：臨時包包的東西在關卡內可以直接賣（價格同商人收購價），裝備欄的仍要到商人旁邊
+  const remote = c.remote && c.bagIndex !== undefined;
+  if (!remote && !nearShop(map, h)) return fail('要在商人旁邊才能賣東西');
   if (c.bagIndex !== undefined) {
     const stack = h.bag[c.bagIndex];
-    if (!stack) return fail('倉庫這格是空的');
+    if (!stack) return fail('包包這格是空的');
     const gold = sellPrice(stack);
     h.bag.splice(c.bagIndex, 1);
     h.gold += gold;
@@ -187,17 +190,19 @@ function sell(map: MapDef, h: Hero, c: SellCommand, ok: Say, fail: Say): void {
   ok(`賣出${ITEMS[stack.id]?.name ?? '物品'}，得到 ${gold} 金`);
 }
 
-/** 有裝備欄與倉庫的對象（遊戲中的英雄，或角色介面裡的存檔） */
+/** 有裝備欄與包包的對象（遊戲中的英雄＋臨時包包，或角色介面裡的存檔＋倉庫） */
 export interface Gear {
   kind: Hero['kind'];
   items: (ItemStack | null)[];
   bag: ItemStack[];
+  /** 包包格數上限（場外倉庫＝頁數 × 30；關卡內臨時包包不填＝不限） */
+  cap?: number;
 }
 
 /** 倉庫 → 裝備欄。目標格有東西時互換。成功回傳 null，失敗回傳原因 */
 export function equipGear(g: Gear, bagIndex: number, slot?: number): string | null {
   const stack = g.bag[bagIndex];
-  if (!stack) return '倉庫這格是空的';
+  if (!stack) return '這格是空的';
   const def = ITEMS[stack.id];
   if (!def) return '未知的物品';
   if (def.heroes && !def.heroes.includes(g.kind)) return `${def.name}這個英雄無法使用`;
@@ -211,9 +216,9 @@ export function equipGear(g: Gear, bagIndex: number, slot?: number): string | nu
   return null;
 }
 
-/** 裝備欄 → 倉庫。成功回傳 null，失敗回傳原因 */
+/** 裝備欄 → 倉庫／臨時包包。成功回傳 null，失敗回傳原因 */
 export function unequipGear(g: Gear, slot: number): string | null {
-  if (g.bag.length >= BAG_SIZE) return '倉庫滿了';
+  if (g.bag.length >= (g.cap ?? Infinity)) return '倉庫滿了';
   const stack = g.items[slot];
   if (!stack) return null;
   g.bag.push(stack);
@@ -222,10 +227,8 @@ export function unequipGear(g: Gear, slot: number): string | null {
 }
 
 function equip(h: Hero, c: EquipCommand, fail: Say): void {
-  // 臨時包包（本場掉落）→ 裝備欄：換下來的東西回到臨時包包
-  const err = c.loot
-    ? equipGear({ kind: h.kind, items: h.items, bag: h.lootBag }, c.bagIndex, c.slot)
-    : equipGear(h, c.bagIndex, c.slot);
+  // 臨時包包 → 裝備欄：換下來的東西回到臨時包包
+  const err = equipGear(h, c.bagIndex, c.slot);
   if (err) fail(err);
 }
 
@@ -251,6 +254,7 @@ function useItem(ctx: Ctx, h: Hero, c: UseItemCommand, fail: Say): void {
   if (h.hp >= h.maxHp) return fail('生命已經是滿的');
   const amount = Math.min(def.heal, h.maxHp - h.hp);
   h.hp += amount;
+  recordHeal(h, 'potion', amount);
   stack.charges -= 1;
   if (stack.charges <= 0) h.items[c.slot] = null;
   ctx.events.push({ type: 'heal', time: ctx.s.time, heroId: h.id, amount: Math.round(amount), source: 'potion' });

@@ -327,13 +327,11 @@ export class Hud {
   onPause: () => void = () => {};
   /** 點物品欄（或按 1～6）使用物品 */
   onUseItem: (slot: number) => void = () => {};
-  /** 倉庫 → 裝備欄 */
+  /** 臨時包包 → 裝備欄 */
   onEquip: (bagIndex: number, slot?: number) => void = () => {};
-  /** 臨時包包（本場掉落）拖到裝備欄某格（有東西就互換） */
-  onEquipLoot: (lootIndex: number, slot?: number) => void = () => {};
-  /** 裝備欄 → 倉庫 */
+  /** 裝備欄 → 臨時包包 */
   onUnequip: (slot: number) => void = () => {};
-  /** 開關倉庫面板 */
+  /** 開關臨時包包面板 */
   onToggleBag: () => void = () => {};
   /** 開關自動尋敵戰鬥 */
   onToggleAutoHunt: () => void = () => {};
@@ -495,9 +493,9 @@ export class Hud {
     this.bindTip(pauseBtn, () => '<b>暫停</b><div class="tip-desc">快捷鍵：Esc 或 P</div>');
     const bagBtn = h('button', 'c-sidebtn', side, SVG.bag);
     bagBtn.type = 'button';
-    bagBtn.setAttribute('aria-label', '倉庫');
+    bagBtn.setAttribute('aria-label', '臨時包包');
     bagBtn.addEventListener('click', () => this.onToggleBag());
-    this.bindTip(bagBtn, () => '<b>倉庫</b><div class="tip-desc">快捷鍵：B<br>放在倉庫的東西不生效，要拖到裝備欄才會生效</div>');
+    this.bindTip(bagBtn, () => '<b>臨時包包</b><div class="tip-desc">快捷鍵：B<br>本場掉落、卸下的東西放這裡（不生效），可以裝上或直接賣出</div>');
     // 2026-12-04 使用者：移除操作說明按鈕，原位置改成全螢幕切換
     const fsBtn = h('button', 'c-sidebtn', side, SVG.fullscreen);
     fsBtn.type = 'button';
@@ -593,8 +591,8 @@ export class Hud {
       });
       slot.draggable = true;
       makeDraggable(slot, () => (this.curHero?.items[i] ? { from: 'slot', index: i } : null));
-      makeDropTarget(slot, (s) => (s.from === 'bag' && this.curHero?.bag[s.index] !== undefined) || (s.from === 'loot' && this.curHero?.lootBag[s.index] !== undefined),
-        (s) => (s.from === 'loot' ? this.onEquipLoot(s.index, i) : this.onEquip(s.index, i)));
+      // 臨時包包（關卡內唯一的包包）→ 拖到裝備欄某格（有東西就互換）
+      makeDropTarget(slot, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined, (s) => this.onEquip(s.index, i));
       this.invSlots.push({ el: slot, charges });
     }
 
@@ -1091,11 +1089,11 @@ export class Hud {
 
   private itemTip(i: number): string {
     const it = this.curHero?.items[i];
-    if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格，同一件可以重複裝。到商人處購買，或從倉庫（B）拖過來，擺在這裡才會生效</div>';
+    if (!it) return '<b>空的裝備欄</b><div class="tip-desc">道具、防具、武器共用 6 格，同一件可以重複裝。到商人處購買，或從臨時包包（B）拖過來，擺在這裡才會生效</div>';
     const def = ITEMS[it.id];
     const eff = describeItem(def);
     const use = (isConsumable(def) ? `<div class="tip-key">點一下或按 ${i + 1} 使用（剩 ${it.charges} 個）</div>` : '<div class="tip-key">被動效果，擺在物品欄即生效</div>')
-      + '<div class="tip-key">右鍵：卸下放回倉庫</div>';
+      + '<div class="tip-key">右鍵：卸下放進臨時包包</div>';
     return `<b>${def.name}</b><div class="tip-desc">${eff}<br><span class="tip-flavor">${def.desc}</span></div>${use}`;
   }
 

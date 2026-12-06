@@ -1,6 +1,7 @@
 // 進度存檔（localStorage）。所有讀寫都包 try/catch：
 // 無痕模式、儲存空間滿、資料損毀時都不會讓遊戲當掉。
-import { BAG_SIZE, INVENTORY_SIZE, ITEMS } from '../core/data/items';
+import { BAG_SIZE, INVENTORY_SIZE, ITEMS, STORAGE, sellPrice } from '../core/data/items';
+import { addToBag } from '../core/systems/trade';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
 
@@ -23,8 +24,10 @@ export interface SaveData {
   gold: number;
   /** 各英雄裝備欄上的武器與物品（每次結算後保留，擺著才生效） */
   loadouts: Partial<Record<HeroKind, Loadout>>;
-  /** 倉庫：帳號共用，放著不生效（每次結算後保留） */
+  /** 倉庫：帳號共用，放著不生效（每次結算後保留）；依序排，第 p 頁＝索引 p×30 起的 30 格 */
   storage: ItemStack[];
+  /** 倉庫頁數（2026-12-06 使用者：每頁 30 格，起始 1 頁、最多 10 頁；舊存檔＝1 頁） */
+  storagePages: number;
   /** 各英雄選擇的外觀（純外觀） */
   skins: Partial<Record<HeroKind, string>>;
   /** 玩家自訂的角色名字（2026-12-04 使用者：初始都是職業名，角色介面可改名）；沒設就用職業名 */
@@ -56,7 +59,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], skins: {}, names: {}, hero: 'fireMage' };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage' };
 }
 
 export function emptyLoadout(): Loadout {
@@ -80,11 +83,21 @@ function sanitizeLoadout(raw: unknown): Loadout {
   return out;
 }
 
-function sanitizeStorage(raw: unknown): ItemStack[] {
+/** 倉庫總格數 */
+export function storageCap(data: Pick<SaveData, 'storagePages'>): number {
+  return data.storagePages * BAG_SIZE;
+}
+
+function cleanPages(v: unknown): number {
+  const n = Math.floor(Number(v) || STORAGE.startPages);
+  return Math.max(STORAGE.startPages, Math.min(STORAGE.maxPages, n));
+}
+
+function sanitizeStorage(raw: unknown, cap: number): ItemStack[] {
   if (!Array.isArray(raw)) return [];
   const out: ItemStack[] = [];
   for (const it of raw) {
-    if (out.length >= BAG_SIZE) break;
+    if (out.length >= cap) break;
     if (it && typeof it.id === 'string' && ITEMS[it.id]) {
       const max = ITEMS[it.id].maxCharges ?? 1;
       out.push({ id: it.id, charges: Math.max(1, Math.min(max, Math.floor(Number(it.charges) || 1))) });
@@ -100,7 +113,8 @@ export function loadSave(): SaveData {
     const data = JSON.parse(raw) as Partial<SaveData>;
     if (typeof data !== 'object' || data === null) return defaults();
     const loadouts: SaveData['loadouts'] = {};
-    const storage = sanitizeStorage(data.storage);
+    const storagePages = cleanPages(data.storagePages);
+    const storage = sanitizeStorage(data.storage, storagePages * BAG_SIZE);
     if (data.loadouts && typeof data.loadouts === 'object') {
       for (const [k, v] of Object.entries(data.loadouts)) {
         const lo = sanitizeLoadout(v);
@@ -109,7 +123,7 @@ export function loadSave(): SaveData {
         if (typeof oldWeapon === 'string' && ITEMS[oldWeapon]) {
           const i = lo.items.findIndex((x) => x === null);
           if (i >= 0) lo.items[i] = { id: oldWeapon, charges: 1 };
-          else if (storage.length < BAG_SIZE) storage.push({ id: oldWeapon, charges: 1 });
+          else if (storage.length < storagePages * BAG_SIZE) storage.push({ id: oldWeapon, charges: 1 });
         }
         loadouts[k as HeroKind] = lo;
       }
@@ -122,6 +136,7 @@ export function loadSave(): SaveData {
       gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
       loadouts,
       storage,
+      storagePages,
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       names: cleanNames(data.names),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
@@ -147,25 +162,46 @@ export function getLoadout(data: SaveData, hero: HeroKind): Loadout {
   return data.loadouts[hero] ?? emptyLoadout();
 }
 
-/** 記錄一場結算：波數、通關、裝備欄與倉庫；goldEarned＝這場打怪拿到的金幣，加進場外金幣（2026-12-05 起場內外分開） */
+/** 升級倉庫：扣 30 萬場外金幣加一頁。成功回傳 null，失敗回傳原因 */
+export function upgradeStorage(): string | null {
+  const data = loadSave();
+  if (data.storagePages >= STORAGE.maxPages) return `倉庫已經是最大的 ${STORAGE.maxPages} 頁`;
+  if (data.gold < STORAGE.upgradeCost) return '場外金幣不足';
+  data.gold -= STORAGE.upgradeCost;
+  data.storagePages += 1;
+  return writeSave(data) ? null : '存檔失敗';
+}
+
+/**
+ * 記錄一場結算：波數、通關、裝備欄；goldEarned＝這場打怪拿到的金幣，加進場外金幣（2026-12-05 起場內外分開）。
+ * returned＝臨時包包裡「自己的東西」（卸下或買了放不下的，不含掉落），放回倉庫；倉庫放不下的以商人收購價自動賣出。
+ */
 export function recordResult(
   chapter: number, reachedWave: number, cleared: boolean,
-  hero: HeroKind, goldEarned: number, loadout: Loadout, bag: ItemStack[],
-): SaveData {
+  hero: HeroKind, goldEarned: number, loadout: Loadout, returned: ItemStack[],
+): { save: SaveData; overflow: { count: number; gold: number } } {
   const data = loadSave();
   data.plays += 1;
   data.bestWave[chapter] = Math.max(data.bestWave[chapter] ?? 0, reachedWave);
   if (cleared && !data.clearedChapters.includes(chapter)) data.clearedChapters.push(chapter);
   data.gold = Math.max(0, Math.floor(data.gold + Math.max(0, goldEarned)));
   data.loadouts[hero] = sanitizeLoadout(loadout);
-  data.storage = sanitizeStorage(bag);
+  const overflow = { count: 0, gold: 0 };
+  for (const it of returned) {
+    if (!ITEMS[it.id]) continue;
+    if (!addToBag(data.storage, it.id, Math.max(1, it.charges), storageCap(data))) {
+      overflow.count += 1;
+      overflow.gold += sellPrice(it);
+    }
+  }
+  data.gold += overflow.gold;
   writeSave(data);
-  return data;
+  return { save: data, overflow };
 }
 
 /**
  * 結算時領取本場掉落（2026-12-06）。recordResult 已經先把所有掉落當成「全部自動賣掉」記好；
- * 這裡把玩家選的放回來：原本穿在身上的放回原本的格子（空的話），其餘放進倉庫；goldDelta 是要補扣的金幣
+ * 這裡把系統選的放回來：原本穿在身上的放回原本的格子（空的話），其餘放進倉庫；goldDelta 是要補扣的金幣
  * （扣回已算進去的賣出金額＋沒過關的買回價）。回傳新的存檔。
  */
 export function claimLoot(hero: HeroKind, picks: { id: string; slot?: number }[], goldDelta: number): SaveData {
@@ -174,7 +210,7 @@ export function claimLoot(hero: HeroKind, picks: { id: string; slot?: number }[]
   for (const p of picks) {
     if (!ITEMS[p.id]) continue;
     if (p.slot !== undefined && p.slot >= 0 && p.slot < INVENTORY_SIZE && !lo.items[p.slot]) lo.items[p.slot] = { id: p.id, charges: 1 };
-    else if (data.storage.length < BAG_SIZE) data.storage.push({ id: p.id, charges: 1 });
+    else if (data.storage.length < storageCap(data)) data.storage.push({ id: p.id, charges: 1 });
   }
   data.loadouts[hero] = lo;
   data.gold = Math.max(0, Math.floor(data.gold + goldDelta));

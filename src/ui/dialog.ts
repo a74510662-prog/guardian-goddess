@@ -2,7 +2,7 @@
 import { GUARDIAN, regenUpgradeCost } from '../core/constants';
 import { SPRITES, itemIcon } from '../assets/manifest';
 import {
-  BAG_SIZE, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
+  GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
 import type { MapDef } from '../core/data/map';
 import type { GameState, GoddessService, Hero, ShopId } from '../core/types';
@@ -210,21 +210,20 @@ export class TradeDialog {
       html += `<div class="t-card talk" data-act="talk"><div class="t-talk">💬 聆聽女神的話</div></div>`;
     } else if (this.tab === 'buy') {
       const full = h.items.every((i) => i !== null);
-      const bagFull = h.bag.length >= BAG_SIZE;
       for (const id of SHOP_STOCK[kind]) {
         const def = ITEMS[id];
         // 其他英雄專用的武器不列出來
         if (def.heroes && !def.heroes.includes(h.kind)) continue;
         const stackable = def.maxCharges && h.items.some((i) => i && i.id === id && i.charges < def.maxCharges!);
         const toBag = full && !stackable;
-        const noRoom = toBag && bagFull;
+        const noRoom = false; // 臨時包包不限格數
         const wrongHero = !!def.heroes && !def.heroes.includes(h.kind);
         html += card({
           act: 'buy', id, icon: itemIcon(id), name: def.name, price: def.price,
           desc: describeItem(def) + (isConsumable(def) ? '（消耗品）' : ''),
           flavor: def.desc,
           disabled: !near || noRoom || wrongHero || h.gold < def.price,
-          note: noRoom ? '倉庫已滿' : wrongHero ? '無法使用' : toBag ? '會放進倉庫' : '',
+          note: noRoom ? '包包已滿' : wrongHero ? '無法使用' : toBag ? '會放進臨時包包' : '',
           poor: h.gold < def.price,
         });
       }
@@ -243,11 +242,11 @@ export class TradeDialog {
         any = true;
         const def = ITEMS[it.id];
         html += card({
-          act: 'sell', bag: i, icon: itemIcon(it.id), name: `${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">倉庫</span>`,
+          act: 'sell', bag: i, icon: itemIcon(it.id), name: `${def.name}${it.charges > 1 ? ` ×${it.charges}` : ''}<span class="t-note">包包</span>`,
           price: sellPrice(it), desc: describeItem(def), disabled: !near, sell: true,
         });
       });
-      if (!any) html = '<div class="t-empty">裝備欄和倉庫都沒有可以出售的東西</div>';
+      if (!any) html = '<div class="t-empty">裝備欄和臨時包包都沒有可以出售的東西</div>';
     }
     this.body.innerHTML = html;
     this.flashPressed();

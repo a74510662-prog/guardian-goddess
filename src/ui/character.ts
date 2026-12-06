@@ -4,11 +4,12 @@ import { CRIT_CHANCE, CRIT_MULT } from '../core/constants';
 import { HERO_SKINS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
 import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL, PRIEST } from '../core/data/heroes';
 import {
-  BAG_SIZE, ITEMS, computeStats, sellPrice, describeItem, isConsumable,
+  BAG_SIZE, ITEMS, STORAGE, computeStats, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
 import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
-import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, writeSave, type SaveData } from '../save/storage';
+import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
+import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 
 
@@ -20,6 +21,10 @@ export class CharacterScreen {
   private sel: Sel = null;
   private msg = '';
   private renaming = false;
+  /** 倉庫目前看第幾頁（0 起算） */
+  private page = 0;
+  /** 升級倉庫要按第二次確認 */
+  private confirmUpgrade = false;
   onClose: () => void = () => {};
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
@@ -42,6 +47,13 @@ export class CharacterScreen {
         this.onSkinChange();
         return this.render();
       }
+      const pageBtn = t.closest<HTMLElement>('[data-page]');
+      if (pageBtn) {
+        this.page = Number(pageBtn.dataset.page);
+        this.confirmUpgrade = false;
+        return this.render();
+      }
+      if (t.closest('[data-upgrade]')) return this.upgrade();
       const btn = t.closest<HTMLElement>('[data-do]');
       if (btn) return this.act(btn.dataset.do!);
       const cell = t.closest<HTMLElement>('[data-from]');
@@ -87,7 +99,26 @@ export class CharacterScreen {
     this.render();
   }
 
+  /** 2026-12-06 使用者：倉庫升級，每次 30 萬場外金幣加一頁 30 格，最多 10 頁；按兩次確認避免誤按 */
+  private upgrade(): void {
+    if (!this.confirmUpgrade) {
+      this.confirmUpgrade = true;
+      this.msg = '';
+      return this.render();
+    }
+    this.confirmUpgrade = false;
+    const err = upgradeStorage();
+    if (err) this.msg = err;
+    else {
+      this.msg = '';
+      this.page = loadSave().storagePages - 1;
+    }
+    this.render();
+  }
+
   open(hero: HeroKind = 'fireMage'): void {
+    this.page = 0;
+    this.confirmUpgrade = false;
     this.renaming = false;
     this.hero = hero;
     this.sel = null;
@@ -109,7 +140,7 @@ export class CharacterScreen {
   private mutate(fn: (g: Gear, save: SaveData) => string | null): void {
     const save = loadSave();
     const lo = getLoadout(save, this.hero);
-    const g: Gear = { kind: this.hero, items: lo.items, bag: save.storage };
+    const g: Gear = { kind: this.hero, items: lo.items, bag: save.storage, cap: storageCap(save) };
     const err = fn(g, save);
     if (err) {
       this.msg = err;
@@ -186,7 +217,21 @@ export class CharacterScreen {
       }
     }
 
-    const bagCells = Array.from({ length: BAG_SIZE }, (_, i) => cell('bag', i, save.storage[i] ?? null)).join('');
+    // 倉庫分頁：每頁 30 格，第 p 頁顯示 storage[p×30 ..]
+    const pages = save.storagePages;
+    if (this.page >= pages) this.page = pages - 1;
+    const p0 = this.page * BAG_SIZE;
+    const bagCells = Array.from({ length: BAG_SIZE }, (_, i) => cell('bag', p0 + i, save.storage[p0 + i] ?? null)).join('');
+    const pageUsed = (p: number) => Math.max(0, Math.min(BAG_SIZE, save.storage.length - p * BAG_SIZE));
+    const pageTabs = Array.from({ length: pages }, (_, p) =>
+      `<button type="button" class="cs-page${p === this.page ? ' on' : ''}" data-page="${p}" title="第 ${p + 1} 頁（${pageUsed(p)} / ${BAG_SIZE}）">${p + 1}</button>`).join('');
+    const maxed = pages >= STORAGE.maxPages;
+    const poor = save.gold < STORAGE.upgradeCost;
+    const upBtn = maxed
+      ? `<span class="cs-up-max">已達 ${STORAGE.maxPages} 頁上限</span>`
+      : `<button type="button" class="char-btn cs-upgrade${this.confirmUpgrade ? ' confirm' : ''}" data-upgrade="1"${poor ? ' disabled' : ''}
+          title="每次花 ${fmtGold(STORAGE.upgradeCost)} 場外金幣，增加一頁 ${BAG_SIZE} 格（最多 ${STORAGE.maxPages} 頁）">
+          ${this.confirmUpgrade ? `確定花 ${fmtGold(STORAGE.upgradeCost)} 金？` : `升級倉庫 +${BAG_SIZE} 格`}<small><span class="coin-ic"></span>${fmtGold(STORAGE.upgradeCost)}</small></button>`;
 
     this.el.innerHTML = `
       <div class="char-card">
@@ -245,8 +290,10 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
           </div>
           <div class="cs-right">
-            <div class="cs-head">倉庫 <small>${save.storage.length} / ${BAG_SIZE}・放著不生效</small></div>
+            <div class="cs-head">倉庫 <small>${save.storage.length} / ${storageCap(save)}・${pages} 頁・放著不生效</small></div>
+            <div class="cs-pages">${pageTabs}</div>
             <div class="cs-bag">${bagCells}</div>
+            <div class="cs-upbar">${upBtn}${poor && !maxed ? '<span class="cs-up-poor">場外金幣不足</span>' : ''}</div>
           </div>
         </div>
         <div class="char-foot">

@@ -1171,3 +1171,26 @@ html, body {
   .es-stats b { font-size: 17px; }
   .es-stats div { padding: 4px; }
 }
+
+/* 結算畫面第二版（2026-12-06）：左邊統計改分頁、右邊只顯示系統挑的掉落 */
+.es-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: -6px; position: relative; z-index: 1; padding-left: 6px; }
+.es-tab {
+  padding: 5px 12px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 13px; font-weight: 700;
+  color: #bfae8a; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(242, 194, 90, 0.22); border-bottom: none;
+}
+.es-tab:hover { color: #fff0c8; }
+.es-tab.on { color: var(--gold); background: #231b2c; border-color: rgba(242, 194, 90, 0.55); }
+.es-panel { min-height: 220px; }
+.es-bar.heal i { background: linear-gradient(90deg, #2a7a4a, #7af0a0); }
+.es-extra { grid-column: 2 / -1; margin-top: -3px; font-size: 11px; color: #9ad8b0; }
+.es-note { margin-top: 6px; font-size: 11px; color: #8a7e68; }
+.es-free {
+  display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+  color: #10301a; background: linear-gradient(#c8ffc0, #60c050); border: 1.5px solid #e8ffe0;
+}
+.es-item { cursor: default; }
+.es-item:hover { border-color: #3e3448; }
+.es-item.on:hover { border-color: var(--gold); }
+button.es-buy { cursor: pointer; font-family: inherit; }
+button.es-buy:hover { filter: brightness(1.1); }
+.es-sub { display: block; font-size: 11px; color: #a89878; margin-top: 2px; }

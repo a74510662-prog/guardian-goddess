@@ -46,23 +46,23 @@ export interface BuyCommand {
   shop: ShopId;
   itemId: ItemId;
 }
-/** 賣出物品：裝備欄（slot）或倉庫（bagIndex） */
+/** 賣出物品：裝備欄（slot）或臨時包包（bagIndex） */
 export interface SellCommand {
   type: 'sell';
   tick: number;
   playerId: number;
   slot?: number;
   bagIndex?: number;
+  /** true＝在臨時包包直接賣（2026-12-06 使用者：關卡內不用走到商人旁邊；只限臨時包包的東西） */
+  remote?: boolean;
 }
-/** 把倉庫裡的東西裝上（slot 不填＝自動找位置） */
+/** 把臨時包包裡的東西裝上（slot 不填＝自動找位置） */
 export interface EquipCommand {
   type: 'equip';
   tick: number;
   playerId: number;
   bagIndex: number;
   slot?: number;
-  /** true＝從臨時包包（本場掉落）裝上，bagIndex 是臨時包包的格子 */
-  loot?: boolean;
 }
 /** 把裝備欄的東西卸下放回倉庫 */
 export interface UnequipCommand {
@@ -175,7 +175,8 @@ export interface Hero extends Positioned {
   lootBonus: number;
   /** 裝備欄（固定 6 格，道具、防具、武器共用，空格為 null）：擺在這裡才會生效；同類型、同一件都可以重複裝（武器也可以多把），數值疊加 */
   items: (ItemStack | null)[];
-  /** 倉庫：放著不生效，可以隨時裝上 */
+  /** 臨時包包（2026-12-06 使用者：關卡內不顯示場外倉庫，只有臨時包包）：
+   *  本場掉落、裝備欄放不下的、從裝備欄卸下的東西都放這裡，不限格數、放著不生效；結算時自己的東西放回倉庫，掉落的由系統挑選帶回 */
   bag: ItemStack[];
   /** 每秒回血 */
   regen: number;
@@ -239,8 +240,6 @@ export interface Hero extends Positioned {
   roll: { tx: number; ty: number; endAt: number } | null;
   /** 無敵結束時間（祭司絕招・神聖祝福）：期間不受任何傷害 */
   invulnUntil: number;
-  /** 臨時包包（2026-12-06 簡易掉寶）：本場撿到、裝備欄放不下的掉落裝備，先不限格數 */
-  lootBag: ItemStack[];
   /** 本場統計（結算畫面用） */
   stats: HeroRunStats;
 }
@@ -255,7 +254,14 @@ export interface HeroRunStats {
   dmgBoss: Record<string, number>;
   /** 自身承受的傷害：一般敵人／Boss／野怪 */
   taken: { enemy: number; boss: number; camp: number };
+  /** 自身的生命恢復（實際回到的量，滿血溢出不算），key＝來源：spring 溫泉、potion 藥水、regen 每秒回血、祭司技能代號 */
+  heal: Record<string, number>;
+  /** 祭司的治療輸出（依技能）：治療自己／隊友／女神（實際回到的量） */
+  healDone: Record<string, { self: number; ally: number; goddess: number }>;
 }
+
+/** 掉落來源（統計用） */
+export type LootSource = 'boss' | 'boarKing' | 'camp' | 'elite' | 'normal';
 
 /** 傷害來源分類（自身承受傷害統計用） */
 export type DamageFrom = 'enemy' | 'boss' | 'camp';
@@ -531,7 +537,7 @@ export type GameEvent =
   | { type: 'statueRegen'; time: number; amount: number }
   | { type: 'campLoot'; time: number; heroId: EntityId; bonus: number }
   /** 掉寶（2026-12-06 簡易掉寶）：從 (x, y) 掉出、飛向英雄；equipped＝直接穿上，否則放進臨時包包 */
-  | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean }
+  | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean; src: LootSource }
   | { type: 'campReset'; time: number; enemyId: EntityId }
   /** 野豬突擊：預警（直線，從 f 到 t、寬 width）與開始衝刺 */
   | { type: 'campChargeWarn'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; width: number; until: number }

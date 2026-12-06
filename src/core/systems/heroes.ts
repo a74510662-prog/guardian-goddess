@@ -9,6 +9,7 @@ import { damageEnemy, findEnemy, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
+import { recordHeal, recordHealDone } from './stats';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -20,13 +21,18 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     }
     // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
     recomputeStats(ctx, h);
-    if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
+    if (h.regen > 0) {
+      const before = h.hp;
+      h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
+      recordHeal(h, 'regen', h.hp - before);
+    }
     // 溫泉：站在裡面快速回血
     const sp = map.spring;
     if (dist(h.x, h.y, sp.x, sp.y) <= sp.r && h.hp < h.maxHp) {
       const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT);
       h.hp += amt;
       h.springAcc += amt;
+      recordHeal(h, 'spring', amt);
     }
     if (now >= h.springNextAt) {
       h.springNextAt = now + 1;
@@ -627,12 +633,14 @@ function cdOf(h: Hero, key: string, base: number): number {
   return base * (1 - h.cdr) * skillCdMult(h.skillLevels[key] ?? 1);
 }
 
-/** 治療一位英雄（不超過生命上限），跳綠色數字 */
-function healHero(ctx: Ctx, h: Hero, amount: number, time = ctx.s.time): void {
+/** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
+function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
   if (!h.alive) return;
   const amt = Math.min(h.maxHp - h.hp, Math.round(amount));
   if (amt <= 0) return; // 滿血不跳「+0」
   h.hp += amt;
+  recordHeal(h, skill, amt);
+  if (caster) recordHealDone(caster, skill, caster.id === h.id ? 'self' : 'ally', amt);
   ctx.events.push({ type: 'heal', time, heroId: h.id, amount: amt, source: 'priest' });
 }
 
@@ -682,7 +690,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
   if (enemiesInRange(ctx, h.x, h.y, B.radius).length === 0) return false;
   const amount = h.atk * B.healMult * skillLevelMult(lv);
   const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= B.radius);
-  for (const o of targets) healHero(ctx, o, amount);
+  for (const o of targets) healHero(ctx, h, 'holyBeam', o, amount);
   // 2026-12-05 使用者特例：聖光束可以幫女神回血，量只有一般角色的 2%
   const st = ctx.s.statue;
   const statueIn = st.hp > 0 && dist(h.x, h.y, st.x, st.y) - st.radius <= B.radius;
@@ -690,6 +698,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
     const amt = Math.min(st.maxHp - st.hp, Math.round(amount * B.goddessRatio));
     if (amt > 0) {
       st.hp += amt;
+      recordHealDone(h, 'holyBeam', 'goddess', amt);
       ctx.events.push({ type: 'statueRegen', time: now, amount: amt });
     }
   }
@@ -779,7 +788,7 @@ function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   }
   if (!target) target = inRange.filter((o) => o.id !== h.id).sort((a, b) => hpRatio(a) - hpRatio(b))[0] ?? h;
   h.castTx = h.castTy = null;
-  healHero(ctx, target, target.maxHp);
+  healHero(ctx, h, 'sanctuary', target, target.maxHp);
   target.invulnUntil = now + U.duration;
   h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown);
   if (target.id !== h.id) h.facing = target.x >= h.x ? 1 : -1;
@@ -804,7 +813,7 @@ export function processScheduled(ctx: Ctx): void {
       const to = s.heroes.find((x) => x.id === a.toId);
       if (!to || !to.alive) continue;
       ctx.events.push({ type: 'healWindHop', time: a.at, heroId: a.heroId, fromId: a.fromId, toId: a.toId, index: a.index });
-      healHero(ctx, to, a.amount, a.at);
+      healHero(ctx, h, 'healWind', to, a.amount, a.at);
       continue;
     }
     if (a.type === 'fireArrowLaunch') {

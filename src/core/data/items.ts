@@ -64,8 +64,10 @@ export const INVENTORY_SIZE = 6;
 export function weaponSlot(items: (ItemStack | null)[]): number {
   return items.findIndex((it) => it !== null && ITEMS[it.id]?.slot === 'weapon');
 }
-/** 倉庫格數（帳號共用） */
+/** 倉庫一頁的格數（帳號共用） */
 export const BAG_SIZE = 30;
+/** 倉庫升級（2026-12-06 使用者）：起始 1 頁、最多 10 頁，每升一次花 30 萬場外金幣加一頁 30 格 */
+export const STORAGE = { startPages: 1, maxPages: 10, upgradeCost: 300000 };
 /** 賣回價格比例 */
 export const SELL_RATE = 0.5;
 /** 和商人交易的距離 */

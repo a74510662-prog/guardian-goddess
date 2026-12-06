@@ -77,3 +77,30 @@
   position: absolute; left: 1px; top: 1px; font-style: normal; font-size: 9px; line-height: 1;
   padding: 2px 3px; border-radius: 3px; color: #10202a; background: #9ad8ff; pointer-events: none;
 }
+
+/* 2026-12-06 關卡內只剩臨時包包：選取、說明、裝上／賣出 */
+.bag-cell.sel { border-color: #9ad8ff; box-shadow: 0 0 10px rgba(154, 216, 255, 0.8); }
+.bag-empty { grid-column: 1 / -1; font-size: 12px; color: #8a7e68; padding: 6px 0; }
+.bag-detail { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(242, 194, 90, 0.2); min-height: 20px; }
+.bd-name { font-weight: 900; color: #fff0c8; }
+.bd-loot { font-style: normal; margin-left: 8px; font-size: 11px; color: #9ad8ff; font-weight: 400; }
+.bd-desc { font-size: 12px; color: #d8ccb0; margin: 2px 0 6px; }
+.bd-act { display: flex; gap: 8px; }
+.bd-hint { font-size: 12px; color: #8a7e68; }
+.char-btn.sell { background: linear-gradient(#fff0b0, #f0c040); }
+.char-btn:disabled { opacity: 0.45; cursor: default; }
+.char-btn .coin-ic { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* 2026-12-06 角色介面：倉庫分頁＋升級 */
+.cs-pages { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.cs-page {
+  min-width: 28px; height: 24px; padding: 0 6px; border-radius: 6px; cursor: pointer;
+  font-weight: 700; font-size: 12px; color: #d8ccb0; background: #1c1626; border: 1.5px solid #4a3e58;
+}
+.cs-page:hover { border-color: #c8a050; }
+.cs-page.on { color: #2a1400; background: linear-gradient(#ffe9a0, #e0a830); border-color: #fff2c0; }
+.cs-upbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cs-upgrade { display: inline-flex; align-items: center; gap: 8px; }
+.cs-upgrade small { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 400; }
+.cs-upgrade.confirm { background: linear-gradient(#ffd0b0, #e07040); }
+.cs-up-max, .cs-up-poor { font-size: 12px; color: #a89878; }

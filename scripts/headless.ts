@@ -18,6 +18,9 @@ const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
 const bySkill: Record<string, number> = {};
 const waveLog: string[] = [];
 let fireArrowChecked = false;
+let lootDrops = 0;
+const lootBySrc: Record<string, number> = {};
+const killBy: Record<string, number> = {};
 
 // 波次之間的補給：請女神回血、換更好的武器、空格買飾品防具（測試用：直接瞬移到 NPC 旁邊）
 const bossStat: Record<string, number> = {};
@@ -157,6 +160,7 @@ while (tick < 20 * 60 * 30) {
     if (first) opts.sort((a, b) => (b.key === first ? 1 : 0) - (a.key === first ? 1 : 0));
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }
+  const cls = new Map(s.enemies.map((e) => [e.id, e.boss ? 'boss' : e.kind === 'boarKing' ? 'boarKing' : e.camp ? 'camp' : e.elite ? 'elite' : 'normal']));
   const events: GameEvent[] = sim.step(cmds);
   if (process.env.DBG && tick % 900 === 0 && s.time > Number(process.env.DBG)) console.log(`t=${s.time.toFixed(0)} hero=(${h.x.toFixed(1)},${h.y.toFixed(1)}) alive=${h.alive} statue=${s.statue.hp} near=${s.enemies.filter((e) => Math.hypot(e.x - s.statue.x, e.y - s.statue.y) < 5).length} inside=${s.enemies.filter((e) => e.inside).length} total=${s.enemies.length} ${s.enemies.slice(0, 4).map((e) => `${e.kind}(${e.x.toFixed(1)},${e.y.toFixed(1)}) wp${e.wp} lane${e.lane}`).join(" ")}`);
   tick++;
@@ -168,6 +172,7 @@ while (tick < 20 * 60 * 30) {
       if (ev.crit) stats.crit++;
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
+    if (ev.type === 'lootDrop') { lootDrops++; lootBySrc[ev.src] = (lootBySrc[ev.src] ?? 0) + 1; }
     // Boss 統計（2026-12-04 新 Boss 獸人戰士）
     if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
     if (ev.type === 'phoenixDeath') bossStat.phoenixToEgg = (bossStat.phoenixToEgg ?? 0) + 1;
@@ -179,7 +184,7 @@ while (tick < 20 * 60 * 30) {
     if (ev.type === 'damage' && ev.targetKind === 'hero' && /^boss|bleed|orcBerserker/.test(ev.skill)) bossDmg[ev.skill] = (bossDmg[ev.skill] ?? 0) + ev.amount;
     if (ev.type === 'bossSpawn') waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現 神像=${s.statue.hp}`);
     if (ev.type === 'enemyDeath' && ev.kind === 'orcBerserker') waveLog.push(`t=${ev.time.toFixed(1)} Boss 被擊敗 神像=${s.statue.hp}`);
-    if (ev.type === 'enemyDeath') stats.kills++;
+    if (ev.type === 'enemyDeath') { stats.kills++; const c = cls.get(ev.enemyId) ?? '?'; killBy[c] = (killBy[c] ?? 0) + 1; }
     if (ev.type === 'waveStart') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波開始 神像=${s.statue.hp}`);
     if (ev.type === 'waveClear') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波清除 神像=${s.statue.hp} 英雄HP=${h.hp}`);
     if (ev.type === 'castStart' && !fireArrowChecked) {
@@ -207,6 +212,8 @@ console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', 
   const h0 = s.heroes[0];
   const fmt = (t: Record<string, number>) => Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${skillDisplayName(k)} ${Math.round(v)}`).join('、') || '無';
   console.log(`結算統計：EXP=${h0.stats.expEarned} 對敵人=[${fmt(h0.stats.dmgEnemy)}] 對Boss=[${fmt(h0.stats.dmgBoss)}] 承受=${JSON.stringify(h0.stats.taken)}`);
+  console.log(`生命恢復=[${fmt(h0.stats.heal)}] 治療輸出=${JSON.stringify(Object.fromEntries(Object.entries(h0.stats.healDone).map(([k, v]) => [skillDisplayName(k), { 自己: Math.round(v.self), 隊友: Math.round(v.ally), 女神: Math.round(v.goddess) }])))}`);
   const loot = collectLoot(h0);
+  console.log(`掉落事件 ${lootDrops} 件（含被賣掉的） 來源=${JSON.stringify(lootBySrc)} 擊殺分類=${JSON.stringify(killBy)} 掉寶增益=${s.heroes[0].lootBonus.toFixed(1)}`);
   console.log(`掉落 ${loot.length} 件：${loot.map((l) => `${ITEMS[l.stack.id].name}(${l.where})`).join('、') || '無'}`);
 }

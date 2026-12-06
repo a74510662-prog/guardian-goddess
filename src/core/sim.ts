@@ -3,7 +3,7 @@
 
 import { DT, GUARDIAN } from './constants';
 import { HERO_SKILLS, HEROES } from './data/heroes';
-import { BAG_SIZE, INVENTORY_SIZE } from './data/items';
+import { INVENTORY_SIZE } from './data/items';
 import { MAP_ROYAL_CITY, type MapDef } from './data/map';
 import { PREPARE_SECONDS, WAVES_CH1, type WaveDef } from './data/waves';
 import { updateEnemyStatus, type Ctx } from './systems/combat';
@@ -26,7 +26,7 @@ export interface PlayerSetup {
   /** 掉落金幣倍率（由場外金幣算） */
   goldMult?: number;
   items?: (ItemStack | null)[];
-  /** 倉庫（放著不生效） */
+  /** 臨時包包（放著不生效；遊戲本體每場從空的開始，場外倉庫不帶進關卡） */
   bag?: ItemStack[];
 }
 
@@ -130,13 +130,13 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       autoCast: {}, castQueue: null, castQueueUntil: 0,
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]! } : null)),
-      bag: (ps.bag ?? []).slice(0, BAG_SIZE).map((b) => ({ ...b })),
+      bag: (ps.bag ?? []).map((b) => ({ ...b })),
       regen: 0, cdr: 0, armor: 0, blessUntil: 0, goddessReadyAt: { repair: 0, bless: 0 }, goldEarned: 0, goldMult: Math.max(1, ps.goldMult ?? 1), swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, stunUntil: 0, bleedStacks: 0, bleedUntil: 0, bleedNextAt: 0, bleedDmg: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
       frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,
-      lootBag: [], stats: { expEarned: 0, dmgEnemy: {}, dmgBoss: {}, taken: { enemy: 0, boss: 0, camp: 0 } },
+      stats: { expEarned: 0, dmgEnemy: {}, dmgBoss: {}, taken: { enemy: 0, boss: 0, camp: 0 }, heal: {}, healDone: {} },
     };
     heroes.push(hero);
     return { id: ps.id, heroId: hero.id, moveX: 0, moveY: 0 };

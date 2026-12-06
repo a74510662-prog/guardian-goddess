@@ -13,8 +13,9 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { claimLoot, getLoadout, heroName, loadSave, recordResult, writeSave } from './save/storage';
-import { collectLoot, lootSellTotal } from './core/systems/loot';
+import { claimLoot, getLoadout, heroName, loadSave, recordResult, storageCap, writeSave } from './save/storage';
+import { autoPickLoot, collectLoot, lootSellTotal, type LootEntry } from './core/systems/loot';
+import { lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { renderEndScreen } from './ui/end-screen';
 import { ITEMS } from './core/data/items';
 import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
@@ -206,7 +207,7 @@ ${pickCards(save.hero)}
     sim = new Simulation({
       seed, startWave,
       // 2026-12-05 使用者：場內金幣每場從 0 開始；場外金幣決定掉落倍率
-      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: save.storage }],
+      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [] }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     // 新的一場：原地警戒的位置不沿用
@@ -219,7 +220,7 @@ ${pickCards(save.hero)}
         if (!sim) return;
         const tick = sim.state.tick + 1;
         if (r.type === 'buy') pendingCmds.push({ type: 'buy', tick, playerId: LOCAL_PLAYER, shop: r.shop, itemId: r.itemId });
-        // 倉庫的東西用 bagIndex（之前漏傳，點倉庫物品賣出沒有反應）
+        // 臨時包包的東西用 bagIndex
         else if (r.type === 'sell') pendingCmds.push({ type: 'sell', tick, playerId: LOCAL_PLAYER, slot: r.slot, bagIndex: r.bagIndex });
         else pendingCmds.push({ type: 'goddess', tick, playerId: LOCAL_PLAYER, service: r.service });
       };
@@ -257,21 +258,41 @@ ${pickCards(save.hero)}
     const hero = s.heroes.find((x) => x.id === localHeroId)!;
     const reached = victory ? s.wave.total : s.wave.index + 1;
     // 結算（2026-12-06）：先把本場掉落「全部當作自動賣掉」記好（中途關掉網頁也不會掉東西），
-    // 玩家在結算畫面選好、按按鈕時再用 claimLoot 把選中的放回來
+    // 臨時包包裡自己的東西放回倉庫；再由系統挑要帶回的掉落（過關：市價最高 3 件免費；沒過關：付得起的最好 1 件，玩家按了才買回）
     const loot = collectLoot(hero);
     const strip = <T extends { loot?: boolean } | null>(it: T) => (it && !it.loot ? { ...it, loot: undefined } : null);
     const baseItems = hero.items.map(strip);
-    const baseBag = [...hero.bag, ...hero.lootBag].filter((b) => !b.loot).map((b) => ({ id: b.id, charges: b.charges }));
-    const save = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned + lootSellTotal(loot), { items: baseItems }, baseBag);
+    const returned = hero.bag.filter((b) => !b.loot).map((b) => ({ id: b.id, charges: b.charges }));
+    const { save, overflow } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned + lootSellTotal(loot), { items: baseItems }, returned);
+    const cap = storageCap(save);
+    const equipUsed = (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length;
+    const storageUsed = save.storage.length;
+    const auto = autoPickLoot(loot, victory, cap - storageUsed, save.gold);
+    const shown = auto.picks.map((i) => loot[i]);
+    const toPick = (l: LootEntry) => ({ id: l.stack.id, ...(l.where === 'slot' ? { slot: l.index } : {}) });
+    // 過關：系統選的直接帶回（扣回已算進去的賣出金額）
+    if (victory && shown.length) claimLoot(hero.kind, shown.map(toPick), -shown.reduce((a, l) => a + lootSellPrice(l.stack.id), 0));
+    // 「其餘自動賣出」不含畫面上那幾件（過關＝已帶回；沒過關＝還沒決定要不要買回）
+    const rest = loot.filter((l) => !shown.includes(l));
     dialog?.close();
     bag.toggle(false);
     renderEndScreen(endScreen, {
       victory, reached, time: s.time, kills: hero.kills, statueRatio: s.statue.hp / s.statue.maxHp,
-      goldEarned: hero.goldEarned, stats: hero.stats, loot, bankGold: save.gold,
-      equipUsed: (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length, storageUsed: save.storage.length,
+      goldEarned: hero.goldEarned, stats: hero.stats,
+      shown, lootTotal: loot.length, soldCount: rest.length, soldGold: lootSellTotal(rest),
+      cantAfford: !victory && loot.length > 0 && shown.length === 0 && auto.blocked === 0,
+      storageBlocked: victory ? auto.blocked : 0, overflowCount: overflow.count, overflowGold: overflow.gold,
+      equipUsed, storageUsed, storageCap: cap,
       bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
-    }, (r, action) => {
-      if (r.picks.length || r.goldDelta) claimLoot(hero.kind, r.picks, r.goldDelta);
+    }, () => {
+      // 沒過關的 2 倍價買回：扣回已算進去的賣出金額＋買回價（付場外金幣）
+      const l = shown[0];
+      if (!l) return false;
+      const cost = lootSellPrice(l.stack.id) + lootBuybackPrice(l.stack.id);
+      if (loadSave().gold < cost) return false;
+      claimLoot(hero.kind, [toPick(l)], -cost);
+      return true;
+    }, (action) => {
       if (action === 'again') return startGame();
       endScreen.style.display = 'none';
       hud.root.style.display = 'none';
@@ -520,10 +541,10 @@ ${pickCards(save.hero)}
   };
   bag.onEquip = (i, slot) => hud.onEquip(i, slot);
   bag.onUnequip = (slot) => hud.onUnequip(slot);
-  bag.onEquipLoot = (i, slot) => {
-    if (sim && canPause() && !paused) pendingCmds.push({ type: 'equip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, bagIndex: i, slot, loot: true });
+  // 2026-12-06 使用者：臨時包包的東西在關卡內可以直接賣（不用找商人）
+  bag.onSell = (i) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'sell', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, bagIndex: i, remote: true });
   };
-  hud.onEquipLoot = (i, slot) => bag.onEquipLoot(i, slot);
   hud.onUseItem = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };

@@ -124,5 +124,22 @@ const sp0 = h.speed;
 run([{ type: 'useItem', playerId: 1, slot: 4 }]);
 check('喝疾風藥劑 → 速度 +2、用完格子清空', Math.abs(h.speed - sp0 - 2) < 1e-9 && h.items[4] === null, `速度 ${sp0} → ${h.speed}`);
 
+// 2026-12-06 使用者：臨時包包的東西在關卡內可以直接賣（不用找商人）；裝備欄的仍要到商人旁邊
+h.x = h.px = sim.map.statue.x;
+h.y = h.py = sim.map.statue.y;
+h.bag.push({ id: 'ringGuard', charges: 1, loot: true });
+const g0 = h.gold;
+const nb = h.bag.length;
+ev = run([{ type: 'sell', playerId: 1, bagIndex: h.bag.length - 1, remote: true }]);
+check('遠離商人直接賣臨時包包的東西', h.gold === g0 + Math.floor(ITEMS.ringGuard.price / 2) && h.bag.length === nb - 1, `${msgs(ev)} 金 ${g0} → ${h.gold}`);
+h.items[5] = { id: 'ringGuard', charges: 1 };
+ev = run([{ type: 'sell', playerId: 1, slot: 5, remote: true }]);
+check('裝備欄的東西不能遠端賣', h.items[5]?.id === 'ringGuard', msgs(ev));
+h.items.fill(null);
+h.items[0] = { id: 'ringGuard', charges: 1 };
+const n0 = h.bag.length;
+run([{ type: 'unequip', playerId: 1, slot: 0 }]);
+check('卸下放進臨時包包（不限格數）', h.bag.length === n0 + 1 && h.items[0] === null);
+
 console.log(`\n${pass} 通過，${failCount} 失敗`);
 process.exit(failCount ? 1 : 0);

@@ -24,6 +24,13 @@ const NAMES: Record<string, string> = {
   // 祭司
   holyBolt: PRIEST.basic.name,
   smite: PRIEST.smite.name,
+  holyBeam: PRIEST.holyBeam.name,
+  healWind: PRIEST.healWind.name,
+  sanctuary: PRIEST.sanctuary.name,
+  // 生命恢復來源（2026-12-06 結算畫面）
+  spring: '溫泉',
+  potion: '藥水',
+  regen: '每秒回血（裝備）',
   // 元素石（裝備效果）
   burn: '火原石・燃燒',
   shatter: '冰原石・碎裂',

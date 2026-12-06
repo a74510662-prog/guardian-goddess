@@ -4,11 +4,12 @@ import type { HeroKind, ItemId } from '../types';
 import { ITEMS, SHOP_STOCK } from './items';
 
 export const LOOT = {
-  /** 掉落機率（2026-12-06 暫定）：一般敵人、菁英、野怪、野豬王 */
-  normal: 0.015,
-  elite: 0.08,
+  /** 掉落機率：一般敵人、菁英、野怪、野豬王。
+   *  2026-12-06 使用者：一場 10～15 件 → 一般 1.5%→0.35%、菁英 8%→25%、野豬王 20%→30%（一場約 2000～2600 隻一般、9 隻菁英、Boss 2 件） */
+  normal: 0.0035,
+  elite: 0.25,
   camp: 0.04,
-  boarKing: 0.2,
+  boarKing: 0.3,
   /** Boss 必掉幾件（2026-12-06 暫定） */
   bossCount: 2,
   /** 會掉落的商店（武器／防具／飾品；道具商人的消耗品與元素石不掉） */
