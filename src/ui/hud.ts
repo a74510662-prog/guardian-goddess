@@ -58,7 +58,6 @@ const STATUS_SVG = {
   bleed: '<svg viewBox="0 0 32 32"><path d="M16 3c5 8 9 12 9 18a9 9 0 0 1-18 0c0-6 4-10 9-18z" fill="#c8202a" stroke="#3a0008" stroke-width="1.5"/><path d="M12 21a4 4 0 0 0 4 4" stroke="#ff8a8a" stroke-width="2" fill="none"/></svg>',
   loot: '<svg viewBox="0 0 32 32"><path d="M5 13h22v14H5z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M5 13l3-7h16l3 7" fill="#a8743a" stroke="#222" stroke-width="1.5"/><path d="M14 13h4v5h-4z" fill="#ffd84a" stroke="#222"/><path d="M24 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#fff4a0"/></svg>',
   heavy: '<svg viewBox="0 0 32 32"><path d="M24 3l5 5-15 15-5-5z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M7 19l6 6-3 3-6-6z" fill="#c9962e" stroke="#222" stroke-width="1.5"/><path d="M3 8l4 2M6 3l2 4M2 14h4" stroke="#ffd84a" stroke-width="2" stroke-linecap="round"/></svg>',
-  egg: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="11" fill="#ffb050" stroke="#7a2a08" stroke-width="1.5"/><path d="M10 15q3 3 6 0t6 0" stroke="#ff5a1a" stroke-width="2" fill="none"/></svg>',
 };
 
 /** 狀態列的一項：增益／減益／被動／技能效果 */
@@ -84,7 +83,7 @@ function fmtLeft(sec: number): string {
 const pct = (v: number) => `${+(v * 100).toFixed(1)}%`;
 
 /** 整理英雄目前所有狀態（減益在前、再來技能效果與增益、最後被動） */
-function collectStatuses(hero: Hero, t: number, s: GameState): StatusEntry[] {
+function collectStatuses(hero: Hero, t: number): StatusEntry[] {
   const out: StatusEntry[] = [];
   const timed = (id: string, type: StatusEntry['type'], icon: string, name: string, desc: string, until: number) => {
     if (until > t) out.push({ id, type, icon, name, desc, left: until - t });
@@ -107,16 +106,7 @@ function collectStatuses(hero: Hero, t: number, s: GameState): StatusEntry[] {
     timed('guard', 'skill', ICONS.shieldTaunt, '挑釁之盾', `受到的傷害減少 ${pct(hero.guardReduce)}`, hero.guardUntil);
     timed('spin', 'skill', ICONS.whirlwind, '旋風迴旋斬', '旋轉揮劍，持續傷害周圍的敵人', hero.spinUntil);
   }
-  for (const sm of s.summons) {
-    if (sm.ownerId !== hero.id || sm.kind !== 'phoenix') continue;
-    if (sm.phase === 'alive') {
-      timed(`phoenix${sm.id}`, 'skill', ICONS.phoenix, '祕法★火鳳凰',
-        `火鳳凰在召喚處附近作戰（生命 ${Math.ceil(sm.hp)} / ${Math.round(sm.maxHp)}）；被打倒會變成鳳凰蛋，孵化後時間重算`, sm.phaseEndsAt);
-    } else {
-      timed(`phoenix${sm.id}`, 'skill', STATUS_SVG.egg, '鳳凰蛋',
-        `時間到就孵化成火鳳凰（蛋的生命 ${Math.ceil(sm.hp)}；被敵人打破就不會孵化）`, sm.phaseEndsAt);
-    }
-  }
+  // 2026-12-06 使用者：技能持續只顯示作用在自己身上的效果（火鳳凰等召喚物不算）
   timed('frenzy', 'skill', ICONS.frenzy, '藥水狂熱', `普攻攻擊速度 +${pct(hero.frenzyBonus)}`, hero.frenzyUntil);
   timed('deathMark', 'skill', ICONS.deathArrow, '索命箭', `每支箭自動追蹤，並造成 ${ARCHER.deathArrow.hits} 次傷害`, hero.deathMarkUntil);
   timed('invuln', 'buff', ICONS.sanctuary, '神聖祝福', '不受任何傷害', hero.invulnUntil);
@@ -1099,7 +1089,7 @@ export class Hud {
     }
 
     const hero = s.heroes.find((x) => x.id === localHeroId);
-    if (hero) this.updateConsole(hero, view, s);
+    if (hero) this.updateConsole(hero, view);
     this.refreshTip();
     if (now - this.lastMinimap > 0.08) {
       this.lastMinimap = now;
@@ -1150,7 +1140,7 @@ export class Hud {
     this.respawn.style.top = `${H * 0.55}px`;
   }
 
-  private updateConsole(hero: Hero, view: GameView, s: GameState): void {
+  private updateConsole(hero: Hero, view: GameView): void {
     const t = view.displayTime;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.hpText.textContent = `${Math.ceil(hero.hp)} / ${Math.round(hero.maxHp)}`;
@@ -1205,7 +1195,7 @@ export class Hud {
     if (this.learnMode && hero.skillPoints <= 0) this.toggleLearn(false);
     this.setUnspentPoints(hero.skillPoints);
 
-    this.updateStatus(collectStatuses(hero, t, s));
+    this.updateStatus(collectStatuses(hero, t));
 
     if (!hero.alive) {
       this.respawn.style.display = 'block';
