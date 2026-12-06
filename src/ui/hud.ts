@@ -1,3 +1,4 @@
+import { CRIT_CHANCE, CRIT_MULT } from '../core/constants';
 // HUD：上方女神血量與波數；底部操作台（小地圖、頭像、角色資訊、物品欄、技能格）；
 // 以及連擊數、提示橫幅、受傷泛紅、女神方向箭頭。
 import { WAVE_TIME_LIMIT } from '../core/data/waves';
@@ -33,6 +34,9 @@ const SVG = {
   gold: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="22" rx="11" ry="5" fill="#b8860b" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="17" rx="11" ry="5" fill="#e0b030" stroke="#222" stroke-width="1.5"/><ellipse cx="16" cy="12" rx="11" ry="5" fill="#ffd84a" stroke="#222" stroke-width="1.5"/></svg>',
   exp: '<svg viewBox="0 0 32 32"><path d="M16 3l3.5 8.5L28 13l-6.5 6 2 9L16 23.5 8.5 28l2-9L4 13l8.5-1.5z" fill="#9ad8ff" stroke="#222" stroke-width="1.5"/></svg>',
   kill: '<svg viewBox="0 0 32 32"><path d="M16 4c7 0 11 5 11 11 0 4-2 6-4 7v4h-4v-3h-2v3h-2v-3h-2v3H9v-4c-2-1-4-3-4-7C5 9 9 4 16 4z" fill="#e8e0d0" stroke="#222" stroke-width="1.5"/><circle cx="11.5" cy="15" r="3" fill="#222"/><circle cx="20.5" cy="15" r="3" fill="#222"/></svg>',
+  // 暴擊率（準星）、暴擊傷害（爆裂星）
+  crit: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="#ff8a3a" stroke-width="3"/><circle cx="16" cy="16" r="3.5" fill="#ffd27a" stroke="#222" stroke-width="1.2"/><path d="M16 2v7M16 23v7M2 16h7M23 16h7" stroke="#ff8a3a" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  critDmg: '<svg viewBox="0 0 32 32"><path d="M16 2l3.5 8.5 9-2-6 7 6 7-9-2L16 29l-3.5-8.5-9 2 6-7-6-7 9 2z" fill="#ff5a3a" stroke="#222" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 10l1.8 4.2 4.4.3-3.4 2.9 1 4.3L16 19.4l-3.8 2.3 1-4.3-3.4-2.9 4.4-.3z" fill="#ffe08a"/></svg>',
   armor: '<svg viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#9aa8b8" stroke="#222" stroke-width="1.5"/><path d="M16 7v18" stroke="#5a6878" stroke-width="2"/></svg>',
   bag: '<svg viewBox="0 0 32 32"><path d="M8 12h16l2 15H6z" fill="#a8743a" stroke="#f2c25a" stroke-width="1.5"/><path d="M12 12V9a4 4 0 0 1 8 0v3" fill="none" stroke="#f2c25a" stroke-width="2"/><path d="M10 18h12" stroke="#5a3a1c" stroke-width="2"/></svg>',
   soundOn: '<svg viewBox="0 0 32 32"><path d="M6 12h5l7-6v20l-7-6H6z" fill="#f2c25a"/><path d="M21 11.5q3 4.5 0 9M24 8.5q5.5 7.5 0 15" stroke="#f2c25a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
@@ -277,6 +281,8 @@ export class Hud {
   private readonly statGold: HTMLSpanElement;
   private readonly statExp: HTMLSpanElement;
   private readonly statKill: HTMLSpanElement;
+  private readonly statCrit: HTMLSpanElement;
+  private readonly statCritDmg: HTMLSpanElement;
   private readonly statusIcons: HTMLDivElement;
   private readonly skillEls: { def: SkillDef; cd: HTMLDivElement; text: HTMLSpanElement; btn: HTMLDivElement; tag: HTMLSpanElement; plus: HTMLSpanElement; leveled: boolean }[] = [];
   private cmdGrid!: HTMLDivElement;
@@ -541,12 +547,14 @@ export class Hud {
       this.bindTip(row, () => tip);
       return val;
     };
-    this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1<br>暴擊率 20%，暴擊傷害 ×1.5</div>');
+    this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1</div>');
     this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>右邊的 <b>×倍率</b>＝怪物掉落金幣倍率，由場外金幣決定（場外金幣越多倍率越高）。<br>本場打怪拿到的金幣，結算後會存進場外金幣。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
     this.statExp = stat(SVG.exp, '技能點', '<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能等級沒有上限。</div>');
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
+    this.statCrit = stat(SVG.crit, '暴擊率', '<b>暴擊率</b><div class="tip-desc">每次造成傷害時暴擊的機率（所有技能都算）</div>');
+    this.statCritDmg = stat(SVG.critDmg, '暴擊傷害', '<b>暴擊傷害</b><div class="tip-desc">暴擊時傷害變成原本的幾倍</div>');
     const status = h('div', 'info-status', info);
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
@@ -996,6 +1004,8 @@ export class Hud {
     }
     this.statExp.innerHTML = hero.skillPoints > 0 ? `<b class="sp-has">${hero.skillPoints}</b> 點未配` : '0';
     this.statKill.textContent = String(hero.kills);
+    this.statCrit.textContent = `${Math.round(CRIT_CHANCE * 100)}%`;
+    this.statCritDmg.textContent = `×${CRIT_MULT}（${Math.round(CRIT_MULT * 100)}%）`;
 
     for (const s of this.skillEls) {
       const [left, total] = s.def.cooldown(hero, t);

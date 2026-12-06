@@ -1,3 +1,4 @@
+import { CRIT_CHANCE, CRIT_MULT } from '../core/constants';
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
 import { HERO_SKINS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
@@ -211,6 +212,8 @@ export class CharacterScreen {
             ${row('移動速度', st.speed, base.speed, (n) => String(+n.toFixed(1)))}
             ${row('每秒回血', st.regen, 0)}
             ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
+            ${row('暴擊率', CRIT_CHANCE, CRIT_CHANCE, (n) => `${Math.round(n * 100)}%`)}
+            ${row('暴擊傷害', CRIT_MULT, CRIT_MULT, (n) => `×${n}`)}
           </div>
           <div class="cs-mid">
             <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（同一件可以重複裝、效果疊加），擺上去才會生效</small></div>
