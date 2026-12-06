@@ -32,6 +32,8 @@ import { GameCursor } from './ui/cursor';
 const gameCursor = new GameCursor();
 // 介面金幣圖示（2026-12-06 HUM-I04 王國星紋金幣定稿）：CSS 用 var(--coin-icon)
 document.documentElement.style.setProperty('--coin-icon', `url(${import.meta.env.BASE_URL}assets/shared/coin/coin_icon.webp)`);
+// 2026-12-07 大陸地圖（批次018 WLD-E01）：CSS 用 var(--world-map)
+document.documentElement.style.setProperty('--world-map', `url(${import.meta.env.BASE_URL}assets/shared/ui/world_map.webp)`);
 
 const LOCAL_PLAYER = 1;
 const CHAPTER = 1;

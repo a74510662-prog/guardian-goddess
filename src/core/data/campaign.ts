@@ -44,7 +44,7 @@ export interface Stage {
   scene: string;
   guardian: string;
   attackers: string;
-  /** 大陸地圖上的位置（百分比） */
+  /** 大陸地圖上的位置（百分比，對齊 WLD-E01 world_map.webp 的地標） */
   x: number;
   y: number;
   icon: string;
@@ -58,13 +58,13 @@ export interface Stage {
  *  ①西部王都 → ②北方草原（獸人從北邊南下攻王都）→ ③東北巨樹森林（草原再往東）→ ④東南死地（森林南邊、不死族攻森林）
  *  → ⑤大陸中央聖域（各族都能從四周進攻）→ ⑥南方外海（人類艦隊從王都南港出海）；世界主城在王都南邊海岸 */
 export const STAGES: Stage[] = [
-  { id: 'ch1', chapter: 1, race: 'human', name: '王都城鎮', scene: '大聖堂廣場', guardian: '光輝女神的化身', attackers: '獸人、土元素', x: 20, y: 58, icon: '🏰', ready: true },
-  { id: 'ch2', chapter: 2, race: 'orc', name: '草原圖騰部落', scene: '圖騰柱前', guardian: '先祖之魂的巨靈化身', attackers: '人類拓荒軍、風元素', x: 38, y: 30, icon: '🪓', ready: false },
-  { id: 'ch3', chapter: 3, race: 'fairy', name: '巨樹森林堡壘', scene: '生命古樹下', guardian: '森林母神的樹靈化身', attackers: '人類伐木軍、不死族', x: 66, y: 18, icon: '🌳', ready: false },
-  { id: 'ch4', chapter: 4, race: 'undead', name: '死地墓城', scene: '靈魂之井旁', guardian: '冥月女神的化身', attackers: '人類聖騎士團、火元素', x: 82, y: 58, icon: '💀', ready: false },
-  { id: 'ch5', chapter: 5, race: 'elemental', name: '四元素聖域', scene: '大陸中央高地', guardian: '大地意志（女神本體）', attackers: '各族聯軍、不死族', x: 54, y: 52, icon: '🔥', ready: false },
-  { id: 'ch6', chapter: 6, race: 'naga', name: '深海珊瑚宮', scene: '潮汐珍珠前', guardian: '深海之母的化身', attackers: '人類艦隊、變異海獸', x: 44, y: 88, icon: '🌊', ready: false },
-  { id: 'city', chapter: 0, race: 'human', name: '世界主城', scene: '各族交流的城市', guardian: '—', attackers: '—', x: 27, y: 74, icon: '🏛️', ready: false, hub: true },
+  { id: 'ch1', chapter: 1, race: 'human', name: '王都城鎮', scene: '大聖堂廣場', guardian: '光輝女神的化身', attackers: '獸人、土元素', x: 19, y: 50, icon: '🏰', ready: true },
+  { id: 'ch2', chapter: 2, race: 'orc', name: '草原圖騰部落', scene: '圖騰柱前', guardian: '先祖之魂的巨靈化身', attackers: '人類拓荒軍、風元素', x: 36, y: 25, icon: '🪓', ready: false },
+  { id: 'ch3', chapter: 3, race: 'fairy', name: '巨樹森林堡壘', scene: '生命古樹下', guardian: '森林母神的樹靈化身', attackers: '人類伐木軍、不死族', x: 71, y: 17, icon: '🌳', ready: false },
+  { id: 'ch4', chapter: 4, race: 'undead', name: '死地墓城', scene: '靈魂之井旁', guardian: '冥月女神的化身', attackers: '人類聖騎士團、火元素', x: 85, y: 52, icon: '💀', ready: false },
+  { id: 'ch5', chapter: 5, race: 'elemental', name: '四元素聖域', scene: '大陸中央高地', guardian: '大地意志（女神本體）', attackers: '各族聯軍、不死族', x: 51, y: 46, icon: '🔥', ready: false },
+  { id: 'ch6', chapter: 6, race: 'naga', name: '深海珊瑚宮', scene: '潮汐珍珠前', guardian: '深海之母的化身', attackers: '人類艦隊、變異海獸', x: 46, y: 85, icon: '🌊', ready: false },
+  { id: 'city', chapter: 0, race: 'human', name: '世界主城', scene: '各族交流的城市', guardian: '—', attackers: '—', x: 25, y: 70, icon: '🏛️', ready: false, hub: true },
 ];
 
 export function raceName(id: RaceId): string {
