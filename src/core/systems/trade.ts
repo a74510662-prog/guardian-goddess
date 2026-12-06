@@ -38,7 +38,9 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.spellDmg = st.spellDmg;
   h.elemDmg = st.elemDmg;
   h.areaMult = st.areaMult;
-  h.countExtra = st.countExtra;
+  h.projExtra = st.projExtra;
+  h.targetExtra = st.targetExtra;
+  h.timesExtra = st.timesExtra;
   h.summonExtra = st.summonExtra;
   h.extraSkillTags.item = st.addTags;
 }

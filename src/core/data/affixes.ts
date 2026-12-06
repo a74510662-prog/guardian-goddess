@@ -1,6 +1,6 @@
 // 裝備品質與詞條（2026-12-06 使用者定「掉落四層判定」第 4 層＋詞條；見開發指令 七之六）。
 // - 品質：普通／精良／稀有／傳說，只決定詞條條數 0／1／2／3（基礎數值不乘倍率）
-// - 詞條：有出現權重、部位限制、物理系／法術系限定；同件不重複；傷害範圍、技能數量限稀有以上
+// - 詞條：有出現權重、部位限制、物理系／法術系限定；同件不重複；傷害範圍、投射物／目標／次數限稀有以上
 // - 詞條階：1～4 階（數值 ×1／1.5／2／3），階數不超過裝備品質（精良最高 2 階、稀有 3 階、傳說 4 階）
 // - 掉寶率（方案 A，暫定）：最低階權重固定，其他階 ×(1 + 0.1 × 掉寶增益層數)；品質與詞條階都用這條
 // ⚠ 各詞條的「基準值」規格未定，下表 base 是位元 2026-12-06 自訂的暫定值，之後用模擬／實玩再調
@@ -31,7 +31,7 @@ export const HERO_ELEMENT: Partial<Record<HeroKind, { key: 'fire' | 'holy'; name
   priest: { key: 'holy', name: '聖光' },
 };
 
-// 技能標籤（數量／範圍／召喚物等）已改到 data/skill-tags.ts（唯一來源）
+// 技能標籤（投射物／目標／次數／範圍／召喚物等）已改到 data/skill-tags.ts（唯一來源）
 
 type Part = 'weapon' | 'armor' | 'accessory';
 
@@ -47,7 +47,7 @@ interface AffixDef {
   only?: 'physical' | 'spell';
   /** 稀有以上才會出 */
   rareUp?: boolean;
-  /** 技能類（數量／範圍／召喚物）：同一件裝備只會出其中 1 條（2026-12-06 使用者：數量跟範圍擇一） */
+  /** 技能類（投射物／目標／次數／範圍／召喚物）：同一件裝備只會出其中 1 條（2026-12-06 使用者：數量跟範圍擇一） */
   skillGroup?: boolean;
 }
 
@@ -64,7 +64,10 @@ export const AFFIXES: Record<AffixKey, AffixDef> = {
   spellDmg: { name: '法術技能傷害', weight: 60, parts: ['weapon'], base: 0.06, pct: true, only: 'spell' },
   elemDmg: { name: '元素傷害', weight: 40, parts: ['weapon'], base: 0.05, pct: true, only: 'spell' },
   area: { name: '傷害範圍', weight: 20, parts: ['weapon', 'accessory'], base: 0.08, pct: true, rareUp: true, skillGroup: true },
-  skillCount: { name: '技能數量', weight: 8, parts: ['weapon'], base: 1, rareUp: true, skillGroup: true },
+  // 2026-12-07 使用者：「技能數量」拆成投射物／目標／次數三條（存檔相容：舊的 skillCount＝投射物）；權重暫定 4／2／2（合計同原本 8）
+  skillCount: { name: '投射物', weight: 4, parts: ['weapon'], base: 1, rareUp: true, skillGroup: true },
+  targetCount: { name: '目標', weight: 2, parts: ['weapon'], base: 1, rareUp: true, skillGroup: true },
+  timesCount: { name: '次數', weight: 2, parts: ['weapon'], base: 1, rareUp: true, skillGroup: true },
   // 2026-12-06 使用者第二輪新增：召喚物 +1（比照技能數量：權重 8、武器、稀有以上、和數量／範圍擇一；暫定）
   summon: { name: '召喚物', weight: 8, parts: ['weapon'], base: 1, rareUp: true, skillGroup: true },
 };
@@ -132,11 +135,11 @@ export function rollAffixes(rnd: () => number, id: ItemId, quality: Quality, loo
   return out;
 }
 
-/** 一條詞條的數值（技能數量、召喚物固定 +1，不隨階數變） */
+/** 一條詞條的數值（投射物／目標／次數、召喚物固定 +1，不隨階數變） */
 export function affixValue(a: AffixRoll): number {
   const d = AFFIXES[a.k];
   if (!d) return 0;
-  if (a.k === 'skillCount' || a.k === 'summon') return 1;
+  if (a.k === 'skillCount' || a.k === 'targetCount' || a.k === 'timesCount' || a.k === 'summon') return 1;
   return d.base * (TIER_MULT[a.t - 1] ?? 1);
 }
 
@@ -150,7 +153,9 @@ export function describeAffix(a: AffixRoll): string {
   const d = AFFIXES[a.k];
   if (!d) return '';
   const v = affixValue(a);
-  if (a.k === 'skillCount') return '技能數量 +1（有「數量」標籤的技能）';
+  if (a.k === 'skillCount') return '投射物 +1（有「投射物」標籤的技能）';
+  if (a.k === 'targetCount') return '目標 +1（有「目標」標籤的技能）';
+  if (a.k === 'timesCount') return '次數 +1（有「次數」標籤的技能）';
   if (a.k === 'summon') return '召喚物 +1（一次多召喚 1 隻）';
   const name = a.k === 'elemDmg' ? `${a.elem === 'holy' ? '聖光' : '火焰'}傷害` : d.name;
   const num = d.pct ? pctText(v) : String(Math.round(v * 10) / 10);

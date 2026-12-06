@@ -58,8 +58,8 @@ console.log('詞條出現次數:', JSON.stringify(keyCount));
 const sword: ItemStack = { id: 'swordIron', charges: 1, q: 3, affixes: [{ k: 'atkPct', t: 4 }, { k: 'crit', t: 2 }, { k: 'skillCount', t: 1 }] };
 const base = computeStats('knightLeon', [{ id: 'swordIron', charges: 1 }]);
 const st = computeStats('knightLeon', [sword]);
-console.log(`騎士長劍 普通 atk=${base.atk}；傳說（攻擊 4 階、暴擊 2 階、技能數量 +1）atk=${st.atk} crit=${st.critBonus} countExtra=${st.countExtra}`);
-check(st.atk > base.atk && Math.abs(st.critBonus - 0.045) < 1e-9 && st.countExtra === 1, '詞條沒有套用');
+console.log(`騎士長劍 普通 atk=${base.atk}；傳說（攻擊 4 階、暴擊 2 階、技能數量 +1）atk=${st.atk} crit=${st.critBonus} projExtra=${st.projExtra}`);
+check(st.atk > base.atk && Math.abs(st.critBonus - 0.045) < 1e-9 && st.projExtra === 1, '詞條沒有套用');
 const staff = computeStats('fireMage', [{ id: 'staffRuby', charges: 1, q: 2, affixes: [{ k: 'summon', t: 1 }, { k: 'spellDmg', t: 1 }] }]);
 check(staff.summonExtra === 1 && staff.spellDmg > 0, '召喚物 +1 沒有套用');
 // 買回價：品質倍率

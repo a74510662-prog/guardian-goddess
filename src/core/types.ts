@@ -4,7 +4,7 @@ export type EntityId = number;
 export type HeroKind = 'fireMage' | 'knightLeon' | 'archer' | 'priest';
 
 /** 技能標籤（2026-12-06；說明與各技能的基本標籤見 data/skill-tags.ts） */
-export type SkillTag = 'spell' | 'physical' | 'fire' | 'holy' | 'single' | 'area' | 'count' | 'wave' | 'duration' | 'summon' | 'heal' | 'buff' | 'passive';
+export type SkillTag = 'spell' | 'physical' | 'fire' | 'holy' | 'single' | 'area' | 'projectile' | 'target' | 'times' | 'wave' | 'duration' | 'summon' | 'heal' | 'buff' | 'passive';
 /** 動態追加的技能標籤：技能代號 → 追加的標籤。item＝裝備（技能質變等，recomputeStats 每次重算）；talent＝天賦（之後實作） */
 export interface ExtraSkillTags {
   item: Record<string, SkillTag[]>;
@@ -256,7 +256,10 @@ export interface Hero extends Positioned {
   spellDmg: number;
   elemDmg: { fire: number; holy: number };
   areaMult: number;
-  countExtra: number;
+  /** 投射物／目標／次數 +N（裝備詞條，2026-12-07 使用者：數量拆成三種） */
+  projExtra: number;
+  targetExtra: number;
+  timesExtra: number;
   summonExtra: number;
   /** 動態追加的技能標籤（裝備／天賦），查詢一律用 data/skill-tags.ts 的 hasSkillTag／skillTags */
   extraSkillTags: ExtraSkillTags;
@@ -292,7 +295,7 @@ export type Quality = 0 | 1 | 2 | 3;
 /** 詞條代號（見 data/affixes.ts） */
 export type AffixKey =
   | 'atkPct' | 'armor' | 'maxHp' | 'regen' | 'speedPct' | 'cdr' | 'crit'
-  | 'atkSpeed' | 'physDmg' | 'spellDmg' | 'elemDmg' | 'area' | 'skillCount' | 'summon';
+  | 'atkSpeed' | 'physDmg' | 'spellDmg' | 'elemDmg' | 'area' | 'skillCount' | 'targetCount' | 'timesCount' | 'summon';
 
 /** 一條詞條：代號、階數 1～4；元素傷害的元素 */
 export interface AffixRoll {

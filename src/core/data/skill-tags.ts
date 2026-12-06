@@ -3,7 +3,7 @@
 // - 基本標籤：SKILL_TAG_DEFS（每個技能固定有的）
 // - 動態標籤：Hero.extraSkillTags（item＝裝備追加，例如之後的「技能質變」武器；talent＝天賦追加）
 //   技能多出新形態時要同時加標籤，新形態的程式呼叫 areaMultFor／countExtraFor／summonExtraFor，加成就會自動套用。
-// ⚠ 範圍／數量／召喚物三個標籤會影響目前的裝備詞條，分配要和 2026-12-06 前的 SKILL_TAGS 一樣（不改平衡）。
+// ⚠ 範圍／投射物／目標／次數／召喚物標籤會影響目前的裝備詞條，分配要和 2026-12-06 前的 SKILL_TAGS 一樣（不改平衡）。
 import type { ExtraSkillTags, HeroKind, SkillTag } from '../types';
 import { skillDisplayName } from './skill-names';
 
@@ -20,7 +20,9 @@ export const TAG_INFO: Record<SkillTag, { name: string; group: SkillTagGroup }> 
   holy: { name: '聖', group: 'element' },
   single: { name: '單體', group: 'shape' },
   area: { name: '範圍', group: 'shape' },
-  count: { name: '數量', group: 'shape' },
+  projectile: { name: '投射物', group: 'shape' },
+  target: { name: '目標', group: 'shape' },
+  times: { name: '次數', group: 'shape' },
   wave: { name: '波數', group: 'shape' },
   duration: { name: '持續', group: 'shape' },
   summon: { name: '召喚物', group: 'shape' },
@@ -33,7 +35,7 @@ const TAG_ORDER = Object.keys(TAG_INFO) as SkillTag[];
 export interface SkillTagDef {
   hero: HeroKind;
   tags: SkillTag[];
-  /** 「技能數量 +1」的實際效果（有數量標籤才寫） */
+  /** 「投射物／目標／次數 +1」的實際效果（有這三種標籤之一才寫） */
   countText?: string;
   /** 不是玩家看得到的技能（道具附帶的傷害），不列在詞條說明裡 */
   hidden?: boolean;
@@ -43,30 +45,30 @@ export interface SkillTagDef {
 export const SKILL_TAG_DEFS: Record<string, SkillTagDef> = {
   // 火焰法師
   fireball: { hero: 'fireMage', tags: ['spell', 'fire', 'single', 'area'] },
-  fireArrow: { hero: 'fireMage', tags: ['spell', 'fire', 'single', 'count'], countText: '多 1 支' },
-  fireStorm: { hero: 'fireMage', tags: ['spell', 'fire', 'area', 'count', 'duration'], countText: '多 1 道龍捲風（追別的敵人）' },
+  fireArrow: { hero: 'fireMage', tags: ['spell', 'fire', 'single', 'projectile'], countText: '多 1 支' },
+  fireStorm: { hero: 'fireMage', tags: ['spell', 'fire', 'area', 'projectile', 'duration'], countText: '多 1 道龍捲風（追別的敵人）' },
   fireNova: { hero: 'fireMage', tags: ['spell', 'fire', 'area', 'wave'] },
   phoenix: { hero: 'fireMage', tags: ['spell', 'fire', 'summon', 'duration'] },
   // 火焰燃燒彈（道具）與它的燃燒地面：法術＋火（維持 2026-12-06 前的加成）
   fireBomb: { hero: 'fireMage', tags: ['spell', 'fire'], hidden: true },
   burnGround: { hero: 'fireMage', tags: ['spell', 'fire'], hidden: true },
   // 騎士團長
-  slash: { hero: 'knightLeon', tags: ['physical', 'count'], countText: '多打 1 個目標' },
+  slash: { hero: 'knightLeon', tags: ['physical', 'target'], countText: '多打 1 個目標' },
   taunt: { hero: 'knightLeon', tags: ['buff', 'duration'] },
-  shieldThrow: { hero: 'knightLeon', tags: ['physical', 'count'], countText: '多丟 1 面盾（偏 20 度）' },
+  shieldThrow: { hero: 'knightLeon', tags: ['physical', 'projectile'], countText: '多丟 1 面盾（偏 20 度）' },
   shieldCharge: { hero: 'knightLeon', tags: ['physical', 'area'] },
-  whirlwind: { hero: 'knightLeon', tags: ['physical', 'area', 'count', 'duration'], countText: '多轉 1 段' },
+  whirlwind: { hero: 'knightLeon', tags: ['physical', 'area', 'times', 'duration'], countText: '多轉 1 段' },
   // 攻箭手
   arrow: { hero: 'archer', tags: ['physical', 'single'] },
   eagleEye: { hero: 'archer', tags: ['passive'] },
   frenzy: { hero: 'archer', tags: ['buff', 'duration'] },
-  tumble: { hero: 'archer', tags: ['physical', 'count'], countText: '多射 1 支箭' },
-  deathArrow: { hero: 'archer', tags: ['physical', 'count', 'duration'], countText: '每支箭多追蹤 1 次' },
+  tumble: { hero: 'archer', tags: ['physical', 'projectile'], countText: '多射 1 支箭' },
+  deathArrow: { hero: 'archer', tags: ['physical', 'times', 'duration'], countText: '每支箭多追蹤 1 次' },
   // 祭司（治療技能掛「聖」但沒有傷害類型 → 元素傷害詞條不影響治療量）
   holyBolt: { hero: 'priest', tags: ['spell', 'holy', 'single'] },
   holyBeam: { hero: 'priest', tags: ['holy', 'heal', 'area'] },
   smite: { hero: 'priest', tags: ['spell', 'holy', 'area'] },
-  healWind: { hero: 'priest', tags: ['holy', 'heal', 'count'], countText: '多跳 1 次' },
+  healWind: { hero: 'priest', tags: ['holy', 'heal', 'times'], countText: '多跳 1 次' },
   sanctuary: { hero: 'priest', tags: ['holy', 'heal', 'buff', 'duration'] },
 };
 
@@ -128,15 +130,17 @@ export function skillElement(h: TagHolder | null | undefined, skill: string): 'f
   return null;
 }
 
-// ── 加成入口：技能程式一律透過這些取倍率，不要直接讀 h.areaMult／h.countExtra／h.summonExtra ──
+// ── 加成入口：技能程式一律透過這些取倍率，不要直接讀 h.areaMult／h.projExtra／h.targetExtra／h.timesExtra／h.summonExtra ──
 
 /** 「傷害範圍 +%」：有範圍標籤才套用 */
 export function areaMultFor(h: TagHolder & { areaMult: number }, skill: string): number {
   return hasSkillTag(h, skill, 'area') ? h.areaMult : 1;
 }
-/** 「技能數量 +N」：有數量標籤才套用 */
-export function countExtraFor(h: TagHolder & { countExtra: number }, skill: string): number {
-  return hasSkillTag(h, skill, 'count') ? h.countExtra : 0;
+/** 「投射物／目標／次數 +N」：技能有哪個標籤就套用哪個（2026-12-07 數量拆三種） */
+export function countExtraFor(h: TagHolder & { projExtra: number; targetExtra: number; timesExtra: number }, skill: string): number {
+  return (hasSkillTag(h, skill, 'projectile') ? h.projExtra : 0)
+    + (hasSkillTag(h, skill, 'target') ? h.targetExtra : 0)
+    + (hasSkillTag(h, skill, 'times') ? h.timesExtra : 0);
 }
 /** 「召喚物 +N」：有召喚物標籤才套用 */
 export function summonExtraFor(h: TagHolder & { summonExtra: number }, skill: string): number {
@@ -176,7 +180,7 @@ export function skillsWithTag(tag: SkillTag, heroes?: readonly HeroKind[]): stri
   });
 }
 
-/** 「技能數量 +1」在這個技能上的實際效果 */
+/** 「投射物／目標／次數 +1」在這個技能上的實際效果 */
 export function countEffectText(skill: string): string | undefined {
   return SKILL_TAG_DEFS[norm(skill)]?.countText;
 }
@@ -191,7 +195,9 @@ export function affixTargetsText(key: string, heroes?: readonly HeroKind[], elem
   });
   switch (key) {
     case 'area': return list(['area']).map(name).join('、');
-    case 'skillCount': return list(['count']).map((k) => `${name(k)}：${countEffectText(k) ?? '+1'}`).join('；');
+    case 'skillCount': return list(['projectile']).map((k) => `${name(k)}：${countEffectText(k) ?? '+1'}`).join('；');
+    case 'targetCount': return list(['target']).map((k) => `${name(k)}：${countEffectText(k) ?? '+1'}`).join('；');
+    case 'timesCount': return list(['times']).map((k) => `${name(k)}：${countEffectText(k) ?? '+1'}`).join('；');
     case 'summon': return list(['summon']).map(name).join('、');
     case 'physDmg': return list(['physical']).map(name).join('、');
     case 'spellDmg': return list(['spell']).map(name).join('、');

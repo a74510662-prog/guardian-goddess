@@ -262,14 +262,16 @@ export interface HeroStats {
   physBonus: number;
   fire: boolean;
   ice: boolean;
-  /** 裝備詞條（2026-12-06）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍倍率、技能數量 +N、召喚物 +N */
+  /** 裝備詞條（2026-12-06）：額外暴擊率、普攻攻速、物理／法術技能傷害、元素傷害、傷害範圍倍率、投射物／目標／次數 +N、召喚物 +N */
   critBonus: number;
   atkSpeed: number;
   physDmg: number;
   spellDmg: number;
   elemDmg: { fire: number; holy: number };
   areaMult: number;
-  countExtra: number;
+  projExtra: number;
+  targetExtra: number;
+  timesExtra: number;
   summonExtra: number;
   /** 裝備追加的技能標籤（技能質變；技能代號 → 標籤） */
   addTags: Record<string, SkillTag[]>;
@@ -282,7 +284,7 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   const out: HeroStats = {
     atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
     speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
-    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, countExtra: 0, summonExtra: 0, addTags: {},
+    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, projExtra: 0, targetExtra: 0, timesExtra: 0, summonExtra: 0, addTags: {},
   };
   let atkPct = 0;
   let speedPct = 0;
@@ -306,7 +308,9 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
         case 'spellDmg': out.spellDmg += v; break;
         case 'elemDmg': if (a.elem) out.elemDmg[a.elem] += v; break;
         case 'area': area += v; break;
-        case 'skillCount': out.countExtra += v; break;
+        case 'skillCount': out.projExtra += v; break;
+        case 'targetCount': out.targetExtra += v; break;
+        case 'timesCount': out.timesExtra += v; break;
         case 'summon': out.summonExtra += v; break;
       }
     }

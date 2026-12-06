@@ -200,7 +200,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   if (lv <= 0 || !wants(h, 'fireStorm') || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
-  // 技能數量 +N（數量標籤）：多 N 道龍捲風，依距離追不同的敵人
+  // 投射物 +N（投射物標籤）：多 N 道龍捲風，依距離追不同的敵人
   const n = 1 + countExtraFor(h, 'fireStorm');
   const targets = [target, ...enemiesInRange(ctx, h.x, h.y, fs.range).filter((e) => e !== target)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))].slice(0, n);
@@ -500,7 +500,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const dx = best.x - h.x;
   const dy = best.y - h.y;
   const base = Math.atan2(dy, dx);
-  // 技能數量 +N（數量標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
+  // 投射物 +N（投射物標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
   const n = 1 + countExtraFor(h, 'shieldThrow');
   for (let i = 0; i < n; i++) {
     const off = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 9);
