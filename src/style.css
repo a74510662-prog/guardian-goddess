@@ -1194,3 +1194,31 @@ html, body {
 button.es-buy { cursor: pointer; font-family: inherit; }
 button.es-buy:hover { filter: brightness(1.1); }
 .es-sub { display: block; font-size: 11px; color: #a89878; margin-top: 2px; }
+
+/* ===== 2026-12-06 使用者：手機直向操作台太亂 → 上列頭像＋資訊（含狀態列），下列按鈕／裝備 3×2／技能 4×2 撐滿寬度 ===== */
+@media (max-width: 600px) {
+  .c-main { justify-content: space-between; row-gap: 0.5em; }
+  .c-main > .c-info { padding: 0.35em 0.6em; }
+  .info-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25em 0.4em; }
+  .info-icon { width: 1.8em; height: 1.8em; }
+  .info-txt { line-height: 1.15; min-width: 0; }
+  .info-val { white-space: nowrap; }
+  .info-status { display: flex; margin-top: 0.35em; }
+  .c-side { order: 5; grid-template-columns: repeat(2, 2.6em); grid-auto-rows: 2.6em; gap: 0.35em; }
+  .c-sidebtn { width: 2.6em; height: 2.6em; }
+  .c-inv, .c-cmd { --slot: 4.55em; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.3em 0.45em 0.45em; }
+  .inv-grid { grid-template-columns: repeat(3, var(--slot)); }
+  .c-cmd .cmd-sec { display: flex; flex-direction: column; align-items: center; }
+}
+
+/* 手機橫向：資訊欄改 4 欄、留一列給狀態列 */
+@media (max-height: 480px) and (min-width: 601px) {
+  .c-main { height: 11.8em; }
+  .info-exp { flex: none; height: 1.3em; }
+  .info-exp-text { line-height: 1.5em; }
+  .info-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.15em 0.4em; }
+  .info-val { white-space: nowrap; font-size: 0.95em; }
+  .info-txt { min-width: 0; }
+  .info-status { display: flex; margin-top: 0.25em; }
+  .status-chip { width: 2.1em; height: 2.1em; }
+}

@@ -533,6 +533,7 @@ export class Hud {
     // ---- 上方：女神血量＋波數 ----
     const top = h('div', 'hud-top', this.root);
     const sb = h('div', 'statue-bar', top);
+    this.statueBarEl = sb;
     h('div', 'statue-label', sb, '光輝女神');
     const track = h('div', 'bar-track', sb);
     this.statueFill = h('div', 'bar-fill statue-fill', track);
@@ -1258,6 +1259,7 @@ export class Hud {
   // ------------------------------------------------------------
   /** 小地圖畫布座標 ↔ 地圖座標（drawMinimap 用同一組換算） */
   private mmFloat: HTMLDivElement | null = null;
+  private statueBarEl: HTMLDivElement | null = null;
   /** 觸控裝置：小地圖浮在右上角，＋／－調大小、可收起（設定記在 localStorage） */
   private floatMinimap(mapWrap: HTMLElement): void {
     const box = h('div', 'mm-float', this.root);
@@ -1314,7 +1316,12 @@ export class Hud {
     // 測試面板也在右上角：浮動地圖排在它下面
     if (this.mmFloat) {
       const tp = document.querySelector('.test-panel') as HTMLElement | null;
-      const top = tp && tp.offsetParent ? `${Math.round(tp.getBoundingClientRect().bottom + 6)}px` : '';
+      let y = tp && tp.offsetParent ? tp.getBoundingClientRect().bottom + 6 : 0;
+      // 2026-12-06 使用者：直向手機的地圖擋到女神血量 → 跟血條左右重疊時排到血條下面（左邊 40px＝縮放按鈕）
+      const sbr = this.statueBarEl?.getBoundingClientRect();
+      const mr = this.mmFloat.getBoundingClientRect();
+      if (sbr && sbr.width > 0 && mr.left - 40 < sbr.right) y = Math.max(y, sbr.bottom + 6);
+      const top = y > 0 ? `${Math.round(y)}px` : '';
       if (this.mmFloat.style.top !== top) this.mmFloat.style.top = top;
     }
   }

@@ -150,6 +150,8 @@ export class TradeDialog {
   update(s: GameState, hero: Hero | undefined, bottomPx: number): void {
     if (!this.kind || !hero) return;
     this.el.style.bottom = `${bottomPx + 14}px`;
+    // 手機矮螢幕：對話框高度不能超出操作台上方的空間（2026-12-06 橫向頂端被切掉）
+    this.el.style.setProperty('--avail', `${Math.max(140, window.innerHeight - bottomPx - 24)}px`);
     const near = hero.alive && this.inRange(hero, this.kind);
     const blessLeft = Math.max(0, hero.blessUntil - s.time);
     const key = [
