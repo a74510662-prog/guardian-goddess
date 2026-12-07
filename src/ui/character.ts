@@ -8,7 +8,7 @@ import {
 } from '../core/data/items';
 import { equipGear, moveGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
-import { NAME_MAX, cleanName, getAttrs, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
+import { NAME_MAX, cleanName, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
@@ -162,7 +162,7 @@ export class CharacterScreen {
       this.attrMsg = `已分配 ${pend} 點屬性`;
       this.attrMsgBad = false;
     } else if (what === 'test') {
-      // 測試用（轉生還沒做）：+3 點，可分配＋已分配不超過六項合計上限
+      // 測試用（不用轉生）：+3 點，可分配＋已分配不超過六項合計上限
       const room = ATTR_MAX_TOTAL - attrTotal(st.alloc) - st.free;
       if (room <= 0) { this.attrMsg = `屬性點已達合計上限 ${ATTR_MAX_TOTAL} 點`; this.attrMsgBad = true; }
       else {
@@ -248,7 +248,8 @@ export class CharacterScreen {
     const lo = getLoadout(save, this.hero);
     const base = HEROES[this.hero];
     const attrSt = getAttrs(save, this.hero);
-    const st = computeStats(this.hero, lo.items, 1, 1, attrSt.alloc);
+    // 2026-12-08：顯示含場外等級的起始素質
+    const st = computeStats(this.hero, lo.items, 1, getOuter(save, this.hero).lv, attrSt.alloc);
     const row = (label: string, v: number, b: number, fmt: (n: number) => string = (n) => String(n)) =>
       `<div class="cs-row"><span>${label}</span><b>${fmt(v)}</b>${v > b + 1e-6 ? `<em class="bonus">+${fmt(v - b)}</em>` : ''}</div>`;
 
@@ -320,7 +321,7 @@ export class CharacterScreen {
                 <div class="cs-skin-img" style="${spriteThumbCss(sk.sprite)}"></div><span>${sk.name}</span></div>`).join('')}
             </div>
             </div>
-            <div class="cs-head cs-gap">能力值（只算裝備欄）</div>
+            <div class="cs-head cs-gap">能力值（場外等級＋裝備欄）</div>
             <div class="cs-stats">
             ${row('攻擊力', st.atk, base.atk)}
             ${row('護甲', st.armor, 0, (n) => String(+n.toFixed(1)))}
@@ -427,8 +428,8 @@ export class CharacterScreen {
         <button type="button" class="char-btn sub" data-attr="cancel"${pend ? '' : ' disabled'}>取消</button>
       </div>
       ${this.attrMsg ? `<div class="attr-msg${this.attrMsgBad ? ' bad' : ''}">${this.attrMsg}</div>` : ''}
-      <div class="attr-note">每次轉生得到 1 瓶素質藥水（+${ATTR_PER_REBIRTH} 點），分配後<b>不能重置</b>。轉生系統還沒做，先用下面的測試按鈕加點。</div>
-      <button type="button" class="char-btn sub attr-test" data-attr="test">＋${ATTR_PER_REBIRTH} 點（測試用）</button>`;
+      <div class="attr-note">素質藥水：每次轉生得到 1 瓶（+${ATTR_PER_REBIRTH} 點，只給這個角色；目前轉生 ${getRebirths(loadSave(), this.hero)} 次），分配後<b>不能重置</b>。場外 50 級可到「總覽」轉生。</div>
+      <button type="button" class="char-btn sub attr-test" data-attr="test" title="測試用：不用轉生直接加點">＋${ATTR_PER_REBIRTH} 點（測試用）</button>`;
   }
 }
 

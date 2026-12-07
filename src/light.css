@@ -294,3 +294,9 @@ html, body { background: var(--t-bg); }
 .cs-left .attr-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cs-left .attr-dvs { grid-template-columns: minmax(0, 1fr); }
 .cs-left .attr-dv { font-size: 13px; padding: 2px 4px; }
+
+/* 結算：場外經驗（2026-12-08） */
+.es-outer { color: var(--t-ink); background: var(--t-panel); border-color: var(--t-line); }
+.es-outer b { color: var(--t-info); }
+.es-outer .es-up, .es-lvup { color: var(--t-good); }
+.es-o-bar { background: var(--t-hi); }

@@ -14,6 +14,8 @@ import { diffLabel, diffSummary } from '../core/data/difficulty';
 import type { LootEntry } from '../core/systems/loot';
 import type { HeroRunStats } from '../core/types';
 import { fmtGold } from './format';
+import { OUTER_EXP_RATE, OUTER_MAX_LEVEL, fmtOuterExp, outerExpToNext } from '../core/data/outer-level';
+import type { OuterGainResult } from '../save/storage';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 
 export interface EndScreenData {
@@ -45,6 +47,31 @@ export interface EndScreenData {
   keepMax?: number;
   /** 這場的難度階數（2026-12-07；金幣、EXP 已在關卡內乘過難度獎勵倍率） */
   diffTier?: number;
+  /** 這場帶回的場外經驗與升級（2026-12-08） */
+  outer?: OuterGainResult;
+  /** 目前轉生次數（顯示用） */
+  rebirths?: number;
+}
+
+/** 場外經驗列（2026-12-08）：帶回多少、等級前後、經驗條、升級提示 */
+function outerHtml(d: EndScreenData): string {
+  const o = d.outer;
+  if (!o) return '';
+  const rate = d.victory ? OUTER_EXP_RATE.win : OUTER_EXP_RATE.lose;
+  const max = o.after.lv >= OUTER_MAX_LEVEL;
+  const need = outerExpToNext(o.after.lv);
+  const pct = max ? 100 : Math.min(100, (o.after.exp / need) * 100);
+  const lvTxt = o.levels > 0 ? `場外等級 <b>${o.before.lv}</b> → <b class="es-up">${o.after.lv}</b>` : `場外等級 <b>${o.after.lv}</b>`;
+  const hint = o.levels > 0
+    ? `<span class="es-lvup">▲ 升級！${o.levels > 1 ? `（+${o.levels} 級）` : ''}起始素質提高、天賦點數 +${o.levels}${max ? '・已達 50 級，可以到「總覽」轉生' : ''}</span>`
+    : max ? '<span class="es-lvup">已達 50 級，可以到「總覽」轉生</span>' : '';
+  return `<div class="es-outer" title="打贏帶回關卡內經驗的 ${OUTER_EXP_RATE.win * 100}%、打輸 ${OUTER_EXP_RATE.lose * 100}%（畫面放大 100 倍）；已含難度 EXP 倍率">
+    <span class="es-o-gain">場外經驗 <b>+${fmtOuterExp(o.gain)}</b><small>（${d.victory ? '打贏' : '打輸'}帶回 ${+(rate * 100).toFixed(3)}%）</small></span>
+    <span class="es-o-lv">${lvTxt}${d.rebirths ? `<small>・轉生 ${d.rebirths}</small>` : ''}</span>
+    <span class="es-o-bar"><i style="width:${pct.toFixed(1)}%"></i></span>
+    <span class="es-o-num">${max ? '滿級' : `${fmtOuterExp(o.after.exp)} / ${need}`}</span>
+    ${hint}
+  </div>`;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -125,6 +152,7 @@ export function renderEndScreen(
         <div><span>獲得 EXP</span><b class="es-exp">${num(d.stats.expEarned)}</b></div>
         <div title="金幣、EXP、掉落數量已含難度獎勵"><span>難度</span><b>${diffLabel(d.diffTier ?? 1)}</b><small class="es-diff">獎勵 ${diffSummary(d.diffTier ?? 1).reward}</small></div>
       </div>
+      ${outerHtml(d)}
       <div class="end-keep es-keep"></div>
       <div class="es-body">
         <div class="es-col es-dmg">
@@ -142,7 +170,7 @@ export function renderEndScreen(
           </div>
         </div>
       </div>
-      <div class="end-record">最佳紀錄：第 ${d.bestWave} 波${d.cleared ? '（已通關）' : ''}</div>
+      <div class="end-record">最佳紀錄（${diffLabel(d.diffTier ?? 1)}）：第 ${d.bestWave} 波${d.cleared ? '（已通關）' : ''}</div>
       <div class="end-buttons">
         <button type="button" class="btn-again">再玩一次</button>
         <button type="button" class="btn-menu">回到主選單</button>

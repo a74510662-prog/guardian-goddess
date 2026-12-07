@@ -1252,3 +1252,18 @@ button.es-buy:hover { filter: brightness(1.1); }
   .info-status { display: flex; margin-top: 0.25em; }
   .status-chip { width: 2.1em; height: 2.1em; }
 }
+
+/* 結算：場外經驗（2026-12-08） */
+.es-outer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px;
+  font-size: 14px; color: #eadfc4; margin: 0 0 6px; padding: 5px 10px;
+  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(184, 232, 255, 0.3); border-radius: 10px;
+}
+.es-outer b { color: #b8e8ff; }
+.es-outer small { opacity: 0.75; font-size: 12px; margin-left: 4px; }
+.es-outer .es-up { color: #8dff9a; }
+.es-o-bar { width: 180px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.es-o-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6cc8ff, #b8e8ff); }
+.es-o-num { font-size: 12px; opacity: 0.85; min-width: 6em; text-align: left; }
+.es-lvup { color: #8dff9a; font-weight: 900; animation: esLvUp 1.2s ease-in-out infinite alternate; }
+@keyframes esLvUp { from { opacity: 0.7; } to { opacity: 1; } }

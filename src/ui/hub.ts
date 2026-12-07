@@ -1,6 +1,6 @@
 // 關卡外主選單（2026-12-07 使用者定）：左側功能選單＋右側大框。
 // 順序：集會所（未開放）、出征、總覽、天賦、裝備（含倉庫）、圖鑑、設定。
-// 場外等級／轉生還沒實作：先顯示預設值（等級 1、轉生 0）；天賦點數 2026-12-07 起讀存檔（目前由天賦頁測試按鈕加點）。
+// 2026-12-08：場外等級、EXP、轉生接真資料（總覽頁有轉生按鈕與確認視窗）；天賦點數＝min(90, 場外等級＋5×轉生)。
 import { CRIT_CHANCE } from '../core/constants';
 import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
 import { SKILLS } from './hero-skills';
@@ -14,10 +14,17 @@ import { ENV_HAZARD } from '../core/data/hazards';
 import { diffEffects, diffLabel, diffSummary, diffTier, type DiffId } from '../core/data/difficulty';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
-import { getAttrs, getLoadout, getRebirths, getTalents, heroName, loadSave, writeSave } from '../save/storage';
+import {
+  bestWaveAt, doRebirth, getAttrs, getLoadout, getOuter, getRebirths, getTalents, heroName, loadSave, rebirthPreview, setOuterLevelTest,
+  talentPoints, writeSave, type SaveData,
+} from '../save/storage';
+import { OUTER_MAX_LEVEL, REBIRTH_TALENT_POINTS, TALENT_GRADUATE_REBIRTHS, fmtOuterExp, outerExpToNext } from '../core/data/outer-level';
+import { ATTR_MAX_EACH, ATTR_MAX_TOTAL } from '../core/data/attributes';
+import { BREAKTHROUGH_REBIRTHS, TALENT_SLOT_UNLOCK_REBIRTHS } from '../core/data/talents';
+import { respecConflicts } from '../core/systems/talents';
 import { CharacterScreen } from './character';
 import { attrPointsHtml } from './attr-text';
-import { fmtGold, fmtMult } from './format';
+import { fmtGold } from './format';
 import { qClass, stackTooltip } from './item-text';
 import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
 
@@ -68,6 +75,9 @@ export class Hub {
     return diffTier(this.diff as DiffId, this.diffLv);
   }
   onStart: () => void = () => {};
+  /** 轉生確認視窗開著 */
+  private rebirthAsk = false;
+  private rebirthMsg = '';
   /** 換了出征英雄（標題背景要換角色） */
   onHeroChange: (kind: HeroKind) => void = () => {};
   /** 外觀或名字改了 */
@@ -105,6 +115,18 @@ export class Hub {
       const go = t.closest<HTMLElement>('[data-go]');
       if (go) return this.go(go.dataset.go as HubPage);
       if (t.closest('.hub-start')) return this.tryStart();
+      // 轉生（2026-12-08）：按鈕 → 確認視窗 → 確定
+      if (t.closest('.hub-rebirth')) { this.rebirthAsk = true; return this.render(); }
+      if (t.closest('.rb-cancel') || t.classList.contains('rb-wrap')) { this.rebirthAsk = false; return this.render(); }
+      if (t.closest('.rb-ok')) return this.confirmRebirth();
+      // 測試用：直接調場外等級（不經過關卡）
+      const tl = t.closest<HTMLElement>('[data-outer-test]');
+      if (tl) {
+        const hero = loadSave().hero;
+        setOuterLevelTest(hero, getOuter(loadSave(), hero).lv + Number(tl.dataset.outerTest));
+        this.rebirthMsg = '';
+        return this.render();
+      }
       if (t.closest('[data-step]:not([disabled])')) {
         this.step = (t.closest<HTMLElement>('[data-step]')!.dataset.step as 'hero' | 'map');
         return this.render();
@@ -171,6 +193,8 @@ export class Hub {
 
   go(page: HubPage): void {
     this.page = page;
+    this.rebirthAsk = false;
+    this.rebirthMsg = '';
     this.render();
   }
 
@@ -258,7 +282,7 @@ export class Hub {
     if (!list.length) return `<div class="hub-empty small"><b>${raceName(this.race!)}英雄製作中</b><p>完成後會出現在這裡。</p></div>`;
     return list.map((k, i) => `
       <button type="button" class="hub-card${k === sel ? ' on' : ''}" data-hero="${k}" title="${i + 1}">
-        <span class="hub-badge">轉生 0</span>
+        <span class="hub-badge">${outerBadge(save, k)}</span>
         <span class="hub-card-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></span>
         <span class="hub-card-name">${esc(heroName(save, k))}</span>
         <span class="hub-card-job">${HEROES[k].name}</span>
@@ -268,8 +292,10 @@ export class Hub {
   private sortieHtml(hero: HeroKind): string {
     const save = loadSave();
     const def = HEROES[hero];
-    const st = computeStats(hero, getLoadout(save, hero).items, 1, 1, getAttrs(save, hero).alloc);
-    const best = save.bestWave[this.info.chapter] ?? 0;
+    const outer = getOuter(save, hero);
+    const st = computeStats(hero, getLoadout(save, hero).items, 1, outer.lv, getAttrs(save, hero).alloc);
+    // 2026-12-08：最佳紀錄依難度分開記，顯示目前所選難度的
+    const best = bestWaveAt(save, this.info.chapter, this.selectedTier());
     const cleared = save.clearedChapters.includes(this.info.chapter);
     const race = this.race ?? HERO_RACE[hero];
     const count = (r: RaceId) => PLAYABLE_HEROES.filter((k) => HERO_RACE[k] === r).length;
@@ -285,13 +311,13 @@ export class Hub {
         <table class="hub-table">
           <tr><th>名稱</th><td class="hl">${esc(heroName(save, hero))}</td><th>攻擊力</th><td>${Math.round(st.atk)}</td></tr>
           <tr><th>職業</th><td>${def.name}<small>${def.title}</small></td><th>護甲</th><td>${+st.armor.toFixed(1)}</td></tr>
-          <tr><th>場外等級</th><td>1 <small>（尚未開放）</small></td><th>生命上限</th><td>${Math.round(st.maxHp)}</td></tr>
-          <tr><th>EXP</th><td><div class="hub-bar"><i style="width:0%"></i></div></td><th>移動速度</th><td>${+st.speed.toFixed(1)}</td></tr>
+          <tr><th>場外等級</th><td>${outer.lv}<small>${getRebirths(save, hero) ? `轉生 ${getRebirths(save, hero)}` : ''}</small></td><th>生命上限</th><td>${Math.round(st.maxHp)}</td></tr>
+          <tr><th>EXP</th><td>${outerBarHtml(outer)}</td><th>移動速度</th><td>${+st.speed.toFixed(1)}</td></tr>
           <tr><th>天賦點數</th><td>${talentPointsText(hero)}</td><th>暴擊率</th><td>${+((CRIT_CHANCE + st.critBonus) * 100).toFixed(1)}%</td></tr>
         </table>
         <div class="hub-sortie-side">
-          <div class="hub-record">${cleared ? '<span class="hub-pill">★ 已通關</span>' : ''}<span class="hub-pill">最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</span></div>
-          <div class="hub-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
+          <div class="hub-record">${cleared ? '<span class="hub-pill">★ 已通關</span>' : ''}<span class="hub-pill" title="目前選的難度：${diffLabel(this.selectedTier())}">最佳（${diffLabel(this.selectedTier())}）${best > 0 ? `第 ${best} 波` : '尚無'}</span></div>
+          <div class="hub-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span></div>
           <button type="button" class="hub-start" data-step="map"${this.heroList().length ? '' : ' disabled'}>選擇關卡 ›</button>
         </div>
       </div>
@@ -303,7 +329,7 @@ export class Hub {
     const save = loadSave();
     const st = this.stage;
     const block = this.stageBlock(st, hero);
-    const best = save.bestWave[st.chapter] ?? 0;
+    const best = bestWaveAt(save, st.chapter, this.selectedTier());
     const cleared = save.clearedChapters.includes(st.chapter);
     // 2026-12-07 美術提案題 3＝A：未解鎖的地點蓋一層淡霧，解鎖後散開
     const fog = STAGES.filter((s) => !stageUnlocked(s, save.clearedChapters))
@@ -332,7 +358,7 @@ export class Hub {
             <tr><th>種族</th><td>${st.hub ? '各族' : raceName(st.race)}</td></tr>
             <tr><th>場景</th><td>${st.scene}</td></tr>
             ${st.hub ? '' : `<tr><th>守護</th><td>${st.guardian}</td></tr><tr><th>進攻</th><td>${st.attackers}</td></tr>`}
-            ${st.ready ? `<tr><th>紀錄</th><td>${cleared ? '★ 已通關　' : ''}最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</td></tr>` : ''}
+            ${st.ready ? `<tr><th>紀錄</th><td>${cleared ? '★ 已通關　' : ''}${diffLabel(this.selectedTier())} 最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</td></tr>` : ''}
           </table>
           ${st.hub ? '' : `<div class="hub-box-title">難度</div>
           <div class="hub-diffs">${DIFFICULTIES.map((d) => {
@@ -343,7 +369,7 @@ export class Hub {
               <span class="hub-diff">${d.name}${d.lockedNote ? ' 🔒' : on ? ` <b>${this.diffLv}</b>` : ''}</span><span class="hub-lvs">${cells}</span></div>`;
           }).join('')}</div>
           ${diffFxHtml(this.selectedTier())}`}
-          <div class="hub-stage-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
+          <div class="hub-stage-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span></div>
           ${block ? `<div class="hub-block">${block}</div>` : ''}
           <button type="button" class="hub-start"${block ? ' disabled' : ''}>開始守護</button>
         </div>
@@ -355,7 +381,9 @@ export class Hub {
     const save = loadSave();
     const def = HEROES[hero];
     const lo = getLoadout(save, hero);
-    const st = computeStats(hero, lo.items, 1, 1, getAttrs(save, hero).alloc);
+    const outer = getOuter(save, hero);
+    const rb = getRebirths(save, hero);
+    const st = computeStats(hero, lo.items, 1, outer.lv, getAttrs(save, hero).alloc);
     const holder = { extraSkillTags: { item: st.addTags, talent: {} } };
     const stat = (k: string, v: string) => `<div class="hub-stat"><span>${k}</span><b>${v}</b></div>`;
     const pct = (n: number) => `${+(n * 100).toFixed(1)}%`;
@@ -365,14 +393,19 @@ export class Hub {
           <div class="hub-ov-img" style="${spriteThumbCss(heroSkin(hero, save.skins[hero]).sprite)}"></div>
           <div class="hub-ov-name">${esc(heroName(save, hero))}</div>
           <div class="hub-ov-job">${def.name}・${def.title}</div>
-          <div class="hub-ov-lv">場外等級 <b>1</b></div>
-          <div class="hub-bar"><i style="width:0%"></i></div>
-          <span class="hub-badge big">轉生 0</span>
-          <div class="hub-ov-note">場外等級、轉生之後開放</div>
+          <div class="hub-ov-lv">場外等級 <b>${outer.lv}</b><small> / ${OUTER_MAX_LEVEL}</small></div>
+          ${outerBarHtml(outer)}
+          <span class="hub-badge big">轉生 ${rb}</span>
+          <button type="button" class="hub-btn small${outer.lv >= OUTER_MAX_LEVEL ? ' primary' : ''} hub-rebirth"${outer.lv >= OUTER_MAX_LEVEL ? '' : ` disabled title="場外 ${OUTER_MAX_LEVEL} 級才能轉生"`}>轉生</button>
+          <div class="hub-ov-note">${outer.lv >= OUTER_MAX_LEVEL ? '已達 50 級，可以轉生' : `場外 ${OUTER_MAX_LEVEL} 級可轉生`}・進關卡時有場外等級的素質</div>
+          ${this.rebirthMsg ? `<div class="hub-ov-note ok">${esc(this.rebirthMsg)}</div>` : ''}
+          <div class="hub-test" title="測試用：直接改場外等級，不用打關卡">測試用場外等級
+            <button type="button" data-outer-test="-10">−10</button><button type="button" data-outer-test="-1">−1</button>
+            <button type="button" data-outer-test="1">＋1</button><button type="button" data-outer-test="10">＋10</button></div>
         </div>
         <div class="hub-ov-mid">
           <div class="hub-box">
-            <div class="hub-box-title">能力值 <small>含裝備欄</small></div>
+            <div class="hub-box-title">能力值 <small>含場外等級、裝備欄</small></div>
             <div class="hub-stats">
               ${stat('攻擊力', String(Math.round(st.atk)))}${stat('護甲', String(+st.armor.toFixed(1)))}
               ${stat('生命上限', String(Math.round(st.maxHp)))}${stat('生命恢復', `${+st.regen.toFixed(1)}/秒`)}
@@ -408,7 +441,55 @@ export class Hub {
         <button type="button" class="hub-btn" data-go="equip">裝備與倉庫</button>
         <span class="hub-foot-note">總覽只顯示；要修改請到天賦、裝備頁</span>
         <button type="button" class="hub-btn primary" data-go="sortie">出征</button>
-      </div>`;
+      </div>
+      ${this.rebirthAsk ? this.rebirthDialogHtml(save, hero) : ''}`;
+  }
+
+  /** 轉生確認視窗（2026-12-08）：列出轉生後會發生的事 */
+  private rebirthDialogHtml(save: SaveData, hero: HeroKind): string {
+    const info = rebirthPreview(save, hero);
+    if (!info) return '';
+    const n = info.rebirths;
+    const items: string[] = [
+      `場外等級回到 <b>1</b>，經驗歸 0（<b>不保留</b>等級帶來的起始素質）`,
+      info.potion
+        ? `獲得 <b>1 瓶素質藥水</b>：屬性點 +${info.attrPoints}（到「裝備」頁自選分配，分配後不能重置，只給這個角色）`
+        : `素質藥水已全滿（每項 ${ATTR_MAX_EACH}、合計 ${ATTR_MAX_TOTAL}），這次不給藥水（其他獎勵之後開放）`,
+      `永久天賦點數 +${REBIRTH_TALENT_POINTS}：轉生後可用 <b>${info.talentPointsAfter}</b> 點（上限 90）`,
+      info.talentsReset
+        ? `天賦 <b>全部退回</b>（5 組方案的配點都退回，副職專精天賦格保留），要重新配點`
+        : `已畢業（第 ${TALENT_GRADUATE_REBIRTHS} 轉起）：天賦<b>不重置</b>`,
+    ];
+    const slotAt = TALENT_SLOT_UNLOCK_REBIRTHS.indexOf(n as 0 | 1 | 2 | 3);
+    if (slotAt > 0) items.push(`解鎖副職專精天賦格第 <b>${slotAt + 1}</b> 格`);
+    if (n === BREAKTHROUGH_REBIRTHS) items.push(`獲得「<b>突破</b>」：副職專精天賦的技能固定 10 級`);
+    // 天賦全退會讓別的角色副職專精天賦失效：先列出來
+    let warn = '';
+    if (info.talentsReset) {
+      const st = getTalents(save, hero);
+      const list = respecConflicts(hero, st.presets[st.active].alloc, {}, save.talents);
+      if (list.length) {
+        warn = `<div class="rb-warn">⚠ 天賦退回後，下面角色放在副職專精天賦格的路線會失效：<br>${list.map((c) =>
+          `・${esc(heroName(save, c.hero))}：第 ${c.slot + 1} 格`).join('<br>')}</div>`;
+      }
+    }
+    return `<div class="rb-wrap"><div class="rb-box" role="dialog" aria-label="轉生確認">
+      <div class="rb-title">${esc(heroName(save, hero))}：第 ${n} 次轉生</div>
+      <ul class="rb-list">${items.map((x) => `<li>${x}</li>`).join('')}</ul>
+      ${warn}
+      <div class="rb-btns"><button type="button" class="hub-btn rb-cancel">取消</button>
+        <button type="button" class="hub-btn primary rb-ok">確定轉生</button></div>
+    </div></div>`;
+  }
+
+  private confirmRebirth(): void {
+    const hero = loadSave().hero;
+    const info = doRebirth(hero);
+    this.rebirthAsk = false;
+    this.rebirthMsg = info
+      ? `轉生完成（第 ${info.rebirths} 次）${info.potion ? `・屬性點 +${info.attrPoints}` : ''}${info.talentsReset ? '・天賦已全部退回' : ''}`
+      : '';
+    this.render();
   }
 
   private settingsHtml(): string {
@@ -428,20 +509,34 @@ export class Hub {
   }
 }
 
-/** 天賦點數：已用／可用（場外等級還沒做，可用點數目前來自天賦頁的測試按鈕） */
+/** 天賦點數：已用／可用（可用＝min(90, 場外等級＋5×轉生)，另含測試加點） */
 function talentPointsText(hero: HeroKind): string {
-  const st = getTalents(loadSave(), hero);
-  return `已用 ${usedPoints(st.presets[st.active].alloc, hero)} / ${st.points} 點（上限 ${TALENT_POINT_CAP}）`;
+  const save = loadSave();
+  const st = getTalents(save, hero);
+  return `已用 ${usedPoints(st.presets[st.active].alloc, hero)} / ${talentPoints(save, hero)} 點（上限 ${TALENT_POINT_CAP}）`;
 }
 
-/** 總覽頁的借用格（讀使用中的方案；2026-12-07 改版：4 格都是借用格，自己的路線有點就生效） */
+/** 英雄卡角標：場外等級＋轉生 */
+function outerBadge(save: SaveData, k: HeroKind): string {
+  const rb = getRebirths(save, k);
+  return `Lv ${getOuter(save, k).lv}${rb ? `・轉生 ${rb}` : ''}`;
+}
+
+/** 場外經驗條 */
+function outerBarHtml(o: { lv: number; exp: number }): string {
+  if (o.lv >= OUTER_MAX_LEVEL) return `<div class="hub-bar full" title="已達 ${OUTER_MAX_LEVEL} 級，可以轉生"><i style="width:100%"></i></div><small class="hub-exp">滿級・可轉生</small>`;
+  const need = outerExpToNext(o.lv);
+  return `<div class="hub-bar" title="場外經驗 ${fmtOuterExp(o.exp)} / ${need}"><i style="width:${Math.min(100, (o.exp / need) * 100).toFixed(1)}%"></i></div><small class="hub-exp">${fmtOuterExp(o.exp)} / ${need}</small>`;
+}
+
+/** 總覽頁的副職專精天賦格（讀使用中的方案；2026-12-07 改版：4 格都放副職已精通的路線，自己的路線有點就生效） */
 function talentSlotsHtml(hero: HeroKind): string {
   if (!heroHasTalents(hero)) return '<div class="hub-ov-note">天賦設計中</div>';
   const save = loadSave();
   const st = getTalents(save, hero);
   const p = st.presets[st.active];
   const cells = borrowSlots(hero, save.talents, getRebirths(save, hero)).map((b, i) => {
-    const label = `<small>借用格 ${i + 1}</small>`;
+    const label = `<small>副職專精天賦 ${i + 1}</small>`;
     if (b.locked) return `<span class="hub-talent">${label}🔒 ${b.locked}</span>`;
     if (!b.tree) return `<span class="hub-talent">${label}（空）</span>`;
     return `<span class="hub-talent${b.inactive ? '' : ' on'}">${label}<b>${b.tree.name}</b>${esc(heroName(save, b.tree.hero))}${b.inactive ? '・失效' : ''}</span>`;

@@ -12,7 +12,7 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { addGold, claimLoot, getAttrs, getLoadout, getRebirths, loadSave, recordResult, storageCap } from './save/storage';
+import { addGold, bestWaveAt, claimLoot, getAttrs, getLoadout, getOuter, getRebirths, loadSave, recordResult, storageCap } from './save/storage';
 import { effectiveTalents } from './core/systems/talents';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
@@ -182,6 +182,8 @@ async function boot(): Promise<void> {
       players: [{
         id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [], attrs: getAttrs(save, heroKind).alloc,
         talents: effectiveTalents(heroKind, save.talents, getRebirths(save, heroKind)),
+        // 2026-12-08：場外等級 1:1 加在起始素質上（關卡內等級仍從 1 開始）
+        outerLevel: getOuter(save, heroKind).lv,
       }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
@@ -240,7 +242,8 @@ async function boot(): Promise<void> {
     const strip = <T extends { loot?: boolean } | null>(it: T) => (it && !it.loot ? { ...it, loot: undefined } : null);
     const baseItems = hero.items.map(strip);
     const returned = hero.bag.filter((b) => !b.loot);
-    const { save, overflow } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned, { items: baseItems }, returned);
+    // 2026-12-08：帶回場外經驗（關卡內經驗已含難度 EXP 倍率）；最佳紀錄依難度分開記
+    const { save, overflow, outer } = recordResult(CHAPTER, reached, victory, hero.kind, hero.goldEarned, { items: baseItems }, returned, hero.stats.expEarned, s.diff.tier);
     const cap = storageCap(save);
     const equipUsed = (save.loadouts[hero.kind]?.items ?? []).filter((i) => i).length;
     const storageUsed = save.storage.length;
@@ -257,9 +260,10 @@ async function boot(): Promise<void> {
       loot, storageFree: cap - storageUsed, bankGold: save.gold,
       overflowCount: overflow.count, overflowGold: overflow.gold,
       equipUsed, storageUsed, storageCap: cap,
-      bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
+      bestWave: bestWaveAt(save, CHAPTER, s.diff.tier) || reached, cleared: save.clearedChapters.includes(CHAPTER),
       keepMax: LOOT.keepMax + extraKeep(hero),
       diffTier: s.diff.tier,
+      outer, rebirths: getRebirths(save, hero.kind),
     }, (indices) => {
       // 賣出其餘：每件只能賣一次
       const fresh = indices.filter((i) => loot[i] && !sold.has(i));

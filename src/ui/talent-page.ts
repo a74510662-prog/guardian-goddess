@@ -1,6 +1,8 @@
-// 主選單「天賦」頁（2026-12-07 第一版）：選角色 → 6 條路線分頁 → 3×4 天賦樹；借用格 4 格、5 組方案、測試用點數按鈕。
-// 2026-12-07 使用者改版：自己的路線有點就生效（不用戴）；天賦格 4 格全部是借用格（放其他職業已精通的技能 1～3／共用路線），
-// 第 2／3／4 格轉生 1／2／3 次解鎖（轉生還沒做 → 測試用轉生次數按鈕）。
+// 主選單「天賦」頁（2026-12-07 第一版）：選角色 → 6 條路線分頁 → 3×4 天賦樹；副職專精天賦格 4 格、5 組方案、測試用點數按鈕。
+// 2026-12-07 使用者改版：自己的路線有點就生效（不用戴）；天賦格 4 格都放副職已精通的技能 1～3／共用路線，
+// 第 2／3／4 格轉生 1／2／3 次解鎖。
+// 2026-12-08：可用點數＝min(90, 場外等級＋5×轉生次數)；轉生讀真實次數。測試用加點、測試用轉生 ±1 保留。
+// 用語（2026-12-08 使用者）：介面不用「借用格」，一律叫「副職專精天賦（格）」；程式識別名（borrow…）不改。
 // 天賦效果在 core/systems/talent-fx.ts，一棵一棵接進戰鬥中。規格：開發指令七之四「天賦」。
 import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
 import type { HeroKind } from '../core/types';
@@ -13,7 +15,10 @@ import {
   activeAlloc, respecConflicts, routePoints, unlockedSlots, usedPoints, withLevel, type HeroTalentState, type TalentAlloc,
 } from '../core/systems/talents';
 import { heroSkin, spriteThumbCss } from '../assets/manifest';
-import { REBIRTH_TEST_MAX, cleanName, getRebirths, getTalents, heroName, loadSave, writeSave } from '../save/storage';
+import {
+  REBIRTH_TEST_MAX, clampTalentAllocs, cleanName, getOuter, getRebirths, getTalents, heroName, loadSave, talentPoints, writeSave,
+} from '../save/storage';
+import { REBIRTH_TALENT_POINTS } from '../core/data/outer-level';
 import { SKILLS } from './hero-skills';
 
 // ---------- 暫定做法（主 Claude 2026-12-07 暫定，使用者還沒最終決定；要改就改這裡） ----------
@@ -21,7 +26,7 @@ import { SKILLS } from './hero-skills';
 const TOUCH_LONG_PRESS_MS = 450;
 /** 觸控：短按節點直接加 1 點（false＝短按只看說明） */
 const TOUCH_TAP_ADDS = true;
-/** 測試用點數按鈕（場外等級做好後拿掉） */
+/** 測試用點數按鈕：一次加幾點（加在場外等級＋轉生算出來的點數上，總共仍不超過 90） */
 const TEST_POINT_STEP = 10;
 /** 共用路線的程式替代圖示（批次019 GPT 圖交來前） */
 const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️', archer: '🧭', priest: '🕊️' };
@@ -49,7 +54,7 @@ export class TalentPage {
   private suppressClick = false;
   private lastPointer = 'mouse';
   private popNode: string | null = null;
-  /** 正在幫第幾格借用格挑路線（null＝沒在挑） */
+  /** 正在幫第幾格副職專精天賦格挑路線（null＝沒在挑） */
   private picking: number | null = null;
 
   constructor() {
@@ -98,6 +103,11 @@ export class TalentPage {
     return getTalents(loadSave(), this.heroKind);
   }
 
+  /** 可用天賦點數（min(90, 場外等級＋5×轉生＋測試加點)） */
+  private avail(): number {
+    return talentPoints(loadSave(), this.heroKind);
+  }
+
   private trees(): TalentTree[] {
     return heroTrees(this.heroKind);
   }
@@ -121,8 +131,8 @@ export class TalentPage {
     const save = loadSave();
     const list = respecConflicts(this.heroKind, before, after, save.talents);
     if (!list.length) return true;
-    const lines = list.map((c) => `・${heroName(save, c.hero)}：借用格 ${c.slot + 1}「${TALENT_TREE_BY_ID[c.tree]?.name ?? c.tree}」`).join('\n');
-    return window.confirm(`這次洗點會讓下面借用中的精通路線掉到精通門檻以下而失效：\n${lines}\n\n確定要洗點嗎？`);
+    const lines = list.map((c) => `・${heroName(save, c.hero)}：副職專精天賦第 ${c.slot + 1} 格「${TALENT_TREE_BY_ID[c.tree]?.name ?? c.tree}」`).join('\n');
+    return window.confirm(`這次洗點會讓下面角色正在使用的副職專精天賦掉到精通門檻以下而失效：\n${lines}\n\n確定要洗點嗎？`);
   }
 
   // ---------- 操作 ----------
@@ -131,7 +141,7 @@ export class TalentPage {
     if (!f) return;
     const st = this.state();
     const p = st.presets[st.active];
-    const why = canAddPoint(p.alloc, this.heroKind, st.points, f.tree, f.node);
+    const why = canAddPoint(p.alloc, this.heroKind, this.avail(), f.tree, f.node);
     if (why) { this.msg = why; return this.render(); }
     this.edit((s) => {
       const pr = s.presets[s.active];
@@ -195,7 +205,7 @@ export class TalentPage {
     this.render();
   }
 
-  /** 測試用：調整轉生次數（轉生做好後拿掉）。次數變少時，鎖回去的借用格內容清掉（5 組方案都清） */
+  /** 測試用：調整轉生次數。次數變少時，鎖回去的副職專精天賦格內容清掉（5 組方案都清）；點數不夠的方案配點退回 */
   private setRebirths(n: number): void {
     const save = loadSave();
     const hero = this.heroKind;
@@ -203,6 +213,7 @@ export class TalentPage {
     if (v > 0) save.rebirths[hero] = v; else delete save.rebirths[hero];
     const open = unlockedSlots(v);
     for (const p of getTalents(save, hero).presets) p.slots = p.slots.map((x, i) => (i < open ? x : null));
+    clampTalentAllocs(save, hero);
     writeSave(save);
     if (this.picking !== null && this.picking >= open) this.picking = null;
     this.render();
@@ -250,7 +261,7 @@ export class TalentPage {
       return this.render();
     }
     if ((b = d('[data-goto]'))) {
-      // 點借用格裡的路線名稱：切到借出角色的那條路線
+      // 點副職專精天賦格裡的路線名稱：切到借出角色的那條路線
       const t = TALENT_TREE_BY_ID[b.dataset.goto!];
       if (t) { this.hero = t.hero; this.route = t.slot; this.focus = null; this.picking = null; this.msg = ''; }
       return this.render();
@@ -266,11 +277,15 @@ export class TalentPage {
       return this.render();
     }
     if (d('.tl-test-zero')) {
-      // 可用點數歸零：已點的也全部退掉（5 組方案都退），否則會超過可用點數
-      const st = this.state();
-      if (!this.confirmRespec(st.presets[st.active].alloc, {})) return;
-      this.edit((s) => { s.points = 0; for (const p of s.presets) p.alloc = {}; });
-      this.msg = '測試：點數歸零，5 組方案的配點都已退回';
+      // 測試加點歸零：剩下場外等級＋轉生的點數；用掉超過的方案整組退回
+      const save = loadSave();
+      const st = getTalents(save, this.heroKind);
+      st.points = 0;
+      const over = usedPoints(st.presets[st.active].alloc, this.heroKind) > talentPoints(save, this.heroKind);
+      if (over && !this.confirmRespec(st.presets[st.active].alloc, {})) return;
+      clampTalentAllocs(save, this.heroKind);
+      writeSave(save);
+      this.msg = '測試加點已歸零（點數不夠的方案配點已退回）';
       return this.render();
     }
     if (this.confirmReset && !d('.tl-reset')) { this.confirmReset = false; this.render(); }
@@ -332,6 +347,8 @@ export class TalentPage {
     const p = st.presets[st.active];
     const used = usedPoints(p.alloc, hero);
     const rebirths = getRebirths(save, hero);
+    const outerLv = getOuter(save, hero).lv;
+    const points = talentPoints(save, hero);
     const tree = this.tree()!;
     const presets = st.presets.map((pr, i) => i === st.active && this.renaming
       ? `<input class="tl-rename" maxlength="8" value="${esc(pr.name)}" placeholder="方案 ${i + 1}">`
@@ -346,30 +363,31 @@ export class TalentPage {
       <div class="tl-main">
         <div class="tl-left">
           <div class="tl-routes">${trees.map((t) => this.routeTabHtml(t, p.alloc)).join('')}</div>
-          ${this.treeHtml(tree, p.alloc, st.points)}
+          ${this.treeHtml(tree, p.alloc, points)}
         </div>
         <div class="tl-right">
           <div class="hub-box tl-points">
             <div class="hub-box-title">天賦點數 <small>上限 ${TALENT_POINT_CAP}</small></div>
-            <div class="tl-pts"><span>已用 <b>${used}</b></span><span>可用 <b>${st.points - used}</b></span><span>總共 <b>${st.points}</b></span></div>
-            <div class="hub-bar"><i style="width:${st.points ? (used / st.points) * 100 : 0}%"></i></div>
+            <div class="tl-pts"><span>已用 <b>${used}</b></span><span>可用 <b>${points - used}</b></span><span>總共 <b>${points}</b></span></div>
+            <div class="hub-bar"><i style="width:${points ? (used / points) * 100 : 0}%"></i></div>
+            <div class="tl-src">＝場外等級 ${outerLv}＋${REBIRTH_TALENT_POINTS}×轉生 ${rebirths} 次${st.points ? `＋測試 ${st.points}` : ''}${outerLv + REBIRTH_TALENT_POINTS * rebirths + st.points > TALENT_POINT_CAP ? `（上限 ${TALENT_POINT_CAP}）` : ''}</div>
             <button type="button" class="hub-btn small tl-reset${this.confirmReset ? ' confirm' : ''}">${this.confirmReset ? '確定全部重置？' : '全部重置'}</button>
-            <div class="tl-test" title="場外等級還沒做，先用這兩個按鈕測試"><span>測試用點數</span>
-              <button type="button" class="tl-test-add"${st.points >= TALENT_POINT_CAP ? ' disabled' : ''}>＋${TEST_POINT_STEP} 點</button>
-              <button type="button" class="tl-test-zero">歸零</button>
-              <i class="tl-br"></i><span class="tl-test-rb" title="轉生還沒做，先用這兩個按鈕測試借用格解鎖與突破">測試用轉生 <b>${rebirths}</b> 次</span>
+            <div class="tl-test" title="測試用：不用打關卡就能加點、改轉生次數"><span>測試用加點${st.points ? ` ${st.points}` : ''}</span>
+              <button type="button" class="tl-test-add"${points >= TALENT_POINT_CAP ? ' disabled' : ''}>＋${TEST_POINT_STEP} 點</button>
+              <button type="button" class="tl-test-zero"${st.points ? '' : ' disabled'}>歸零</button>
+              <i class="tl-br"></i><span class="tl-test-rb" title="測試用：直接改轉生次數（不給素質藥水），測副職專精天賦格解鎖與突破">測試用轉生 <b>${rebirths}</b> 次</span>
               <button type="button" class="tl-rb-sub"${rebirths <= 0 ? ' disabled' : ''}>－1</button>
               <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>
           </div>
           <div class="hub-box tl-borrow-box">
-            <div class="hub-box-title">借用格 <small>借其他職業已精通的路線</small></div>
+            <div class="hub-box-title">副職專精天賦 <small>放其他職業已精通的路線</small></div>
             ${this.slotsHtml()}
           </div>
           <div class="hub-box tl-detail"></div>
         </div>
       </div>
       ${this.msg ? `<div class="tl-msg">${esc(this.msg)}</div>` : ''}
-      <div class="hub-hint">自己的路線有點就生效・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）　｜　天賦效果下一階段才接進戰鬥</div>
+      <div class="hub-hint">自己的路線有點就生效・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）</div>
       ${this.popHtml()}`;
     this.renderDetail();
   }
@@ -381,7 +399,7 @@ export class TalentPage {
     const icon = t.slot === 'common'
       ? `<span class="tl-route-ic emo">${COMMON_ICON[t.hero] ?? '✦'}</span>`
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
-    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（借給 ${lent} 位角色中）` : ''}">
+    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（${lent} 位角色當副職專精天賦使用中）` : ''}">
       ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${lent ? ' ⇄' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
       <em>${pts} 點${need === null ? '' : isMastered(alloc, t) ? '・<i class="tl-mastered">★精通</i>' : `／精通 ${need}`}</em></span></button>`;
   }
@@ -392,14 +410,14 @@ export class TalentPage {
     const need = masteryAt(tree);
     const lent = this.borrowers(tree);
     // 精通欄位寫借用規則（開發指令七之四）
-    const lendNote = need === null ? '普攻、絕招路線不能借給其他角色。'
+    const lendNote = need === null ? '普攻、絕招路線不能當其他角色的副職專精天賦。'
       : tree.slot === 'common'
-        ? `精通後可借給其他角色（整條路線的天賦效果照這個方案帶過去）`
-        : `精通後可借給其他角色整招使用：技能固定 ${borrowSkillLevel(0)} 級（借用者轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`;
+        ? `精通後其他角色可放進副職專精天賦格（整條路線的天賦效果照這個方案帶過去）`
+        : `精通後其他角色可當副職專精天賦整招使用：技能固定 ${borrowSkillLevel(0)} 級（該角色轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`;
     const lendFull = need === null ? lendNote
       : tree.slot === 'common'
-        ? `精通（${need} 點）後，其他角色可以把這條共用路線放進借用格，整條路線的天賦效果照這個角色目前方案的配法帶過去。`
-        : `精通（${need} 點）後，其他角色可以把「${tree.name}」放進借用格，在關卡裡使用整招：技能固定 ${borrowSkillLevel(0)} 級（借用者轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級），不用技能點、不能升級、不吃「技能等級 +1」；用借用者自己的攻擊力、保留原本標籤；整條路線的天賦效果照這個角色目前方案帶過去。`;
+        ? `精通（${need} 點）後，其他角色可以把這條共用路線放進副職專精天賦格，整條路線的天賦效果照這個角色目前方案的配法帶過去。`
+        : `精通（${need} 點）後，其他角色可以把「${tree.name}」放進副職專精天賦格，在關卡裡使用整招：技能固定 ${borrowSkillLevel(0)} 級（該角色轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級），不用技能點、不能升級、不吃「技能等級 +1」；用該角色自己的攻擊力、保留原本標籤；整條路線的天賦效果照這個角色目前方案帶過去。`;
     const mastery = need === null ? '<span class="tl-tag">不能精通</span>'
       : isMastered(alloc, tree) ? `<span class="tl-tag ok">★ 已精通（${need} 點）</span>`
         : `<span class="tl-tag">精通 ${pts} / ${need}</span>`;
@@ -430,7 +448,7 @@ export class TalentPage {
           <span class="tl-tag">投入 ${pts} 點（全滿 ${treeMaxPoints(tree)}）</span>${mastery}
           <span class="tl-tag ok">有點就生效</span>
         </div>
-        <div class="tl-lend" title="${esc(lendFull)}">ⓘ ${esc(lendNote)}${lent.length ? `　<b>借用中：</b>${esc(lent.join('、'))}` : ''}</div>
+        <div class="tl-lend" title="${esc(lendFull)}">ⓘ ${esc(lendNote)}${lent.length ? `　<b>使用中：</b>${esc(lent.join('、'))}` : ''}</div>
         <div class="tl-tree">
           <div class="tl-gates">${gates}</div>
           <div class="tl-grid">
@@ -449,23 +467,23 @@ export class TalentPage {
       if (k === tree.hero) continue;
       const st = save.talents[k];
       const p = st?.presets[st.active];
-      p?.slots.forEach((id, i) => { if (id === tree.id) out.push(`${heroName(save, k)}（借用格 ${i + 1}）`); });
+      p?.slots.forEach((id, i) => { if (id === tree.id) out.push(`${heroName(save, k)}（第 ${i + 1} 格）`); });
     }
     return out;
   }
 
-  /** 借用格 4 格＋挑選清單 */
+  /** 副職專精天賦格 4 格＋挑選清單 */
   private slotsHtml(): string {
     const save = loadSave();
     const hero = this.heroKind;
     const rebirths = getRebirths(save, hero);
     const lv = borrowSkillLevel(rebirths);
     const cells = borrowSlots(hero, save.talents, rebirths).map((b, i) => {
-      const label = `<small>借用格 ${i + 1}</small>`;
+      const label = `<small>副職專精天賦格 ${i + 1}</small>`;
       if (b.locked) return `<div class="tl-slot locked">${label}<span>🔒 ${b.locked}</span></div>`;
       const on = this.picking === i ? ' picking' : '';
       if (!b.tree) {
-        return `<button type="button" class="tl-slot empty${on}" data-slot="${i}" title="點一下選要借的路線">${label}<span>＋ 借用</span></button>`;
+        return `<button type="button" class="tl-slot empty${on}" data-slot="${i}" title="點一下選要放的副職路線">${label}<span>＋ 放入</span></button>`;
       }
       const t = b.tree;
       const sub = t.slot === 'common' ? '共用路線' : `技能固定 ${lv} 級`;
@@ -475,9 +493,9 @@ export class TalentPage {
           ${b.inactive ? `<em class="tl-slot-bad">失效：${esc(b.inactive)}</em>` : ''}</button>
         <button type="button" class="tl-slot-x" data-unequip="${i}" title="卸下">✕</button></div>`;
     }).join('');
-    const full = `自己的 6 條路線不用戴，有點就生效。借用格放其他職業已精通的技能 1～3 路線（技能 30 點）或共用路線（20 點）；普攻、絕招不能借。`
-      + `第 2／3／4 格在轉生 ${TALENT_SLOT_UNLOCK_REBIRTHS.slice(1).join('／')} 次解鎖。借來的技能固定 ${borrowSkillLevel(0)} 級，轉生 ${BREAKTHROUGH_REBIRTHS} 次獲得「突破」後固定 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級；不用技能點、不能升級。關卡內使用借來的技能還沒做。`;
-    const rule = `<div class="tl-borrow-rule" title="${esc(full)}">借來的技能固定 <b>${lv} 級</b>${rebirths >= BREAKTHROUGH_REBIRTHS ? '（已突破）' : `（轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`}，不用技能點・<i>關卡內借用還沒做</i> ⓘ</div>`;
+    const full = `自己的 6 條路線不用戴，有點就生效。副職專精天賦格放其他職業已精通的技能 1～3 路線（技能 30 點）或共用路線（20 點）；普攻、絕招不能放。`
+      + `第 2／3／4 格在轉生 ${TALENT_SLOT_UNLOCK_REBIRTHS.slice(1).join('／')} 次解鎖。副職專精天賦的技能固定 ${borrowSkillLevel(0)} 級，轉生 ${BREAKTHROUGH_REBIRTHS} 次獲得「突破」後固定 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級；不用技能點、不能升級。關卡內使用副職技能還沒做。`;
+    const rule = `<div class="tl-borrow-rule" title="${esc(full)}">副職技能固定 <b>${lv} 級</b>${rebirths >= BREAKTHROUGH_REBIRTHS ? '（已突破）' : `（轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`}，不用技能點・<i>關卡內使用整招還沒做</i> ⓘ</div>`;
     return `<div class="tl-slots">${cells}</div>${this.picking === null ? rule : this.pickerHtml()}`;
   }
 
@@ -497,7 +515,7 @@ export class TalentPage {
         <b>${esc(heroName(save, t.hero))}・${ROUTE_SLOT_NAMES[t.slot]}・${esc(t.name)}</b>
         <small>${why ? esc(why) : `★ 已精通（${pts} 點）`}</small></button>`;
     }).join('');
-    return `<div class="tl-picker"><div class="tl-picker-head">借用格 ${this.picking + 1}：選一條路線
+    return `<div class="tl-picker"><div class="tl-picker-head">副職專精天賦格 ${this.picking + 1}：選一條路線
       <button type="button" class="tl-pick-close" aria-label="關閉">✕</button></div>
       ${rows || '<p class="tl-desc muted">目前沒有其他職業的天賦樹。</p>'}</div>`;
   }
@@ -510,7 +528,7 @@ export class TalentPage {
     const p = st.presets[st.active];
     const lv = nodeLevel(p.alloc, f.tree, f.node.id);
     const lock = nodeLockReason(p.alloc, f.tree, f.node);
-    const addWhy = canAddPoint(p.alloc, this.heroKind, st.points, f.tree, f.node);
+    const addWhy = canAddPoint(p.alloc, this.heroKind, this.avail(), f.tree, f.node);
     const subWhy = canRemovePoint(p.alloc, f.tree, f.node);
     const pre = f.node.req ? f.tree.nodes.find((n) => n.id === f.node.req) : null;
     return `

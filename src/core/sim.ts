@@ -20,6 +20,7 @@ import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from '.
 import { talentAddedTags } from './systems/talents';
 import { sanitizeAttrs, type Attrs } from './data/attributes';
 import { diffEffects } from './data/difficulty';
+import { OUTER_MAX_LEVEL } from './data/outer-level';
 import { updateEnvHazards } from './systems/env-hazard';
 
 export interface PlayerSetup {
@@ -36,6 +37,8 @@ export interface PlayerSetup {
   attrs?: Partial<Attrs>;
   /** 天賦有效配點（2026-12-07，systems/talents.ts effectiveTalents；不填＝沒有天賦） */
   talents?: Record<string, Record<string, number>>;
+  /** 場外等級 1～50（2026-12-08；不填＝1 級，沒有加成）：進關卡時有這個等級的素質，關卡內等級仍從 1 開始 */
+  outerLevel?: number;
 }
 
 export interface GameConfig {
@@ -143,7 +146,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]!, affixes: ps.items[i]!.affixes?.map((a) => ({ ...a })) } : null)),
       bag: (ps.bag ?? []).map((b) => ({ ...b })),
       regen: 0, cdr: 0, armor: 0, blessUntil: 0, goddessReadyAt: { repair: 0, bless: 0 }, goldEarned: 0, goldMult: Math.max(1, ps.goldMult ?? 1), swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, spinTicks: 0, spinOn: false, guardUntil: 0, guardReduce: 0, guardOn: false, lethalStacks: 0, shieldHp: 0, shieldUntil: 0, oathUntil: 0, windGuardUntil: 0, windGuardPct: 0, lingerAmt: 0, lingerUntil: 0, lingerNextAt: 0, lingerBy: 0, sancBy: 0, sancUntil: 0, sancInspire: 0, sancWings: 0, sancWingsR: 0, killerUntil: 0, rollEndAt: -99, frenzyExt: 0, killDashUntil: 0, guardAbsorb: 0, wrathFlat: 0, echoUntil: 0, formationUntil: 0, neverFallAt: 0, stunUntil: 0, bleedStacks: 0, bleedUntil: 0, bleedNextAt: 0, bleedDmg: 0, hasteUntil: 0, furyUntil: 0,
-      level: 1, skillPoints: 0, skillLvBonus: 0,
+      level: 1, outerLevel: Math.max(1, Math.min(OUTER_MAX_LEVEL, Math.floor(ps.outerLevel ?? 1) || 1)), skillPoints: 0, skillLvBonus: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
       frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,

@@ -5,10 +5,13 @@ import { addStackToBag } from '../core/systems/trade';
 import { sanitizeAffixes } from '../core/data/affixes';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
-import { defaultHeroTalents, sanitizeHeroTalents, type HeroTalentState } from '../core/systems/talents';
-import { ATTR_MAX_TOTAL, attrTotal, emptyAttrs, sanitizeAttrs, type Attrs } from '../core/data/attributes';
+import { defaultHeroTalents, sanitizeHeroTalents, usedPoints, type HeroTalentState } from '../core/systems/talents';
+import { ATTR_MAX_TOTAL, ATTR_PER_REBIRTH, attrTotal, emptyAttrs, sanitizeAttrs, type Attrs } from '../core/data/attributes';
+import {
+  addOuterExp, canRebirth, outerExpGain, rebirthResetsTalents, sanitizeOuter, talentPointsFor, type OuterProgress,
+} from '../core/data/outer-level';
 
-/** 一位角色的屬性點（2026-12-07）：已分配的六項＋還沒分配的點數（正式來源是轉生素質藥水，現在先用測試按鈕加） */
+/** 一位角色的屬性點（2026-12-07）：已分配的六項＋還沒分配的點數（來源：轉生素質藥水 2026-12-08 起；另有裝備頁測試按鈕） */
 export interface HeroAttrState {
   alloc: Attrs;
   free: number;
@@ -28,6 +31,11 @@ export interface SaveData {
   clearedChapters: number[];
   /** 各章最高撐到第幾波 */
   bestWave: Record<number, number>;
+  /**
+   * 各地點×各難度的最佳紀錄（2026-12-08 使用者：每個難度分開記）：key＝「章:難度階數」（例如 '1:13'＝第 1 章困難 3），值＝撐到第幾波。
+   * 舊存檔沒有這欄時，原本不分難度的 bestWave 歸到普通 1。bestWave 仍保留＝不分難度的最高（裝備頁顯示用）。
+   */
+  bestByDiff: Record<string, number>;
   plays: number;
   /** 帳號共用的金錢（每次結算後保留） */
   gold: number;
@@ -47,12 +55,14 @@ export interface SaveData {
   talents: Partial<Record<HeroKind, HeroTalentState>>;
   /** 各角色的屬性點（2026-12-07；每個角色各自存、分配後不能重置） */
   attrs: Partial<Record<HeroKind, HeroAttrState>>;
-  /** 各角色的轉生次數（2026-12-07：轉生還沒實作，目前只有天賦頁的測試按鈕會改；借用格第 2／3／4 格看這個解鎖） */
+  /** 各角色的轉生次數（2026-12-08 起由正式轉生增加；天賦頁另有測試用 ±1；副職專精天賦格第 2／3／4 格、突破看這個） */
   rebirths: Partial<Record<HeroKind, number>>;
+  /** 各角色的場外等級與經驗（2026-12-08；舊存檔沒有＝1 級 0 經驗） */
+  outer: Partial<Record<HeroKind, OuterProgress>>;
 }
 
-/** 轉生次數上限（測試按鈕用；正式轉生做好再依規格調整，規格不設上限） */
-export const REBIRTH_TEST_MAX = 99;
+/** 轉生次數上限：規格不設上限，這裡只是防止存檔被改壞（測試按鈕也用這個） */
+export const REBIRTH_TEST_MAX = 9999;
 
 /** 名字最多幾個字 */
 export const NAME_MAX = 8;
@@ -77,7 +87,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {}, rebirths: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, bestByDiff: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {}, rebirths: {}, outer: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -159,6 +169,7 @@ export function loadSave(): SaveData {
       ...data,
       clearedChapters: Array.isArray(data.clearedChapters) ? data.clearedChapters : [],
       bestWave: typeof data.bestWave === 'object' && data.bestWave ? data.bestWave : {},
+      bestByDiff: cleanBestByDiff(data.bestByDiff, data.bestWave),
       gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
       loadouts,
       storage,
@@ -166,7 +177,8 @@ export function loadSave(): SaveData {
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       names: cleanNames(data.names),
       rebirths: cleanRebirths(data.rebirths),
-      talents: cleanTalents(data.talents, cleanRebirths(data.rebirths)),
+      outer: cleanOuter(data.outer),
+      talents: cleanTalents(data.talents, cleanRebirths(data.rebirths), cleanOuter(data.outer)),
       attrs: cleanAttrs(data.attrs),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
@@ -177,13 +189,150 @@ export function loadSave(): SaveData {
   }
 }
 
-function cleanTalents(v: unknown, rebirths: SaveData['rebirths']): SaveData['talents'] {
+function cleanTalents(v: unknown, rebirths: SaveData['rebirths'], outer: SaveData['outer']): SaveData['talents'] {
   const out: SaveData['talents'] = {};
   if (!v || typeof v !== 'object') return out;
   for (const [k, t] of Object.entries(v as Record<string, unknown>)) {
-    if (k in HEROES) out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind, rebirths[k as HeroKind] ?? 0);
+    if (!(k in HEROES)) continue;
+    const rb = rebirths[k as HeroKind] ?? 0;
+    out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind, rb, (bonus) => talentPointsFor(outer[k as HeroKind]?.lv ?? 1, rb, bonus));
   }
   return out;
+}
+
+function cleanBestByDiff(v: unknown, oldBest: unknown): SaveData['bestByDiff'] {
+  const out: SaveData['bestByDiff'] = {};
+  if (v && typeof v === 'object') {
+    for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+      const w = Math.floor(Number(n) || 0);
+      if (/^\d+:\d+$/.test(k) && w > 0) out[k] = w;
+    }
+    return out;
+  }
+  // 舊存檔：不分難度的紀錄歸到普通 1（第 1 階）
+  if (oldBest && typeof oldBest === 'object') {
+    for (const [c, n] of Object.entries(oldBest as Record<string, unknown>)) {
+      const w = Math.floor(Number(n) || 0);
+      if (/^\d+$/.test(c) && w > 0) out[bestKey(Number(c), 1)] = w;
+    }
+  }
+  return out;
+}
+
+function bestKey(chapter: number, tier: number): string {
+  return `${chapter}:${tier}`;
+}
+
+/** 某章某難度的最佳紀錄（撐到第幾波；沒有＝0） */
+export function bestWaveAt(data: SaveData, chapter: number, tier: number): number {
+  return data.bestByDiff[bestKey(chapter, tier)] ?? 0;
+}
+
+function cleanOuter(v: unknown): SaveData['outer'] {
+  const out: SaveData['outer'] = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, o] of Object.entries(v as Record<string, unknown>)) {
+    if (k in HEROES) out[k as HeroKind] = sanitizeOuter(o);
+  }
+  return out;
+}
+
+/** 某角色的場外等級與經驗（沒有資料＝1 級 0 經驗；回傳的物件可直接修改後 writeSave） */
+export function getOuter(data: SaveData, hero: HeroKind): OuterProgress {
+  return (data.outer[hero] ??= { lv: 1, exp: 0 });
+}
+
+/** 某角色目前可用的天賦點數：min(90, 場外等級＋5×轉生次數＋測試加點) */
+export function talentPoints(data: SaveData, hero: HeroKind): number {
+  return talentPointsFor(data.outer[hero]?.lv ?? 1, getRebirths(data, hero), data.talents[hero]?.points ?? 0);
+}
+
+/** 可用點數變少時（測試按鈕、轉生）：用掉的點數超過可用點數的方案，配點整組退回 */
+export function clampTalentAllocs(data: SaveData, hero: HeroKind): void {
+  const st = data.talents[hero];
+  if (!st) return;
+  const avail = talentPoints(data, hero);
+  for (const p of st.presets) if (usedPoints(p.alloc, hero) > avail) p.alloc = {};
+}
+
+/** 結算時帶回場外經驗（顯示單位）；回傳帶回多少、升級前後 */
+export interface OuterGainResult {
+  gain: number;
+  before: OuterProgress;
+  after: OuterProgress;
+  levels: number;
+}
+
+/** 轉生預覽／結果 */
+export interface RebirthInfo {
+  /** 轉生後的次數 */
+  rebirths: number;
+  /** 這次有沒有給素質藥水（六項合計已滿就不給，之後改給其他獎勵） */
+  potion: boolean;
+  /** 給了幾點屬性點（素質藥水） */
+  attrPoints: number;
+  /** 天賦有沒有全退（第 18 轉起畢業不退） */
+  talentsReset: boolean;
+  /** 轉生後可用天賦點數 */
+  talentPointsAfter: number;
+}
+
+/** 素質藥水還能給幾點（已分配＋未分配 加起來不超過六項合計上限） */
+function potionRoom(data: SaveData, hero: HeroKind): number {
+  const a = data.attrs[hero];
+  return a ? ATTR_MAX_TOTAL - attrTotal(a.alloc) - a.free : ATTR_MAX_TOTAL;
+}
+
+/** 轉生預覽（不改存檔）；不能轉生回傳 null */
+export function rebirthPreview(data: SaveData, hero: HeroKind): RebirthInfo | null {
+  if (!canRebirth(getOuterRO(data, hero))) return null;
+  const rebirths = getRebirths(data, hero) + 1;
+  const room = potionRoom(data, hero);
+  const attrPoints = Math.min(ATTR_PER_REBIRTH, room);
+  return {
+    rebirths, potion: attrPoints > 0, attrPoints,
+    talentsReset: rebirthResetsTalents(rebirths),
+    talentPointsAfter: talentPointsFor(1, rebirths, data.talents[hero]?.points ?? 0),
+  };
+}
+
+function getOuterRO(data: SaveData, hero: HeroKind): OuterProgress {
+  return data.outer[hero] ?? { lv: 1, exp: 0 };
+}
+
+/**
+ * 轉生（2026-12-08）：場外 50 級才能轉；等級回 1、經驗歸 0；轉生次數 +1；
+ * 素質藥水 +3 屬性點（每屬性 60、六項合計 120 已滿就不給 → onPotionFull 接口，之後的其他獎勵接這裡）；
+ * 永久天賦點數 +5（公式自動算）；天賦 5 組方案的配點全退（第 18 轉起畢業不退）。成功回傳結果，不能轉回傳 null。
+ */
+export function doRebirth(hero: HeroKind): RebirthInfo | null {
+  const data = loadSave();
+  const info = rebirthPreview(data, hero);
+  if (!info) return null;
+  data.outer[hero] = { lv: 1, exp: 0 };
+  data.rebirths[hero] = info.rebirths;
+  if (info.potion) getAttrs(data, hero).free += info.attrPoints;
+  else onPotionFull(data, hero);
+  if (info.talentsReset) {
+    const st = getTalents(data, hero);
+    for (const p of st.presets) p.alloc = {};
+  }
+  clampTalentAllocs(data, hero);
+  writeSave(data);
+  return info;
+}
+
+/** 素質藥水全滿後的轉生獎勵（規格：之後改給轉生天賦、外觀、稱號；還沒定，先留接口不給東西） */
+function onPotionFull(_data: SaveData, _hero: HeroKind): void {
+  // 之後的其他獎勵接在這裡
+}
+
+/** 測試用：直接調整場外等級（經驗歸 0）。天賦點數變少時退掉超出的方案 */
+export function setOuterLevelTest(hero: HeroKind, lv: number): void {
+  const data = loadSave();
+  data.outer[hero] = sanitizeOuter({ lv, exp: 0 });
+  clampTalentAllocs(data, hero);
+  writeSave(data);
 }
 
 function cleanRebirths(v: unknown): SaveData['rebirths'] {
@@ -196,7 +345,7 @@ function cleanRebirths(v: unknown): SaveData['rebirths'] {
   return out;
 }
 
-/** 某角色的轉生次數（轉生還沒實作：沒有資料＝0） */
+/** 某角色的轉生次數（沒有資料＝0） */
 export function getRebirths(data: SaveData, hero: HeroKind): number {
   return data.rebirths[hero] ?? 0;
 }
@@ -263,10 +412,21 @@ export function upgradeStorage(): string | null {
 export function recordResult(
   chapter: number, reachedWave: number, cleared: boolean,
   hero: HeroKind, goldEarned: number, loadout: Loadout, returned: ItemStack[],
-): { save: SaveData; overflow: { count: number; gold: number } } {
+  /** 這場關卡內獲得的經驗（帶回場外經驗用；已含難度 EXP 倍率） */
+  inGameExp = 0,
+  /** 難度階數 1～30（最佳紀錄依難度分開記） */
+  tier = 1,
+): { save: SaveData; overflow: { count: number; gold: number }; outer: OuterGainResult } {
   const data = loadSave();
   data.plays += 1;
+  // 場外經驗（2026-12-08）：打贏帶回 0.1%、打輸 0.001%（顯示放大 100 倍）
+  const before = { ...getOuter(data, hero) };
+  const gain = outerExpGain(inGameExp, cleared);
+  const { next, levels } = addOuterExp(before, gain);
+  data.outer[hero] = next;
   data.bestWave[chapter] = Math.max(data.bestWave[chapter] ?? 0, reachedWave);
+  const bk = bestKey(chapter, tier);
+  data.bestByDiff[bk] = Math.max(data.bestByDiff[bk] ?? 0, reachedWave);
   if (cleared && !data.clearedChapters.includes(chapter)) data.clearedChapters.push(chapter);
   data.gold = Math.max(0, Math.floor(data.gold + Math.max(0, goldEarned)));
   data.loadouts[hero] = sanitizeLoadout(loadout);
@@ -280,7 +440,7 @@ export function recordResult(
   }
   data.gold += overflow.gold;
   writeSave(data);
-  return { save: data, overflow };
+  return { save: data, overflow, outer: { gain, before, after: { ...next }, levels } };
 }
 
 /**

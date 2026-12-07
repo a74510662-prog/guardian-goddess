@@ -272,6 +272,8 @@ export interface Hero extends Positioned {
   furyUntil: number;
   /** 角色等級（每一關從 1 開始） */
   level: number;
+  /** 場外等級（2026-12-08，進關卡時帶入、關卡內不變）：素質＝關卡內等級＋場外等級−1 級的素質（場外 1 級＝沒有加成） */
+  outerLevel: number;
   /** 還沒分配的技能點 */
   skillPoints: number;
   /** 各技能等級（0＝還沒學；配點的等級，戰鬥用的等級請用 leveling.ts skillLv） */

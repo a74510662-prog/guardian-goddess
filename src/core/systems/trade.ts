@@ -20,7 +20,8 @@ import { recordHeal } from './stats';
 export function recomputeStats(ctx: Ctx, h: Hero): void {
   const now = ctx.s.time;
   const mult = (now < h.blessUntil ? GODDESS.bless.atkMult : 1) * (now < h.furyUntil ? BUFFS.fury.atkMult! : 1);
-  const st = computeStats(h.kind, h.items, mult, h.level, h.attrs);
+  // 場外等級（2026-12-08）1:1 加在素質上：關卡內 L 級＋場外 N 級＝L＋N−1 級的素質
+  const st = computeStats(h.kind, h.items, mult, h.level + h.outerLevel - 1, h.attrs);
   if (now < h.hasteUntil) st.speed += BUFFS.haste.speed!;
   // 騎士之誓（借用格戴著也算）：鋼鐵之軀（生命上限）、厚重鎧甲（護甲）、不屈意志（生命恢復＝生命上限×）
   const oath = oathStats(h);

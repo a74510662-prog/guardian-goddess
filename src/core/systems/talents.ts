@@ -19,7 +19,11 @@ export interface TalentPreset {
 }
 
 export interface HeroTalentState {
-  /** 可用天賦點數（場外等級還沒做：先由測試按鈕加，上限 TALENT_POINT_CAP） */
+  /**
+   * 測試用加點（2026-12-08 起）：天賦頁測試按鈕加的點數，正式遊戲是 0。
+   * 可用點數＝min(90, 場外等級＋5×轉生次數＋這個)，見 data/outer-level.ts talentPointsFor、save/storage.ts talentPoints。
+   * （存檔欄位名沿用 points；2026-12-07 第一版的點數本來就全部是測試按鈕加的）
+   */
   points: number;
   /** 使用中的方案 0～4 */
   active: number;
@@ -146,10 +150,10 @@ export function activeAlloc(all: AllTalents, hero: HeroKind): TalentAlloc {
 /** 這條路線能不能被借（不看格子）：要是其他職業的技能 1～3／共用路線，且借出角色目前方案已精通；不行回傳原因 */
 export function borrowReason(tree: TalentTree, hero: HeroKind, all: AllTalents): string | null {
   if (tree.hero === hero) return '自己的路線不用戴：有點就生效';
-  if (!BORROWABLE_ROUTES.includes(tree.slot)) return '普攻、絕招路線不能借';
+  if (!BORROWABLE_ROUTES.includes(tree.slot)) return '普攻、絕招路線不能放進副職專精天賦格';
   const need = masteryAt(tree)!;
   const pts = routePoints(activeAlloc(all, tree.hero), tree);
-  if (pts < need) return `借出角色還沒精通（目前方案 ${pts} / ${need} 點）`;
+  if (pts < need) return `該職業還沒精通（目前方案 ${pts} / ${need} 點）`;
   return null;
 }
 
@@ -213,7 +217,11 @@ export function respecConflicts(
  * 舊格式（2026-12-07 前：本職 2／副職專精 1／共用 1）：本職格、共用格不用了（自己的路線有點就生效），
  * 舊的副職專精格（第 3 格）內容放進新的第 1 格。
  */
-export function sanitizeHeroTalents(raw: unknown, hero: HeroKind, rebirths = 0): HeroTalentState {
+export function sanitizeHeroTalents(
+  raw: unknown, hero: HeroKind, rebirths = 0,
+  /** 依測試加點算出可用點數（不給＝只算測試加點，舊行為） */
+  available: (testBonus: number) => number = (b) => b,
+): HeroTalentState {
   const out = defaultHeroTalents();
   if (!raw || typeof raw !== 'object') return out;
   const r = raw as Partial<HeroTalentState>;
@@ -240,7 +248,7 @@ export function sanitizeHeroTalents(raw: unknown, hero: HeroKind, rebirths = 0):
         if (!treeValid(alloc, tree)) delete alloc[tid];
       }
     }
-    if (usedPoints(alloc, hero) > out.points) alloc = {};
+    if (usedPoints(alloc, hero) > Math.min(TALENT_POINT_CAP, available(out.points))) alloc = {};
     const rawSlots: unknown[] = Array.isArray(p.slots) ? (oldFormat ? [p.slots[2]] : p.slots) : [];
     const preset: TalentPreset = { name, alloc, slots: emptyPreset().slots };
     for (let k = 0; k < TALENT_SLOT_COUNT; k++) {

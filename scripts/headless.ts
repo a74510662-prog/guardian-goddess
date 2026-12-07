@@ -34,7 +34,9 @@ for (const spec of (process.env.TALENTS ?? '').split(',').filter(Boolean)) {
 }
 // DIFF=hard:3、DIFF=困難3 或 DIFF=13（1～30 階）：指定難度（2026-12-07）；不填＝普通 1
 const difficulty = parseDiff(process.env.DIFF);
-const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents }], difficulty });
+// 場外等級（2026-12-08）：OUTLV=30 ＝進關卡時有 30 級素質（不填＝1 級，和沒有場外等級時一樣）
+const outerLevel = Number(process.env.OUTLV) || 1;
+const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents, outerLevel }], difficulty });
 const evades = { dodge: 0, evade: 0 };
 /** 地獄環境傷害：落下次數、打中次數（機器人不會躲） */
 const hazard = { n: 0, hit: 0 };
@@ -228,6 +230,7 @@ while (tick < 20 * 60 * 30) {
 
 const s = sim.state;
 // 有指定難度才印（普通 1 時輸出和以前一樣）
+if (process.env.OUTLV) console.log(`場外等級=${outerLevel}`);
 if (process.env.DIFF) console.log(`難度=${diffLabel(difficulty)}（第 ${difficulty} 階）${JSON.stringify(s.diff)}${s.diff.envDamage ? ` 環境傷害 落下${hazard.n} 打中${hazard.hit}（機器人不會躲）` : ''}`);
 console.log(waveLog.join('\n'));
 const bossLeft = s.enemies.find((e) => e.boss);

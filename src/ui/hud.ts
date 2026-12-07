@@ -923,7 +923,7 @@ export class Hud {
 
   /** 換頭像（外觀） */
   /** 切換操作台顯示的英雄（名稱、稱號、技能格） */
-  /** 操作台天賦欄（借用格）4 格 */
+  /** 操作台天賦欄（副職專精天賦格）4 格 */
   private readonly talentEls: HTMLElement[] = [];
 
   private talentTip(i: number): string {
@@ -932,13 +932,13 @@ export class Hud {
     if (!kind) return '';
     const b = borrowSlots(kind, save.talents, getRebirths(save, kind))[i];
     const lv = borrowSkillLevel(getRebirths(save, kind));
-    const rule = `<div class="tip-desc">借用格：放其他職業已精通的技能 1～3 或共用路線（在主選單「天賦」設定）。借來的技能固定 ${lv} 級。<br>關卡內使用借來的技能還沒做。</div>`;
-    if (b.locked) return `<b>借用格 ${i + 1}</b><span class="tip-tag">${b.locked}</span>${rule}`;
-    if (!b.tree) return `<b>借用格 ${i + 1}</b><span class="tip-tag">空</span>${rule}`;
+    const rule = `<div class="tip-desc">副職專精天賦格：放其他職業已精通的技能 1～3 或共用路線（在主選單「天賦」設定）。副職技能固定 ${lv} 級。<br>關卡內使用副職技能整招還沒做。</div>`;
+    if (b.locked) return `<b>副職專精天賦格 ${i + 1}</b><span class="tip-tag">${b.locked}</span>${rule}`;
+    if (!b.tree) return `<b>副職專精天賦格 ${i + 1}</b><span class="tip-tag">空</span>${rule}`;
     return `<b>${b.tree.name}</b><span class="tip-tag">${heroName(save, b.tree.hero)}${b.inactive ? '・失效' : ''}</span>${b.inactive ? `<div class="tip-desc">${b.inactive}</div>` : ''}${rule}`;
   }
 
-  /** 依存檔更新天賦欄（借用格）的顯示 */
+  /** 依存檔更新天賦欄（副職專精天賦格）的顯示 */
   private refreshTalentSlots(kind: HeroKind): void {
     const save = loadSave();
     const list = borrowSlots(kind, save.talents, getRebirths(save, kind));
