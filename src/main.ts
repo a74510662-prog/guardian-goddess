@@ -32,7 +32,7 @@ import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
 import { GameCursor } from './ui/cursor';
 import { SettingsPanel } from './ui/settings-panel';
-import { actionFor, onSettings, settings, type Settings } from './settings';
+import { actionFor, KEY_ACTIONS, onSettings, settings, type Settings } from './settings';
 import { GamepadInput } from './input/gamepad';
 import './settings.css';
 
@@ -81,6 +81,8 @@ async function boot(): Promise<void> {
   pad.onRotate = (rad) => { if (running) view.rotateRad(rad); };
   pad.onZoom = (r) => { if (running) view.zoomScale(r); };
   pad.onConnect = (_name, on) => { if (running) hud.toast(on ? '🎮 已連接手把' : '🎮 手把已中斷', on); };
+  pad.actionName = (a) => (KEY_ACTIONS.find((x) => x.id === a)?.name ?? a).replace(/（.*）/, '');
+  pad.canHint = () => running && !paused;
   const bag = new BagPanel(app);
   const skillPanel = new SkillPanel(app);
   let dialog: TradeDialog | null = null;

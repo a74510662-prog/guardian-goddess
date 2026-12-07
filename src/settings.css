@@ -155,3 +155,17 @@
 .st-taunt { background: #6a5ad0; }
 /* 有狀態小標時，僵直標籤往上讓位 */
 .hpbar .st-tags ~ .stun-tag, .hpbar:has(.st-tags:not(:empty)) .stun-tag { bottom: 24px; }
+
+/* 2026-12-08 手把組合按法：按住 LB／RB 時畫面下方的對照提示 */
+.pad-hint {
+  position: fixed; left: 50%; bottom: 250px; transform: translateX(-50%); z-index: 60;
+  display: none; gap: 10px; align-items: center; pointer-events: none;
+  padding: 8px 14px; border-radius: 12px; background: rgba(40, 28, 16, 0.82); color: #fff4dc;
+  font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.pad-hint b { color: #ffd27a; margin-right: 4px; }
+.pad-hint span { display: inline-flex; align-items: center; gap: 5px; }
+.pad-hint i {
+  font-style: normal; font-weight: 700; width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; background: #f2e2bf; color: #4a3018; font-size: 13px;
+}
