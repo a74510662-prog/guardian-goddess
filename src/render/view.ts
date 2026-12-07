@@ -1442,7 +1442,10 @@ export class GameView {
         mat.opacity = fade * (0.45 + Math.sin(this.vt * 12) * 0.1);
         // 本體旋轉 6 格＋腳下漩渦 4 格（面向鏡頭，輕微呼吸縮放）
         const t = this.vt - v.born;
-        const grow = Math.min(1, t / 0.3);
+        // 天賦「火焰龍捲」：半徑變大時整個跟著放大
+        const r0 = (v.ground.userData.r0 ??= zn.radius) as number;
+        const grow = Math.min(1, t / 0.3) * (zn.radius / r0);
+        v.ground.scale.setScalar(zn.radius / r0);
         v.art.forEach((art, i) => {
           const m = art.material as THREE.MeshBasicMaterial;
           m.opacity = fade;

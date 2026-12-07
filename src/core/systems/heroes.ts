@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { FIRE_ARROW_TALENT, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { FIRE_ARROW_TALENT, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -269,7 +269,9 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
   // 投射物 +N（投射物標籤）：多 N 道龍捲風，依距離追不同的敵人
-  const n = 1 + countExtraFor(h, 'fireStorm');
+  // 天賦：雙子風暴（多幾道）、長燃旋風、擴大、火焰龍捲、炎獄漩渦、引火、熾焰之心
+  const tf = fireStormTalent(h);
+  const n = 1 + countExtraFor(h, 'fireStorm') + tf.extraCount;
   const targets = [target, ...enemiesInRange(ctx, h.x, h.y, fs.range).filter((e) => e !== target)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))].slice(0, n);
   for (let i = 0; i < n; i++) {
@@ -283,8 +285,11 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     const id = ctx.s.nextId++;
     ctx.s.zones.push({
       id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
-      radius: fs.radius * areaMultFor(h, 'fireStorm'), endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
+      radius: fs.radius * areaMultFor(h, 'fireStorm') * tf.radiusMult, endAt: now + fs.duration + tf.extraDuration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
       damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'fireStorm'), speed: fs.speed, targetId: t.id,
+      born: now, baseRadius: fs.radius * areaMultFor(h, 'fireStorm') * tf.radiusMult,
+      ...(tf.growth > 0 ? { growth: tf.growth } : {}), ...(tf.pull > 0 ? { pull: tf.pull, slow: tf.slow } : {}),
+      ...(tf.kindle ? { kindle: true } : {}), ...(tf.vuln > 0 ? { vuln: tf.vuln } : {}),
     });
     ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
   }

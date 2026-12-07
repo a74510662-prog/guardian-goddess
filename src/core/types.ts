@@ -402,6 +402,9 @@ export interface Enemy extends Positioned {
   frozenUntil: number;
   freezeReadyAt: number;
   slowUntil: number;
+  /** 範圍緩速（天賦炎獄漩渦，2026-12-07）：比例與到期時間（每 tick 由風暴刷新） */
+  zoneSlow: number;
+  zoneSlowUntil: number;
   /** Boss 獸人戰士的技能狀態（只有 Boss 有） */
   bossState?: BossState;
   /** 野區野怪才有 */
@@ -442,6 +445,14 @@ export interface Zone extends Positioned {
   speed: number;
   /** 正在追的敵人（0＝沒有） */
   targetId: EntityId;
+  /** 天賦（火風暴，2026-12-07）：生成時間與初始半徑（火焰龍捲：每秒半徑 +growth 比例）、吸力、緩速比例、引火、熾焰之心易傷比例 */
+  born?: number;
+  baseRadius?: number;
+  growth?: number;
+  pull?: number;
+  slow?: number;
+  kindle?: boolean;
+  vuln?: number;
 }
 export interface Projectile extends Positioned {
   kind: ProjectileKind;

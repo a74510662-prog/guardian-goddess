@@ -83,6 +83,9 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
   if (phys && src!.physBonus > 0) amount += src!.physBonus;
+  // 天賦「熾焰之心」：站在有這個天賦的火風暴裡，受到全隊任何來源的傷害提高（多道風暴取最高）
+  const vuln = stormVuln(ctx, e);
+  if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
   if (e.armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + e.armor)));
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
@@ -186,6 +189,16 @@ function wildfire(ctx: Ctx, dead: Enemy, time: number): void {
   }
 }
 
+/** 敵人站在「熾焰之心」火風暴裡的易傷比例 */
+function stormVuln(ctx: Ctx, e: Enemy): number {
+  let v = 0;
+  for (const z of ctx.s.zones) {
+    if (!z.vuln || z.vuln <= v || ctx.s.time >= z.endAt) continue;
+    if (Math.hypot(z.x - e.x, z.y - e.y) - e.radius <= z.radius) v = z.vuln;
+  }
+  return v;
+}
+
 /** 記一筆輸出傷害（Boss 與一般敵人分開；野怪算一般敵人） */
 function addDealt(h: Hero, e: Enemy, key: string, amount: number): void {
   if (amount <= 0) return;
@@ -198,7 +211,7 @@ export function updateEnemyStatus(ctx: Ctx): void {
   const now = ctx.s.time;
   for (const e of ctx.s.enemies) {
     if (e.hp <= 0) continue;
-    e.speed = e.speedBase * (now < e.slowUntil ? ELEMENT_STONE.bossSlowMult : 1);
+    e.speed = e.speedBase * (now < e.slowUntil ? ELEMENT_STONE.bossSlowMult : 1) * (now < e.zoneSlowUntil ? 1 - e.zoneSlow : 1);
     if (e.burnUntil > 0 && now >= e.burnNextAt && e.burnNextAt <= e.burnUntil + DT / 2) {
       e.burnNextAt += ELEMENT_STONE.burnTick;
       damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });

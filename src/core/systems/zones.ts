@@ -11,11 +11,21 @@ export function updateZones(ctx: Ctx): void {
   const keep: Zone[] = [];
   for (const z of s.zones) {
     if (now >= z.endAt) continue;
+    // 天賦「火焰龍捲」：風暴越久越大
+    if (z.growth && z.baseRadius && z.born !== undefined) z.radius = z.baseRadius * (1 + z.growth * (now - z.born));
     if (z.kind === 'fireStorm') moveStorm(ctx, z);
+    // 天賦「炎獄漩渦」：風暴內敵人緩速（每 tick 刷新，離開後 0.2 秒恢復）
+    if (z.slow) {
+      for (const e of s.enemies) {
+        if (e.hp <= 0 || !e.inside || dist(z.x, z.y, e.x, e.y) - e.radius > z.radius) continue;
+        e.zoneSlow = now < e.zoneSlowUntil ? Math.max(e.zoneSlow, z.slow) : z.slow;
+        e.zoneSlowUntil = now + 0.2;
+      }
+    }
     if (now >= z.nextTickAt) {
       z.nextTickAt += z.tickInterval;
       // 焦土（天賦）：不直接傷害，只點燃範圍內敵人（法師燃燒）
-      const owner = z.kind === 'scorch' ? findHero(s, z.ownerId) : undefined;
+      const owner = z.kind === 'scorch' || z.kindle ? findHero(s, z.ownerId) : undefined;
       for (const e of s.enemies) {
         if (e.hp <= 0 || !e.inside) continue;
         if (dist(z.x, z.y, e.x, e.y) - e.radius > z.radius) continue;
@@ -23,6 +33,8 @@ export function updateZones(ctx: Ctx): void {
           if (owner) applyMageBurn(owner, e, now);
           continue;
         }
+        // 天賦「引火」：被風暴碰到的敵人燃燒
+        if (z.kindle && owner) applyMageBurn(owner, e, now);
         const { amount, crit } = rollDamage(ctx, z.baseAtk, z.damageMult);
         damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: z.ownerId, skill: z.kind });
       }
@@ -62,10 +74,11 @@ function moveStorm(ctx: Ctx, z: Zone): void {
       z.y += (dy / len) * step;
     }
   }
-  if (FIRE_MAGE.fireStorm.pull > 0) pull(s.enemies, z);
+  const pullK = z.pull ?? FIRE_MAGE.fireStorm.pull;
+  if (pullK > 0) pull(s.enemies, z, pullK);
 }
 
-function pull(enemies: Enemy[], z: Zone): void {
+function pull(enemies: Enemy[], z: Zone, strength: number): void {
   const reach = z.radius * 1.8;
   for (const e of enemies) {
     if (e.hp <= 0 || !e.inside) continue;
@@ -74,7 +87,7 @@ function pull(enemies: Enemy[], z: Zone): void {
     const d = Math.hypot(dx, dy);
     if (d > reach || d < 0.35) continue;
     // 吸力：越靠近外圈越弱，耐擊退的敵人較不受影響
-    const k = FIRE_MAGE.fireStorm.pull * (1 - d / reach) * (1 - e.knockResist) * DT;
+    const k = strength * (1 - d / reach) * (1 - e.knockResist) * DT;
     e.x += (dx / d) * k;
     e.y += (dy / d) * k;
   }

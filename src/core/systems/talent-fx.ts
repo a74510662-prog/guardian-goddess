@@ -87,6 +87,38 @@ export function fireArrowSecondVolley(h: Pick<Hero, 'talents'>): boolean {
   return tl(h, MAGE_ARROW, 'secondVolley') > 0;
 }
 
+// ---------- 火焰法師・技能 2「火風暴」 ----------
+const MAGE_STORM = 'fireMage.skill2';
+
+/** 火風暴天賦數值（草案） */
+export const FIRE_STORM_TALENT = {
+  durationPerLv: 0.4,
+  radiusPerLv: 0.08,
+  vulnPerLv: 0.05,
+  /** 炎獄漩渦：吸力（原本 1.6 的 50／75／100%）、緩速 */
+  pull: [0.8, 1.2, 1.6], slow: [0.15, 0.22, 0.3],
+  /** 火焰龍捲：每級每秒半徑 +4% */
+  growthPerLv: 0.04,
+} as const;
+
+/** 火風暴生成時要帶的天賦參數 */
+export function fireStormTalent(h: Pick<Hero, 'talents'>): {
+  extraDuration: number; radiusMult: number; extraCount: number; growth: number; pull: number; slow: number; kindle: boolean; vuln: number;
+} {
+  const T = FIRE_STORM_TALENT;
+  const inferno = tl(h, MAGE_STORM, 'infernoVortex');
+  return {
+    extraDuration: T.durationPerLv * tl(h, MAGE_STORM, 'longStorm'),
+    radiusMult: 1 + T.radiusPerLv * tl(h, MAGE_STORM, 'expand'),
+    extraCount: tl(h, MAGE_STORM, 'twinStorm'),
+    growth: T.growthPerLv * tl(h, MAGE_STORM, 'tornado'),
+    pull: inferno > 0 ? T.pull[inferno - 1] : 0,
+    slow: inferno > 0 ? T.slow[inferno - 1] : 0,
+    kindle: tl(h, MAGE_STORM, 'kindle') > 0,
+    vuln: T.vulnPerLv * tl(h, MAGE_STORM, 'blazeHeart'),
+  };
+}
+
 // ---------- 共用：各技能的增傷／暴擊（damageEnemy 每次命中呼叫） ----------
 
 /** 敵人是否燃燒中（法師燃燒或火原石燃燒都算） */
@@ -101,6 +133,8 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
     case 'fireArrow':
       return 0.03 * tl(h, MAGE_ARROW, 'hotTip') + 0.2 * tl(h, MAGE_ARROW, 'meteor')
         + (isBurning(e, time) ? 0.04 * tl(h, MAGE_ARROW, 'chaseBurn') : 0);
+    case 'fireStorm':
+      return 0.03 * tl(h, MAGE_STORM, 'stormPower') + (isBurning(e, time) ? 0.04 * tl(h, MAGE_STORM, 'flameVortex') : 0);
     default: return 0;
   }
 }
@@ -111,6 +145,7 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy): number {
   switch (skill) {
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
     case 'fireArrow': return 0.02 * tl(h, MAGE_ARROW, 'precise');
+    case 'fireStorm': return 0.02 * tl(h, MAGE_STORM, 'scorchWind');
     default: return 0;
   }
 }
