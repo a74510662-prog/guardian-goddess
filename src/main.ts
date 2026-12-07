@@ -1,4 +1,5 @@
 // 主程式：固定頻率推進規則層（每秒 20 次），畫面層每幀補幀。
+import { extraKeep } from './core/systems/talent-fx';
 import { Sound } from './audio/sound';
 import './style.css';
 import './trade.css';
@@ -255,6 +256,7 @@ async function boot(): Promise<void> {
       overflowCount: overflow.count, overflowGold: overflow.gold,
       equipUsed, storageUsed, storageCap: cap,
       bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
+      keepMax: LOOT.keepMax + extraKeep(hero),
     }, (indices) => {
       // 賣出其餘：每件只能賣一次
       const fresh = indices.filter((i) => loot[i] && !sold.has(i));
@@ -264,7 +266,7 @@ async function boot(): Promise<void> {
       commitOnHide = null;
       window.removeEventListener('pagehide', onHide);
       // 領取玩家選的掉落（沒過關付買回價）
-      const chosen = picks.filter((i) => !sold.has(i)).map((i) => loot[i]).filter(Boolean).slice(0, victory ? LOOT.keepMax : LOOT.buybackMax);
+      const chosen = picks.filter((i) => !sold.has(i)).map((i) => loot[i]).filter(Boolean).slice(0, victory ? LOOT.keepMax + extraKeep(hero) : LOOT.buybackMax);
       if (chosen.length) {
         const cost = victory ? 0 : chosen.reduce((a, l) => a + lootBuybackPrice(l.stack), 0);
         if (victory || loadSave().gold >= cost) claimLoot(hero.kind, chosen.map(toPick), -cost);

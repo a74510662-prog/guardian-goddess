@@ -715,3 +715,50 @@ export function deathArrowTalent(h: Pick<Hero, 'talents'>): {
 function anySkillDmg(h: Hero, e: Enemy, time: number): number {
   return e.markBy === h.id && e.markUntil > time ? DEATH_TALENT.markPerLv * tl(h, ARCHER_ULT, 'deathMark') : 0;
 }
+
+// ---------- 弓箭手・共用「開拓者之路」（可借用：其他職業戴在借用格也生效） ----------
+const PIONEER = 'archer.common';
+
+/** 開拓者之路數值（草案）。掉落率加成是「相對」的（基礎掉落率 ×（1＋加成）），開路先鋒範圍 6 公尺是暫定 */
+export const PIONEER_TALENT = {
+  swiftPerLv: 0.03, scavPerLv: 0.04, wildPerLv: 0.04, dashPerLv: 0.04, dashDuration: 3, treasurePerLv: 0.06,
+  freePerLv: 0.1, lightAbove: 0.8, lightPerLv: 0.04, pioneerPerPct: 0.005, vanguardPerLv: 0.03, vanguardRadius: 6,
+} as const;
+
+/** 開拓者之路的移動速度加成（0.1＝+10%，不含開路先鋒）：疾行、荒野行者（城牆外）、獵殺衝刺、輕裝疾走 */
+export function pioneerSpeedAdd(h: Pick<Hero, 'talents' | 'killDashUntil' | 'hp' | 'maxHp'>, now: number, outsideWall: boolean): number {
+  const T = PIONEER_TALENT;
+  return T.swiftPerLv * tl(h, PIONEER, 'swiftPace')
+    + (outsideWall ? T.wildPerLv * tl(h, PIONEER, 'wildWalker') : 0)
+    + (now < h.killDashUntil ? T.dashPerLv * tl(h, PIONEER, 'killDash') : 0)
+    + (h.hp > h.maxHp * T.lightAbove ? T.lightPerLv * tl(h, PIONEER, 'lightRun') : 0);
+}
+
+/** 開路先鋒：這位英雄給附近隊友的移動速度加成 */
+export function vanguardAdd(h: Pick<Hero, 'talents'>): number {
+  return PIONEER_TALENT.vanguardPerLv * tl(h, PIONEER, 'vanguard');
+}
+
+/** 擊殺時：獵殺衝刺計時 */
+export function pioneerOnKill(h: Hero, time: number): void {
+  if (tl(h, PIONEER, 'killDash') > 0) h.killDashUntil = time + PIONEER_TALENT.dashDuration;
+}
+
+/** 掉落率倍率（第 1 層）：拾荒者、獵寶人（菁英與野怪據點）、開拓者之道（移動速度比基礎高 1%＝+0.5%） */
+export function dropRateMult(h: Hero, eliteOrCamp: boolean): number {
+  const T = PIONEER_TALENT;
+  let add = T.scavPerLv * tl(h, PIONEER, 'scavenger');
+  if (eliteOrCamp) add += T.treasurePerLv * tl(h, PIONEER, 'treasureHunter');
+  if (tl(h, PIONEER, 'pioneerWay') > 0) add += T.pioneerPerPct * Math.floor(speedAboveBase(h) * 100);
+  return 1 + add;
+}
+
+/** 不羈步伐：異常抗性加成 */
+export function pioneerStatusResist(h: Pick<Hero, 'talents'>): number {
+  return PIONEER_TALENT.freePerLv * tl(h, PIONEER, 'freeStep');
+}
+
+/** 滿載而歸：過關可免費帶回的件數加成 */
+export function extraKeep(h: Pick<Hero, 'talents'>): number {
+  return tl(h, PIONEER, 'fullLoad');
+}

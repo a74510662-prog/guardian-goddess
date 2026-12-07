@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { pioneerOnKill, deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -340,6 +340,7 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     killer.kills += 1;
     // 弓箭手天賦：越戰越勇（藥效期間擊殺延長）
     braveFightOnKill(killer, time);
+    pioneerOnKill(killer, time);
     checkLevelUp(ctx, killer);
     // 野怪：本場掉寶機率 +10%
     // 2026-12-05 使用者：只有菁英（中間那隻）和野豬王給掉寶增益，跟班不給

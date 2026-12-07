@@ -5,6 +5,7 @@ import { LOOT, lootPool, lootSellPrice } from '../data/loot';
 import { random } from '../rng';
 import type { Enemy, Hero, ItemId, ItemStack, LootSource } from '../types';
 import type { Ctx } from './combat';
+import { dropRateMult } from './talent-fx';
 import { recomputeStats } from './trade';
 
 function lootSource(e: Enemy): LootSource {
@@ -12,8 +13,10 @@ function lootSource(e: Enemy): LootSource {
 }
 
 /** 第 1、2 層：這隻敵人掉落幾件（掉落率 → 掉落數量）。掉寶增益不影響這兩層（2026-12-06 使用者改） */
-function dropCount(ctx: Ctx, src: LootSource): number {
-  if (random(ctx.s) >= LOOT[src]) return 0;
+function dropCount(ctx: Ctx, src: LootSource, killer: Hero): number {
+  // 開拓者之路：掉落率（相對加成）
+  const mult = dropRateMult(killer, src === 'elite' || src === 'camp' || src === 'boarKing');
+  if (random(ctx.s) >= LOOT[src] * mult) return 0;
   const w = LOOT.countWeights[src];
   const total = w.reduce((a, b) => a + b, 0);
   let r = random(ctx.s) * total;
@@ -50,7 +53,7 @@ export function makeLootStack(rnd: () => number, id: ItemId, lootBonus: number, 
 
 export function rollLoot(ctx: Ctx, e: Enemy, killer: Hero, time: number): void {
   const src = lootSource(e);
-  const n = dropCount(ctx, src);
+  const n = dropCount(ctx, src, killer);
   const rnd = () => random(ctx.s);
   for (let i = 0; i < n; i++) {
     // 第 3 層：道具或裝備（道具還沒做，materialRate＝0 → 一律裝備）

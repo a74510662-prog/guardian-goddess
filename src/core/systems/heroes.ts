@@ -1,7 +1,7 @@
 import { CDR_CAP, DT } from '../constants';
 import { tickBleed } from './boss';
 import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, skillLv, tauntAt, type SkillLvHolder } from '../data/heroes';
-import type { MapDef } from '../data/map';
+import { insideWall, type MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Projectile, Scheduled } from '../types';
@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -86,8 +86,15 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
 
 /** 天賦給的移動速度倍率加成（0.1＝+10%）：藥水狂熱樹（之後開拓者之路也加在這裡） */
 function talentSpeedAdd(ctx: Ctx, map: MapDef, h: Hero): number {
-  void map;
-  return brewSpeedAdd(h, ctx.s.time);
+  const now = ctx.s.time;
+  // 開路先鋒：附近其他英雄給的加成，多位取最高
+  let van = 0;
+  for (const o of ctx.s.heroes) {
+    if (o === h || !o.alive) continue;
+    const v = vanguardAdd(o);
+    if (v > van && dist(o.x, o.y, h.x, h.y) <= PIONEER_TALENT.vanguardRadius) van = v;
+  }
+  return brewSpeedAdd(h, now) + pioneerSpeedAdd(h, now, !insideWall(map, h.x, h.y)) + van;
 }
 
 /** 這個技能現在可以放嗎：自動施放，或玩家剛按了它 */

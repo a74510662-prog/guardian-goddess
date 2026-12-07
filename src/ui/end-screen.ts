@@ -40,6 +40,8 @@ export interface EndScreenData {
   storageCap: number;
   bestWave: number;
   cleared: boolean;
+  /** 過關可免費帶回幾件（基本 LOOT.keepMax＋天賦「滿載而歸」；沒給＝基本值） */
+  keepMax?: number;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -103,7 +105,7 @@ export function renderEndScreen(
   ];
   if (isPriest) tabs.push({ key: 'healDone', label: '治療輸出', html: healDoneTable(d.stats) });
 
-  const max = d.victory ? LOOT.keepMax : LOOT.buybackMax;
+  const max = d.victory ? (d.keepMax ?? LOOT.keepMax) : LOOT.buybackMax;
   const tipLine = d.victory
     ? `過關：自選 ${max} 件免費帶回（穿在身上的繼續穿著，其餘放進倉庫）`
     : `沒有守住：可自選 1 件買回（市價 ${LOOT.buybackMult} 倍 × 品質倍率，付倉庫金幣，可以不買）`;
