@@ -492,7 +492,13 @@ export class Hud {
 
   castSlot(i: number): void {
     const s = this.skillEls.find((x) => x.leveled && x.btn === this.cmdGrid.children[i]);
-    if (s) this.onCast(s.def.key);
+    if (!s) return;
+    // 2026-12-08 使用者：按 K 配點時，QWER（技能 1～4 快捷鍵）直接升級該格技能
+    if (this.learnMode) {
+      if (s.btn.classList.contains('learnable')) this.onLearn(s.def.key);
+      return;
+    }
+    this.onCast(s.def.key);
   }
 
   /** 配點模式按下某個技能（2026-12-03 使用者：配點改成技能欄切換，不另外跳視窗） */
@@ -983,7 +989,7 @@ export class Hud {
         this.allocBtn = btn;
         btn.addEventListener('click', () => this.toggleLearn());
         this.bindTip(btn, () => this.learnMode
-          ? `<b>配點中</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">點有「＋」的技能升級；再點一次這裡結束配點。</div>`
+          ? `<b>配點中</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">點有「＋」的技能升級，或按 ${keyOf('skill1')}／${keyOf('skill2')}／${keyOf('skill3')}／${keyOf('skill4')} 升級對應格；再點一次這裡結束配點。</div>`
           : `<b>技能配點</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>`);
         continue;
       }
