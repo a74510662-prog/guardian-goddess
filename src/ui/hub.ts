@@ -12,8 +12,9 @@ import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
-import { getLoadout, getTalents, heroName, loadSave, writeSave } from '../save/storage';
+import { getAttrs, getLoadout, getTalents, heroName, loadSave, writeSave } from '../save/storage';
 import { CharacterScreen } from './character';
+import { attrPointsHtml } from './attr-text';
 import { fmtGold, fmtMult } from './format';
 import { qClass, stackTooltip } from './item-text';
 import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
@@ -258,7 +259,7 @@ export class Hub {
   private sortieHtml(hero: HeroKind): string {
     const save = loadSave();
     const def = HEROES[hero];
-    const st = computeStats(hero, getLoadout(save, hero).items);
+    const st = computeStats(hero, getLoadout(save, hero).items, 1, 1, getAttrs(save, hero).alloc);
     const best = save.bestWave[this.info.chapter] ?? 0;
     const cleared = save.clearedChapters.includes(this.info.chapter);
     const race = this.race ?? HERO_RACE[hero];
@@ -344,7 +345,7 @@ export class Hub {
     const save = loadSave();
     const def = HEROES[hero];
     const lo = getLoadout(save, hero);
-    const st = computeStats(hero, lo.items);
+    const st = computeStats(hero, lo.items, 1, 1, getAttrs(save, hero).alloc);
     const holder = { extraSkillTags: { item: st.addTags, talent: {} } };
     const stat = (k: string, v: string) => `<div class="hub-stat"><span>${k}</span><b>${v}</b></div>`;
     const pct = (n: number) => `${+(n * 100).toFixed(1)}%`;
@@ -368,6 +369,8 @@ export class Hub {
               ${stat('移動速度', String(+st.speed.toFixed(1)))}${stat('冷卻縮減', pct(st.cdr))}
               ${stat('暴擊率', pct(CRIT_CHANCE + st.critBonus))}${stat('傷害範圍', `×${+st.areaMult.toFixed(2)}`)}
             </div>
+            <div class="hub-box-title hub-gap">屬性點 <small>轉生素質・到「裝備」頁分配</small></div>
+            <div class="attr-pts">${attrPointsHtml(getAttrs(save, hero).alloc)}</div>
           </div>
           <div class="hub-box">
             <div class="hub-box-title">技能</div>

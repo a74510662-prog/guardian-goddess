@@ -19,7 +19,7 @@ import { recordHeal } from './stats';
 export function recomputeStats(ctx: Ctx, h: Hero): void {
   const now = ctx.s.time;
   const mult = (now < h.blessUntil ? GODDESS.bless.atkMult : 1) * (now < h.furyUntil ? BUFFS.fury.atkMult! : 1);
-  const st = computeStats(h.kind, h.items, mult, h.level);
+  const st = computeStats(h.kind, h.items, mult, h.level, h.attrs);
   if (now < h.hasteUntil) st.speed += BUFFS.haste.speed!;
   if (st.maxHp > h.maxHp && h.alive) h.hp += st.maxHp - h.maxHp;
   h.maxHp = st.maxHp;
@@ -43,6 +43,15 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.timesExtra = st.timesExtra;
   h.summonExtra = st.summonExtra;
   h.extraSkillTags.item = st.addTags;
+  h.physAtk = st.physAtk;
+  h.spellAtk = st.spellAtk;
+  h.rangedAtk = st.rangedAtk;
+  h.skillDmg = st.skillDmg;
+  h.dodge = st.dodge;
+  h.evade = st.evade;
+  h.statusResist = st.statusResist;
+  h.mdef = st.mdef;
+  h.procBonus = st.procBonus;
 }
 
 type Say = (m: string) => void;

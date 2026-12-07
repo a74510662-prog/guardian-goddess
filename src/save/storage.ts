@@ -6,6 +6,13 @@ import { sanitizeAffixes } from '../core/data/affixes';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
 import { defaultHeroTalents, sanitizeHeroTalents, type HeroTalentState } from '../core/systems/talents';
+import { ATTR_MAX_TOTAL, attrTotal, emptyAttrs, sanitizeAttrs, type Attrs } from '../core/data/attributes';
+
+/** 一位角色的屬性點（2026-12-07）：已分配的六項＋還沒分配的點數（正式來源是轉生素質藥水，現在先用測試按鈕加） */
+export interface HeroAttrState {
+  alloc: Attrs;
+  free: number;
+}
 
 const KEY = 'guardian-goddess-save';
 const VERSION = 3;
@@ -38,6 +45,8 @@ export interface SaveData {
   hero: HeroKind;
   /** 各角色的天賦（可用點數、5 組方案：配點＋天賦格；2026-12-07 第一版，效果還沒接戰鬥） */
   talents: Partial<Record<HeroKind, HeroTalentState>>;
+  /** 各角色的屬性點（2026-12-07；每個角色各自存、分配後不能重置） */
+  attrs: Partial<Record<HeroKind, HeroAttrState>>;
 }
 
 /** 名字最多幾個字 */
@@ -63,7 +72,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -152,6 +161,7 @@ export function loadSave(): SaveData {
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       names: cleanNames(data.names),
       talents: cleanTalents(data.talents),
+      attrs: cleanAttrs(data.attrs),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
     };
@@ -168,6 +178,24 @@ function cleanTalents(v: unknown): SaveData['talents'] {
     if (k in HEROES) out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind);
   }
   return out;
+}
+
+function cleanAttrs(v: unknown): SaveData['attrs'] {
+  const out: SaveData['attrs'] = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, raw] of Object.entries(v as Record<string, unknown>)) {
+    if (!(k in HEROES) || !raw || typeof raw !== 'object') continue;
+    const r = raw as Partial<HeroAttrState>;
+    const alloc = sanitizeAttrs(r.alloc);
+    const free = Math.max(0, Math.min(ATTR_MAX_TOTAL - attrTotal(alloc), Math.floor(Number(r.free) || 0)));
+    out[k as HeroKind] = { alloc, free };
+  }
+  return out;
+}
+
+/** 某角色的屬性點（沒有就給全 0；回傳的物件可直接修改後 writeSave） */
+export function getAttrs(data: SaveData, hero: HeroKind): HeroAttrState {
+  return (data.attrs[hero] ??= { alloc: emptyAttrs(), free: 0 });
 }
 
 /** 某角色的天賦狀態（沒有就給預設；回傳的物件可直接修改後 writeSave） */

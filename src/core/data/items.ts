@@ -2,6 +2,7 @@
 import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId, SkillTag } from '../types';
 import { HEROES } from './heroes';
 import { affixValue } from './affixes';
+import { deriveAttrs, type Attrs } from './attributes';
 
 export interface ItemStats {
   atk?: number;
@@ -275,16 +276,31 @@ export interface HeroStats {
   summonExtra: number;
   /** 裝備追加的技能標籤（技能質變；技能代號 → 標籤） */
   addTags: Record<string, SkillTag[]>;
+  /** 屬性點（2026-12-07，見 data/attributes.ts）：依傷害類型加的攻擊力（已乘攻擊力 % 與祝福倍率）、
+   *  技能傷害 %（普攻也吃）、閃避率、完全迴避率、異常抗性、魔法防禦、特殊效果觸發機率加成 */
+  physAtk: number;
+  spellAtk: number;
+  rangedAtk: number;
+  skillDmg: number;
+  dodge: number;
+  evade: number;
+  statusResist: number;
+  mdef: number;
+  procBonus: number;
 }
 
 /** 依英雄、武器、物品算出最終數值（規則層與角色介面共用） */
-export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMult = 1, level = 1): HeroStats {
+export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMult = 1, level = 1, attrs?: Attrs): HeroStats {
   const def = HEROES[kind];
   const lv = Math.max(0, level - 1);
+  // 屬性點（0 點時全部是 0，數值和沒有屬性系統時一樣）
+  const ad = deriveAttrs(attrs);
   const out: HeroStats = {
-    atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv, maxHp: def.maxHp + def.growth.maxHp * lv,
-    speed: def.speed, regen: 0, cdr: 0, physBonus: 0, fire: false, ice: false,
-    critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, projExtra: 0, targetExtra: 0, timesExtra: 0, summonExtra: 0, addTags: {},
+    atk: def.atk + def.growth.atk * lv, armor: def.growth.armor * lv + ad.armor, maxHp: def.maxHp + def.growth.maxHp * lv + ad.maxHp,
+    speed: def.speed, regen: 0, cdr: ad.cdr, physBonus: 0, fire: false, ice: false,
+    critBonus: ad.crit, atkSpeed: ad.atkSpeed, physDmg: ad.physDmg, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, projExtra: 0, targetExtra: 0, timesExtra: 0, summonExtra: 0, addTags: {},
+    physAtk: 0, spellAtk: 0, rangedAtk: 0, skillDmg: ad.skillDmg, dodge: ad.dodge, evade: ad.evade,
+    statusResist: ad.statusResist, mdef: ad.mdef, procBonus: ad.procBonus,
   };
   let atkPct = 0;
   let speedPct = 0;
@@ -335,8 +351,15 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
     out.cdr += st.cdr ?? 0;
   }
   out.atk = Math.round(out.atk * (1 + atkPct) * atkMult);
+  // 屬性點的攻擊力加成也吃攻擊力 % 與祝福／狂怒倍率（暫定）
+  out.physAtk = Math.round(ad.physAtk * (1 + atkPct) * atkMult);
+  out.spellAtk = Math.round(ad.spellAtk * (1 + atkPct) * atkMult);
+  out.rangedAtk = Math.round(ad.rangedAtk * (1 + atkPct) * atkMult);
   out.speed *= 1 + speedPct;
   out.maxHp = Math.round(out.maxHp);
+  // 護甲／魔法防禦取到小數一位（屬性點每點 +0.3，避免浮點誤差；整數時不變）
+  out.armor = Math.round(out.armor * 10) / 10;
+  out.mdef = Math.round(out.mdef * 10) / 10;
   out.areaMult = 1 + area;
   out.cdr = Math.min(0.5, out.cdr);
   out.critBonus = Math.min(0.8, out.critBonus);

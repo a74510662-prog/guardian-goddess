@@ -11,6 +11,7 @@ import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
+import { atkFor } from '../data/attributes';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -182,7 +183,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
         x: h.x, y: h.y, px: h.x, py: h.y,
         speed: def.basic.projectileSpeed,
         vx: (dx / len) * def.basic.projectileSpeed, vy: (dy / len) * def.basic.projectileSpeed,
-        damageMult: def.basic.damageMult, baseAtk: h.atk, splash: def.basic.splash * areaMultFor(h, 'fireball'),
+        damageMult: def.basic.damageMult, baseAtk: atkFor(h, 'fireball'), splash: def.basic.splash * areaMultFor(h, 'fireball'),
         expireAt: now + 2,
       });
       h.attackReadyAt = now + def.basic.interval / (1 + h.atkSpeed);
@@ -216,7 +217,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     ctx.s.zones.push({
       id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
       radius: fs.radius * areaMultFor(h, 'fireStorm'), endAt: now + fs.duration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
-      damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: h.atk, speed: fs.speed, targetId: t.id,
+      damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'fireStorm'), speed: fs.speed, targetId: t.id,
     });
     ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
   }
@@ -235,7 +236,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
   const near = enemiesInRange(ctx, h.x, h.y, radius);
   if (near.length === 0) return false;
   for (const e of near) {
-    const { amount, crit } = rollDamage(ctx, h.atk, fn.damageMult * skillLevelMult(lv));
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireNova'), fn.damageMult * skillLevelMult(lv));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'fireNova',
       knock: { dx: e.x - h.x, dy: e.y - h.y, speed: fn.knockback }, stun: fn.stun,
@@ -281,7 +282,7 @@ export function castFireBomb(ctx: Ctx, h: Hero): boolean {
     id, kind: 'fireBomb', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: fb.projectileSpeed,
     vx: (dx / len) * fb.projectileSpeed, vy: (dy / len) * fb.projectileSpeed,
-    damageMult: fb.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 2.5,
+    damageMult: fb.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'fireBomb'), splash: 0, expireAt: now + 2.5,
   });
   h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - h.cdr) * skillCdMult(h.skillLevels.fireBomb ?? 1);
   h.facing = dx >= 0 ? 1 : -1;
@@ -347,7 +348,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   }
   hits.sort((a, b) => a.d - b.d);
   for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + countExtraFor(h, 'slash'))) {
-    const { amount, crit } = rollDamage(ctx, h.atk, sl.damageMult * (heavy ? sl.heavyMult : 1));
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'slash'), sl.damageMult * (heavy ? sl.heavyMult : 1));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'slash',
       knock: heavy ? { dx: ex, dy: ey, speed: sl.knockback } : undefined,
@@ -379,7 +380,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   if (now >= h.spinTickAt) {
     h.spinTickAt += ww.tick;
     for (const e of enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind') + h.radius)) {
-      const { amount, crit } = rollDamage(ctx, h.atk, ww.damageMult * skillLevelMult(lv));
+      const { amount, crit } = rollDamage(ctx, atkFor(h, 'whirlwind'), ww.damageMult * skillLevelMult(lv));
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: h.id, skill: 'whirlwind',
         knock: ww.knockback > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback } : undefined,
@@ -444,7 +445,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const ex = e.x - h.x;
     const ey = e.y - h.y;
     const side = ex * -uy + ey * ux >= 0 ? 1 : -1;
-    const { amount, crit } = rollDamage(ctx, h.atk, sc.pathMult * lm);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock } : undefined,
@@ -456,7 +457,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   h.moving = false;
   const impactR = sc.impactRadius * areaMultFor(h, 'shieldCharge');
   for (const e of enemiesInRange(ctx, h.x, h.y, impactR)) {
-    const { amount, crit } = rollDamage(ctx, h.atk, sc.impactMult * lm);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.impactKnock > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: sc.impactKnock } : undefined,
@@ -511,7 +512,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
       id, kind: 'shield', team: 'hero', ownerId: h.id, targetId: 0,
       x: h.x, y: h.y, px: h.x, py: h.y, speed: st.speed,
       vx: ux * st.speed, vy: uy * st.speed,
-      damageMult: st.damageMult * skillLevelMult(lv), baseAtk: h.atk, splash: 0, expireAt: now + 4,
+      damageMult: st.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'shieldThrow'), splash: 0, expireAt: now + 4,
       returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
     });
     ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: ux, dirY: uy });
@@ -577,7 +578,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
   s.projectiles.push({
     id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
-    damageMult: dmg, baseAtk: h.atk, splash: 0, expireAt: now + (death ? 8 : 2),
+    damageMult: dmg, baseAtk: atkFor(h, skill), splash: 0, expireAt: now + (death ? 8 : 2),
     skill, hitsLeft: death ? A.deathArrow.hits + countExtraFor(h, 'deathArrow') : 1, nextHitAt: 0, seekRange: range,
   });
   h.facing = dx >= 0 ? 1 : -1;
@@ -708,7 +709,7 @@ function updatePriest(ctx: Ctx, h: Hero): void {
   s.projectiles.push({
     id, kind: 'holyBolt', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
-    damageMult: P.basic.damageMult, baseAtk: h.atk, splash: 0, expireAt: now + 2, skill: 'holyBolt',
+    damageMult: P.basic.damageMult, baseAtk: atkFor(h, 'holyBolt'), splash: 0, expireAt: now + 2, skill: 'holyBolt',
   });
   h.attackReadyAt = now + P.basic.interval / (1 + h.atkSpeed);
   h.facing = dx >= 0 ? 1 : -1;
@@ -723,7 +724,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
   if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0)) return false;
   const radius = B.radius * areaMultFor(h, 'holyBeam');
   if (enemiesInRange(ctx, h.x, h.y, radius).length === 0) return false;
-  const amount = h.atk * B.healMult * skillLevelMult(lv);
+  const amount = atkFor(h, 'holyBeam') * B.healMult * skillLevelMult(lv);
   const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= radius);
   for (const o of targets) healHero(ctx, h, 'holyBeam', o, amount);
   // 2026-12-05 使用者特例：聖光束可以幫女神回血，量只有一般角色的 2%
@@ -764,7 +765,7 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   const mult = smiteMult(h);
   for (const e of ctx.s.enemies) {
     if (e.hp <= 0 || dist(best.x, best.y, e.x, e.y) - e.radius > sr) continue;
-    const { amount, crit } = rollDamage(ctx, h.atk, mult);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'smite'), mult);
     damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: 0.2 });
   }
   h.skillReadyAt.smite = now + cdOf(h, 'smite', S.cooldown);
@@ -786,7 +787,7 @@ function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const lv = h.skillLevels.healWind ?? 0;
   if (lv <= 0 || !wants(h, 'healWind') || now < (h.skillReadyAt.healWind ?? 0) || !enemyNear) return false;
   const alive = ctx.s.heroes.filter((o) => o.alive);
-  const amount = Math.round(h.atk * W.healMult * skillLevelMult(lv));
+  const amount = Math.round(atkFor(h, 'healWind') * W.healMult * skillLevelMult(lv));
   // 預估治療後的生命，讓之後幾跳去找還缺血的人
   const hp = new Map(alive.map((o) => [o.id, o.hp]));
   const ratio = (o: Hero) => (hp.get(o.id) ?? 0) / Math.max(1, o.maxHp);
@@ -882,7 +883,7 @@ export function processScheduled(ctx: Ctx): void {
     } else if (a.type === 'fireArrowHit') {
       const target = findEnemy(s, a.targetId);
       if (target && h) {
-        const { amount, crit } = rollDamage(ctx, h.atk, fa.damageMult * skillLevelMult(h.skillLevels.fireArrow ?? 1));
+        const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireArrow'), fa.damageMult * skillLevelMult(h.skillLevels.fireArrow ?? 1));
         ctx.events.push({ type: 'fireArrowImpact', time: a.at, x: target.x, y: target.y, hit: true });
         damageEnemy(ctx, target, amount, crit, {
           time: a.at, sourceHeroId: h.id, skill: 'fireArrow',

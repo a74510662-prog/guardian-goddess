@@ -11,7 +11,13 @@ import { collectLoot } from '../src/core/systems/loot';
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
 const heroKind = (process.argv[4] ?? 'fireMage') as 'fireMage' | 'knightLeon' | 'archer' | 'priest';
-const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind }] });
+// ATTRS=str:60,luk:30：帶屬性點進關卡（2026-12-07 屬性點系統測試用）
+const attrs = Object.fromEntries((process.env.ATTRS ?? '').split(',').filter(Boolean).map((kv) => {
+  const [k, v] = kv.split(':');
+  return [k, Number(v) || 0];
+}));
+const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs }] });
+const evades = { dodge: 0, evade: 0 };
 
 let tick = 0;
 const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
@@ -173,6 +179,7 @@ while (tick < 20 * 60 * 30) {
       if (ev.crit) stats.crit++;
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
+    if (ev.type === 'heroEvade') evades[ev.kind]++;
     if (ev.type === 'lootDrop') { lootDrops++; lootBySrc[ev.src] = (lootBySrc[ev.src] ?? 0) + 1; lootByQ[ev.quality]++; }
     // Boss 統計（2026-12-04 新 Boss 獸人戰士）
     if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
@@ -208,6 +215,11 @@ console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit 
 console.log(`等級=${s.heroes[0].level} 技能=${JSON.stringify(s.heroes[0].skillLevels)} 剩餘點數=${s.heroes[0].skillPoints} 攻擊=${s.heroes[0].atk} 生命=${s.heroes[0].maxHp}`);
 console.log('技能傷害占比:', Object.entries(bySkill).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((v / stats.dmg) * 100).toFixed(0)}%`).join('  '));
 console.log('Boss 出招:', JSON.stringify(bossStat), ' Boss 對英雄傷害:', JSON.stringify(bossDmg));
+// 屬性點（有帶 ATTRS 才印，0 點時輸出和以前一樣）
+if (Object.keys(attrs).length) {
+  const h0 = s.heroes[0];
+  console.log(`屬性點=${JSON.stringify(h0.attrs)} 物理攻擊+${h0.physAtk} 法術攻擊+${h0.spellAtk} 遠程+${h0.rangedAtk} 閃避=${(h0.dodge * 100).toFixed(1)}% 迴避=${(h0.evade * 100).toFixed(1)}% 異常抗性=${(h0.statusResist * 100).toFixed(1)}% 閃避次數=${evades.dodge} 迴避次數=${evades.evade}`);
+}
 // 2026-12-06 結算統計（規則層 hero.stats）與掉寶
 {
   const h0 = s.heroes[0];

@@ -2569,6 +2569,11 @@ export class GameView {
         this.shake(0.3);
         break;
       }
+      case 'heroEvade': {
+        // 屬性點：閃避（敏捷）／完全迴避（幸運）跳字
+        this.overlay.spawnNumber(ev.heroId, ev.kind === 'evade' ? '迴避' : '閃避', 'dodge', this.vt);
+        break;
+      }
       case 'heroStun': {
         this.overlay.spawnBanner(ev.heroId, '暈眩', 'banner-stun', this.vt, Math.max(0.5, ev.until - ev.time));
         break;

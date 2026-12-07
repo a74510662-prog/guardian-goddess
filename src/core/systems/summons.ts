@@ -3,6 +3,7 @@
 // 被打死會變成鳳凰蛋（不會被攻擊），5 秒後復活並爆炸，持續時間重新計算，可以無限次復活。
 // 持續時間走完才真正消失。大招召喚完就開始冷卻，場上可以同時有多隻鳳凰（2026-12-03 使用者定）。
 import { DT } from '../constants';
+import { atkFor } from '../data/attributes';
 import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
 import { dist } from '../math';
 import type { Enemy, EntityId, Hero, Summon } from '../types';
@@ -93,7 +94,7 @@ export function updateSummons(ctx: Ctx): void {
       continue;
     }
     fly(ctx, m, owner);
-    const atk = owner?.atk ?? 0;
+    const atk = owner ? atkFor(owner, 'phoenix') : 0;
     const lm = levelMult(owner);
     // 火焰吐息：固定三道，各打不同敵人、各自有傷害（2026-12-04 使用者定）
     if (now >= m.nextShotAt) {
@@ -128,7 +129,7 @@ function rebirth(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   ctx.events.push({ type: 'phoenixRebirth', time: now, summonId: m.id, x: m.x, y: m.y, radius: P.rebirthRadius });
   for (const e of s.enemies) {
     if (e.hp <= 0 || dist(m.x, m.y, e.x, e.y) - e.radius > P.rebirthRadius) continue;
-    const { amount, crit } = rollDamage(ctx, owner?.atk ?? 0, P.rebirthMult * levelMult(owner));
+    const { amount, crit } = rollDamage(ctx, owner ? atkFor(owner, 'phoenix') : 0, P.rebirthMult * levelMult(owner));
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: m.ownerId, skill: 'phoenix',
       knock: { dx: e.x - m.x, dy: e.y - m.y, speed: 5 }, stun: 0.4,

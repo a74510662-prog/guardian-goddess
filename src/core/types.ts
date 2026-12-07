@@ -271,6 +271,20 @@ export interface Hero extends Positioned {
   summonExtra: number;
   /** 動態追加的技能標籤（裝備／天賦），查詢一律用 data/skill-tags.ts 的 hasSkillTag／skillTags */
   extraSkillTags: ExtraSkillTags;
+  /** 屬性點（2026-12-07，轉生素質藥水；進關卡時從存檔帶入，關卡內不變）。key 見 data/attributes.ts */
+  attrs: { str: number; agi: number; vit: number; int: number; dex: number; luk: number };
+  /** 屬性點衍生（recomputeStats 算）：依傷害類型加的攻擊力（取用一律走 attributes.ts atkFor）、
+   *  技能傷害 %（普攻也吃）、閃避率（敵人普攻／投射物）、完全迴避率（所有傷害）、異常抗性（縮短持續時間）、
+   *  魔法防禦（敵人法術傷害，公式比照護甲）、特殊效果觸發機率加成（相對，用 procChance） */
+  physAtk: number;
+  spellAtk: number;
+  rangedAtk: number;
+  skillDmg: number;
+  dodge: number;
+  evade: number;
+  statusResist: number;
+  mdef: number;
+  procBonus: number;
   /** 本場統計（結算畫面用） */
   stats: HeroRunStats;
 }
@@ -574,6 +588,8 @@ export type GameEvent =
   | { type: 'bossJumpLand'; time: number; enemyId: EntityId; x: number; y: number; radius: number }
   | { type: 'bossTornado'; time: number; enemyId: EntityId; radius: number; until: number }
   | { type: 'heroStun'; time: number; heroId: EntityId; until: number }
+  /** 英雄躲開傷害（屬性點）：dodge＝閃避（敵人普攻、投射物）、evade＝完全迴避（所有傷害） */
+  | { type: 'heroEvade'; time: number; heroId: EntityId; kind: 'dodge' | 'evade' }
   | { type: 'meleeSwing'; time: number; enemyId: EntityId; tx: number; ty: number }
   | { type: 'enemyDeath'; time: number; enemyId: EntityId; kind: EnemyKind; x: number; y: number; gold: number; exp: number; killerId: EntityId }
   | { type: 'enemySpawn'; time: number; enemyId: EntityId }

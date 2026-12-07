@@ -20,6 +20,8 @@ import type { GameView } from '../render/view';
 import { heroName, loadSave } from '../save/storage';
 import { affixHtml, stackNameHtml } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
+import { atkFor } from '../core/data/attributes';
+import { attrPointsHtml, derivedHtml } from './attr-text';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -510,6 +512,32 @@ export class Hud {
   private statArmor!: HTMLSpanElement;
   private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
   private curHero: Hero | null = null;
+  /** 關卡內的屬性面板（2026-12-07 使用者：關卡 UI 也要看得到屬性點與衍生數值）；按 C 或「屬性」按鈕開關 */
+  private attrPop!: HTMLDivElement;
+  private attrBody!: HTMLDivElement;
+  private attrBtn!: HTMLButtonElement;
+  private attrHtml = '';
+  get attrOpen(): boolean {
+    return this.attrPop.classList.contains('open');
+  }
+  toggleAttrs(on = !this.attrOpen): void {
+    this.attrPop.classList.toggle('open', on);
+    this.attrBtn.classList.toggle('on', on);
+    this.attrHtml = '';
+    if (on && this.curHero) this.updateAttrPop(this.curHero);
+  }
+  private updateAttrPop(hero: Hero): void {
+    // 貼在操作台上方，不蓋到操作台；高度不夠就捲動
+    const b = this.console.offsetHeight + 8;
+    this.attrPop.style.bottom = `${b}px`;
+    this.attrPop.style.maxHeight = `calc(100% - ${b + 70}px)`;
+    const html = `<div class="attr-pop-sec">屬性點 <small>轉生素質</small></div><div class="attr-pts">${attrPointsHtml(hero.attrs)}</div>
+      <div class="attr-pop-sec">衍生數值 <small>含裝備、祝福、藥劑</small></div><div class="attr-dvs">${derivedHtml(hero)}</div>`;
+    if (html !== this.attrHtml) {
+      this.attrHtml = html;
+      this.attrBody.innerHTML = html;
+    }
+  }
   private lastInvKey = '';
   private statusNone!: HTMLSpanElement;
   private readonly statusEls = new Map<string, { el: HTMLDivElement; txt: HTMLElement }>();
@@ -668,6 +696,18 @@ export class Hud {
     h('span', 'info-label', status, '狀態：');
     this.statusIcons = h('div', 'status-icons', status);
     this.statusNone = h('span', 'status-none', this.statusIcons, '正常');
+    // 屬性面板按鈕（狀態列右邊）
+    this.attrBtn = h('button', 'attr-btn', status, '屬性');
+    this.attrBtn.type = 'button';
+    this.attrBtn.addEventListener('click', () => this.toggleAttrs());
+    this.bindTip(this.attrBtn, () => '<b>屬性</b><div class="tip-desc">六項屬性點與衍生數值（物理／法術攻擊、閃避、迴避、異常抗性…）<br>快捷鍵：C</div>');
+    this.attrPop = h('div', 'attr-pop', this.root);
+    const head = h('div', 'attr-pop-head', this.attrPop, '<b>屬性</b><small>快捷鍵 C</small>');
+    const close = h('button', 'attr-pop-close', head, '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '關閉');
+    close.addEventListener('click', () => this.toggleAttrs(false));
+    this.attrBody = h('div', 'attr-pop-body', this.attrPop);
 
     h('div', 'c-break', main);
 
@@ -938,8 +978,10 @@ export class Hud {
       const hotkey = leveled && i < 4 ? SKILL_KEYS[i] : '';
       if (hotkey) h('span', 'slot-key', btn, hotkey);
       const tipHtml = () => {
-        const hero = this.curHero;
-        if (!hero) return '';
+        const cur = this.curHero;
+        if (!cur) return '';
+        // 說明裡的傷害／治療量用這個技能的有效攻擊力（屬性點依傷害類型加成，見 data/attributes.ts atkFor）
+        const hero: Hero = { ...cur, atk: atkFor(cur, def.key) };
         const lv = hero.skillLevels[def.key] ?? 0;
         const lvText = leveled ? (lv > 0 ? `Lv ${lv}` : '未學') : '';
         // 置頂：目前傷害與冷卻（還沒學就顯示學了之後的數值）
@@ -1184,7 +1226,7 @@ export class Hud {
     const bonus = (v: number, b: number, digits = 0) => (v > b + 1e-6 ? ` <em class="bonus">+${(v - b).toFixed(digits)}</em>` : '');
     this.statAtk.innerHTML = `${hero.atk}${bonus(hero.atk, base.atk)}`;
     this.statSpeed.innerHTML = `${+hero.speed.toFixed(1)}${bonus(hero.speed, base.speed, 1)}`;
-    this.statArmor.innerHTML = hero.armor > 0 ? `${hero.armor} <em class="bonus">-${Math.round((1 - 60 / (60 + hero.armor)) * 100)}%</em>` : '0';
+    this.statArmor.innerHTML = hero.armor > 0 ? `${+hero.armor.toFixed(1)} <em class="bonus">-${Math.round((1 - 60 / (60 + hero.armor)) * 100)}%</em>` : '0';
     this.updateInventory(hero);
     const gtxt = `${fmtGold(hero.gold)} <em class="gold-mult">${fmtMult(hero.goldMult)}</em>`;
     if (this.statGold.innerHTML !== gtxt) this.statGold.innerHTML = gtxt;
@@ -1205,6 +1247,7 @@ export class Hud {
     this.statKill.textContent = String(hero.kills);
     this.statCrit.textContent = `${+((CRIT_CHANCE + hero.critBonus) * 100).toFixed(1)}%`;
     this.statCritDmg.textContent = `×${CRIT_MULT}（${Math.round(CRIT_MULT * 100)}%）`;
+    if (this.attrOpen) this.updateAttrPop(hero);
 
     for (const s of this.skillEls) {
       const [left, total] = s.def.cooldown(hero, t);

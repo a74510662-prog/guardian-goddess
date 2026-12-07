@@ -11,7 +11,7 @@ import { dist } from '../math';
 import { random } from '../rng';
 import type { MapDef } from '../data/map';
 import type { BossState, Enemy, Hero } from '../types';
-import { damageHero, damageStatue, rollDamage, type Ctx } from './combat';
+import { damageHero, damageStatue, rollDamage, statusDuration, type Ctx } from './combat';
 
 export function newBossState(now: number): BossState {
   const t = now + BOSS.firstSkillDelay;
@@ -70,8 +70,7 @@ function hitArea(ctx: Ctx, e: Enemy, x: number, y: number, r: number, mult: numb
   const hit: Hero[] = [];
   for (const h of ctx.s.heroes) {
     if (!h.alive || dist(x, y, h.x, h.y) - h.radius > r) continue;
-    damageHero(ctx, h, rollDamage(ctx, e.atk, mult, false).amount, now, skill, 'boss');
-    hit.push(h);
+    if (damageHero(ctx, h, rollDamage(ctx, e.atk, mult, false).amount, now, skill, 'boss')) hit.push(h);
   }
   const st = ctx.s.statue;
   if (hitStatue && dist(x, y, st.x, st.y) - st.radius <= r) damageStatue(ctx, rollDamage(ctx, e.atk, mult, false).amount, now, skill);
@@ -83,7 +82,7 @@ export function applyBleed(ctx: Ctx, e: Enemy, h: Hero): void {
   if (!h.alive) return;
   const now = ctx.s.time;
   h.bleedStacks = Math.min(BOSS.bleedMax, (now < h.bleedUntil ? h.bleedStacks : 0) + 1);
-  h.bleedUntil = now + BOSS.bleedTime;
+  h.bleedUntil = now + statusDuration(h, BOSS.bleedTime);
   h.bleedDmg = Math.max(1, Math.round(e.atk * BOSS.bleedMult));
   if (h.bleedNextAt <= now) h.bleedNextAt = now + 1;
 }
@@ -98,7 +97,7 @@ export function tickBleed(ctx: Ctx, h: Hero): void {
   }
   if (now >= h.bleedNextAt) {
     h.bleedNextAt = now + 1;
-    damageHero(ctx, h, h.bleedDmg * h.bleedStacks, now, 'bleed', 'boss');
+    damageHero(ctx, h, h.bleedDmg * h.bleedStacks, now, 'bleed', 'boss', { dot: true });
   }
 }
 
@@ -189,7 +188,7 @@ export function updateBossSkills(ctx: Ctx, e: Enemy, map: MapDef): boolean {
           ctx.events.push({ type: 'bossJumpLand', time: now, enemyId: e.id, x: act.tx, y: act.ty, radius: BOSS.jumpRadius });
           for (const h of hitArea(ctx, e, act.tx, act.ty, BOSS.jumpRadius, BOSS.jumpMult, 'bossJump')) {
             if (!h.alive) continue;
-            h.stunUntil = Math.max(h.stunUntil, now + BOSS.jumpStun);
+            h.stunUntil = Math.max(h.stunUntil, now + statusDuration(h, BOSS.jumpStun));
             ctx.events.push({ type: 'heroStun', time: now, heroId: h.id, until: h.stunUntil });
           }
           b.act = null;

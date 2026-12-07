@@ -1,7 +1,7 @@
 // 疊在 3D 畫面上的 DOM 文字：傷害數字、血條、「僵直」標籤。
 // 傷害數字用「格位」排列：同一個目標的數字由下往上一格一格放，保證不重疊。
 
-export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue' | 'heal';
+export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue' | 'heal' | 'dodge';
 
 interface NumEl {
   el: HTMLDivElement;
@@ -43,12 +43,14 @@ export class Overlay {
     g.visible = visible;
   }
 
-  spawnNumber(id: number, amount: number, style: NumberStyle, now: number): void {
+  /** amount 給字串＝直接顯示文字（例：英雄閃避時的「閃避」「迴避」，2026-12-07） */
+  spawnNumber(id: number, amount: number | string, style: NumberStyle, now: number): void {
     const g = this.groups.get(id);
     if (!g) return;
+    const word = typeof amount === 'string' ? amount : null;
     // 2026-12-06 使用者：傷害與治癒數字不顯示小數點（四捨五入；治療不到 1 就不跳）
-    amount = Math.round(amount);
-    if (style === 'heal' && amount < 1) return;
+    const n = word === null ? Math.round(amount as number) : 0;
+    if (style === 'heal' && word === null && n < 1) return;
     // 找最低的空格；全滿就把最舊的提早移除
     let slot = g.slots.findIndex((s) => !s);
     if (slot === -1) {
@@ -62,7 +64,7 @@ export class Overlay {
     }
     const el = this.pool.pop() ?? document.createElement('div');
     el.className = `dmg dmg-${style}`;
-    el.textContent = style === 'heal' ? `+${amount}` : `${amount}`;
+    el.textContent = word ?? (style === 'heal' ? `+${n}` : `${n}`);
     this.el.appendChild(el);
     g.slots[slot] = { el, born: now, life: style === 'crit' ? 1.05 : 0.85 };
   }

@@ -111,7 +111,7 @@ function impact(ctx: Ctx, p: Projectile): void {
   if (p.targetId === 0) damageStatue(ctx, amount, now, 'axe');
   else {
     const h = findHero(s, p.targetId);
-    if (h) damageHero(ctx, h, amount, now, 'axe');
+    if (h) damageHero(ctx, h, amount, now, 'axe', 'enemy', { basic: true });
     else {
       const m = findTargetableSummon(ctx, p.targetId);
       if (m) damageSummon(ctx, m, amount, 'axe');

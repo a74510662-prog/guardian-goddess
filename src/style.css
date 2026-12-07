@@ -80,6 +80,7 @@ html, body {
   background: radial-gradient(circle at 50% 50%, #ffcf4a 0%, #ff6a1a 38%, #e01a08 70%, #a00800 100%);
 }
 .dmg-hurt { color: #ff5a4a; font-size: 18px; -webkit-text-stroke: 3px #2a0000; }
+.dmg-dodge { color: #9ae8ff; font-size: 16px; font-style: italic; -webkit-text-stroke: 3px #062a3a; }
 .dmg-statue { color: #ffa060; font-size: 17px; -webkit-text-stroke: 3px #3a0a00; }
 
 .hpbar {

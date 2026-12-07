@@ -194,13 +194,38 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   if (killer) rollLoot(ctx, e, killer, time);
 }
 
-/** from：傷害來源分類（結算的「自身承受傷害」用） */
-export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string, from: DamageFrom = 'enemy'): void {
-  if (!h.alive) return;
+/** 英雄受到的傷害種類（屬性點用，2026-12-07）：
+ *  basic＝敵人的一般攻擊（普攻、投射物），可以被「閃避」；
+ *  magic＝敵人的法術類型傷害，用魔法防禦代替護甲（目前沒有敵人有法術攻擊）；
+ *  dot＝持續傷害（流血跳血），不能閃避也不能完全迴避（躲的是施加的那一下） */
+export interface HeroHitOptions {
+  basic?: boolean;
+  magic?: boolean;
+  dot?: boolean;
+}
+
+/** from：傷害來源分類（結算的「自身承受傷害」用）。
+ *  回傳 false＝被閃避／完全迴避（附帶效果如流血、暈眩也不會發生）；其他情況（含無敵、已倒地）回傳 true，維持原本行為 */
+export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: string, from: DamageFrom = 'enemy', o: HeroHitOptions = {}): boolean {
+  if (!h.alive) return true;
   // 祭司絕招・神聖祝福：無敵期間不受任何傷害
-  if (time < h.invulnUntil) return;
+  if (time < h.invulnUntil) return true;
+  // 屬性點：完全迴避（幸運，所有傷害含 Boss 招式）→ 閃避（敏捷，只有一般攻擊）。
+  // 機率是 0 時不擲骰子，0 點的戰鬥亂數序列和沒有屬性系統時一樣
+  if (!o.dot) {
+    if (h.evade > 0 && random(ctx.s) < h.evade) {
+      ctx.events.push({ type: 'heroEvade', time, heroId: h.id, kind: 'evade' });
+      return false;
+    }
+    if (o.basic && h.dodge > 0 && random(ctx.s) < h.dodge) {
+      ctx.events.push({ type: 'heroEvade', time, heroId: h.id, kind: 'dodge' });
+      return false;
+    }
+  }
   const guard = time < h.guardUntil ? 1 - h.guardReduce : 1;
-  const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, h.armor))));
+  // 物理防禦＝護甲；法術傷害改用魔法防禦（公式比照護甲，暫定）
+  const def = o.magic ? h.mdef : h.armor;
+  const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
   ctx.events.push({
@@ -215,6 +240,12 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     h.respawnAt = time + heroRespawnSeconds(h.level);
     ctx.events.push({ type: 'heroDown', time, heroId: h.id, respawnAt: h.respawnAt });
   }
+  return true;
+}
+
+/** 異常狀態持續時間（屬性點・異常抗性：體質＋智力，2026-12-07）：目前用在 Boss 跳砍暈眩、Boss 普攻流血 */
+export function statusDuration(h: Hero, base: number): number {
+  return base * (1 - h.statusResist);
 }
 
 export function damageStatue(ctx: Ctx, amount: number, time: number, skill: string): void {

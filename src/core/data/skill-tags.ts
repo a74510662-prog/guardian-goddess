@@ -150,7 +150,7 @@ export function summonExtraFor(h: TagHolder & { summonExtra: number }, skill: st
 /** 技能傷害加成（物理／法術技能傷害＋元素傷害），回傳要加的比例（0.1＝+10%）。
  *  元素傷害只算有傷害類型（法術或物理）的技能，治療技能掛「聖」不吃元素傷害 */
 export function skillDamageBonus(
-  h: TagHolder & { physDmg: number; spellDmg: number; elemDmg: { fire: number; holy: number } },
+  h: TagHolder & { physDmg: number; spellDmg: number; elemDmg: { fire: number; holy: number }; skillDmg?: number },
   skill: string,
 ): number {
   let bonus = 0;
@@ -161,6 +161,8 @@ export function skillDamageBonus(
   if (phys || spell) {
     const el = skillElement(h, skill);
     if (el) bonus += h.elemDmg[el];
+    // 屬性點・靈巧「技能傷害 %」（2026-12-07，比照裝備詞條，普攻也吃；不分物理／法術）
+    bonus += h.skillDmg ?? 0;
   }
   return bonus;
 }

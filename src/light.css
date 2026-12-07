@@ -229,3 +229,66 @@ html, body { background: var(--t-bg); }
 .es-tab.on { color: var(--t-accent-d); background: var(--t-panel); border-color: var(--t-accent); }
 .es-buy.poor { background: var(--t-line); color: var(--t-sub); border-color: var(--t-line); }
 .info-exp-text, .bar-text { color: #fff; text-shadow: 0 0 0.2em #000, 0 0 0.2em #000, 0 0 0.2em #000; }
+
+/* ---------- 屬性點（2026-12-07）：裝備頁右側分配、角色介面衍生數值、關卡內屬性面板 ---------- */
+.attr-pts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.attr-pt { display: flex; align-items: baseline; gap: 4px; padding: 3px 6px; border-radius: 6px; background: var(--t-hi); cursor: default; }
+.attr-pt b { margin-left: auto; font-size: 15px; color: var(--t-ink); }
+.attr-abbr { font-weight: 900; font-size: 11px; letter-spacing: 0.04em; color: var(--t-accent); }
+.attr-name { font-size: 12px; color: var(--t-sub); }
+.attr-dvs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 1px; }
+.attr-dv { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; padding: 1px 0; border-bottom: 1px dotted var(--t-line); cursor: default; }
+.attr-dv span { color: var(--t-sub); white-space: nowrap; }
+.attr-dv b { color: var(--t-ink); white-space: nowrap; }
+
+.attr-free { display: flex; align-items: baseline; gap: 8px; font-size: 15px; margin: 2px 0 8px; color: var(--t-ink); }
+.attr-free b { font-size: 22px; color: var(--t-accent); }
+.attr-free small { margin-left: auto; font-size: 12px; color: var(--t-sub); }
+.attr-rows { display: flex; flex-direction: column; gap: 5px; }
+.attr-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1.5px solid var(--t-line); border-radius: 8px; background: var(--t-panel); }
+.attr-row .attr-abbr { width: 2.6em; font-size: 13px; }
+.attr-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.attr-main b { font-size: 14px; color: var(--t-ink); }
+.attr-main small { font-size: 11px; color: var(--t-sub); line-height: 1.35; }
+.attr-val { font-size: 17px; font-weight: 800; color: var(--t-ink); white-space: nowrap; }
+.attr-val em { font-style: normal; font-size: 13px; color: var(--t-good); margin-left: 2px; }
+.attr-val small { font-size: 11px; font-weight: 400; color: var(--t-sub); }
+.attr-add {
+  width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--t-accent);
+  background: var(--t-panel); color: var(--t-accent); font-size: 20px; font-weight: 900; line-height: 1; cursor: pointer;
+}
+.attr-add:hover:not(:disabled) { background: var(--t-accent); color: #fff; }
+.attr-add:disabled { opacity: 0.3; cursor: default; }
+.attr-acts { display: flex; gap: 8px; margin-top: 8px; }
+.attr-note { margin-top: 8px; font-size: 12px; line-height: 1.55; color: var(--t-sub); }
+.attr-note b { color: var(--t-warn); }
+.attr-test { margin-top: 6px; }
+
+/* 關卡內：狀態列右邊的「屬性」按鈕＋浮動面板 */
+.info-status { position: relative; }
+.attr-btn {
+  margin-left: auto; padding: 0.15em 0.7em; font-size: 0.9em; font-weight: 700; border-radius: 0.4em;
+  border: 0.12em solid var(--t-accent); background: var(--t-panel); color: var(--t-accent); cursor: pointer; pointer-events: auto;
+}
+.attr-btn.on, .attr-btn:hover { background: var(--t-accent); color: #fff; }
+.attr-pop {
+  position: absolute; left: 8px; bottom: 26vh; z-index: 7; display: none;
+  width: min(360px, calc(100vw - 16px)); max-height: calc(70vh - 40px); overflow: auto;
+  padding: 8px 10px 10px; border-radius: 10px; border: 2px solid var(--t-line);
+  background: var(--t-panel); color: var(--t-ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  pointer-events: auto; font-size: 13px;
+}
+.attr-pop.open { display: block; }
+.attr-pop-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.attr-pop-head b { font-size: 15px; }
+.attr-pop-head small { color: var(--t-sub); font-size: 11px; }
+.attr-pop-close { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--t-hi); color: var(--t-ink); font-size: 18px; cursor: pointer; }
+.attr-pop-sec { margin: 6px 0 4px; font-weight: 800; font-size: 13px; color: var(--t-ink); }
+.attr-pop-sec small { font-weight: 400; color: var(--t-sub); font-size: 11px; margin-left: 4px; }
+.hub-gap { margin-top: 10px; }
+.attr-msg { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--t-good); }
+.attr-msg.bad { color: var(--t-bad); }
+/* 裝備頁左欄比較窄：屬性點兩欄、衍生數值單欄 */
+.cs-left .attr-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-left .attr-dvs { grid-template-columns: minmax(0, 1fr); }
+.cs-left .attr-dv { font-size: 13px; padding: 2px 4px; }

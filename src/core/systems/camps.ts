@@ -175,7 +175,7 @@ export function updateCamps(ctx: Ctx, map: MapDef): void {
         e.attackAnimUntil = now + 0.35;
         ctx.events.push({ type: 'meleeSwing', time: now, enemyId: e.id, tx: hero.x, ty: hero.y });
         const { amount } = rollDamage(ctx, e.atk, 1, false);
-        damageHero(ctx, hero, amount, now, e.kind, 'camp');
+        damageHero(ctx, hero, amount, now, e.kind, 'camp', { basic: true });
       }
     }
     keepInCamp(e, center);

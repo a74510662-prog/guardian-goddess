@@ -11,7 +11,7 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { addGold, claimLoot, getLoadout, loadSave, recordResult, storageCap } from './save/storage';
+import { addGold, claimLoot, getAttrs, getLoadout, loadSave, recordResult, storageCap } from './save/storage';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
@@ -174,7 +174,8 @@ async function boot(): Promise<void> {
     sim = new Simulation({
       seed, startWave,
       // 2026-12-05 使用者：場內金幣每場從 0 開始；場外金幣決定掉落倍率
-      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [] }],
+      // 2026-12-07：屬性點（轉生素質）進關卡時套用
+      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [], attrs: getAttrs(save, heroKind).alloc }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     // 新的一場：原地警戒的位置不沿用
@@ -466,6 +467,7 @@ async function boot(): Promise<void> {
     if (e.code === 'KeyB' && canPause() && !paused) { sound.ui('panel'); return bag.toggle(); }
     if (e.code === 'KeyA' && canPause() && !paused) return setAutoHunt(!autoHunt);
     if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
+    if (e.code === 'KeyC' && canPause() && !paused) return hud.toggleAttrs();
     // Q／W／E／R：手動施放第一列的技能
     const sk = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
     if (sk >= 0 && canPause() && !paused) return hud.castSlot(sk);

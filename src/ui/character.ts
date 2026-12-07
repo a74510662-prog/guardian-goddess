@@ -8,11 +8,15 @@ import {
 } from '../core/data/items';
 import { equipGear, moveGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
-import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
+import { NAME_MAX, cleanName, getAttrs, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
+import {
+  ATTR_INFO, ATTR_KEYS, ATTR_MAX_EACH, ATTR_MAX_TOTAL, ATTR_PER_REBIRTH, attrAddBlock, attrTotal, emptyAttrs, type AttrKey, type Attrs,
+} from '../core/data/attributes';
+import { attrPerPointText, attrPointsHtml, derivedHtml } from './attr-text';
 
 
 type Sel = { from: 'slot' | 'bag'; index: number } | null;
@@ -27,6 +31,11 @@ export class CharacterScreen {
   private page = 0;
   /** 升級倉庫要按第二次確認 */
   private confirmUpgrade = false;
+  /** 屬性點：按 + 先暫存在這裡，按「確定分配」才寫進存檔（分配後不能重置） */
+  private pending: Attrs = emptyAttrs();
+  /** 屬性分配區的提示（成功／失敗） */
+  private attrMsg = '';
+  private attrMsgBad = false;
   onClose: () => void = () => {};
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
@@ -62,6 +71,8 @@ export class CharacterScreen {
         return this.render();
       }
       if (t.closest('[data-upgrade]')) return this.upgrade();
+      const attrBtn = t.closest<HTMLElement>('[data-attr]');
+      if (attrBtn) return this.attrAct(attrBtn.dataset.attr!);
       const btn = t.closest<HTMLElement>('[data-do]');
       if (btn) return this.act(btn.dataset.do!);
       const cell = t.closest<HTMLElement>('[data-from]');
@@ -124,7 +135,48 @@ export class CharacterScreen {
     this.render();
   }
 
+  /** 屬性點分配（2026-12-07）：add:<屬性>＝暫存 +1、ok＝確定、cancel＝取消暫存、test＝測試用 +3 點 */
+  private attrAct(what: string): void {
+    const save = loadSave();
+    const st = getAttrs(save, this.hero);
+    const pend = attrTotal(this.pending);
+    if (what.startsWith('add:')) {
+      const k = what.slice(4) as AttrKey;
+      const sum = { ...st.alloc };
+      for (const x of ATTR_KEYS) sum[x] += this.pending[x];
+      const err = attrAddBlock(sum, k, st.free - pend);
+      if (err) { this.attrMsg = err; this.attrMsgBad = true; }
+      else {
+        this.pending[k] += 1;
+        this.attrMsg = '';
+      }
+    } else if (what === 'cancel') {
+      this.pending = emptyAttrs();
+      this.attrMsg = '';
+    } else if (what === 'ok') {
+      if (pend <= 0) return;
+      for (const x of ATTR_KEYS) st.alloc[x] += this.pending[x];
+      st.free -= pend;
+      writeSave(save);
+      this.pending = emptyAttrs();
+      this.attrMsg = `已分配 ${pend} 點屬性`;
+      this.attrMsgBad = false;
+    } else if (what === 'test') {
+      // 測試用（轉生還沒做）：+3 點，可分配＋已分配不超過六項合計上限
+      const room = ATTR_MAX_TOTAL - attrTotal(st.alloc) - st.free;
+      if (room <= 0) { this.attrMsg = `屬性點已達合計上限 ${ATTR_MAX_TOTAL} 點`; this.attrMsgBad = true; }
+      else {
+        st.free += Math.min(ATTR_PER_REBIRTH, room);
+        writeSave(save);
+        this.attrMsg = '';
+      }
+    }
+    this.render();
+  }
+
   open(hero: HeroKind = 'fireMage', mode: 'all' | 'equip' | 'storage' = 'all'): void {
+    if (hero !== this.hero) this.pending = emptyAttrs();
+    this.attrMsg = '';
     if (mode !== this.mode || hero !== this.hero) this.page = 0;
     this.mode = mode;
     this.confirmUpgrade = false;
@@ -195,7 +247,8 @@ export class CharacterScreen {
     const save = loadSave();
     const lo = getLoadout(save, this.hero);
     const base = HEROES[this.hero];
-    const st = computeStats(this.hero, lo.items);
+    const attrSt = getAttrs(save, this.hero);
+    const st = computeStats(this.hero, lo.items, 1, 1, attrSt.alloc);
     const row = (label: string, v: number, b: number, fmt: (n: number) => string = (n) => String(n)) =>
       `<div class="cs-row"><span>${label}</span><b>${fmt(v)}</b>${v > b + 1e-6 ? `<em class="bonus">+${fmt(v - b)}</em>` : ''}</div>`;
 
@@ -270,11 +323,11 @@ export class CharacterScreen {
             <div class="cs-head cs-gap">能力值（只算裝備欄）</div>
             <div class="cs-stats">
             ${row('攻擊力', st.atk, base.atk)}
-            ${row('護甲', st.armor, 0)}
+            ${row('護甲', st.armor, 0, (n) => String(+n.toFixed(1)))}
             ${row('生命上限', st.maxHp, base.maxHp)}
             ${row('移動速度', st.speed, base.speed, (n) => String(+n.toFixed(1)))}
             ${row('每秒回血', st.regen, 0)}
-            ${row('冷卻縮減', st.cdr, 0, (n) => `${Math.round(n * 100)}%`)}
+            ${row('冷卻縮減', st.cdr, 0, pct)}
             ${row('暴擊率', CRIT_CHANCE + st.critBonus, CRIT_CHANCE, (n) => `${+(n * 100).toFixed(1)}%`)}
             ${st.atkSpeed > 0 ? row('普攻攻速', st.atkSpeed, 0, pct) : ''}
             ${st.physDmg > 0 ? row('物理技能傷害', st.physDmg, 0, pct) : ''}
@@ -284,6 +337,10 @@ export class CharacterScreen {
             ${st.areaMult > 1 ? row('傷害範圍', st.areaMult - 1, 0, pct) : ''}
             ${row('暴擊傷害', CRIT_MULT, CRIT_MULT, (n) => `×${n}`)}
             </div>
+            <div class="cs-head cs-gap">屬性點 <small>轉生素質；滑鼠移上看每點效果</small></div>
+            <div class="attr-pts">${attrPointsHtml(attrSt.alloc)}</div>
+            <div class="cs-head cs-gap">屬性衍生數值 <small>含裝備欄</small></div>
+            <div class="attr-dvs">${derivedHtml(st)}</div>
           </div>`}
           <div class="cs-mid">
             ${this.mode === 'storage' ? `<div class="cs-who"><div class="cs-who-img" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div><b>${esc(heroName(save, this.hero))}</b><small>${base.name}・換英雄請到「出征」</small></div>` : ''}
@@ -316,8 +373,7 @@ export class CharacterScreen {
             <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>${tg('phoenix')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}`}
           </div>
           ${this.mode === 'equip' ? `<div class="cs-right">
-            <div class="cs-head">轉生素質 <small>轉生系統製作中</small></div>
-            <div class="cs-rebirth">轉生後可以在這裡使用轉生藥水分配素質點（力量、敏捷等），素質項目之後設計。</div>
+            ${this.attrPanelHtml(attrSt.alloc, attrSt.free)}
           </div>` : `<div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${storageCap(save)}・${pages} 頁・放著不生效</small></div>
             <div class="cs-bank"><span class="t-gold"><i></i>倉庫金幣 <b>${fmtGold(save.gold)}</b></span></div>
@@ -343,6 +399,36 @@ export class CharacterScreen {
     });
     const bagArea = this.el.querySelector<HTMLElement>('.cs-bag');
     if (bagArea) makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
+  }
+
+  /** 裝備頁右側：轉生素質（屬性點分配） */
+  private attrPanelHtml(alloc: Attrs, free: number): string {
+    const pend = attrTotal(this.pending);
+    const left = free - pend;
+    const total = attrTotal(alloc) + pend;
+    const rows = ATTR_KEYS.map((k) => {
+      const v = alloc[k];
+      const sum = { ...alloc };
+      for (const x of ATTR_KEYS) sum[x] += this.pending[x];
+      const block = attrAddBlock(sum, k, left);
+      return `<div class="attr-row" title="${attrPerPointText(k)}">
+        <span class="attr-abbr">${ATTR_INFO[k].abbr}</span>
+        <span class="attr-main"><b>${ATTR_INFO[k].name}</b><small>${ATTR_INFO[k].desc}</small></span>
+        <span class="attr-val">${v}${this.pending[k] ? `<em>+${this.pending[k]}</em>` : ''}<small>/${ATTR_MAX_EACH}</small></span>
+        <button type="button" class="attr-add" data-attr="add:${k}"${block ? ` disabled title="${block}"` : ''} aria-label="${ATTR_INFO[k].name} +1">+</button>
+      </div>`;
+    }).join('');
+    return `
+      <div class="cs-head">轉生素質 <small>屬性點・每位角色各自分配</small></div>
+      <div class="attr-free">可分配 <b>${left}</b> 點<small>合計 ${total} / ${ATTR_MAX_TOTAL}・每項最多 ${ATTR_MAX_EACH}</small></div>
+      <div class="attr-rows">${rows}</div>
+      <div class="attr-acts">
+        <button type="button" class="char-btn" data-attr="ok"${pend ? '' : ' disabled'}>確定分配${pend ? `（${pend} 點）` : ''}</button>
+        <button type="button" class="char-btn sub" data-attr="cancel"${pend ? '' : ' disabled'}>取消</button>
+      </div>
+      ${this.attrMsg ? `<div class="attr-msg${this.attrMsgBad ? ' bad' : ''}">${this.attrMsg}</div>` : ''}
+      <div class="attr-note">每次轉生得到 1 瓶素質藥水（+${ATTR_PER_REBIRTH} 點），分配後<b>不能重置</b>。轉生系統還沒做，先用下面的測試按鈕加點。</div>
+      <button type="button" class="char-btn sub attr-test" data-attr="test">＋${ATTR_PER_REBIRTH} 點（測試用）</button>`;
   }
 }
 
