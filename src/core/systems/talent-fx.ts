@@ -406,8 +406,11 @@ export function chargeTalent(h: Pick<Hero, 'talents' | 'maxHp'>): {
 }
 
 /** 騎士天賦：受到的傷害倍率（damageHero 用）。盾陣（衝鋒落地後 3 秒） */
-export function knightTakenMult(h: Pick<Hero, 'talents' | 'formationUntil' | 'spinUntil'>, time: number): number {
+export function knightTakenMult(h: Pick<Hero, 'talents' | 'formationUntil' | 'spinUntil' | 'hp' | 'maxHp'>, time: number): number {
   let m = 1;
+  // 騎士之誓：堅毅（一直有）、堅忍不拔（血量低於生命上限 30%）
+  m *= 1 - OATH_TALENT.takenPerLv * tl(h, OATH, 'steadfast');
+  if (h.hp < h.maxHp * OATH_TALENT.perseverBelow) m *= 1 - OATH_TALENT.perseverPerLv * tl(h, OATH, 'perseverance');
   if (whirlUnstoppable(h, time)) m *= 1 - WHIRL_TALENT.undyingTaken;
   if (time < h.formationUntil) m *= 1 - CHARGE_TALENT.formationPerLv * tl(h, KNIGHT_CHARGE, 'shieldFormation');
   return m;
@@ -443,4 +446,50 @@ export function whirlTalent(h: Pick<Hero, 'talents' | 'maxHp'>): {
 /** 不滅旋風：旋轉中霸體（不會被暈眩、拉動） */
 export function whirlUnstoppable(h: Pick<Hero, 'talents' | 'spinUntil'>, time: number): boolean {
   return time < h.spinUntil && tl(h, KNIGHT_WHIRL, 'undyingWhirl') > 0;
+}
+
+// ---------- 騎士團長・共用「騎士之誓」（可借用：其他職業戴在借用格也生效） ----------
+const OATH = 'knightLeon.common';
+
+/** 騎士之誓數值（草案；守護光環範圍 6 公尺是暫定） */
+export const OATH_TALENT = {
+  hpPerLv: 0.04, takenPerLv: 0.02, regenPerLv: 0.002, armorPerLv: 0.06, wallPerLv: 0.06,
+  springBelow: 0.35, springPerLv: 0.3, perseverBelow: 0.3, perseverPerLv: 0.03, carePerLv: 0.08,
+  neverFallInvuln: 2, neverFallCd: 90, auraPerLv: 0.03, auraRadius: 6,
+} as const;
+
+/** 騎士之誓給的全身數值（recomputeStats 用）：生命上限倍率、護甲倍率、額外生命恢復比例（×生命上限） */
+export function oathStats(h: Pick<Hero, 'talents'>): { hpMult: number; armorMult: number; regenRatio: number } {
+  const T = OATH_TALENT;
+  return {
+    hpMult: 1 + T.hpPerLv * tl(h, OATH, 'ironBody'),
+    armorMult: 1 + T.armorPerLv * tl(h, OATH, 'heavyArmor'),
+    regenRatio: T.regenPerLv * tl(h, OATH, 'unyielding'),
+  };
+}
+
+/** 生命湧泉：血量（HP）低於生命上限 35% 時生命恢復倍率 */
+export function lifeSpringMult(h: Pick<Hero, 'talents' | 'hp' | 'maxHp'>): number {
+  if (h.hp >= h.maxHp * OATH_TALENT.springBelow) return 1;
+  return 1 + OATH_TALENT.springPerLv * tl(h, OATH, 'lifeSpring');
+}
+
+/** 盾牆：所有減傷效果（堅守之盾、盾陣）的持續時間倍率 */
+export function shieldWallMult(h: Pick<Hero, 'talents'>): number {
+  return 1 + OATH_TALENT.wallPerLv * tl(h, OATH, 'shieldWall');
+}
+
+/** 戰地療護：受到的治療倍率（祭司、溫泉） */
+export function healTakenMult(h: Pick<Hero, 'talents'>): number {
+  return 1 + OATH_TALENT.carePerLv * tl(h, OATH, 'fieldCare');
+}
+
+/** 不倒誓言有沒有點 */
+export function hasNeverFall(h: Pick<Hero, 'talents'>): boolean {
+  return tl(h, OATH, 'neverFall') > 0;
+}
+
+/** 守護光環：這位英雄給附近隊友的減傷比例 */
+export function auraReduce(h: Pick<Hero, 'talents'>): number {
+  return OATH_TALENT.auraPerLv * tl(h, OATH, 'guardianAura');
 }

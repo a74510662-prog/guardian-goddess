@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -32,7 +32,8 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     // 溫泉：站在裡面快速回血
     const sp = map.spring;
     if (dist(h.x, h.y, sp.x, sp.y) <= sp.r && h.hp < h.maxHp) {
-      const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT);
+      // 戰地療護：受到的治療提高（溫泉也算）
+      const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT * healTakenMult(h));
       h.hp += amt;
       h.springAcc += amt;
       recordHeal(h, 'spring', amt);
@@ -435,7 +436,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
       // 持久（每級 +0.3 秒）、元素共振／盾牌之類的持續倍率
-      const duration = (ta.duration + gt.extraDuration) * durMult(h);
+      const duration = (ta.duration + gt.extraDuration) * durMult(h) * shieldWallMult(h);
       // 嘲諷（天賦）：怒吼加大嘲諷範圍（範圍標籤加成也吃）
       const tauntR = (tt.radius + gt.roar) * areaMultFor(h, 'taunt');
       if (tt.tauntEnemies || gt.taunt) for (const e of enemiesInRange(ctx, h.x, h.y, tauntR)) {
@@ -640,7 +641,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   }
   ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: impactR });
   // 盾陣：落地後 3 秒受到的傷害降低
-  if (ct.formation > 0) h.formationUntil = now + CHARGE_TALENT.formationDuration * durMult(h);
+  if (ct.formation > 0) h.formationUntil = now + CHARGE_TALENT.formationDuration * durMult(h) * shieldWallMult(h);
   // 餘震：每 0.5 秒再震一次（傷害 50%），次數標籤 +N 也算
   const shocks = ct.aftershocks > 0 ? ct.aftershocks + countExtraFor(h, 'shieldCharge') : 0;
   for (let i = 1; i <= shocks; i++) {
@@ -882,7 +883,7 @@ function cdOf(h: Hero, key: string, base: number): number {
 /** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
 function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
   if (!h.alive) return;
-  const amt = Math.min(h.maxHp - h.hp, Math.round(amount));
+  const amt = Math.min(h.maxHp - h.hp, Math.round(amount * healTakenMult(h)));
   if (amt <= 0) return; // 滿血不跳「+0」
   h.hp += amt;
   recordHeal(h, skill, amt);

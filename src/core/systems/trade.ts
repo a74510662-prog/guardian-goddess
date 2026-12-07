@@ -1,7 +1,7 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
 // 全部經由指令進入規則層。只有「裝備欄」（6 格，道具、防具、武器共用）裡的東西會生效。
 // 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
-import { commonTalentStats, knightArmorMult, knightRegenAdd } from './talent-fx';
+import { commonTalentStats, knightArmorMult, knightRegenAdd, lifeSpringMult, oathStats } from './talent-fx';
 import { GUARDIAN, regenUpgradeCost } from '../constants';
 import {
   BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
@@ -22,6 +22,11 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   const mult = (now < h.blessUntil ? GODDESS.bless.atkMult : 1) * (now < h.furyUntil ? BUFFS.fury.atkMult! : 1);
   const st = computeStats(h.kind, h.items, mult, h.level, h.attrs);
   if (now < h.hasteUntil) st.speed += BUFFS.haste.speed!;
+  // 騎士之誓（借用格戴著也算）：鋼鐵之軀（生命上限）、厚重鎧甲（護甲）、不屈意志（生命恢復＝生命上限×）
+  const oath = oathStats(h);
+  if (oath.hpMult !== 1) st.maxHp = Math.round(st.maxHp * oath.hpMult);
+  st.armor *= oath.armorMult;
+  st.regen += st.maxHp * oath.regenRatio;
   if (st.maxHp > h.maxHp && h.alive) h.hp += st.maxHp - h.maxHp;
   h.maxHp = st.maxHp;
   h.hp = Math.min(h.hp, h.maxHp);
@@ -64,6 +69,8 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   // 騎士天賦（2026-12-07）：鐵壁等護甲倍率、堅韌之心等額外生命恢復
   h.armor *= knightArmorMult(h, now);
   h.regen += knightRegenAdd(h, now);
+  // 生命湧泉：血量低時生命恢復提高
+  h.regen *= lifeSpringMult(h);
 }
 
 type Say = (m: string) => void;

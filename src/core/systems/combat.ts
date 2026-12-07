@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { ARMOR_BREAK, GUARD_TALENT, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -336,7 +336,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   // 物理防禦＝護甲；法術傷害改用魔法防禦（公式比照護甲，暫定）
   const def = o.magic ? h.mdef : h.armor;
   // 騎士天賦的減傷（盾陣等），和舉盾減傷相乘
-  const taken = knightTakenMult(h, time);
+  const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h));
   const amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
@@ -353,6 +353,13 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,
     x: h.x, y: h.y, sourceTeam: 'enemy', skill,
   });
+  // 不倒誓言：受到致命傷害時保留 1 點血量並無敵 2 秒（冷卻 90 秒）
+  if (h.hp <= 0 && hasNeverFall(h) && time >= h.neverFallAt) {
+    h.hp = 1;
+    h.neverFallAt = time + OATH_TALENT.neverFallCd;
+    h.invulnUntil = Math.max(h.invulnUntil, time + OATH_TALENT.neverFallInvuln);
+    ctx.events.push({ type: 'trade', time, heroId: h.id, ok: true, message: '不倒誓言！' });
+  }
   if (h.hp <= 0) {
     h.hp = 0;
     h.alive = false;
@@ -362,6 +369,17 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     ctx.events.push({ type: 'heroDown', time, heroId: h.id, respawnAt: h.respawnAt });
   }
   return true;
+}
+
+/** 守護光環：附近（6 公尺內，暫定）其他英雄身上光環的減傷，多位取最高 */
+function auraFor(ctx: Ctx, h: Hero): number {
+  let best = 0;
+  for (const o of ctx.s.heroes) {
+    if (o === h || !o.alive) continue;
+    const r = auraReduce(o);
+    if (r > best && Math.hypot(o.x - h.x, o.y - h.y) <= OATH_TALENT.auraRadius) best = r;
+  }
+  return best;
 }
 
 /**
