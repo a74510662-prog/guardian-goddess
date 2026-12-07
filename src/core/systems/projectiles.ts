@@ -4,7 +4,7 @@ import { dist } from '../math';
 import type { Enemy, Hero, Projectile } from '../types';
 import { damageSummon, findTargetableSummon } from './summons';
 import { applyMageBurn, damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
-import { fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
+import { ROLL_TALENT, fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
 import { areaMultFor } from '../data/skill-tags';
 import { durMult } from './talent-fx';
 
@@ -221,12 +221,31 @@ function updateArrow(ctx: Ctx, p: Projectile): boolean {
   if (now < (p.nextHitAt ?? 0)) return true;
   const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
   ctx.events.push({ type: 'arrowHit', time: now, x: target.x, y: target.y, death });
+  // 衝擊箭（翻滾射擊天賦）：擊退較遠；Boss 改成短暫緩速；標記「被擊退」給震退用
+  let knock = 0.8;
+  if (p.knock) {
+    if (target.boss) target.slowUntil = Math.max(target.slowUntil, now + ROLL_TALENT.bossSlow);
+    else knock = p.knock;
+    target.knockedUntil = now + ROLL_TALENT.knockedDuration;
+    target.knockedBy = p.ownerId;
+  }
   damageEnemy(ctx, target, amount, crit, {
     time: now, sourceHeroId: p.ownerId, skill: death ? 'deathArrow' : p.skill ?? 'arrow',
-    knock: { dx: p.vx, dy: p.vy, speed: 0.8 },
+    knock: { dx: p.vx, dy: p.vy, speed: knock },
   });
   p.hitsLeft = (p.hitsLeft ?? 1) - 1;
   p.nextHitAt = now + ARCHER_HIT_GAP;
+  // 萬箭齊發：穿透的箭改追附近還沒打過的敵人
+  if (!death && p.hitsLeft > 0) {
+    const hit = p.hitIds ?? (p.hitIds = []);
+    hit.push(target.id);
+    const next = s.enemies
+      .filter((e) => e.hp > 0 && !hit.includes(e.id) && dist(p.x, p.y, e.x, e.y) <= ROLL_TALENT.pierceSeek)
+      .sort((a, b) => dist(p.x, p.y, a.x, a.y) - dist(p.x, p.y, b.x, b.y))[0];
+    if (!next) return false;
+    p.targetId = next.id;
+    p.nextHitAt = 0;
+  }
   return p.hitsLeft > 0;
 }
 

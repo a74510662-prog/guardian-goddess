@@ -4,15 +4,15 @@ import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRang
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
-import type { Enemy, Hero, Scheduled } from '../types';
-import { applyArmorBreak, applyMageBurn, damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
+import type { Enemy, Hero, Projectile, Scheduled } from '../types';
+import { applyArmorBreak, applyMageBurn, damageEnemy, rollProc, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -783,7 +783,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
 }
 
 /** 射出一支箭（索命箭期間會變成追蹤 3 次的索命箭） */
-function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: number, range: number): void {
+function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: number, range: number): Projectile {
   const s = ctx.s;
   const now = s.time;
   const A = ARCHER;
@@ -803,6 +803,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
   h.facing = dx >= 0 ? 1 : -1;
   const elem = stoneEffectsOn(h, skill, now);
   ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire && elem, ice: h.elemIce && elem });
+  return s.projectiles[s.projectiles.length - 1];
 }
 
 /** 翻滾射擊：自動施放翻向最近敵人但保持距離（太近就往遠離方向翻）；手動（按 E）往滑鼠位置翻。回傳 true＝開始翻滾 */
@@ -843,7 +844,8 @@ function castTumble(ctx: Ctx, h: Hero, map: MapDef, range: number): boolean {
   const tx = h.x + ux * d;
   const ty = h.y + uy * d;
   h.roll = { tx, ty, endAt: now + d / T.speed + 0.05 };
-  h.skillReadyAt.tumble = now + T.cooldown * (1 - cdrOf(h)) * skillCdMult(lv);
+  // 迅捷翻滾：冷卻 −0.5 秒／級
+  h.skillReadyAt.tumble = now + (T.cooldown - tumbleTalent(h).cdCut) * (1 - cdrOf(h)) * skillCdMult(lv);
   h.castTx = h.castTy = null;
   h.moving = true;
   if (Math.abs(ux) > 0.1) h.facing = ux > 0 ? 1 : -1;
@@ -868,16 +870,28 @@ function updateRoll(ctx: Ctx, h: Hero): void {
   if (len - step > 0.05 && now < r.endAt) return;
   h.roll = null;
   h.moving = false;
+  h.rollEndAt = now;
+  const rt = tumbleTalent(h);
+  // 連續翻滾：機率立刻重置冷卻
+  if (rt.chainChance > 0 && rollProc(ctx, h, rt.chainChance)) h.skillReadyAt.tumble = now;
   // 3 支箭：3 隻以上各打一隻；2 隻＝2＋1；1 隻＝3 支都打牠
   const range = archerRangeOf(h);
-  const arrows = T.arrows + countExtraFor(h, 'tumble');
+  const arrows = T.arrows + countExtraFor(h, 'tumble') + rt.extraArrows;
   const targets = enemiesInRange(ctx, h.x, h.y, range)
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))
     .slice(0, arrows);
   if (targets.length === 0) return;
   const mult = T.damageMult * skillLevelMult(skillLv(h, 'tumble'));
   // 目標比箭少時輪流分配（3 支：2 隻＝2＋1、1 隻＝全打牠）
-  for (let i = 0; i < arrows; i++) shootArrow(ctx, h, targets[i % targets.length], 'tumble', mult, range);
+  // 集火：同一隻被多支箭打時，每多 1 支，打牠的箭傷害 +4%／級
+  for (let i = 0; i < arrows; i++) {
+    const per = Math.floor(arrows / targets.length) + ((i % targets.length) < arrows % targets.length ? 1 : 0);
+    const focus = 1 + rt.focus * Math.max(0, per - 1);
+    const p = shootArrow(ctx, h, targets[i % targets.length], 'tumble', mult * focus, range);
+    if (rt.knockSpeed > 0) p.knock = rt.knockSpeed;
+    // 萬箭齊發：穿透，每支最多打 2 隻（目標標籤 +N 也算）
+    if (rt.pierce && p.kind === 'arrow') p.hitsLeft = ROLL_TALENT.pierceHits + h.targetExtra;
+  }
 }
 
 // ================= 祭司 =================

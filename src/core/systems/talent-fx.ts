@@ -223,6 +223,7 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
     case 'arrow': return arrowDmgBonus(h, e, time);
+    case 'tumble': return ROLL_TALENT.precisePerLv * tl(h, ARCHER_ROLL, 'preciseVolley');
     // 旋鋒、鋼鐵旋風（犧牲護甲 1% 換旋風傷害 1%）、凝聚旋斬
     case 'whirlwind':
       return WHIRL_TALENT.edgePerLv * tl(h, KNIGHT_WHIRL, 'whirlEdge') + WHIRL_TALENT.steelPerLv * tl(h, KNIGHT_WHIRL, 'steelWhirl')
@@ -252,9 +253,8 @@ function skillCrit(h: Hero, skill: string, e: Enemy, time: number): number {
 
 /** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
 export function talentCritDmgBonus(h: Hero, skill: string, e?: Enemy, time = 0): number {
-  void e;
-  // 精煉詠唱（學者之道）、神射之心（鷹眼）、藥水狂熱樹：所有技能暴擊傷害
-  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h) + brewCritDmg(h, time);
+  // 精煉詠唱（學者之道）、神射之心（鷹眼）、藥水狂熱樹、翻滾射擊樹
+  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h) + brewCritDmg(h, time) + rollCritDmg(h, skill, e, time);
   switch (skill) {
     case 'fireArrow': return all + 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
     default: return all;
@@ -645,5 +645,40 @@ function brewCritDmg(h: Hero, time: number): number {
     cd += T.fiercePerLv * tl(h, ARCHER_BREW, 'fierceBrew');
     cd += T.dosePerLv * tl(h, ARCHER_BREW, 'lethalDose') * Math.floor((h.frenzyBonus + h.atkSpeed) * 10 + 1e-9);
   }
+  return cd;
+}
+
+// ---------- 弓箭手・技能 3「翻滾射擊」 ----------
+const ARCHER_ROLL = 'archer.skill3';
+
+/** 翻滾射擊天賦數值（草案；擊退距離換算成初速：敵人擊退每 tick ×0.7 衰減，總距離≈初速 ÷ 6；Boss 緩速 0.5 秒是暫定） */
+export const ROLL_TALENT = {
+  swiftPerLv: 0.5, knockDist: [1, 1.5, 2], knockSpeedPerM: 6, bossSlow: 0.5, knockedDuration: 2,
+  precisePerLv: 0.08, snipePerLv: 0.08, snipeWindow: 2, focusPerLv: 0.04, lethalRollPerLv: 0.1, shockPerLv: 0.1,
+  pierceHits: 2, pierceSeek: 5, chainPerLv: 0.1,
+} as const;
+
+export function tumbleTalent(h: Pick<Hero, 'talents'>): {
+  extraArrows: number; cdCut: number; knockSpeed: number; focus: number; pierce: boolean; chainChance: number;
+} {
+  const T = ROLL_TALENT;
+  const ia = tl(h, ARCHER_ROLL, 'impactArrow');
+  return {
+    extraArrows: tl(h, ARCHER_ROLL, 'multiShot'),
+    cdCut: T.swiftPerLv * tl(h, ARCHER_ROLL, 'swiftRoll'),
+    knockSpeed: ia > 0 ? T.knockDist[ia - 1] * T.knockSpeedPerM : 0,
+    focus: T.focusPerLv * tl(h, ARCHER_ROLL, 'focusFire'),
+    pierce: tl(h, ARCHER_ROLL, 'arrowStorm') > 0,
+    chainChance: T.chainPerLv * tl(h, ARCHER_ROLL, 'chainRoll'),
+  };
+}
+
+/** 翻滾射擊樹的暴擊傷害：回身狙擊（翻滾後 2 秒內的普攻）、致命翻滾（翻滾的箭）、震退（被衝擊箭擊退 2 秒內） */
+function rollCritDmg(h: Hero, skill: string, e: Enemy | undefined, time: number): number {
+  const T = ROLL_TALENT;
+  let cd = 0;
+  if (skill === 'arrow' && time < h.rollEndAt + T.snipeWindow) cd += T.snipePerLv * tl(h, ARCHER_ROLL, 'turnSnipe');
+  if (skill === 'tumble') cd += T.lethalRollPerLv * tl(h, ARCHER_ROLL, 'lethalRoll');
+  if (e && e.knockedBy === h.id && e.knockedUntil > time) cd += T.shockPerLv * tl(h, ARCHER_ROLL, 'knockShock');
   return cd;
 }
