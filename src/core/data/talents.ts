@@ -1,5 +1,5 @@
 // 天賦樹資料（2026-12-07，依《天賦草案_火焰法師.md》《天賦草案_騎士團長.md》《天賦草案_弓箭手.md》，18 棵樹全部暫時定案）。
-// 規格：開發指令七之四「天賦」。這一版只有資料＋配點／天賦格／方案，效果還沒接進戰鬥（fx 是預留欄位）。
+// 規格：開發指令七之四「天賦」。這一版只有資料＋配點／借用格／方案，效果還沒接進戰鬥（fx 是預留欄位）。
 // 規則層：不可 import three 或 DOM。
 import type { HeroKind, SkillTag } from '../types';
 
@@ -14,12 +14,25 @@ export const TALENT_MASTERY: Record<TalentRouteSlot, number | null> = {
 export const TALENT_POINT_CAP = 90;
 /** 每個角色的天賦方案組數 */
 export const TALENT_PRESETS = 5;
-/** 天賦格 4 格：本職 2、副職專精 1、共用 1（＝操作台的天賦 2×2） */
-export const TALENT_SLOT_KINDS = ['own', 'own', 'offjob', 'common'] as const;
-export type TalentSlotKind = (typeof TALENT_SLOT_KINDS)[number];
-export const TALENT_SLOT_NAMES: Record<TalentSlotKind, string> = { own: '本職', offjob: '副職專精', common: '共用' };
-/** 這一版還沒開放的天賦格種類（副職專精格，2026-12-07 先上鎖） */
-export const TALENT_SLOT_LOCKED: Partial<Record<TalentSlotKind, string>> = { offjob: '之後開放' };
+/**
+ * 天賦格（2026-12-07 使用者改版）：自己的 6 條路線不用戴，有點就生效（只靠總點數 90 限制）；
+ * 天賦格 4 格全部是「借用格」，放其他職業已精通的技能 1～3 路線或共用路線（普攻、絕招不能借）。
+ */
+export const TALENT_SLOT_COUNT = 4;
+/** 第 1～4 格要轉生幾次才解鎖（第 1 格一開始就有） */
+export const TALENT_SLOT_UNLOCK_REBIRTHS = [0, 1, 2, 3] as const;
+/** 能借的路線 */
+export const BORROWABLE_ROUTES: readonly TalentRouteSlot[] = ['skill1', 'skill2', 'skill3', 'common'];
+/** 借來的技能固定等級（不用技能點、不能升級、博學多聞也不影響） */
+export const BORROW_SKILL_LEVEL = 5;
+/** 突破（2026-12-07 使用者定）：轉生 10 次獲得，借用格的副職技能固定等級 5 → 10 */
+export const BREAKTHROUGH_REBIRTHS = 10;
+export const BORROW_SKILL_LEVEL_BREAKTHROUGH = 10;
+
+/** 依轉生次數，借來的技能固定幾級 */
+export function borrowSkillLevel(rebirths: number): number {
+  return rebirths >= BREAKTHROUGH_REBIRTHS ? BORROW_SKILL_LEVEL_BREAKTHROUGH : BORROW_SKILL_LEVEL;
+}
 
 /** 6 條路線 */
 export type TalentRouteSlot = 'basic' | 'skill1' | 'skill2' | 'skill3' | 'ult' | 'common';
@@ -166,7 +179,8 @@ const MAGE: TalentTree[] = [
     ['refined', '精煉詠唱', 5, '暴擊', '每級暴擊傷害 +6%'],
     ['weakness', '弱點解析', 3, '增傷', '每級無視敵人 7% 抗性'],
     ['resonance', '元素共振', 5, '持續', '每級所有技能持續 +4%'],
-    ['inspiration', '靈感', 3, '冷卻', '每級 3% 機率施放技能後冷卻立刻轉好'],
+    // 2026-12-07 使用者選 B：取代「靈感」（代號沿用 inspiration，舊存檔的點數直接轉過來）
+    ['inspiration', '睿智之思', 3, '轉換', '智力每 10 點，法術傷害每級 +1%'],
     ['erudite', '博學多聞', 1, '技能等級', '所有技能等級 +1（關卡內技能等級）'],
     ['attune', '順應元素', 3, '範圍', '每級所有技能範圍 +4%'],
   ]),
@@ -270,7 +284,8 @@ const ARCHER: TalentTree[] = [
     ['hunterInstinct', '獵人直覺', 5, '暴擊', '對血量（HP）高於生命上限 80% 的敵人，暴擊率每級 +4%'],
     ['lethalStrike', '致命一擊', 5, '暴擊傷害', '致命觸發時的暴擊傷害倍率每級 +0.15（1.5 → 2.25）'],
     ['eagleGaze', '鷹眼凝視', 3, '暴擊', '被弓箭手暴擊的敵人 3 秒內，弓箭手對牠的暴擊率每級 +3%'],
-    ['eagleVision', '鷹之視野', 3, '暴擊', '普攻射程每超過 8 的 1 公尺，暴擊率每級 +1%'],
+    // 2026-12-07 使用者選 B：取代「鷹之視野」（代號沿用 eagleVision，舊存檔的點數直接轉過來）
+    ['eagleVision', '神射之心', 3, '轉換', '靈巧每 10 點，暴擊傷害每級 +2%'],
     ['killerEye', '必殺之眼', 1, '終極', '致命觸發後 1 秒內所有攻擊必定暴擊'],
     ['clairvoyance', '千里眼', 3, '射程', '普攻射程每級 +0.5'],
   ]),
@@ -316,7 +331,7 @@ const ARCHER: TalentTree[] = [
     ['wildWalker', '荒野行者', 5, '移動速度', '在城牆外時，每級移動速度 +4%'],
     ['killDash', '獵殺衝刺', 5, '移動速度', '擊殺敵人後 3 秒內每級移動速度 +4%（再擊殺刷新時間）'],
     ['treasureHunter', '獵寶人', 5, '掉落率', '菁英與野怪據點敵人的掉落率每級再 +6%'],
-    ['freeStep', '不羈步伐', 3, '異常抗性', '每級受到的緩速、暈眩、擊退持續時間 −10%'],
+    ['freeStep', '不羈步伐', 3, '異常抗性', '每級異常抗性 +10%（受到的緩速、暈眩、擊退持續時間縮短）'],
     ['fullLoad', '滿載而歸', 2, '掉落', '每級過關可免費帶回的裝備 +1 件'],
     ['lightRun', '輕裝疾走', 3, '移動速度', '血量（HP）高於生命上限 80% 時，每級移動速度 +4%'],
     ['pioneerWay', '開拓者之道', 1, '終極', '移動速度每比基礎高 1%，掉落率 +0.5%'],

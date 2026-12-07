@@ -47,7 +47,12 @@ export interface SaveData {
   talents: Partial<Record<HeroKind, HeroTalentState>>;
   /** 各角色的屬性點（2026-12-07；每個角色各自存、分配後不能重置） */
   attrs: Partial<Record<HeroKind, HeroAttrState>>;
+  /** 各角色的轉生次數（2026-12-07：轉生還沒實作，目前只有天賦頁的測試按鈕會改；借用格第 2／3／4 格看這個解鎖） */
+  rebirths: Partial<Record<HeroKind, number>>;
 }
+
+/** 轉生次數上限（測試按鈕用；正式轉生做好再依規格調整，規格不設上限） */
+export const REBIRTH_TEST_MAX = 99;
 
 /** 名字最多幾個字 */
 export const NAME_MAX = 8;
@@ -72,7 +77,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {}, rebirths: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -160,7 +165,8 @@ export function loadSave(): SaveData {
       storagePages,
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       names: cleanNames(data.names),
-      talents: cleanTalents(data.talents),
+      rebirths: cleanRebirths(data.rebirths),
+      talents: cleanTalents(data.talents, cleanRebirths(data.rebirths)),
       attrs: cleanAttrs(data.attrs),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
@@ -171,13 +177,28 @@ export function loadSave(): SaveData {
   }
 }
 
-function cleanTalents(v: unknown): SaveData['talents'] {
+function cleanTalents(v: unknown, rebirths: SaveData['rebirths']): SaveData['talents'] {
   const out: SaveData['talents'] = {};
   if (!v || typeof v !== 'object') return out;
   for (const [k, t] of Object.entries(v as Record<string, unknown>)) {
-    if (k in HEROES) out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind);
+    if (k in HEROES) out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind, rebirths[k as HeroKind] ?? 0);
   }
   return out;
+}
+
+function cleanRebirths(v: unknown): SaveData['rebirths'] {
+  const out: SaveData['rebirths'] = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+    const c = Math.max(0, Math.min(REBIRTH_TEST_MAX, Math.floor(Number(n) || 0)));
+    if (k in HEROES && c > 0) out[k as HeroKind] = c;
+  }
+  return out;
+}
+
+/** 某角色的轉生次數（轉生還沒實作：沒有資料＝0） */
+export function getRebirths(data: SaveData, hero: HeroKind): number {
+  return data.rebirths[hero] ?? 0;
 }
 
 function cleanAttrs(v: unknown): SaveData['attrs'] {

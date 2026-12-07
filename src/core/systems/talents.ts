@@ -1,9 +1,10 @@
-// 天賦配點規則（純函式，規則層不碰 DOM）：加點／退點檢查、排門檻、前置、精通、天賦格能戴什麼、方案、存檔清理。
-// 規格：開發指令七之四「天賦」。效果還沒接進戰鬥（下一階段）。
+// 天賦配點規則（純函式，規則層不碰 DOM）：加點／退點檢查、排門檻、前置、精通、借用格能放什麼、方案、存檔清理。
+// 規格：開發指令七之四「天賦」（2026-12-07 使用者改版：自己的路線有點就生效；天賦格 4 格全部是借用格）。
+// 效果還沒接進戰鬥（下一階段）。
 import type { HeroKind } from '../types';
 import {
-  TALENT_MASTERY, TALENT_POINT_CAP, TALENT_PRESETS, TALENT_ROW_GATES, TALENT_SLOT_KINDS, TALENT_SLOT_LOCKED,
-  TALENT_TREE_BY_ID, heroTrees, type TalentNode, type TalentSlotKind, type TalentTree,
+  BORROWABLE_ROUTES, TALENT_MASTERY, TALENT_POINT_CAP, TALENT_PRESETS, TALENT_ROW_GATES, TALENT_SLOT_COUNT,
+  TALENT_SLOT_UNLOCK_REBIRTHS, TALENT_TREE_BY_ID, heroTrees, type TalentNode, type TalentTree,
 } from '../data/talents';
 
 /** 配點：樹代號 → 節點代號 → 級數 */
@@ -13,7 +14,7 @@ export interface TalentPreset {
   /** 玩家自訂名稱（空字串＝顯示「方案 N」） */
   name: string;
   alloc: TalentAlloc;
-  /** 天賦格 4 格戴的路線（樹代號），順序同 TALENT_SLOT_KINDS */
+  /** 借用格 4 格放的路線（其他職業的樹代號）；第 i 格要轉生 TALENT_SLOT_UNLOCK_REBIRTHS[i] 次才解鎖 */
   slots: (string | null)[];
 }
 
@@ -23,14 +24,22 @@ export interface HeroTalentState {
   /** 使用中的方案 0～4 */
   active: number;
   presets: TalentPreset[];
+  /** 天賦格格式版本：2＝4 格都是借用格（2026-12-07 改版）；舊存檔沒有這欄＝本職 2／副職專精 1／共用 1 */
+  slotVer: number;
 }
 
+/** 目前的天賦格格式版本 */
+export const TALENT_SLOT_VERSION = 2;
+
+/** 所有角色的天賦狀態（借用要看借出角色目前使用中的方案） */
+export type AllTalents = Partial<Record<HeroKind, HeroTalentState>>;
+
 export function emptyPreset(): TalentPreset {
-  return { name: '', alloc: {}, slots: TALENT_SLOT_KINDS.map(() => null) };
+  return { name: '', alloc: {}, slots: Array.from({ length: TALENT_SLOT_COUNT }, () => null) };
 }
 
 export function defaultHeroTalents(): HeroTalentState {
-  return { points: 0, active: 0, presets: Array.from({ length: TALENT_PRESETS }, emptyPreset) };
+  return { points: 0, active: 0, presets: Array.from({ length: TALENT_PRESETS }, emptyPreset), slotVer: TALENT_SLOT_VERSION };
 }
 
 export function presetName(p: TalentPreset, i: number): string {
@@ -117,55 +126,98 @@ export function withLevel(alloc: TalentAlloc, tree: TalentTree, nodeId: string, 
   return out;
 }
 
-/** 天賦格能不能戴這條路線；不行回傳原因 */
-export function slotAccepts(kind: TalentSlotKind, tree: TalentTree, hero: HeroKind): string | null {
-  const locked = TALENT_SLOT_LOCKED[kind];
-  if (locked) return locked;
-  if (kind === 'own') {
-    if (tree.hero !== hero) return '本職格只能戴自己的路線';
-    if (tree.slot === 'common') return '共用路線要戴在共用格';
-    return null;
-  }
-  if (kind === 'common') {
-    if (tree.slot !== 'common') return '共用格只能戴共用路線';
-    // 2026-12-07 這一版先只能戴自己的共用（自己的不用精通）；副職已精通的共用之後開放
-    if (tree.hero !== hero) return '副職的共用路線之後開放';
-    return null;
-  }
-  // 副職專精格：其他職業已精通的技能 1～3 路線（這一版上鎖，上面已擋掉）
-  return '之後開放';
+/** 借用格第 i 格是否鎖住（轉生次數不夠）；沒鎖回傳 null */
+export function slotLockReason(slotIndex: number, rebirths: number): string | null {
+  const need = TALENT_SLOT_UNLOCK_REBIRTHS[slotIndex] ?? Infinity;
+  return rebirths >= need ? null : `轉生 ${need} 次解鎖`;
 }
 
-/** 這條路線能戴進第 i 格嗎（考慮格子種類＋不能重複戴） */
-export function canEquip(preset: TalentPreset, hero: HeroKind, slotIndex: number, tree: TalentTree): string | null {
-  const why = slotAccepts(TALENT_SLOT_KINDS[slotIndex], tree, hero);
-  if (why) return why;
-  if (preset.slots.some((s, i) => s === tree.id && i !== slotIndex)) return '這條路線已經戴在別格';
+/** 已解鎖幾格 */
+export function unlockedSlots(rebirths: number): number {
+  return TALENT_SLOT_UNLOCK_REBIRTHS.filter((n) => rebirths >= n).length;
+}
+
+/** 某角色目前使用中方案的配點 */
+export function activeAlloc(all: AllTalents, hero: HeroKind): TalentAlloc {
+  const st = all[hero];
+  return st?.presets[st.active]?.alloc ?? {};
+}
+
+/** 這條路線能不能被借（不看格子）：要是其他職業的技能 1～3／共用路線，且借出角色目前方案已精通；不行回傳原因 */
+export function borrowReason(tree: TalentTree, hero: HeroKind, all: AllTalents): string | null {
+  if (tree.hero === hero) return '自己的路線不用戴：有點就生效';
+  if (!BORROWABLE_ROUTES.includes(tree.slot)) return '普攻、絕招路線不能借';
+  const need = masteryAt(tree)!;
+  const pts = routePoints(activeAlloc(all, tree.hero), tree);
+  if (pts < need) return `借出角色還沒精通（目前方案 ${pts} / ${need} 點）`;
   return null;
 }
 
-/** 找第一個能戴這條路線的空格；沒有回傳 -1 */
-export function firstFreeSlot(preset: TalentPreset, hero: HeroKind, tree: TalentTree): number {
-  return preset.slots.findIndex((s, i) => s === null && canEquip(preset, hero, i, tree) === null);
+/** 這條路線能放進第 i 格嗎（考慮解鎖、能不能借、不能重複放）；不行回傳原因 */
+export function canEquip(preset: TalentPreset, hero: HeroKind, slotIndex: number, tree: TalentTree, rebirths: number, all: AllTalents): string | null {
+  const lock = slotLockReason(slotIndex, rebirths);
+  if (lock) return lock;
+  const why = borrowReason(tree, hero, all);
+  if (why) return why;
+  if (preset.slots.some((s, i) => s === tree.id && i !== slotIndex)) return '這條路線已經放在別格';
+  return null;
+}
+
+/** 找第一個能放這條路線的空格；沒有回傳 -1 */
+export function firstFreeSlot(preset: TalentPreset, hero: HeroKind, tree: TalentTree, rebirths: number, all: AllTalents): number {
+  return preset.slots.findIndex((s, i) => s === null && canEquip(preset, hero, i, tree, rebirths, all) === null);
+}
+
+/** 借用格的狀態：放了什麼、現在有沒有生效（借出角色洗點掉到門檻以下＝失效） */
+export interface BorrowSlotInfo {
+  tree: TalentTree | null;
+  locked: string | null;
+  /** 有放東西但沒生效的原因（生效＝null） */
+  inactive: string | null;
+}
+
+export function borrowSlots(hero: HeroKind, all: AllTalents, rebirths: number): BorrowSlotInfo[] {
+  const st = all[hero];
+  const p = st?.presets[st.active];
+  return Array.from({ length: TALENT_SLOT_COUNT }, (_, i) => {
+    const locked = slotLockReason(i, rebirths);
+    const id = p?.slots[i] ?? null;
+    const tree = id ? TALENT_TREE_BY_ID[id] ?? null : null;
+    const inactive = tree ? (locked ?? borrowReason(tree, hero, all)) : null;
+    return { tree, locked, inactive };
+  });
 }
 
 /**
- * 洗點提醒的接口（開發指令七之四「洗點提醒」）：洗點／切換方案會讓某條已精通路線掉到門檻以下，
- * 而那條路線正被其他角色戴在副職專精格或共用格時，要列出是哪些角色。
- * 2026-12-07：副職借用這一版還沒開放，一律回傳空陣列；開放後在這裡實作（allStates＝所有角色的天賦狀態）。
+ * 洗點提醒（開發指令七之四「洗點提醒」）：洗點／切換方案會讓某條已精通路線掉到門檻以下，
+ * 而那條路線正被其他角色放在借用格（使用中的方案）時，列出是哪些角色。
  */
 export function respecConflicts(
-  _hero: HeroKind, _before: TalentAlloc, _after: TalentAlloc,
-  _allStates: Partial<Record<HeroKind, HeroTalentState>>,
+  hero: HeroKind, before: TalentAlloc, after: TalentAlloc, all: AllTalents,
 ): { hero: HeroKind; slot: number; tree: string }[] {
-  return [];
+  const out: { hero: HeroKind; slot: number; tree: string }[] = [];
+  for (const [k, st] of Object.entries(all) as [HeroKind, HeroTalentState | undefined][]) {
+    if (!st || k === hero) continue;
+    const p = st.presets[st.active];
+    p?.slots.forEach((id, i) => {
+      const t = id ? TALENT_TREE_BY_ID[id] : null;
+      if (t && t.hero === hero && isMastered(before, t) && !isMastered(after, t)) out.push({ hero: k, slot: i, tree: t.id });
+    });
+  }
+  return out;
 }
 
-/** 清理存檔裡的天賦資料：不存在的樹／節點丟掉、級數夾在範圍內、不合法的樹整棵清空、超過可用點數就全清 */
-export function sanitizeHeroTalents(raw: unknown, hero: HeroKind): HeroTalentState {
+/**
+ * 清理存檔裡的天賦資料：不存在的樹／節點丟掉、級數夾在範圍內、不合法的樹整棵清空、超過可用點數就全清。
+ * 借用格：只留「其他職業的技能 1～3／共用路線」且已解鎖的格子（精通與否是動態的，不在這裡清，畫面顯示失效）。
+ * 舊格式（2026-12-07 前：本職 2／副職專精 1／共用 1）：本職格、共用格不用了（自己的路線有點就生效），
+ * 舊的副職專精格（第 3 格）內容放進新的第 1 格。
+ */
+export function sanitizeHeroTalents(raw: unknown, hero: HeroKind, rebirths = 0): HeroTalentState {
   const out = defaultHeroTalents();
   if (!raw || typeof raw !== 'object') return out;
   const r = raw as Partial<HeroTalentState>;
+  const oldFormat = r.slotVer !== TALENT_SLOT_VERSION;
   out.points = Math.max(0, Math.min(TALENT_POINT_CAP, Math.floor(Number(r.points) || 0)));
   const act = Math.floor(Number(r.active) || 0);
   out.active = act >= 0 && act < TALENT_PRESETS ? act : 0;
@@ -189,14 +241,15 @@ export function sanitizeHeroTalents(raw: unknown, hero: HeroKind): HeroTalentSta
       }
     }
     if (usedPoints(alloc, hero) > out.points) alloc = {};
-    const slots = TALENT_SLOT_KINDS.map((_, k) => {
-      const v = Array.isArray(p.slots) ? p.slots[k] : null;
-      return typeof v === 'string' && TALENT_TREE_BY_ID[v] ? v : null;
-    });
-    const preset: TalentPreset = { name, alloc, slots: TALENT_SLOT_KINDS.map(() => null) };
-    slots.forEach((v, k) => {
-      if (v && canEquip(preset, hero, k, TALENT_TREE_BY_ID[v]) === null) preset.slots[k] = v;
-    });
+    const rawSlots: unknown[] = Array.isArray(p.slots) ? (oldFormat ? [p.slots[2]] : p.slots) : [];
+    const preset: TalentPreset = { name, alloc, slots: emptyPreset().slots };
+    for (let k = 0; k < TALENT_SLOT_COUNT; k++) {
+      const v = rawSlots[k];
+      const t = typeof v === 'string' ? TALENT_TREE_BY_ID[v] : undefined;
+      if (!t || t.hero === hero || !BORROWABLE_ROUTES.includes(t.slot)) continue;
+      if (slotLockReason(k, rebirths) || preset.slots.includes(t.id)) continue;
+      preset.slots[k] = t.id;
+    }
     out.presets[i] = preset;
   }
   return out;

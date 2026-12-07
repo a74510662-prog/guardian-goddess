@@ -126,6 +126,21 @@ button.tl-slot { cursor: pointer; }
 .tl-slot.full.fits { box-shadow: 0 0 0 2px var(--t-accent); }
 .tl-slot-x { position: absolute; top: 2px; right: 3px; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--t-line); background: var(--t-panel); color: var(--t-sub); font-size: 11px; cursor: pointer; line-height: 1; }
 .tl-slot-x:hover { color: var(--t-bad, #c8382a); border-color: var(--t-bad, #c8382a); }
+.tl-slot.picking { box-shadow: 0 0 0 3px var(--t-accent); }
+.tl-slot.empty:hover { border-color: var(--t-accent); color: var(--t-accent-d); }
+.tl-slot.inactive { opacity: 0.75; border-style: dashed; }
+.tl-slot-bad { font-style: normal; font-size: 10px; color: var(--t-bad, #c8382a); font-weight: 700; line-height: 1.2; }
+/* 借用格：挑選清單與規則說明（2026-12-07 改版） */
+.tl-picker { margin-top: 6px; border: 2px solid var(--t-accent); border-radius: 10px; padding: 4px; max-height: 150px; overflow-y: auto; background: var(--t-panel); }
+.tl-picker-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; padding: 2px 4px; color: var(--t-head-ink); }
+.tl-pick-close { border: 0; background: none; cursor: pointer; color: var(--t-sub); font-size: 13px; }
+.tl-pick { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-top: 3px; padding: 3px 8px; border-radius: 7px; border: 1.5px solid var(--rc); background: var(--rc-l); font: inherit; color: var(--t-ink); cursor: pointer; text-align: left; }
+.tl-pick b { font-size: 12px; }
+.tl-pick small { font-size: 11px; color: var(--t-sub); }
+.tl-pick:disabled { opacity: 0.5; cursor: not-allowed; border-style: dashed; }
+.tl-borrow-rule { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--t-sub); }
+.tl-borrow-rule i { color: var(--t-warn, #c0602a); font-style: normal; }
+.tl-lend { font-size: 12px; line-height: 1.5; color: var(--t-sub); margin: 2px 0 4px; }
 .tl-detail { flex: 1; min-height: 0; overflow-y: auto; }
 .tl-d-lv { font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
 .tl-d-lv b { font-size: 18px; }

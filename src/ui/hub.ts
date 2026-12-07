@@ -5,14 +5,14 @@ import { CRIT_CHANCE } from '../core/constants';
 import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
 import { SKILLS } from './hero-skills';
 import { TalentPage } from './talent-page';
-import { TALENT_POINT_CAP, TALENT_SLOT_KINDS, TALENT_SLOT_LOCKED, TALENT_SLOT_NAMES, TALENT_TREE_BY_ID, heroHasTalents } from '../core/data/talents';
-import { isMastered, presetName, routePoints, usedPoints } from '../core/systems/talents';
+import { TALENT_POINT_CAP, heroHasTalents } from '../core/data/talents';
+import { borrowSlots, presetName, usedPoints } from '../core/systems/talents';
 import { computeStats, ITEMS } from '../core/data/items';
 import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
-import { getAttrs, getLoadout, getTalents, heroName, loadSave, writeSave } from '../save/storage';
+import { getAttrs, getLoadout, getRebirths, getTalents, heroName, loadSave, writeSave } from '../save/storage';
 import { CharacterScreen } from './character';
 import { attrPointsHtml } from './attr-text';
 import { fmtGold, fmtMult } from './format';
@@ -424,18 +424,19 @@ function talentPointsText(hero: HeroKind): string {
   return `已用 ${usedPoints(st.presets[st.active].alloc, hero)} / ${st.points} 點（上限 ${TALENT_POINT_CAP}）`;
 }
 
-/** 總覽頁的天賦格（讀使用中的方案） */
+/** 總覽頁的借用格（讀使用中的方案；2026-12-07 改版：4 格都是借用格，自己的路線有點就生效） */
 function talentSlotsHtml(hero: HeroKind): string {
   if (!heroHasTalents(hero)) return '<div class="hub-ov-note">天賦設計中</div>';
-  const st = getTalents(loadSave(), hero);
+  const save = loadSave();
+  const st = getTalents(save, hero);
   const p = st.presets[st.active];
-  const cells = TALENT_SLOT_KINDS.map((k, i) => {
-    const t = p.slots[i] ? TALENT_TREE_BY_ID[p.slots[i]!] : null;
-    if (TALENT_SLOT_LOCKED[k]) return `<span class="hub-talent"><small>${TALENT_SLOT_NAMES[k]}</small>🔒 ${TALENT_SLOT_LOCKED[k]}</span>`;
-    if (!t) return `<span class="hub-talent"><small>${TALENT_SLOT_NAMES[k]}</small>（空）</span>`;
-    return `<span class="hub-talent on"><small>${TALENT_SLOT_NAMES[k]}</small><b>${t.name}</b>${routePoints(p.alloc, t)} 點${isMastered(p.alloc, t) ? '・★精通' : ''}</span>`;
+  const cells = borrowSlots(hero, save.talents, getRebirths(save, hero)).map((b, i) => {
+    const label = `<small>借用格 ${i + 1}</small>`;
+    if (b.locked) return `<span class="hub-talent">${label}🔒 ${b.locked}</span>`;
+    if (!b.tree) return `<span class="hub-talent">${label}（空）</span>`;
+    return `<span class="hub-talent${b.inactive ? '' : ' on'}">${label}<b>${b.tree.name}</b>${esc(heroName(save, b.tree.hero))}${b.inactive ? '・失效' : ''}</span>`;
   }).join('');
-  return `<div class="hub-talents">${cells}</div><div class="hub-ov-note">天賦方案：${esc(presetName(p, st.active))}</div>`;
+  return `<div class="hub-talents">${cells}</div><div class="hub-ov-note">天賦方案：${esc(presetName(p, st.active))}（自己的路線有點就生效）</div>`;
 }
 
 function esc(s: string): string {

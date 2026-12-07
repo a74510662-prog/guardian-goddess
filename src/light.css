@@ -120,6 +120,8 @@ html, body { background: var(--t-bg); }
 .sp-level, .sp-name { color: var(--t-ink); }
 .sp-points, .sp-tip, .sp-now { color: var(--t-sub); }
 .sp-points.has b { color: var(--t-bad); }
+.sp-cap { color: var(--t-sub); }
+.sp-cap b { color: var(--t-main, inherit); }
 .sp-exp { background: var(--t-line); border-color: var(--t-line); }
 .sp-row { background: var(--t-card); border: 1px solid var(--t-line); }
 .sp-icon { border-color: var(--t-line); }

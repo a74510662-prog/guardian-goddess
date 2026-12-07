@@ -1,17 +1,19 @@
-// 主選單「天賦」頁（2026-12-07 第一版）：選角色 → 6 條路線分頁 → 3×4 天賦樹；天賦格 4 格、5 組方案、測試用點數按鈕。
+// 主選單「天賦」頁（2026-12-07 第一版）：選角色 → 6 條路線分頁 → 3×4 天賦樹；借用格 4 格、5 組方案、測試用點數按鈕。
+// 2026-12-07 使用者改版：自己的路線有點就生效（不用戴）；天賦格 4 格全部是借用格（放其他職業已精通的技能 1～3／共用路線），
+// 第 2／3／4 格轉生 1／2／3 次解鎖（轉生還沒做 → 測試用轉生次數按鈕）。
 // 天賦效果還沒接進戰鬥（下一階段）。規格：開發指令七之四「天賦」。
 import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
 import type { HeroKind } from '../core/types';
 import {
-  ROUTE_SLOT_NAMES, TALENT_POINT_CAP, TALENT_ROW_GATES, TALENT_SLOT_KINDS, TALENT_SLOT_LOCKED, TALENT_SLOT_NAMES,
-  TALENT_TREE_BY_ID, heroTrees, treeMaxPoints, type TalentNode, type TalentRouteSlot, type TalentTree,
+  BORROWABLE_ROUTES, BREAKTHROUGH_REBIRTHS, ROUTE_SLOT_NAMES, borrowSkillLevel, TALENT_POINT_CAP, TALENT_ROW_GATES, TALENT_SLOT_UNLOCK_REBIRTHS,
+  TALENT_TREE_BY_ID, TALENT_TREES, heroTrees, treeMaxPoints, type TalentNode, type TalentRouteSlot, type TalentTree,
 } from '../core/data/talents';
 import {
-  canAddPoint, canEquip, canRemovePoint, firstFreeSlot, isMastered, masteryAt, nodeLevel, nodeLockReason, pointsAboveRow, presetName,
-  respecConflicts, routePoints, usedPoints, withLevel, type HeroTalentState, type TalentAlloc,
+  borrowSlots, canAddPoint, canEquip, canRemovePoint, isMastered, masteryAt, nodeLevel, nodeLockReason, pointsAboveRow, presetName,
+  activeAlloc, respecConflicts, routePoints, unlockedSlots, usedPoints, withLevel, type HeroTalentState, type TalentAlloc,
 } from '../core/systems/talents';
 import { heroSkin, spriteThumbCss } from '../assets/manifest';
-import { cleanName, getTalents, heroName, loadSave, writeSave } from '../save/storage';
+import { REBIRTH_TEST_MAX, cleanName, getRebirths, getTalents, heroName, loadSave, writeSave } from '../save/storage';
 import { SKILLS } from './hero-skills';
 
 // ---------- 暫定做法（主 Claude 2026-12-07 暫定，使用者還沒最終決定；要改就改這裡） ----------
@@ -47,6 +49,8 @@ export class TalentPage {
   private suppressClick = false;
   private lastPointer = 'mouse';
   private popNode: string | null = null;
+  /** 正在幫第幾格借用格挑路線（null＝沒在挑） */
+  private picking: number | null = null;
 
   constructor() {
     this.el = document.createElement('div');
@@ -112,13 +116,13 @@ export class TalentPage {
 
   /**
    * 洗點提醒（開發指令七之四）：會讓別的角色借用中的精通路線失效時，先列出角色請玩家確認。
-   * 副職借用這一版還沒開放，respecConflicts 一律回傳空陣列＝直接通過。
    */
   private confirmRespec(before: TalentAlloc, after: TalentAlloc): boolean {
-    const list = respecConflicts(this.heroKind, before, after, loadSave().talents);
+    const save = loadSave();
+    const list = respecConflicts(this.heroKind, before, after, save.talents);
     if (!list.length) return true;
-    const names = [...new Set(list.map((c) => heroName(loadSave(), c.hero)))].join('、');
-    return window.confirm(`這次洗點會讓 ${names} 借用中的精通路線失效，確定要洗點嗎？`);
+    const lines = list.map((c) => `・${heroName(save, c.hero)}：借用格 ${c.slot + 1}「${TALENT_TREE_BY_ID[c.tree]?.name ?? c.tree}」`).join('\n');
+    return window.confirm(`這次洗點會讓下面借用中的精通路線掉到精通門檻以下而失效：\n${lines}\n\n確定要洗點嗎？`);
   }
 
   // ---------- 操作 ----------
@@ -177,15 +181,30 @@ export class TalentPage {
     this.render();
   }
 
-  private equip(slot: number): void {
-    const tree = this.tree();
+  private equip(slot: number, treeId: string): void {
+    const tree = TALENT_TREE_BY_ID[treeId];
     if (!tree) return;
-    const st = this.state();
+    const save = loadSave();
+    const st = getTalents(save, this.heroKind);
     const p = st.presets[st.active];
-    const why = canEquip(p, this.heroKind, slot, tree);
+    const why = canEquip(p, this.heroKind, slot, tree, getRebirths(save, this.heroKind), save.talents);
     if (why) { this.msg = why; return this.render(); }
     this.edit((s) => { s.presets[s.active].slots[slot] = tree.id; });
+    this.picking = null;
     this.msg = '';
+    this.render();
+  }
+
+  /** 測試用：調整轉生次數（轉生做好後拿掉）。次數變少時，鎖回去的借用格內容清掉（5 組方案都清） */
+  private setRebirths(n: number): void {
+    const save = loadSave();
+    const hero = this.heroKind;
+    const v = Math.max(0, Math.min(REBIRTH_TEST_MAX, n));
+    if (v > 0) save.rebirths[hero] = v; else delete save.rebirths[hero];
+    const open = unlockedSlots(v);
+    for (const p of getTalents(save, hero).presets) p.slots = p.slots.map((x, i) => (i < open ? x : null));
+    writeSave(save);
+    if (this.picking !== null && this.picking >= open) this.picking = null;
     this.render();
   }
 
@@ -202,7 +221,7 @@ export class TalentPage {
     let b: HTMLElement | null;
     if ((b = d('[data-tl-hero]'))) {
       this.hero = b.dataset.tlHero as HeroKind;
-      this.focus = null; this.msg = ''; this.renaming = false; this.confirmReset = false; this.popNode = null;
+      this.focus = null; this.msg = ''; this.renaming = false; this.confirmReset = false; this.popNode = null; this.picking = null;
       return this.render();
     }
     if ((b = d('[data-route]'))) {
@@ -221,30 +240,23 @@ export class TalentPage {
       if (this.lastPointer !== 'mouse' && !TOUCH_TAP_ADDS) return this.render();
       return this.addPoint(b.dataset.node!);
     }
-    if ((b = d('[data-unequip]'))) return this.unequip(Number(b.dataset.unequip));
+    if ((b = d('[data-unequip]'))) { this.picking = null; return this.unequip(Number(b.dataset.unequip)); }
+    if ((b = d('[data-borrow]'))) return this.picking === null ? undefined : this.equip(this.picking, b.dataset.borrow!);
+    if (d('.tl-pick-close')) { this.picking = null; return this.render(); }
     if ((b = d('[data-slot]'))) {
       const i = Number(b.dataset.slot);
-      const st = this.state();
-      const p = st.presets[st.active];
-      const cur = p.slots[i];
-      const tree = this.tree();
-      // 目前看的路線戴得進這格 → 戴上（有東西就替換）；戴不進、格子裡有自己的路線 → 切到那條路線
-      if (tree && cur !== tree.id && !canEquip(p, this.heroKind, i, tree)) return this.equip(i);
-      const ct = cur ? TALENT_TREE_BY_ID[cur] : null;
-      if (ct && ct.hero === this.heroKind) { this.route = ct.slot; this.focus = null; this.msg = ''; return this.render(); }
-      return this.equip(i);
+      this.picking = this.picking === i ? null : i;
+      this.msg = '';
+      return this.render();
     }
-    if (d('.tl-equip')) {
-      const tree = this.tree();
-      if (!tree) return;
-      const st = this.state();
-      const p = st.presets[st.active];
-      const at = p.slots.indexOf(tree.id);
-      if (at >= 0) return this.unequip(at);
-      const free = firstFreeSlot(p, this.heroKind, tree);
-      if (free < 0) { this.msg = '能戴的天賦格都滿了：點天賦格可以替換'; return this.render(); }
-      return this.equip(free);
+    if ((b = d('[data-goto]'))) {
+      // 點借用格裡的路線名稱：切到借出角色的那條路線
+      const t = TALENT_TREE_BY_ID[b.dataset.goto!];
+      if (t) { this.hero = t.hero; this.route = t.slot; this.focus = null; this.picking = null; this.msg = ''; }
+      return this.render();
     }
+    if (d('.tl-rb-add')) return this.setRebirths(getRebirths(loadSave(), this.heroKind) + 1);
+    if (d('.tl-rb-sub')) return this.setRebirths(getRebirths(loadSave(), this.heroKind) - 1);
     if (d('.tl-reset')) {
       if (!this.confirmReset) { this.confirmReset = true; return this.render(); }
       return this.resetAll();
@@ -255,6 +267,8 @@ export class TalentPage {
     }
     if (d('.tl-test-zero')) {
       // 可用點數歸零：已點的也全部退掉（5 組方案都退），否則會超過可用點數
+      const st = this.state();
+      if (!this.confirmRespec(st.presets[st.active].alloc, {})) return;
       this.edit((s) => { s.points = 0; for (const p of s.presets) p.alloc = {}; });
       this.msg = '測試：點數歸零，5 組方案的配點都已退回';
       return this.render();
@@ -317,6 +331,7 @@ export class TalentPage {
     const st = getTalents(save, hero);
     const p = st.presets[st.active];
     const used = usedPoints(p.alloc, hero);
+    const rebirths = getRebirths(save, hero);
     const tree = this.tree()!;
     const presets = st.presets.map((pr, i) => i === st.active && this.renaming
       ? `<input class="tl-rename" maxlength="8" value="${esc(pr.name)}" placeholder="方案 ${i + 1}">`
@@ -330,8 +345,8 @@ export class TalentPage {
       </div>
       <div class="tl-main">
         <div class="tl-left">
-          <div class="tl-routes">${trees.map((t) => this.routeTabHtml(t, p.alloc, p.slots)).join('')}</div>
-          ${this.treeHtml(tree, p.alloc, st.points, p.slots)}
+          <div class="tl-routes">${trees.map((t) => this.routeTabHtml(t, p.alloc)).join('')}</div>
+          ${this.treeHtml(tree, p.alloc, st.points)}
         </div>
         <div class="tl-right">
           <div class="hub-box tl-points">
@@ -343,35 +358,48 @@ export class TalentPage {
               <button type="button" class="tl-test-add"${st.points >= TALENT_POINT_CAP ? ' disabled' : ''}>＋${TEST_POINT_STEP} 點</button>
               <button type="button" class="tl-test-zero">歸零</button></div>
           </div>
-          <div class="hub-box">
-            <div class="hub-box-title">天賦格 <small>戴上才生效</small></div>
-            <div class="tl-slots">${p.slots.map((s, i) => this.slotHtml(i, s, tree)).join('')}</div>
+          <div class="hub-box tl-borrow-box">
+            <div class="hub-box-title">借用格 <small>借其他職業已精通的路線</small></div>
+            ${this.slotsHtml()}
+            <div class="tl-test" title="轉生還沒做，先用這兩個按鈕測試借用格解鎖與突破"><span>測試用轉生 <b>${rebirths}</b> 次</span>
+              <button type="button" class="tl-rb-sub"${rebirths <= 0 ? ' disabled' : ''}>－1</button>
+              <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>
           </div>
           <div class="hub-box tl-detail"></div>
         </div>
       </div>
       ${this.msg ? `<div class="tl-msg">${esc(this.msg)}</div>` : ''}
-      <div class="hub-hint">左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）　｜　天賦效果下一階段才接進戰鬥</div>
+      <div class="hub-hint">自己的路線有點就生效・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）　｜　天賦效果下一階段才接進戰鬥</div>
       ${this.popHtml()}`;
     this.renderDetail();
   }
 
-  private routeTabHtml(t: TalentTree, alloc: TalentAlloc, slots: (string | null)[]): string {
+  private routeTabHtml(t: TalentTree, alloc: TalentAlloc): string {
+    const lent = this.borrowers(t).length;
     const pts = routePoints(alloc, t);
     const need = masteryAt(t);
     const icon = t.slot === 'common'
       ? `<span class="tl-route-ic emo">${COMMON_ICON[t.hero] ?? '✦'}</span>`
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
-    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}">
-      ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${slots.includes(t.id) ? '・已戴' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
+    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（借給 ${lent} 位角色中）` : ''}">
+      ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${lent ? ' ⇄' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
       <em>${pts} 點${need === null ? '' : isMastered(alloc, t) ? '・<i class="tl-mastered">★精通</i>' : `／精通 ${need}`}</em></span></button>`;
   }
 
-  private treeHtml(tree: TalentTree, alloc: TalentAlloc, points: number, slots: (string | null)[]): string {
+  private treeHtml(tree: TalentTree, alloc: TalentAlloc, points: number): string {
     const hero = this.heroKind;
     const pts = routePoints(alloc, tree);
     const need = masteryAt(tree);
-    const at = slots.indexOf(tree.id);
+    const lent = this.borrowers(tree);
+    // 精通欄位寫借用規則（開發指令七之四）
+    const lendNote = need === null ? '普攻、絕招路線不能借給其他角色。'
+      : tree.slot === 'common'
+        ? `精通後可借給其他角色（整條路線的天賦效果照這個方案帶過去）`
+        : `精通後可借給其他角色整招使用：技能固定 ${borrowSkillLevel(0)} 級（借用者轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`;
+    const lendFull = need === null ? lendNote
+      : tree.slot === 'common'
+        ? `精通（${need} 點）後，其他角色可以把這條共用路線放進借用格，整條路線的天賦效果照這個角色目前方案的配法帶過去。`
+        : `精通（${need} 點）後，其他角色可以把「${tree.name}」放進借用格，在關卡裡使用整招：技能固定 ${borrowSkillLevel(0)} 級（借用者轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級），不用技能點、不能升級、不吃「技能等級 +1」；用借用者自己的攻擊力、保留原本標籤；整條路線的天賦效果照這個角色目前方案帶過去。`;
     const mastery = need === null ? '<span class="tl-tag">不能精通</span>'
       : isMastered(alloc, tree) ? `<span class="tl-tag ok">★ 已精通（${need} 點）</span>`
         : `<span class="tl-tag">精通 ${pts} / ${need}</span>`;
@@ -400,8 +428,9 @@ export class TalentPage {
         <div class="tl-tree-head">
           <b>${ROUTE_SLOT_NAMES[tree.slot]}・${tree.name}</b>
           <span class="tl-tag">投入 ${pts} 點（全滿 ${treeMaxPoints(tree)}）</span>${mastery}
-          <button type="button" class="hub-btn small tl-equip">${at >= 0 ? `卸下（${TALENT_SLOT_NAMES[TALENT_SLOT_KINDS[at]]}格）` : '戴到天賦格'}</button>
+          <span class="tl-tag ok">有點就生效</span>
         </div>
+        <div class="tl-lend" title="${esc(lendFull)}">ⓘ ${esc(lendNote)}${lent.length ? `　<b>借用中：</b>${esc(lent.join('、'))}` : ''}</div>
         <div class="tl-tree">
           <div class="tl-gates">${gates}</div>
           <div class="tl-grid">
@@ -412,25 +441,65 @@ export class TalentPage {
       </div>`;
   }
 
-  private slotHtml(i: number, cur: string | null, viewing: TalentTree): string {
-    const kind = TALENT_SLOT_KINDS[i];
-    const lockNote = TALENT_SLOT_LOCKED[kind];
-    const st = this.state();
+  /** 目前看的角色的這條路線，被哪些角色放在借用格（使用中的方案） */
+  private borrowers(tree: TalentTree): string[] {
+    const save = loadSave();
+    const out: string[] = [];
+    for (const k of PLAYABLE_HEROES) {
+      if (k === tree.hero) continue;
+      const st = save.talents[k];
+      const p = st?.presets[st.active];
+      p?.slots.forEach((id, i) => { if (id === tree.id) out.push(`${heroName(save, k)}（借用格 ${i + 1}）`); });
+    }
+    return out;
+  }
+
+  /** 借用格 4 格＋挑選清單 */
+  private slotsHtml(): string {
+    const save = loadSave();
+    const hero = this.heroKind;
+    const rebirths = getRebirths(save, hero);
+    const lv = borrowSkillLevel(rebirths);
+    const cells = borrowSlots(hero, save.talents, rebirths).map((b, i) => {
+      const label = `<small>借用格 ${i + 1}</small>`;
+      if (b.locked) return `<div class="tl-slot locked">${label}<span>🔒 ${b.locked}</span></div>`;
+      const on = this.picking === i ? ' picking' : '';
+      if (!b.tree) {
+        return `<button type="button" class="tl-slot empty${on}" data-slot="${i}" title="點一下選要借的路線">${label}<span>＋ 借用</span></button>`;
+      }
+      const t = b.tree;
+      const sub = t.slot === 'common' ? '共用路線' : `技能固定 ${lv} 級`;
+      return `<div class="tl-slot full tl-c-${t.slot}${on}${b.inactive ? ' inactive' : ''}">
+        <button type="button" class="tl-slot-main" data-slot="${i}" title="點一下換別條路線">
+          ${label}<b>${esc(t.name)}</b><span>${esc(heroName(save, t.hero))}・${sub}</span>
+          ${b.inactive ? `<em class="tl-slot-bad">失效：${esc(b.inactive)}</em>` : ''}</button>
+        <button type="button" class="tl-slot-x" data-unequip="${i}" title="卸下">✕</button></div>`;
+    }).join('');
+    const full = `自己的 6 條路線不用戴，有點就生效。借用格放其他職業已精通的技能 1～3 路線（技能 30 點）或共用路線（20 點）；普攻、絕招不能借。`
+      + `第 2／3／4 格在轉生 ${TALENT_SLOT_UNLOCK_REBIRTHS.slice(1).join('／')} 次解鎖。借來的技能固定 ${borrowSkillLevel(0)} 級，轉生 ${BREAKTHROUGH_REBIRTHS} 次獲得「突破」後固定 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級；不用技能點、不能升級。關卡內使用借來的技能還沒做。`;
+    const rule = `<div class="tl-borrow-rule" title="${esc(full)}">借來的技能固定 <b>${lv} 級</b>${rebirths >= BREAKTHROUGH_REBIRTHS ? '（已突破）' : `（轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`}，不用技能點・<i>關卡內借用還沒做</i> ⓘ</div>`;
+    return `<div class="tl-slots">${cells}</div>${this.picking === null ? rule : this.pickerHtml()}`;
+  }
+
+  /** 挑要借的路線：列出其他職業的技能 1～3／共用路線，沒精通的灰掉並寫原因 */
+  private pickerHtml(): string {
+    if (this.picking === null) return '';
+    const save = loadSave();
+    const hero = this.heroKind;
+    const st = getTalents(save, hero);
     const p = st.presets[st.active];
-    if (lockNote) {
-      return `<div class="tl-slot locked"><small>${TALENT_SLOT_NAMES[kind]}</small><span>🔒 ${lockNote}</span></div>`;
-    }
-    const t = cur ? TALENT_TREE_BY_ID[cur] : null;
-    const fits = !canEquip(p, this.heroKind, i, viewing) && cur !== viewing.id;
-    if (!t) {
-      return `<button type="button" class="tl-slot empty${fits ? ' fits' : ''}" data-slot="${i}" title="${fits ? `把「${viewing.name}」戴到這格` : ''}">
-        <small>${TALENT_SLOT_NAMES[kind]}</small><span>${fits ? `＋ 戴上 ${esc(viewing.name)}` : '（空）'}</span></button>`;
-    }
-    const pts = routePoints(p.alloc, t);
-    return `<div class="tl-slot full tl-c-${t.slot}${fits ? ' fits' : ''}">
-      <button type="button" class="tl-slot-main" data-slot="${i}" title="${fits ? `點一下換成「${viewing.name}」` : '切到這條路線'}">
-        <small>${TALENT_SLOT_NAMES[kind]}</small><b>${esc(t.name)}</b><span>${pts} 點${isMastered(p.alloc, t) ? '・★' : ''}</span></button>
-      <button type="button" class="tl-slot-x" data-unequip="${i}" title="卸下">✕</button></div>`;
+    const rebirths = getRebirths(save, hero);
+    const list = TALENT_TREES.filter((t) => t.hero !== hero && BORROWABLE_ROUTES.includes(t.slot));
+    const rows = list.map((t) => {
+      const why = canEquip(p, hero, this.picking!, t, rebirths, save.talents) ?? (p.slots[this.picking!] === t.id ? '已經放在這格' : null);
+      const pts = routePoints(activeAlloc(save.talents, t.hero), t);
+      return `<button type="button" class="tl-pick tl-c-${t.slot}" data-borrow="${t.id}"${why ? ` disabled title="${esc(why)}"` : ''}>
+        <b>${esc(heroName(save, t.hero))}・${ROUTE_SLOT_NAMES[t.slot]}・${esc(t.name)}</b>
+        <small>${why ? esc(why) : `★ 已精通（${pts} 點）`}</small></button>`;
+    }).join('');
+    return `<div class="tl-picker"><div class="tl-picker-head">借用格 ${this.picking + 1}：選一條路線
+      <button type="button" class="tl-pick-close" aria-label="關閉">✕</button></div>
+      ${rows || '<p class="tl-desc muted">目前沒有其他職業的天賦樹。</p>'}</div>`;
   }
 
   /** 節點說明（右側說明框＋觸控長按的浮動說明框共用） */

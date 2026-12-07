@@ -4,7 +4,7 @@
 // 持續時間走完才真正消失。大招召喚完就開始冷卻，場上可以同時有多隻鳳凰（2026-12-03 使用者定）。
 import { DT } from '../constants';
 import { atkFor } from '../data/attributes';
-import { FIRE_MAGE, skillLevelMult } from '../data/heroes';
+import { FIRE_MAGE, skillLevelMult, skillLv } from '../data/heroes';
 import { dist } from '../math';
 import type { Enemy, EntityId, Hero, Summon } from '../types';
 import { damageEnemy, findEnemy, findHero, rollDamage, type Ctx } from './combat';
@@ -13,7 +13,7 @@ const P = FIRE_MAGE.phoenix;
 
 /** 鳳凰的傷害倍率（大招等級越高越痛） */
 function levelMult(owner: Hero | undefined): number {
-  return skillLevelMult(owner?.skillLevels.phoenix ?? 1);
+  return skillLevelMult(owner ? skillLv(owner, 'phoenix') : 1);
 }
 
 export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {

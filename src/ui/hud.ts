@@ -11,13 +11,16 @@ import {
 import { archerRangeOf, smiteMult } from '../core/systems/heroes';
 import { CAMP } from '../core/data/enemies';
 
-import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, SKILL_MAX_LEVEL, ULT_MAX_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, SKILL_MAX_LEVEL, ULT_MAX_LEVEL, SKILL_POINT_CAP, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import { MinimapPainter } from './minimap';
 import { fmtGold, fmtMult } from './format';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
-import { heroName, loadSave } from '../save/storage';
+import { getRebirths, heroName, loadSave } from '../save/storage';
+import { borrowSlots } from '../core/systems/talents';
+import { borrowSkillLevel } from '../core/data/talents';
+import { skillPointsSpent } from '../core/systems/leveling';
 import { affixHtml, stackNameHtml } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
 import { atkFor } from '../core/data/attributes';
@@ -259,7 +262,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       },
       {
         key: 'eagleEye', icon: ICONS.eagleEye, name: A.eagleEye.name, tag: '被動',
-        stats: (hero, lv) => `射程 <b>${+archerRange(lv).toFixed(1)}</b>（每級 +${A.eagleEye.rangePerLevel}）｜目前 <b>${rangeOf(hero)}</b>`,
+        stats: (hero, lv) => `射程 <b>${+archerRange(lv).toFixed(1)}</b>（每級 +${+A.eagleEye.rangePerLevel.toFixed(2)}）｜目前 <b>${rangeOf(hero)}</b>`,
         desc: () => `被動：提高攻擊範圍，最高 ${SKILL_MAX_LEVEL} 級。`,
         cooldown: () => [0, 1],
       },
@@ -668,7 +671,7 @@ export class Hud {
     this.expBar = h('div', 'info-exp', info);
     this.expFill = h('div', 'info-exp-fill', this.expBar);
     this.expText = h('span', 'info-exp-text', this.expBar);
-    this.bindTip(this.expBar, () => '<b>等級／經驗</b><div class="tip-desc">擊敗敵人獲得經驗，升級時攻擊力、生命上限提高，並得到 1 技能點。每一關從 1 級開始，等級沒有上限。</div>');
+    this.bindTip(this.expBar, () => `<b>等級／經驗</b><div class="tip-desc">擊敗敵人獲得經驗，升級時攻擊力、生命上限提高，並得到 1 技能點（一場最多 ${SKILL_POINT_CAP} 點）。每一關從 1 級開始，等級沒有上限。</div>`);
     const grid = h('div', 'info-grid', info);
     const stat = (icon: string, label: string, tip: string) => {
       const row = h('div', 'info-stat', grid);
@@ -682,7 +685,7 @@ export class Hud {
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1</div>');
     this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>右邊的 <b>×倍率</b>＝怪物掉落金幣倍率，由倉庫金幣決定（倉庫金幣越多倍率越高）。<br>本場打怪拿到的金幣，結算後會存進倉庫金幣。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
-    this.statExp = stat(SVG.exp, '技能點', '<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能等級沒有上限。</div>');
+    this.statExp = stat(SVG.exp, '技能點', `<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能最高 ${SKILL_MAX_LEVEL} 級、絕招最高 ${ULT_MAX_LEVEL} 級。<br>一場最多拿到 ${SKILL_POINT_CAP} 點（含已花掉的），三個技能點不滿、要取捨；拿滿後升級只加素質。</div>`);
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
     this.statKill = stat(SVG.kill, '擊殺', '<b>擊殺數</b>');
     this.statCrit = stat(SVG.crit, '暴擊率', '<b>暴擊率</b><div class="tip-desc">每次造成傷害時暴擊的機率（所有技能都算）</div>');
@@ -805,9 +808,12 @@ export class Hud {
     const talentSec = h('div', 'c-talent c-recess', main);
     h('div', 'c-title', talentSec, '天賦');
     const talentGrid = h('div', 'talent-grid', talentSec);
+    // 2026-12-07 使用者改版：4 格都是借用格（放其他職業已精通的路線），轉生 1／2／3 次解鎖第 2／3／4 格。
+    // 關卡內使用借來的技能還沒做：先顯示天賦頁設定的內容與鎖定狀態
     for (let i = 0; i < 4; i++) {
       const t = h('div', 'slot empty talent', talentGrid);
-      this.bindTip(t, () => '<b>天賦</b><span class="tip-tag">未開放</span><div class="tip-desc">天賦欄位。內容等人類四位英雄完成後再設計。</div>');
+      this.talentEls.push(t);
+      this.bindTip(t, () => this.talentTip(i));
     }
     h('div', 'c-deco right', body, DECO_SVG);
     this.setHero('fireMage');
@@ -917,8 +923,36 @@ export class Hud {
 
   /** 換頭像（外觀） */
   /** 切換操作台顯示的英雄（名稱、稱號、技能格） */
+  /** 操作台天賦欄（借用格）4 格 */
+  private readonly talentEls: HTMLElement[] = [];
+
+  private talentTip(i: number): string {
+    const save = loadSave();
+    const kind = this.heroKind;
+    if (!kind) return '';
+    const b = borrowSlots(kind, save.talents, getRebirths(save, kind))[i];
+    const lv = borrowSkillLevel(getRebirths(save, kind));
+    const rule = `<div class="tip-desc">借用格：放其他職業已精通的技能 1～3 或共用路線（在主選單「天賦」設定）。借來的技能固定 ${lv} 級。<br>關卡內使用借來的技能還沒做。</div>`;
+    if (b.locked) return `<b>借用格 ${i + 1}</b><span class="tip-tag">${b.locked}</span>${rule}`;
+    if (!b.tree) return `<b>借用格 ${i + 1}</b><span class="tip-tag">空</span>${rule}`;
+    return `<b>${b.tree.name}</b><span class="tip-tag">${heroName(save, b.tree.hero)}${b.inactive ? '・失效' : ''}</span>${b.inactive ? `<div class="tip-desc">${b.inactive}</div>` : ''}${rule}`;
+  }
+
+  /** 依存檔更新天賦欄（借用格）的顯示 */
+  private refreshTalentSlots(kind: HeroKind): void {
+    const save = loadSave();
+    const list = borrowSlots(kind, save.talents, getRebirths(save, kind));
+    this.talentEls.forEach((el, i) => {
+      const b = list[i];
+      el.classList.toggle('locked', !!b.locked);
+      el.classList.toggle('empty', !b.tree);
+      el.innerHTML = b.locked ? '<span class="talent-lock">🔒</span>' : b.tree ? `<span class="talent-name">${b.tree.name}</span>` : '';
+    });
+  }
+
   setHero(kind: HeroKind): void {
     this.infoName.textContent = heroName(loadSave(), kind);
+    this.refreshTalentSlots(kind);
     if (this.heroKind === kind) return;
     this.heroKind = kind;
     this.cmdGrid.innerHTML = '';
@@ -1241,7 +1275,10 @@ export class Hud {
       }
       this.expFlashLevel = hero.level;
     }
-    this.statExp.innerHTML = hero.skillPoints > 0 ? `<b class="sp-has">${hero.skillPoints}</b> 點未配` : '0';
+    // 2026-12-07：技能點一場最多 SKILL_POINT_CAP，顯示「已用 x/36」讓玩家知道還能拿幾點
+    const spUsed = skillPointsSpent(hero);
+    const spTxt = `${hero.skillPoints > 0 ? `<b class="sp-has">${hero.skillPoints}</b> 未配・` : ''}已用 ${spUsed}/${SKILL_POINT_CAP}`;
+    if (this.statExp.innerHTML !== spTxt) this.statExp.innerHTML = spTxt;
     this.statKill.textContent = String(hero.kills);
     this.statCrit.textContent = `${+((CRIT_CHANCE + hero.critBonus) * 100).toFixed(1)}%`;
     this.statCritDmg.textContent = `×${CRIT_MULT}（${Math.round(CRIT_MULT * 100)}%）`;

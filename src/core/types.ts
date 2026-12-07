@@ -238,8 +238,10 @@ export interface Hero extends Positioned {
   level: number;
   /** 還沒分配的技能點 */
   skillPoints: number;
-  /** 各技能等級（0＝還沒學） */
+  /** 各技能等級（0＝還沒學；配點的等級，戰鬥用的等級請用 leveling.ts skillLv） */
   skillLevels: Record<string, number>;
+  /** 天賦給的「所有技能等級 +N」（法師博學多聞；可突破上限）。2026-12-07 天賦效果還沒接戰鬥，一律 0 */
+  skillLvBonus: number;
   /** 手動施放指向型技能時的目標點（翻滾射擊往滑鼠方向） */
   castTx: number | null;
   castTy: number | null;

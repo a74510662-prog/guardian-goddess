@@ -1,6 +1,6 @@
 import { CDR_CAP, DT } from '../constants';
 import { tickBleed } from './boss';
-import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, tauntAt } from '../data/heroes';
+import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, skillLv, tauntAt, type SkillLvHolder } from '../data/heroes';
 import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
@@ -136,17 +136,17 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  const arrows = fireArrowCount(h.skillLevels.fireArrow ?? 1) + countExtraFor(h, 'fireArrow');
+  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow');
   if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
-  if (!h.casting && (h.skillLevels.fireArrow ?? 0) > 0 && wants(h, 'fireArrow') && now >= (h.skillReadyAt.fireArrow ?? 0)) {
+  if (!h.casting && (skillLv(h, 'fireArrow')) > 0 && wants(h, 'fireArrow') && now >= (h.skillReadyAt.fireArrow ?? 0)) {
     const candidates = enemiesInRange(ctx, h.x, h.y, fa.range);
     if (candidates.length > 0) {
       let target = candidates[0];
       for (const e of candidates) if (e.hp > target.hp) target = e;
       h.casting = { startTime: now, targetId: target.id, tx: target.x, ty: target.y };
-      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.fireArrow ?? 1);
+      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireArrow'));
       h.facing = target.x >= h.x ? 1 : -1;
       ctx.events.push({
         type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
@@ -197,7 +197,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
 function castFireStorm(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const fs = FIRE_MAGE.fireStorm;
-  const lv = h.skillLevels.fireStorm ?? 0;
+  const lv = skillLv(h, 'fireStorm');
   if (lv <= 0 || !wants(h, 'fireStorm') || now < (h.skillReadyAt.fireStorm ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, fs.range);
   if (!target) return false;
@@ -221,7 +221,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     });
     ctx.events.push({ type: 'fireStormCast', time: now, heroId: h.id, zoneId: id, x, y });
   }
-  h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.fireStorm ?? 1);
+  h.skillReadyAt.fireStorm = now + fs.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireStorm'));
   h.facing = target.x >= h.x ? 1 : -1;
   return true;
 }
@@ -230,7 +230,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
 function castFireNova(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const fn = FIRE_MAGE.fireNova;
-  const lv = h.skillLevels.fireNova ?? 0;
+  const lv = skillLv(h, 'fireNova');
   if (lv <= 0 || !wants(h, 'fireNova') || now < (h.skillReadyAt.fireNova ?? 0)) return false;
   const radius = fn.radius * areaMultFor(h, 'fireNova');
   const near = enemiesInRange(ctx, h.x, h.y, radius);
@@ -242,7 +242,7 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
       knock: { dx: e.x - h.x, dy: e.y - h.y, speed: fn.knockback }, stun: fn.stun,
     });
   }
-  h.skillReadyAt.fireNova = now + fn.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.fireNova ?? 1);
+  h.skillReadyAt.fireNova = now + fn.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireNova'));
   ctx.events.push({ type: 'fireNova', time: now, heroId: h.id, x: h.x, y: h.y, radius });
   return true;
 }
@@ -251,12 +251,12 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
 function castPhoenix(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const ph = FIRE_MAGE.phoenix;
-  if ((h.skillLevels.phoenix ?? 0) <= 0 || !wants(h, 'phoenix') || now < (h.skillReadyAt.phoenix ?? 0)) return false;
+  if ((skillLv(h, 'phoenix')) <= 0 || !wants(h, 'phoenix') || now < (h.skillReadyAt.phoenix ?? 0)) return false;
   const target = nearestEnemy(ctx, h.x, h.y, ph.range);
   if (!target) return false;
   h.facing = target.x >= h.x ? 1 : -1;
   // 召喚完就開始冷卻，場上可以同時有多隻鳳凰
-  h.skillReadyAt.phoenix = now + ph.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.phoenix ?? 1);
+  h.skillReadyAt.phoenix = now + ph.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'phoenix'));
   // 召喚物 +N（召喚標籤）：一次多召喚 N 隻，排在法師身旁
   const n = 1 + summonExtraFor(h, 'phoenix');
   for (let i = 0; i < n; i++) summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y + (i - (n - 1) / 2) * 1.4);
@@ -268,7 +268,7 @@ export function castFireBomb(ctx: Ctx, h: Hero): boolean {
   const s = ctx.s;
   const now = s.time;
   const fb = FIRE_MAGE.fireBomb;
-  const lv = h.skillLevels.fireBomb ?? 0;
+  const lv = skillLv(h, 'fireBomb');
   if (lv <= 0 || now < (h.skillReadyAt.fireBomb ?? 0)) return false;
   const candidates = enemiesInRange(ctx, h.x, h.y, fb.range);
   if (candidates.length === 0) return false;
@@ -284,7 +284,7 @@ export function castFireBomb(ctx: Ctx, h: Hero): boolean {
     vx: (dx / len) * fb.projectileSpeed, vy: (dy / len) * fb.projectileSpeed,
     damageMult: fb.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'fireBomb'), splash: 0, expireAt: now + 2.5,
   });
-  h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.fireBomb ?? 1);
+  h.skillReadyAt.fireBomb = now + fb.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireBomb'));
   h.facing = dx >= 0 ? 1 : -1;
   ctx.events.push({ type: 'fireBombLaunch', time: now, projectileId: id, heroId: h.id });
   return true;
@@ -297,7 +297,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
 
   // 堅守之盾：附近有敵人就自動舉盾減傷（嘲諷要天賦才有，tauntEnemies）
   const tt = def.taunt;
-  const tlv = h.skillLevels.taunt ?? 0;
+  const tlv = skillLv(h, 'taunt');
   const ta = tauntAt(tlv);
   if (tlv > 0 && wants(h, 'taunt') && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
@@ -309,7 +309,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
       }
       h.guardUntil = now + ta.duration;
       h.guardReduce = ta.reduce;
-      h.skillReadyAt.taunt = now + tt.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.taunt ?? 1);
+      h.skillReadyAt.taunt = now + tt.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'taunt'));
       ctx.events.push({
         type: 'shieldTaunt', time: now, heroId: h.id, x: h.x, y: h.y,
         radius: tt.radius, duration: ta.duration, count: near.length,
@@ -365,14 +365,14 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const s = ctx.s;
   const now = s.time;
   const ww = KNIGHT_LEON.whirlwind;
-  const lv = h.skillLevels.whirlwind ?? 0;
+  const lv = skillLv(h, 'whirlwind');
   if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind'));
     if (near.length > 0) {
       const duration = ww.duration + countExtraFor(h, 'whirlwind') * ww.tick;
       h.spinUntil = now + duration;
       h.spinTickAt = now;
-      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.whirlwind ?? 1);
+      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'whirlwind'));
       ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius * areaMultFor(h, 'whirlwind'), duration });
     }
   }
@@ -394,7 +394,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
 function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const sc = KNIGHT_LEON.shieldCharge;
-  const lv = h.skillLevels.shieldCharge ?? 0;
+  const lv = skillLv(h, 'shieldCharge');
   if (lv <= 0 || !wants(h, 'shieldCharge') || now < (h.skillReadyAt.shieldCharge ?? 0) || now < h.spinUntil) return false;
   const cands = enemiesInRange(ctx, h.x, h.y, sc.range);
   if (cands.length === 0) return false;
@@ -416,7 +416,7 @@ function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const tx = h.x + (dx / len) * stop;
   const ty = h.y + (dy / len) * stop;
   h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [] };
-  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.shieldCharge ?? 1);
+  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'shieldCharge'));
   h.facing = dx >= 0 ? 1 : -1;
   h.moving = true;
   ctx.events.push({ type: 'shieldChargeStart', time: now, heroId: h.id, tx, ty });
@@ -429,7 +429,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   const now = s.time;
   const sc = KNIGHT_LEON.shieldCharge;
   const c = h.charge!;
-  const lm = skillLevelMult(h.skillLevels.shieldCharge ?? 1);
+  const lm = skillLevelMult(skillLv(h, 'shieldCharge'));
   const dx = c.tx - h.x;
   const dy = c.ty - h.y;
   const len = Math.hypot(dx, dy);
@@ -472,7 +472,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const s = ctx.s;
   const now = s.time;
   const st = KNIGHT_LEON.shieldThrow;
-  const lv = h.skillLevels.shieldThrow ?? 0;
+  const lv = skillLv(h, 'shieldThrow');
   if (lv <= 0 || !wants(h, 'shieldThrow') || now < (h.skillReadyAt.shieldThrow ?? 0)) return;
   if (s.projectiles.some((p) => p.kind === 'shield' && p.ownerId === h.id)) return;
   const cands = enemiesInRange(ctx, h.x, h.y, st.range);
@@ -517,7 +517,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
     });
     ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: ux, dirY: uy });
   }
-  h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - cdrOf(h)) * skillCdMult(h.skillLevels.shieldThrow ?? 1);
+  h.skillReadyAt.shieldThrow = now + st.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'shieldThrow'));
   h.facing = dx >= 0 ? 1 : -1;
 }
 
@@ -525,7 +525,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
 
 /** 弓箭手目前的攻擊範圍（鷹眼） */
 export function archerRangeOf(h: Hero): number {
-  return archerRange(h.skillLevels.eagleEye ?? 0);
+  return archerRange(skillLv(h, 'eagleEye'));
 }
 
 function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
@@ -535,7 +535,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   const near = () => enemiesInRange(ctx, h.x, h.y, range);
 
   // 藥水狂熱：範圍內有敵人就喝，攻速提升
-  const flv = h.skillLevels.frenzy ?? 0;
+  const flv = skillLv(h, 'frenzy');
   if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && near().length > 0) {
     h.frenzyUntil = now + A.frenzy.duration;
     h.frenzyBonus = frenzyBonus(flv);
@@ -544,7 +544,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   }
 
   // 大招・索命箭：範圍內有敵人就開啟，期間射出的箭都會追蹤、各打 3 次
-  const dlv = h.skillLevels.deathArrow ?? 0;
+  const dlv = skillLv(h, 'deathArrow');
   if (dlv > 0 && wants(h, 'deathArrow') && now >= (h.skillReadyAt.deathArrow ?? 0) && near().length > 0) {
     h.deathMarkUntil = now + A.deathArrow.duration;
     h.skillReadyAt.deathArrow = now + A.deathArrow.cooldown * (1 - cdrOf(h)) * skillCdMult(dlv);
@@ -574,7 +574,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
   const len = Math.hypot(dx, dy) || 1;
   const sp = A.basic.projectileSpeed;
   const id = s.nextId++;
-  const dmg = death ? mult * A.deathArrow.damageMult * skillLevelMult(h.skillLevels.deathArrow ?? 1) : mult;
+  const dmg = death ? mult * A.deathArrow.damageMult * skillLevelMult(skillLv(h, 'deathArrow')) : mult;
   s.projectiles.push({
     id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
@@ -590,7 +590,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
 function castTumble(ctx: Ctx, h: Hero, map: MapDef, range: number): boolean {
   const now = ctx.s.time;
   const T = ARCHER.tumble;
-  const lv = h.skillLevels.tumble ?? 0;
+  const lv = skillLv(h, 'tumble');
   if (lv <= 0 || !wants(h, 'tumble') || now < (h.skillReadyAt.tumble ?? 0)) return false;
   const manual = h.castQueue === 'tumble' && h.castTx !== null && h.castTy !== null;
   let dx: number;
@@ -656,7 +656,7 @@ function updateRoll(ctx: Ctx, h: Hero): void {
     .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y))
     .slice(0, arrows);
   if (targets.length === 0) return;
-  const mult = T.damageMult * skillLevelMult(h.skillLevels.tumble ?? 1);
+  const mult = T.damageMult * skillLevelMult(skillLv(h, 'tumble'));
   // 目標比箭少時輪流分配（3 支：2 隻＝2＋1、1 隻＝全打牠）
   for (let i = 0; i < arrows; i++) shootArrow(ctx, h, targets[i % targets.length], 'tumble', mult, range);
 }
@@ -670,7 +670,7 @@ export function cdrOf(h: Pick<Hero, 'cdr'>): number {
 
 /** 冷卻秒數（含冷卻縮減與技能等級） */
 function cdOf(h: Hero, key: string, base: number): number {
-  return base * (1 - cdrOf(h)) * skillCdMult(h.skillLevels[key] ?? 1);
+  return base * (1 - cdrOf(h)) * skillCdMult(skillLv(h, key));
 }
 
 /** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
@@ -725,7 +725,7 @@ function updatePriest(ctx: Ctx, h: Hero): void {
 function castHolyBeam(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const now = ctx.s.time;
   const B = PRIEST.holyBeam;
-  const lv = h.skillLevels.holyBeam ?? 0;
+  const lv = skillLv(h, 'holyBeam');
   if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0) || !enemyNear) return false;
   const radius = B.radius * areaMultFor(h, 'holyBeam');
   const amount = atkFor(h, 'holyBeam') * B.healMult * skillLevelMult(lv);
@@ -751,7 +751,7 @@ function castHolyBeam(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
 function castSmite(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const S = PRIEST.smite;
-  const lv = h.skillLevels.smite ?? 0;
+  const lv = skillLv(h, 'smite');
   if (lv <= 0 || !wants(h, 'smite') || now < (h.skillReadyAt.smite ?? 0)) return false;
   const cands = enemiesInRange(ctx, h.x, h.y, S.range);
   if (cands.length === 0) return false;
@@ -779,16 +779,16 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
 }
 
 /** 懲戒術的傷害倍率（技能等級） */
-export function smiteMult(h: Pick<Hero, 'skillLevels'>): number {
+export function smiteMult(h: SkillLvHolder): number {
   const S = PRIEST.smite;
-  return S.damageMult * skillLevelMult(Math.max(1, h.skillLevels.smite ?? 1));
+  return S.damageMult * skillLevelMult(Math.max(1, skillLv(h, 'smite')));
 }
 
 /** 治癒之風：範圍內有敵人就放。先跳生命比例最低的友方，之後在角色之間輪流跳，共 5 次；只有自己一人時只跳一次 */
 function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const now = ctx.s.time;
   const W = PRIEST.healWind;
-  const lv = h.skillLevels.healWind ?? 0;
+  const lv = skillLv(h, 'healWind');
   if (lv <= 0 || !wants(h, 'healWind') || now < (h.skillReadyAt.healWind ?? 0) || !enemyNear) return false;
   const alive = ctx.s.heroes.filter((o) => o.alive);
   const amount = Math.round(atkFor(h, 'healWind') * W.healMult * skillLevelMult(lv));
@@ -818,7 +818,7 @@ type EntityIdLike = number;
 function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const now = ctx.s.time;
   const U = PRIEST.sanctuary;
-  const lv = h.skillLevels.sanctuary ?? 0;
+  const lv = skillLv(h, 'sanctuary');
   if (lv <= 0 || !wants(h, 'sanctuary') || now < (h.skillReadyAt.sanctuary ?? 0) || !enemyNear) return false;
   const inRange = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= HEAL_WIND_HOP_RANGE);
   let target: Hero | undefined;
@@ -887,7 +887,7 @@ export function processScheduled(ctx: Ctx): void {
     } else if (a.type === 'fireArrowHit') {
       const target = findEnemy(s, a.targetId);
       if (target && h) {
-        const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireArrow'), fa.damageMult * skillLevelMult(h.skillLevels.fireArrow ?? 1));
+        const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireArrow'), fa.damageMult * skillLevelMult(skillLv(h, 'fireArrow')));
         ctx.events.push({ type: 'fireArrowImpact', time: a.at, x: target.x, y: target.y, hit: true });
         damageEnemy(ctx, target, amount, crit, {
           time: a.at, sourceHeroId: h.id, skill: 'fireArrow',

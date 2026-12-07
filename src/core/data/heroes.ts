@@ -16,10 +16,11 @@ export interface HeroBase {
 /** 等級規則 */
 export const LEVELING = {
   /** 關卡內角色等級沒有上限；技能等級上限見 SKILL_MAX_LEVEL／ULT_MAX_LEVEL（2026-12-07 使用者定） */
-  /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍、10 級＝2.35 倍） */
+  /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍、10 級＝2.35 倍、15 級＝3.1 倍） */
   dmgPerSkillLevel: 0.15,
-  /** 技能每升 1 級，冷卻再縮短 6%（2026-12-03 使用者定；5 級＝冷卻 × 0.76，最多縮到一半） */
-  cdPerSkillLevel: 0.06,
+  /** 技能每升 1 級，冷卻再縮短 1/28≈3.57%（2026-12-07 使用者：技能上限改 15 級，15 級剛好碰到下限 0.5；
+   *  原本 2026-12-03 定每級 6%） */
+  cdPerSkillLevel: 1 / 28,
   cdMinMult: 0.5,
 };
 
@@ -33,6 +34,25 @@ export function expForLevel(level: number): number {
   let total = 0;
   for (let l = 1; l < level; l++) total += expToNext(l);
   return total;
+}
+
+/** 算戰鬥技能等級需要的欄位 */
+export type SkillLvHolder = { skillLevels: Record<string, number>; skillLvBonus?: number };
+
+/**
+ * 戰鬥用的技能等級：配點的等級＋天賦「技能等級 +N」（法師博學多聞，h.skillLvBonus）。
+ * 還沒學（0 級）的技能不會因為加成變成會用。加成可以突破上限（技能 16、絕招 7；2026-12-07 使用者定）。
+ * 2026-12-07：天賦效果還沒接戰鬥，skillLvBonus 目前一律 0；接博學多聞時在 recomputeStats 設定這個欄位即可。
+ * 借用技能（天賦格）固定 5 級、不吃這個加成（之後做關卡內借用時另外算，不要走這裡）。
+ */
+export function skillLv(h: SkillLvHolder, key: string): number {
+  const lv = h.skillLevels[key] ?? 0;
+  return lv > 0 ? lv + (h.skillLvBonus ?? 0) : 0;
+}
+
+/** 同 skillLv，英雄可能不存在（投射物找不到主人）時回傳 1 */
+export function skillLvOf(h: SkillLvHolder | undefined, key: string): number {
+  return h ? skillLv(h, key) : 1;
 }
 
 /** 技能等級帶來的傷害倍率 */
@@ -68,10 +88,13 @@ export function fireArrowCount(_level: number): number {
 /** 大招（第 4 個技能）要角色幾級才能學；之後只有角色等級是它的倍數才能再升級（2026-12-03 使用者定） */
 export const ULT_UNLOCK_LEVEL = 6;
 
-/** 技能等級上限（2026-12-07 使用者定）：技能 1～3 最高 10 級；絕招最高 6 級（角色 6/12/18/24/30/36 級才能學／升）。
- *  全部技能都滿時，多出來的技能點繼續累積不浪費（之後可能有用途） */
-export const SKILL_MAX_LEVEL = 10;
+/** 技能等級上限（2026-12-07 使用者改版）：技能 1～3 最高 15 級；絕招最高 6 級（角色 6/12/18/24/30/36 級才能學／升）。
+ *  法師天賦「博學多聞」（所有技能等級 +1）可以突破上限（技能 16、絕招 7），見 leveling.ts skillLv */
+export const SKILL_MAX_LEVEL = 15;
 export const ULT_MAX_LEVEL = 6;
+/** 關卡內技能點數總上限（2026-12-07 使用者定）：一場最多拿 36 點（含已花掉的；＝15＋15＋6，三個技能點不滿要取捨）。
+ *  拿滿之後角色升級只加素質、不再給技能點 */
+export const SKILL_POINT_CAP = 36;
 
 /** 一般技能欄位 */
 const skill = (key: string): SkillSlotDef => ({ key, startLevel: 0, maxLevel: SKILL_MAX_LEVEL });
@@ -82,13 +105,13 @@ const ult = (key: string): SkillSlotDef => ({ key, startLevel: 0, maxLevel: ULT_
 export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
   fireMage: [skill('fireArrow'), skill('fireStorm'), skill('fireNova'), ult('phoenix')],
   knightLeon: [skill('taunt'), skill('shieldThrow'), skill('shieldCharge'), ult('whirlwind')],
-  // 2026-12-04 原本鷹眼上限 10、藥水狂熱上限 5；2026-12-07 改成統一規則（都 10 級）
+  // 2026-12-04 原本鷹眼上限 10、藥水狂熱上限 5；2026-12-07 改成統一規則（都 15 級）
   archer: [skill('eagleEye'), skill('frenzy'), skill('tumble'), ult('deathArrow')],
   // 2026-12-05 使用者定案技能；數值 2026-12-06 暫定
   priest: [skill('holyBeam'), skill('smite'), skill('healWind'), ult('sanctuary')],
 };
 
-/** 弓箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
+/** 弓箭手的攻擊範圍：鷹眼每級 +4/15（15 級＝+4＝12，等於改版前 10 級的射程） */
 export function archerRange(eagleLevel: number): number {
   return ARCHER.basic.range + ARCHER.eagleEye.rangePerLevel * Math.max(0, eagleLevel);
 }
@@ -99,11 +122,13 @@ export function frenzyBonus(level: number): number {
   return t[Math.max(0, Math.min(t.length - 1, level - 1))];
 }
 
-/** 堅守之盾各等級：持續時間與減傷 */
+/** 堅守之盾各等級：持續時間與減傷。
+ *  2026-12-07 使用者改版：減傷 1 級 40%、15 級剛好 60%（每級 +20%/14≈1.43%）；持續時間固定（不再隨等級增加） */
 export function tauntAt(level: number): { duration: number; reduce: number } {
   const t = KNIGHT_LEON.taunt;
   const k = Math.max(0, level - 1);
-  return { duration: t.duration + 0.25 * k, reduce: Math.min(0.6, t.reduce + 0.05 * k) };
+  const per = (t.reduceMax - t.reduce) / (SKILL_MAX_LEVEL - 1);
+  return { duration: t.duration, reduce: Math.min(t.reduceMax, t.reduce + per * k) };
 }
 
 export const FIRE_MAGE = {
@@ -256,8 +281,10 @@ export const KNIGHT_LEON = {
     /** 2026-12-06 使用者：挑釁之盾改成堅守之盾，嘲諷改由天賦提供（本體只剩減傷） */
     tauntEnemies: false,
     duration: 3,
-    /** 期間自己受到的傷害減少比例 */
+    /** 期間自己受到的傷害減少比例（1 級） */
     reduce: 0.4,
+    /** 減傷上限（15 級剛好到） */
+    reduceMax: 0.6,
   },
   /** 飛盾投擲：盾牌直線飛出再飛回來，去程和回程各打一次路徑上的敵人 */
   shieldThrow: {
@@ -322,11 +349,12 @@ export const ARCHER = {
     damageMult: 1.0,
     projectileSpeed: 24,
   },
-  /** 鷹眼（被動）：每級攻擊範圍 +0.4 */
-  eagleEye: { name: '鷹眼', rangePerLevel: 0.4 },
+  /** 鷹眼（被動）：每級攻擊範圍 +4/15≈0.267（2026-12-07 技能上限改 15 級：15 級＝改版前 10 級的 +4；原本每級 +0.4） */
+  eagleEye: { name: '鷹眼', rangePerLevel: 4 / 15 },
   /** 藥水狂熱（增益）：持續 15 秒、冷卻 30 秒（不隨等級縮短，等級提高的是攻速）
-   *  2026-12-07 使用者定：本體最高 +60%，其餘由天賦補到 +100%；同日技能上限統一 10 級，表格從 5 級攤成 10 級（1 級 5%、10 級 60%） */
-  frenzy: { name: '藥水狂熱', duration: 15, cooldown: 30, bonus: [0.05, 0.1, 0.15, 0.2, 0.27, 0.34, 0.41, 0.48, 0.54, 0.6] },
+   *  2026-12-07 使用者定：本體最高 +60%，其餘由天賦補到 +100%；同日技能上限改 15 級，表格攤成 15 級
+   *  （1 級 10%、15 級 60%，前期偏強：每級 +6/6/5/5/4/4/3/3/3/3/2/2/2/2%） */
+  frenzy: { name: '藥水狂熱', duration: 15, cooldown: 30, bonus: [0.1, 0.16, 0.22, 0.27, 0.32, 0.36, 0.4, 0.43, 0.46, 0.49, 0.52, 0.54, 0.56, 0.58, 0.6] },
   /** 翻滾射擊：翻滾後射出 3 支箭。
    *  自動施放（2026-12-07 使用者定）：翻向最近的敵人，但落點和牠保持 keepRatio × 射程（約 4～6 公尺），不衝進怪物群；
    *  已經比這距離近就往遠離牠的方向翻。手動按鍵時往滑鼠位置翻 */
