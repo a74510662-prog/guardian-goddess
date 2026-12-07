@@ -121,6 +121,9 @@ function planShopping(): void {
   }
 }
 
+/** 機器人脫困狀態：at＝上次檢查的 tick、x/y＝當時位置、until＝側移到哪個 tick、side＝往左(1)或右(-1)繞 */
+const unstuck = { at: 0, x: 0, y: 0, wanted: false, until: -1, side: 1, lastEscape: -1 };
+
 while (tick < 20 * 60 * 30) {
   const s = sim.state;
   const h = s.heroes[0];
@@ -162,6 +165,36 @@ while (tick < 20 * 60 * 30) {
     if (ml > 0.3) {
       dx = mx / ml;
       dy = my / ml;
+    }
+    // 脫困（2026-12-08）：正面頂到障礙物（例如城門正南方的長條道具 (9.9,-21.6)）時推力互相抵銷會原地卡死。
+    // 每 1 秒檢查一次：一直想走卻幾乎沒動，就往側面（垂直目標方向）繞 1 秒；連續卡住就換邊。只影響模擬機器人。
+    if (dx || dy) {
+      if (tick >= unstuck.until) {
+        if (tick - unstuck.at >= 20) {
+          const moved = Math.hypot(h.x - unstuck.x, h.y - unstuck.y);
+          if (unstuck.wanted && moved < 0.3) {
+            unstuck.side = unstuck.lastEscape === unstuck.at ? -unstuck.side : unstuck.side;
+            unstuck.until = tick + 20;
+            unstuck.lastEscape = tick + 20;
+          }
+          unstuck.at = tick;
+          unstuck.x = h.x;
+          unstuck.y = h.y;
+          unstuck.wanted = true;
+        }
+      }
+      if (tick < unstuck.until) {
+        // 側移為主、帶一點往目標的分量，繞過障礙物
+        const sx = -dy * unstuck.side;
+        const sy = dx * unstuck.side;
+        const ex = sx * 0.9 + dx * 0.1;
+        const ey = sy * 0.9 + dy * 0.1;
+        const el = Math.hypot(ex, ey) || 1;
+        dx = ex / el;
+        dy = ey / el;
+      }
+    } else {
+      unstuck.wanted = false;
     }
   }
   const cmds: Command[] = [{ type: 'move', tick, playerId: 1, dx, dy }];
