@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { ARMOR_BREAK, GUARD_TALENT, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { ARMOR_BREAK, GUARD_TALENT, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -335,7 +335,9 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   const guard = time < h.guardUntil ? 1 - h.guardReduce : 1;
   // 物理防禦＝護甲；法術傷害改用魔法防禦（公式比照護甲，暫定）
   const def = o.magic ? h.mdef : h.armor;
-  const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
+  // 騎士天賦的減傷（盾陣等），和舉盾減傷相乘
+  const taken = knightTakenMult(h, time);
+  const amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
   // 騎士天賦（舉盾中）：不動如山累積受到的傷害 30%；以牙還牙反擊近戰攻擊者（傷害＝護甲 × 比例）

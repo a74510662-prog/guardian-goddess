@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -569,7 +569,8 @@ function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   // 守護者之怒：這次衝鋒的路線與落地每次命中都加上（用掉就沒了）
   h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [], flat: h.wrathFlat };
   h.wrathFlat = 0;
-  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'shieldCharge'));
+  // 疾馳（天賦）：冷卻 −4%／級
+  h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'shieldCharge')) * chargeTalent(h).cdMult;
   h.facing = dx >= 0 ? 1 : -1;
   h.moving = true;
   ctx.events.push({ type: 'shieldChargeStart', time: now, heroId: h.id, tx, ty });
@@ -583,6 +584,8 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   const sc = KNIGHT_LEON.shieldCharge;
   const c = h.charge!;
   const lm = skillLevelMult(skillLv(h, 'shieldCharge'));
+  const ct = chargeTalent(h);
+  const pathKnock = sc.pathKnock + ct.pathKnock;
   const dx = c.tx - h.x;
   const dy = c.ty - h.y;
   const len = Math.hypot(dx, dy);
@@ -598,26 +601,47 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const ex = e.x - h.x;
     const ey = e.y - h.y;
     const side = ex * -uy + ey * ux >= 0 ? 1 : -1;
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm, true, c.flat);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm, true, (c.flat ?? 0) + ct.pathFlat);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
-      knock: sc.pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock } : undefined,
+      knock: pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: pathKnock } : undefined,
     });
   }
   if (len - step > 0.05 && now < c.endAt) return;
   // 落地衝擊
   h.charge = null;
   h.moving = false;
-  const impactR = sc.impactRadius * areaMultFor(h, 'shieldCharge');
+  // 震地、泰山壓頂：落地半徑；落地暈眩；重量落地、猛衝：落地加生命上限×
+  const impactR = sc.impactRadius * areaMultFor(h, 'shieldCharge') * ct.radiusMult;
+  const stun = sc.impactStun + ct.landStun;
+  const impactFlat = (c.flat ?? 0) + ct.impactFlat;
   for (const e of enemiesInRange(ctx, h.x, h.y, impactR)) {
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm, true, c.flat);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm, true, impactFlat);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.impactKnock > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: sc.impactKnock } : undefined,
-      stun: sc.impactStun > 0 ? sc.impactStun : undefined,
+      stun: stun > 0 ? stun : undefined,
     });
   }
   ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: impactR });
+  // 盾陣：落地後 3 秒受到的傷害降低
+  if (ct.formation > 0) h.formationUntil = now + CHARGE_TALENT.formationDuration * durMult(h);
+  // 餘震：每 0.5 秒再震一次（傷害 50%），次數標籤 +N 也算
+  const shocks = ct.aftershocks > 0 ? ct.aftershocks + countExtraFor(h, 'shieldCharge') : 0;
+  for (let i = 1; i <= shocks; i++) {
+    schedule(ctx, { type: 'chargeAftershock', at: now + CHARGE_TALENT.aftershockDelay * i, heroId: h.id, x: h.x, y: h.y, radius: impactR, flat: impactFlat });
+  }
+}
+
+/** 餘震：在落地點再震一次，傷害＝落地的 50%（不再暈眩） */
+function chargeAftershock(ctx: Ctx, h: Hero, a: Extract<Scheduled, { type: 'chargeAftershock' }>): void {
+  const sc = KNIGHT_LEON.shieldCharge;
+  const lm = skillLevelMult(skillLv(h, 'shieldCharge'));
+  for (const e of enemiesInRange(ctx, a.x, a.y, a.radius)) {
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm * CHARGE_TALENT.aftershockMult, true, a.flat * CHARGE_TALENT.aftershockMult);
+    damageEnemy(ctx, e, amount, crit, { time: a.at, sourceHeroId: h.id, skill: 'shieldCharge' });
+  }
+  ctx.events.push({ type: 'shieldChargeImpact', time: a.at, heroId: h.id, x: a.x, y: a.y, radius: a.radius });
 }
 
 /** 飛盾投擲：朝「一直線上敵人最多」的方向丟出盾牌，飛到最遠再飛回來 */
@@ -1008,6 +1032,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'chargeAftershock') {
+      if (h?.alive) chargeAftershock(ctx, h, a);
+      continue;
+    }
     if (a.type === 'novaWave') {
       if (h?.alive) novaBurst(ctx, h, a.wave, !!a.aftershock);
       continue;

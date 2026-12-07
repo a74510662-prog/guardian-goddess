@@ -548,7 +548,9 @@ export type Scheduled =
   | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number; volley?: number }
   | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number; volley?: number }
   /** 祭司・治癒之風：第 index 跳，從 fromId 跳到 toId 並治療 */
-  | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number };
+  | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number }
+  /** 騎士盾牌衝鋒天賦「餘震」：在落地點再震一次 */
+  | { type: 'chargeAftershock'; at: number; heroId: EntityId; x: number; y: number; radius: number; flat: number };
 
 export type WavePhase = 'prepare' | 'spawning' | 'clearing' | 'break' | 'victory' | 'defeat';
 

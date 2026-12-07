@@ -368,3 +368,39 @@ export function shieldThrowTalent(h: Pick<Hero, 'talents' | 'armor'>): {
     echo: T.echoPerLv * tl(h, KNIGHT_THROW, 'wallEcho'),
   };
 }
+
+// ---------- 騎士團長・技能 3「盾牌衝鋒」（轉換看生命上限） ----------
+const KNIGHT_CHARGE = 'knightLeon.skill3';
+
+/** 衝鋒天賦數值（草案；衝撞擊退初速 9＝原本體效果） */
+export const CHARGE_TALENT = {
+  ramKnock: 9, rushPerLv: 0.005, quakePerLv: 0.08, landStun: [0.7, 1.4, 2], gallopPerLv: 0.04,
+  giantPerLv: 0.02, landingPerLv: 0.03, aftershockDelay: 0.5, aftershockMult: 0.5,
+  mountainPer500: 0.1, mountainCap: 2, formationPerLv: 0.06, formationDuration: 3,
+} as const;
+
+export function chargeTalent(h: Pick<Hero, 'talents' | 'maxHp'>): {
+  pathKnock: number; landStun: number; cdMult: number; pathFlat: number; impactFlat: number; radiusMult: number; aftershocks: number; formation: number;
+} {
+  const T = CHARGE_TALENT;
+  const ls = tl(h, KNIGHT_CHARGE, 'landStun');
+  const rush = T.rushPerLv * tl(h, KNIGHT_CHARGE, 'rush');
+  const mountain = tl(h, KNIGHT_CHARGE, 'mountainFall') > 0 ? Math.min(T.mountainCap, 1 + T.mountainPer500 * Math.floor(h.maxHp / 500)) : 1;
+  return {
+    pathKnock: tl(h, KNIGHT_CHARGE, 'ram') > 0 ? T.ramKnock : 0,
+    landStun: ls > 0 ? T.landStun[ls - 1] : 0,
+    cdMult: 1 - T.gallopPerLv * tl(h, KNIGHT_CHARGE, 'gallop'),
+    pathFlat: h.maxHp * (rush + T.giantPerLv * tl(h, KNIGHT_CHARGE, 'giantRam')),
+    impactFlat: h.maxHp * (rush + T.landingPerLv * tl(h, KNIGHT_CHARGE, 'heavyLanding')),
+    radiusMult: (1 + T.quakePerLv * tl(h, KNIGHT_CHARGE, 'quake')) * mountain,
+    aftershocks: tl(h, KNIGHT_CHARGE, 'aftershock'),
+    formation: T.formationPerLv * tl(h, KNIGHT_CHARGE, 'shieldFormation'),
+  };
+}
+
+/** 騎士天賦：受到的傷害倍率（damageHero 用）。盾陣（衝鋒落地後 3 秒） */
+export function knightTakenMult(h: Pick<Hero, 'talents' | 'formationUntil'>, time: number): number {
+  let m = 1;
+  if (time < h.formationUntil) m *= 1 - CHARGE_TALENT.formationPerLv * tl(h, KNIGHT_CHARGE, 'shieldFormation');
+  return m;
+}
