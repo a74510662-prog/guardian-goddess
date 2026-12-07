@@ -5,6 +5,7 @@ import { addStackToBag } from '../core/systems/trade';
 import { sanitizeAffixes } from '../core/data/affixes';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
+import { defaultHeroTalents, sanitizeHeroTalents, type HeroTalentState } from '../core/systems/talents';
 
 const KEY = 'guardian-goddess-save';
 const VERSION = 3;
@@ -35,6 +36,8 @@ export interface SaveData {
   names: Partial<Record<HeroKind, string>>;
   /** 上次選擇的英雄 */
   hero: HeroKind;
+  /** 各角色的天賦（可用點數、5 組方案：配點＋天賦格；2026-12-07 第一版，效果還沒接戰鬥） */
+  talents: Partial<Record<HeroKind, HeroTalentState>>;
 }
 
 /** 名字最多幾個字 */
@@ -60,7 +63,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage' };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -148,6 +151,7 @@ export function loadSave(): SaveData {
       storagePages,
       skins: data.skins && typeof data.skins === 'object' ? data.skins : {},
       names: cleanNames(data.names),
+      talents: cleanTalents(data.talents),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
     };
@@ -155,6 +159,20 @@ export function loadSave(): SaveData {
     console.warn('讀取存檔失敗，使用新存檔', err);
     return defaults();
   }
+}
+
+function cleanTalents(v: unknown): SaveData['talents'] {
+  const out: SaveData['talents'] = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, t] of Object.entries(v as Record<string, unknown>)) {
+    if (k in HEROES) out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind);
+  }
+  return out;
+}
+
+/** 某角色的天賦狀態（沒有就給預設；回傳的物件可直接修改後 writeSave） */
+export function getTalents(data: SaveData, hero: HeroKind): HeroTalentState {
+  return (data.talents[hero] ??= defaultHeroTalents());
 }
 
 export function writeSave(data: SaveData): boolean {

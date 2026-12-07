@@ -24,6 +24,7 @@ import { SkillPanel } from './ui/skills-panel';
 import { Hub } from './ui/hub';
 import { nextTheme } from './ui/theme';
 import './hub.css';
+import './talent.css';
 import './light.css';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';

@@ -1,14 +1,18 @@
 // 關卡外主選單（2026-12-07 使用者定）：左側功能選單＋右側大框。
 // 順序：集會所（未開放）、出征、總覽、天賦、裝備（含倉庫）、圖鑑、設定。
-// 場外等級／轉生／天賦點數還沒實作：先顯示預設值（等級 1、轉生 0、天賦 0／90）。
+// 場外等級／轉生還沒實作：先顯示預設值（等級 1、轉生 0）；天賦點數 2026-12-07 起讀存檔（目前由天賦頁測試按鈕加點）。
 import { CRIT_CHANCE } from '../core/constants';
-import { HEROES, PLAYABLE_HEROES, ARCHER, FIRE_MAGE, KNIGHT_LEON, PRIEST } from '../core/data/heroes';
+import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
+import { SKILLS } from './hero-skills';
+import { TalentPage } from './talent-page';
+import { TALENT_POINT_CAP, TALENT_SLOT_KINDS, TALENT_SLOT_LOCKED, TALENT_SLOT_NAMES, TALENT_TREE_BY_ID, heroHasTalents } from '../core/data/talents';
+import { isMastered, presetName, routePoints, usedPoints } from '../core/systems/talents';
 import { computeStats, ITEMS } from '../core/data/items';
 import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
-import { ICONS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
-import { getLoadout, heroName, loadSave, writeSave } from '../save/storage';
+import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
+import { getLoadout, getTalents, heroName, loadSave, writeSave } from '../save/storage';
 import { CharacterScreen } from './character';
 import { fmtGold, fmtMult } from './format';
 import { qClass, stackTooltip } from './item-text';
@@ -27,41 +31,7 @@ const NAV: { id: HubPage; icon: string; label: string; locked?: boolean }[] = [
   { id: 'settings', icon: '⚙️', label: '設定' },
 ];
 
-/** 總覽頁的技能列表（普攻、技能 1～3、絕招） */
-const SKILLS: Record<HeroKind, { key: string; name: string; icon: string }[]> = {
-  fireMage: [
-    { key: 'fireball', name: FIRE_MAGE.basic.name, icon: ICONS.fireball },
-    { key: 'fireArrow', name: FIRE_MAGE.fireArrow.name, icon: ICONS.fireArrow },
-    { key: 'fireStorm', name: FIRE_MAGE.fireStorm.name, icon: ICONS.fireStorm },
-    { key: 'fireNova', name: FIRE_MAGE.fireNova.name, icon: ICONS.fireNova },
-    { key: 'phoenix', name: FIRE_MAGE.phoenix.name, icon: ICONS.phoenix },
-  ],
-  knightLeon: [
-    { key: 'slash', name: KNIGHT_LEON.slash.name, icon: ICONS.holySlash },
-    { key: 'taunt', name: KNIGHT_LEON.taunt.name, icon: ICONS.shieldTaunt },
-    { key: 'shieldThrow', name: KNIGHT_LEON.shieldThrow.name, icon: ICONS.shieldThrow },
-    { key: 'shieldCharge', name: KNIGHT_LEON.shieldCharge.name, icon: ICONS.shieldCharge },
-    { key: 'whirlwind', name: KNIGHT_LEON.whirlwind.name, icon: ICONS.whirlwind },
-  ],
-  archer: [
-    { key: 'arrow', name: ARCHER.basic.name, icon: ICONS.archerArrow },
-    { key: 'eagleEye', name: ARCHER.eagleEye.name, icon: ICONS.eagleEye },
-    { key: 'frenzy', name: ARCHER.frenzy.name, icon: ICONS.frenzy },
-    { key: 'tumble', name: ARCHER.tumble.name, icon: ICONS.tumble },
-    { key: 'deathArrow', name: ARCHER.deathArrow.name, icon: ICONS.deathArrow },
-  ],
-  priest: [
-    { key: 'holyBolt', name: PRIEST.basic.name, icon: ICONS.priestBolt },
-    { key: 'holyBeam', name: PRIEST.holyBeam.name, icon: ICONS.holyBeam },
-    { key: 'smite', name: PRIEST.smite.name, icon: ICONS.smite },
-    { key: 'healWind', name: PRIEST.healWind.name, icon: ICONS.healWind },
-    { key: 'sanctuary', name: PRIEST.sanctuary.name, icon: ICONS.sanctuary },
-  ],
-};
 const SKILL_SLOT = ['普攻', '技能 1', '技能 2', '技能 3', '絕招'];
-const TALENT_SLOTS = ['本職', '本職', '他職專精', '共用'];
-/** 天賦點數總上限（開發指令七之四） */
-const TALENT_CAP = 90;
 
 export interface HubInfo {
   chapter: number;
@@ -75,6 +45,7 @@ export class Hub {
   private readonly body: HTMLDivElement;
   private readonly nav: HTMLElement;
   private readonly character: CharacterScreen;
+  private readonly talent = new TalentPage();
   /** 出征分兩步（2026-12-07 使用者）：先選英雄（種族下拉選單），再到大陸地圖選關卡 */
   private step: 'hero' | 'map' = 'hero';
   private race: RaceId | null = null;
@@ -247,6 +218,11 @@ export class Hub {
       return;
     }
     this.character.el.style.display = 'none';
+    if (this.page === 'talent') {
+      this.body.appendChild(this.talent.el);
+      this.talent.render();
+      return;
+    }
     const page = document.createElement('div');
     page.className = `hub-page hub-${this.page}`;
     page.innerHTML = this.pageHtml(this.page, hero);
@@ -257,8 +233,6 @@ export class Hub {
     switch (p) {
       case 'sortie': return this.step === 'map' ? this.mapHtml(hero) : this.sortieHtml(hero);
       case 'overview': return this.overviewHtml(hero);
-      case 'talent': return `<div class="hub-empty"><div class="hub-empty-ic">✨</div><b>天賦樹製作中</b>
-        <p>6 條路線（普攻、技能 1～3、絕招、共用）、3 欄 × 4 排天賦樹、天賦格 4 格、5 組天賦方案。<br>天賦點數＝場外等級＋5 × 轉生次數（上限 ${TALENT_CAP}）。</p></div>`;
       case 'guild': return `<div class="hub-empty"><div class="hub-empty-ic">🏰</div><b>集會所尚未開放</b>
         <p>六族全部通關後開放世界主城：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
         <button type="button" class="hub-btn" data-go="sortie">回到出征</button></div>`;
@@ -303,7 +277,7 @@ export class Hub {
           <tr><th>職業</th><td>${def.name}<small>${def.title}</small></td><th>護甲</th><td>${+st.armor.toFixed(1)}</td></tr>
           <tr><th>場外等級</th><td>1 <small>（尚未開放）</small></td><th>生命上限</th><td>${Math.round(st.maxHp)}</td></tr>
           <tr><th>EXP</th><td><div class="hub-bar"><i style="width:0%"></i></div></td><th>移動速度</th><td>${+st.speed.toFixed(1)}</td></tr>
-          <tr><th>天賦點數</th><td>0 / ${TALENT_CAP}</td><th>暴擊率</th><td>${+((CRIT_CHANCE + st.critBonus) * 100).toFixed(1)}%</td></tr>
+          <tr><th>天賦點數</th><td>${talentPointsText(hero)}</td><th>暴擊率</th><td>${+((CRIT_CHANCE + st.critBonus) * 100).toFixed(1)}%</td></tr>
         </table>
         <div class="hub-sortie-side">
           <div class="hub-record">${cleared ? '<span class="hub-pill">★ 已通關</span>' : ''}<span class="hub-pill">最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</span></div>
@@ -411,9 +385,8 @@ export class Hub {
             <div class="hub-ov-items">${lo.items.filter(Boolean).map((it) => ITEMS[it!.id].name).join('、') || '還沒有裝備'}</div>
           </div>
           <div class="hub-box hub-link" data-go="talent">
-            <div class="hub-box-title">天賦格 <small>0 / ${TALENT_CAP} 點</small><span class="hub-more">配點 ›</span></div>
-            <div class="hub-talents">${TALENT_SLOTS.map((n) => `<span class="hub-talent"><small>${n}</small>（空）</span>`).join('')}</div>
-            <div class="hub-ov-note">天賦方案：尚未建立</div>
+            <div class="hub-box-title">天賦格 <small>${talentPointsText(hero)}</small><span class="hub-more">配點 ›</span></div>
+            ${talentSlotsHtml(hero)}
           </div>
         </div>
       </div>
@@ -440,6 +413,26 @@ export class Hub {
         </div>
       </div>`;
   }
+}
+
+/** 天賦點數：已用／可用（場外等級還沒做，可用點數目前來自天賦頁的測試按鈕） */
+function talentPointsText(hero: HeroKind): string {
+  const st = getTalents(loadSave(), hero);
+  return `已用 ${usedPoints(st.presets[st.active].alloc, hero)} / ${st.points} 點（上限 ${TALENT_POINT_CAP}）`;
+}
+
+/** 總覽頁的天賦格（讀使用中的方案） */
+function talentSlotsHtml(hero: HeroKind): string {
+  if (!heroHasTalents(hero)) return '<div class="hub-ov-note">天賦設計中</div>';
+  const st = getTalents(loadSave(), hero);
+  const p = st.presets[st.active];
+  const cells = TALENT_SLOT_KINDS.map((k, i) => {
+    const t = p.slots[i] ? TALENT_TREE_BY_ID[p.slots[i]!] : null;
+    if (TALENT_SLOT_LOCKED[k]) return `<span class="hub-talent"><small>${TALENT_SLOT_NAMES[k]}</small>🔒 ${TALENT_SLOT_LOCKED[k]}</span>`;
+    if (!t) return `<span class="hub-talent"><small>${TALENT_SLOT_NAMES[k]}</small>（空）</span>`;
+    return `<span class="hub-talent on"><small>${TALENT_SLOT_NAMES[k]}</small><b>${t.name}</b>${routePoints(p.alloc, t)} 點${isMastered(p.alloc, t) ? '・★精通' : ''}</span>`;
+  }).join('');
+  return `<div class="hub-talents">${cells}</div><div class="hub-ov-note">天賦方案：${esc(presetName(p, st.active))}</div>`;
 }
 
 function esc(s: string): string {
