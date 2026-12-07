@@ -7,6 +7,7 @@ import { Simulation } from '../src/core/sim';
 import type { Command, GameEvent } from '../src/core/types';
 import { skillDisplayName } from '../src/core/data/skill-names';
 import { collectLoot } from '../src/core/systems/loot';
+import { TALENT_TREE_BY_ID } from '../src/core/data/talents';
 
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
@@ -16,7 +17,21 @@ const attrs = Object.fromEntries((process.env.ATTRS ?? '').split(',').filter(Boo
   const [k, v] = kv.split(':');
   return [k, Number(v) || 0];
 }));
-const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs }] });
+// TALENTS=fireMage.basic（整棵點滿）或 fireMage.basic.ignite:1,fireMage.basic.searing:5（逐節點），可混用
+const talents: Record<string, Record<string, number>> = {};
+for (const spec of (process.env.TALENTS ?? '').split(',').filter(Boolean)) {
+  const [path, lvStr] = spec.split(':');
+  const tree = TALENT_TREE_BY_ID[path];
+  if (tree) {
+    talents[path] = Object.fromEntries(tree.nodes.map((n) => [n.id, n.max]));
+    continue;
+  }
+  const i = path.lastIndexOf('.');
+  const t = TALENT_TREE_BY_ID[path.slice(0, i)];
+  if (!t) throw new Error(`找不到天賦樹 ${path}`);
+  (talents[t.id] ??= {})[path.slice(i + 1)] = Number(lvStr) || 1;
+}
+const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents }] });
 const evades = { dodge: 0, evade: 0 };
 
 let tick = 0;

@@ -273,6 +273,10 @@ export interface Hero extends Positioned {
   summonExtra: number;
   /** 動態追加的技能標籤（裝備／天賦），查詢一律用 data/skill-tags.ts 的 hasSkillTag／skillTags */
   extraSkillTags: ExtraSkillTags;
+  /** 天賦有效配點（2026-12-07，進關卡時帶入，含借用格生效的路線）：樹代號 → 節點代號 → 級數。查詢用 systems/talent-fx.ts 的 tl() */
+  talents: Record<string, Record<string, number>>;
+  /** 天賦計數器（連珠火球的發數等），key 自訂 */
+  talentCount: Record<string, number>;
   /** 屬性點（2026-12-07，轉生素質藥水；進關卡時從存檔帶入，關卡內不變）。key 見 data/attributes.ts */
   attrs: { str: number; agi: number; vit: number; int: number; dex: number; luk: number };
   /** 屬性點衍生（recomputeStats 算）：依傷害類型加的攻擊力（取用一律走 attributes.ts atkFor）、
@@ -388,6 +392,12 @@ export interface Enemy extends Positioned {
   burnNextAt: number;
   burnDmg: number;
   burnBy: EntityId;
+  /** 法師燃燒（2026-12-07 天賦）：和火原石燃燒是兩種狀態、傷害疊加。每層每次傷害 mburnDmg、層數 mburnStacks */
+  mburnUntil: number;
+  mburnNextAt: number;
+  mburnDmg: number;
+  mburnStacks: number;
+  mburnBy: EntityId;
   /** 冰原石・凍結：凍結結束時間（被打就解凍）、下一次可以再被凍結的時間、緩速結束時間（Boss 不會被凍結，改成緩速） */
   frozenUntil: number;
   freezeReadyAt: number;

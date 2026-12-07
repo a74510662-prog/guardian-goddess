@@ -11,7 +11,8 @@ import type { Command, GameEvent } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { addGold, claimLoot, getAttrs, getLoadout, loadSave, recordResult, storageCap } from './save/storage';
+import { addGold, claimLoot, getAttrs, getLoadout, getRebirths, loadSave, recordResult, storageCap } from './save/storage';
+import { effectiveTalents } from './core/systems/talents';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
@@ -174,8 +175,11 @@ async function boot(): Promise<void> {
     sim = new Simulation({
       seed, startWave,
       // 2026-12-05 使用者：場內金幣每場從 0 開始；場外金幣決定掉落倍率
-      // 2026-12-07：屬性點（轉生素質）進關卡時套用
-      players: [{ id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [], attrs: getAttrs(save, heroKind).alloc }],
+      // 2026-12-07：屬性點（轉生素質）、天賦（自己的配點＋借用格）進關卡時套用
+      players: [{
+        id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [], attrs: getAttrs(save, heroKind).alloc,
+        talents: effectiveTalents(heroKind, save.talents, getRebirths(save, heroKind)),
+      }],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     // 新的一場：原地警戒的位置不沿用

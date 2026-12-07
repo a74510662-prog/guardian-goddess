@@ -1054,7 +1054,7 @@ export class GameView {
       else if (s.time < e.slowUntil) v.tint.setRGB(v.baseTint.r * 0.75, v.baseTint.g * 0.9, v.baseTint.b * 1.2);
       else v.tint.copy(v.baseTint);
       // 燃燒、凍結（批次003 HUM-S09）
-      this.statusFx(v, 'burn', s.time < e.burnUntil, 1.3 * v.scale, 0.55 * v.scale, 12);
+      this.statusFx(v, 'burn', (s.time < e.burnUntil || (e.mburnStacks > 0 && s.time < e.mburnUntil)), 1.3 * v.scale, 0.55 * v.scale, 12);
       this.statusFx(v, 'frozen', s.time < e.frozenUntil, 1.9 * v.scale, 0.85 * v.scale, 1, 0.12);
       // 僵直時抖動
       const stunned = this.vt < v.stunUntil;

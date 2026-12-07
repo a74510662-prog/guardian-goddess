@@ -9,7 +9,8 @@ import { random, randRange } from '../rng';
 import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
-import { procChance } from '../data/attributes';
+import { atkFor, procChance } from '../data/attributes';
+import { MAGE_BURN, WILDFIRE, mageBurnStats, talentCritBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -64,13 +65,16 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   const phys = !!src && elementStoneApplies(src, o.skill);
   if (src) {
     // 裝備詞條（2026-12-06）：額外暴擊率（基礎 20% 沒暴擊的那 80% 裡再擲一次，合計＝20%＋詞條）
-    if (!crit && src.critBonus > 0 && random(ctx.s) < src.critBonus / (1 - CRIT_CHANCE)) {
+    // 天賦暴擊率（2026-12-07）也在這裡一起擲
+    const critExtra = src.critBonus + talentCritBonus(src, o.skill, e);
+    if (!crit && critExtra > 0 && random(ctx.s) < critExtra / (1 - CRIT_CHANCE)) {
       crit = true;
       amount = Math.round(amount * CRIT_MULT);
     }
     // 物理／法術技能傷害、元素傷害（都含普攻；2026-12-06 使用者第二輪）
     // 看技能標籤（含裝備／天賦追加的），見 data/skill-tags.ts
-    const bonus = skillDamageBonus(src, o.skill);
+    // 天賦增傷（2026-12-07）和詞條同一區相加
+    const bonus = skillDamageBonus(src, o.skill) + talentDmgBonus(src, o.skill, e);
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
   if (phys && src!.physBonus > 0) amount += src!.physBonus;
@@ -114,7 +118,9 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   }
   if (o.knock || stun > 0) ctx.events.push({ type: 'knock', time: o.time, targetId: e.id, stun });
   if (e.hp <= 0) {
+    const burning = e.mburnStacks > 0 && e.mburnUntil > o.time;
     killEnemy(ctx, e, o.sourceHeroId, o.time);
+    if (burning) wildfire(ctx, e, o.time);
     return;
   }
   if (!phys) return;
@@ -142,6 +148,39 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   }
 }
 
+/**
+ * 法師燃燒（2026-12-07 天賦）：和火原石燃燒分開、傷害疊加。重複命中刷新時間，有「燃燒疊層」時每次 +1 層。
+ * 每層每秒傷害＝施放者攻擊力 × 10%（深度燃燒加成）；持續時間吃「長燃」。強化看施放者自己的天賦。
+ */
+export function applyMageBurn(src: Hero, e: Enemy, time: number): void {
+  if (e.hp <= 0 || e.camp?.returning) return;
+  const b = mageBurnStats(src);
+  const active = e.mburnStacks > 0 && e.mburnUntil > time;
+  if (!active) {
+    e.mburnStacks = 1;
+    e.mburnNextAt = time + MAGE_BURN.tick;
+  } else e.mburnStacks = Math.min(b.maxStacks, e.mburnStacks + 1);
+  e.mburnUntil = Math.max(active ? e.mburnUntil : 0, time + b.duration);
+  e.mburnDmg = Math.max(1, Math.round(atkFor(src, 'mageBurn') * b.ratio));
+  e.mburnBy = src.id;
+}
+
+/** 野火：燃燒中的敵人死亡時爆炸，傷害周圍並把燃燒傳過去（看最後點燃牠的人的天賦） */
+function wildfire(ctx: Ctx, dead: Enemy, time: number): void {
+  const src = findHero(ctx.s, dead.mburnBy);
+  const lv = src ? wildfireLevel(src) : 0;
+  if (!src || lv <= 0) return;
+  const r = WILDFIRE.radius[lv - 1];
+  ctx.events.push({ type: 'explode', time, x: dead.x, y: dead.y, kind: 'fireball', ownerId: src.id });
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0 || e === dead) continue;
+    if (Math.hypot(e.x - dead.x, e.y - dead.y) - e.radius > r) continue;
+    const { amount, crit } = rollDamage(ctx, atkFor(src, 'wildfire'), WILDFIRE.dmg[lv - 1]);
+    applyMageBurn(src, e, time);
+    damageEnemy(ctx, e, amount, crit, { time, sourceHeroId: src.id, skill: 'wildfire' });
+  }
+}
+
 /** 記一筆輸出傷害（Boss 與一般敵人分開；野怪算一般敵人） */
 function addDealt(h: Hero, e: Enemy, key: string, amount: number): void {
   if (amount <= 0) return;
@@ -158,6 +197,13 @@ export function updateEnemyStatus(ctx: Ctx): void {
     if (e.burnUntil > 0 && now >= e.burnNextAt && e.burnNextAt <= e.burnUntil + DT / 2) {
       e.burnNextAt += ELEMENT_STONE.burnTick;
       damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });
+    }
+    if (e.hp > 0 && e.mburnStacks > 0) {
+      if (now > e.mburnUntil + DT / 2) e.mburnStacks = 0;
+      else if (now >= e.mburnNextAt) {
+        e.mburnNextAt += MAGE_BURN.tick;
+        damageEnemy(ctx, e, e.mburnDmg * e.mburnStacks, false, { time: now, sourceHeroId: e.mburnBy, skill: 'mageBurn' });
+      }
     }
   }
 }

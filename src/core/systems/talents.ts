@@ -1,7 +1,7 @@
 // 天賦配點規則（純函式，規則層不碰 DOM）：加點／退點檢查、排門檻、前置、精通、借用格能放什麼、方案、存檔清理。
 // 規格：開發指令七之四「天賦」（2026-12-07 使用者改版：自己的路線有點就生效；天賦格 4 格全部是借用格）。
-// 效果還沒接進戰鬥（下一階段）。
-import type { HeroKind } from '../types';
+// 戰鬥效果：effectiveTalents 算出帶進關卡的配點，效果在 systems/talent-fx.ts。
+import type { HeroKind, SkillTag } from '../types';
 import {
   BORROWABLE_ROUTES, TALENT_MASTERY, TALENT_POINT_CAP, TALENT_PRESETS, TALENT_ROW_GATES, TALENT_SLOT_COUNT,
   TALENT_SLOT_UNLOCK_REBIRTHS, TALENT_TREE_BY_ID, heroTrees, type TalentNode, type TalentTree,
@@ -251,6 +251,38 @@ export function sanitizeHeroTalents(raw: unknown, hero: HeroKind, rebirths = 0):
       preset.slots[k] = t.id;
     }
     out.presets[i] = preset;
+  }
+  return out;
+}
+
+/**
+ * 帶進關卡的有效配點（2026-12-07 天賦接戰鬥）：自己使用中方案的配點（有點就生效）
+ * ＋借用格裡「目前生效」的路線（用借出角色使用中方案的配點）。樹代號不會重複（自己的樹和借來的樹屬於不同職業）。
+ */
+export function effectiveTalents(hero: HeroKind, all: AllTalents, rebirths: number): TalentAlloc {
+  const out: TalentAlloc = {};
+  for (const [tid, nodes] of Object.entries(activeAlloc(all, hero))) out[tid] = { ...nodes };
+  for (const b of borrowSlots(hero, all, rebirths)) {
+    if (!b.tree || b.inactive) continue;
+    const src = activeAlloc(all, b.tree.hero)[b.tree.id];
+    if (src) out[b.tree.id] = { ...src };
+  }
+  return out;
+}
+
+/** 有效配點裡點了的節點追加的技能標籤（Hero.extraSkillTags.talent） */
+export function talentAddedTags(alloc: TalentAlloc): Record<string, SkillTag[]> {
+  const out: Record<string, SkillTag[]> = {};
+  for (const [tid, nodes] of Object.entries(alloc)) {
+    const tree = TALENT_TREE_BY_ID[tid];
+    if (!tree) continue;
+    for (const n of tree.nodes) {
+      if (!(nodes[n.id] > 0) || !n.addTags) continue;
+      for (const a of n.addTags) {
+        const list = (out[a.skill] ??= []);
+        for (const t of a.tags) if (!list.includes(t)) list.push(t);
+      }
+    }
   }
   return out;
 }

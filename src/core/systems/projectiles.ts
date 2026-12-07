@@ -3,7 +3,8 @@ import { ARCHER, FIRE_MAGE, KNIGHT_LEON, skillLevelMult, skillLvOf } from '../da
 import { dist } from '../math';
 import type { Enemy, Projectile } from '../types';
 import { damageSummon, findTargetableSummon } from './summons';
-import { damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
+import { applyMageBurn, damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
+import { fireballIgnites } from './talent-fx';
 
 export function updateProjectiles(ctx: Ctx): void {
   const s = ctx.s;
@@ -93,6 +94,7 @@ function impact(ctx: Ctx, p: Projectile): void {
     return;
   }
   if (p.team === 'hero') {
+    const owner = findHero(s, p.ownerId);
     // 火球：主目標全傷，周圍濺射 60%
     for (const e of s.enemies) {
       if (e.hp <= 0) continue;
@@ -100,6 +102,8 @@ function impact(ctx: Ctx, p: Projectile): void {
       const main = e.id === p.targetId;
       if (!main && d > p.splash) continue;
       const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult * (main ? 1 : 0.6));
+      // 天賦「點燃」「濺射點燃」（只有火球，燃燒彈不算）：先上燃燒再算傷害（打死也能觸發野火）
+      if (owner && (p.skill ?? 'fireball') === 'fireball' && p.kind === 'fireball' && fireballIgnites(owner, main)) applyMageBurn(owner, e, now);
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: p.ownerId, skill: p.skill ?? 'fireball',
         knock: { dx: e.x - p.x + p.vx * 0.01, dy: e.y - p.y + p.vy * 0.01, speed: main ? 2 : 1.2 },

@@ -34,6 +34,9 @@ const NAMES: Record<string, string> = {
   // 元素石（裝備效果）
   burn: '火原石・燃燒',
   shatter: '冰原石・碎裂',
+  // 天賦（2026-12-07）
+  mageBurn: '法師燃燒',
+  wildfire: '野火',
 };
 
 /** 統計時要合併的代號（同一個技能的不同部分） */

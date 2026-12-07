@@ -52,6 +52,9 @@ export const SKILL_TAG_DEFS: Record<string, SkillTagDef> = {
   // 火焰燃燒彈（道具）與它的燃燒地面：法術＋火（維持 2026-12-06 前的加成）
   fireBomb: { hero: 'fireMage', tags: ['spell', 'fire'], hidden: true },
   burnGround: { hero: 'fireMage', tags: ['spell', 'fire'], hidden: true },
+  // 天賦（2026-12-07）：法師燃燒（點燃／引火／點火之環／焚燒吐息共用）、野火爆炸
+  mageBurn: { hero: 'fireMage', tags: ['spell', 'fire', 'duration'], hidden: true },
+  wildfire: { hero: 'fireMage', tags: ['spell', 'fire', 'area'], hidden: true },
   // 騎士團長
   slash: { hero: 'knightLeon', tags: ['physical', 'target'], countText: '多打 1 個目標' },
   taunt: { hero: 'knightLeon', tags: ['buff', 'duration'] },

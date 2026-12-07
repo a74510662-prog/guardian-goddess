@@ -12,6 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
+import { chainBallExtra, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -174,23 +175,37 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   if (!h.casting && now >= h.attackReadyAt) {
     const target = nearestEnemy(ctx, h.x, h.y, def.basic.range);
     if (target) {
-      const id = s.nextId++;
-      const dx = target.x - h.x;
-      const dy = target.y - h.y;
-      const len = Math.hypot(dx, dy) || 1;
-      s.projectiles.push({
-        id, kind: 'fireball', team: 'hero', ownerId: h.id, targetId: target.id,
-        x: h.x, y: h.y, px: h.x, py: h.y,
-        speed: def.basic.projectileSpeed,
-        vx: (dx / len) * def.basic.projectileSpeed, vy: (dy / len) * def.basic.projectileSpeed,
-        damageMult: def.basic.damageMult, baseAtk: atkFor(h, 'fireball'), splash: def.basic.splash * areaMultFor(h, 'fireball'),
-        expireAt: now + 2,
-      });
+      launchFireball(ctx, h, target);
+      // 天賦「連珠火球」：每第 3 發多射幾顆打別隻（優先離法師近的；沒有別隻就打同一隻）
+      const extra = chainBallExtra(h);
+      if (extra > 0) {
+        const others = enemiesInRange(ctx, h.x, h.y, def.basic.range).filter((e) => e !== target)
+          .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y));
+        for (let i = 0; i < extra; i++) launchFireball(ctx, h, others[i] ?? target);
+      }
       h.attackReadyAt = now + def.basic.interval / (1 + h.atkSpeed);
-      h.facing = dx >= 0 ? 1 : -1;
-      ctx.events.push({ type: 'fireballLaunch', time: now, projectileId: id, heroId: h.id });
+      h.facing = target.x >= h.x ? 1 : -1;
     }
   }
+}
+
+/** 射一顆火球（普攻；濺射範圍吃裝備範圍加成與天賦「爆裂」） */
+function launchFireball(ctx: Ctx, h: Hero, target: Enemy): void {
+  const s = ctx.s;
+  const b = FIRE_MAGE.basic;
+  const id = s.nextId++;
+  const dx = target.x - h.x;
+  const dy = target.y - h.y;
+  const len = Math.hypot(dx, dy) || 1;
+  s.projectiles.push({
+    id, kind: 'fireball', team: 'hero', ownerId: h.id, targetId: target.id,
+    x: h.x, y: h.y, px: h.x, py: h.y,
+    speed: b.projectileSpeed,
+    vx: (dx / len) * b.projectileSpeed, vy: (dy / len) * b.projectileSpeed,
+    damageMult: b.damageMult, baseAtk: atkFor(h, 'fireball'), splash: b.splash * areaMultFor(h, 'fireball') * fireballSplashMult(h),
+    expireAt: s.time + 2,
+  });
+  ctx.events.push({ type: 'fireballLaunch', time: s.time, projectileId: id, heroId: h.id });
 }
 
 /** 火風暴：在法師身旁捲起火焰龍捲風，自己追附近的敵人 */

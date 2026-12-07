@@ -17,7 +17,7 @@ import { updateWaves } from './systems/waves';
 import { updateZones } from './systems/zones';
 import { updateSummons } from './systems/summons';
 import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
-import { emptyExtraTags } from './data/skill-tags';
+import { talentAddedTags } from './systems/talents';
 import { sanitizeAttrs, type Attrs } from './data/attributes';
 
 export interface PlayerSetup {
@@ -32,6 +32,8 @@ export interface PlayerSetup {
   bag?: ItemStack[];
   /** 屬性點（2026-12-07，轉生素質；不填＝全 0） */
   attrs?: Partial<Attrs>;
+  /** 天賦有效配點（2026-12-07，systems/talents.ts effectiveTalents；不填＝沒有天賦） */
+  talents?: Record<string, Record<string, number>>;
 }
 
 export interface GameConfig {
@@ -140,7 +142,8 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,
       frenzyUntil: 0, frenzyBonus: 0, deathMarkUntil: 0, roll: null, lootBonus: 0, invulnUntil: 0,
-      critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, projExtra: 0, targetExtra: 0, timesExtra: 0, summonExtra: 0, extraSkillTags: emptyExtraTags(),
+      critBonus: 0, atkSpeed: 0, physDmg: 0, spellDmg: 0, elemDmg: { fire: 0, holy: 0 }, areaMult: 1, projExtra: 0, targetExtra: 0, timesExtra: 0, summonExtra: 0, extraSkillTags: { item: {}, talent: talentAddedTags(ps.talents ?? {}) },
+      talents: Object.fromEntries(Object.entries(ps.talents ?? {}).map(([k, v]) => [k, { ...v }])), talentCount: {},
       attrs: sanitizeAttrs(ps.attrs),
       physAtk: 0, spellAtk: 0, rangedAtk: 0, skillDmg: 0, dodge: 0, evade: 0, statusResist: 0, mdef: 0, procBonus: 0,
       stats: { expEarned: 0, dmgEnemy: {}, dmgBoss: {}, taken: { enemy: 0, boss: 0, camp: 0 }, heal: {}, healDone: {} },
