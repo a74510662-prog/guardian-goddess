@@ -427,11 +427,11 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   return true;
 }
 
-/** 守護光環：附近（6 公尺內，暫定）其他英雄身上光環的減傷，多位取最高 */
+/** 守護光環：附近（6 公尺內，暫定）英雄身上光環的減傷，含自己（2026-12-07 使用者選 B），多位取最高 */
 function auraFor(ctx: Ctx, h: Hero): number {
   let best = 0;
   for (const o of ctx.s.heroes) {
-    if (o === h || !o.alive) continue;
+    if (!o.alive) continue;
     const r = auraReduce(o);
     if (r > best && Math.hypot(o.x - h.x, o.y - h.y) <= OATH_TALENT.auraRadius) best = r;
   }

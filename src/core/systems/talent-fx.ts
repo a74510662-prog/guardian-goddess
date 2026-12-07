@@ -502,7 +502,7 @@ export function hasNeverFall(h: Pick<Hero, 'talents'>): boolean {
 
 /** 守護光環：這位英雄給附近隊友的減傷比例 */
 export function auraReduce(h: Pick<Hero, 'talents'>): number {
-  return OATH_TALENT.auraPerLv * tl(h, OATH, 'guardianAura');
+  return OATH_TALENT.auraPerLv * tl(h, OATH, 'guardAura');
 }
 
 // ---------- 弓箭手・普攻「元素箭矢」：元素效果（元素石帶給敵人的狀態）的強度與持續時間 ----------
