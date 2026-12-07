@@ -31,6 +31,9 @@ export class CharacterScreen {
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
 
+  /** 2026-12-07 使用者：倉庫獨立成主選單一個分頁 → equip＝裝備頁（右邊留給轉生素質）、
+   *  storage＝倉庫頁（裝備欄＋倉庫，可拖曳換裝）、all＝舊的獨立視窗（全部都有） */
+  private mode: 'all' | 'equip' | 'storage' = 'all';
   /** embedded＝放在主選單「裝備」頁裡（2026-12-07），不是獨立全螢幕視窗 */
   private readonly embedded: boolean;
   constructor(parent: HTMLElement, embedded = false) {
@@ -121,8 +124,9 @@ export class CharacterScreen {
     this.render();
   }
 
-  open(hero: HeroKind = 'fireMage'): void {
-    this.page = 0;
+  open(hero: HeroKind = 'fireMage', mode: 'all' | 'equip' | 'storage' = 'all'): void {
+    if (mode !== this.mode || hero !== this.hero) this.page = 0;
+    this.mode = mode;
     this.confirmUpgrade = false;
     this.renaming = false;
     this.hero = hero;
@@ -206,7 +210,9 @@ export class CharacterScreen {
     };
 
     // 選取的物品說明＋操作按鈕
-    let detail = '<div class="cs-detail-empty">點選物品查看說明；拖曳可在倉庫與裝備欄之間移動，裝備欄的東西也可以按右鍵卸下</div>';
+    let detail = this.mode === 'equip'
+      ? '<div class="cs-detail-empty">點選物品查看說明；裝備欄的格子可以互相拖曳換位置，按右鍵卸下到倉庫。從倉庫拿裝備請到「倉庫」頁</div>'
+      : '<div class="cs-detail-empty">點選物品查看說明；拖曳可在倉庫與裝備欄之間移動，裝備欄的格子也能互換，裝備欄的東西也可以按右鍵卸下</div>';
     const sel = this.sel;
     if (sel) {
       const stack = sel.from === 'bag' ? save.storage[sel.index] : lo.items[sel.index];
@@ -237,7 +243,7 @@ export class CharacterScreen {
     const upBtn = maxed
       ? `<span class="cs-up-max">已達 ${STORAGE.maxPages} 頁上限</span>`
       : `<button type="button" class="char-btn cs-upgrade${this.confirmUpgrade ? ' confirm' : ''}" data-upgrade="1"${poor ? ' disabled' : ''}
-          title="每次花 ${fmtGold(STORAGE.upgradeCost)} 場外金幣，增加一頁 ${BAG_SIZE} 格（最多 ${STORAGE.maxPages} 頁）">
+          title="每次花 ${fmtGold(STORAGE.upgradeCost)} 倉庫金幣，增加一頁 ${BAG_SIZE} 格（最多 ${STORAGE.maxPages} 頁）">
           ${this.confirmUpgrade ? `確定花 ${fmtGold(STORAGE.upgradeCost)} 金？` : `升級倉庫 +${BAG_SIZE} 格`}<small><span class="coin-ic"></span>${fmtGold(STORAGE.upgradeCost)}</small></button>`;
 
     // 技能標籤徽章（含裝備追加的；天賦還沒實作）
@@ -246,8 +252,8 @@ export class CharacterScreen {
     this.el.innerHTML = `
       <div class="char-card">
         ${this.embedded ? '' : '<button type="button" class="char-close" aria-label="關閉">×</button><div class="char-title">角色</div>'}
-        <div class="char-main">
-          <div class="cs-left">
+        <div class="char-main mode-${this.mode}">
+          ${this.mode === 'storage' ? '' : `<div class="cs-left">
             <div class="cs-id">
             <div class="cs-portrait" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div>
             ${this.renaming
@@ -278,14 +284,15 @@ export class CharacterScreen {
             ${st.areaMult > 1 ? row('傷害範圍', st.areaMult - 1, 0, pct) : ''}
             ${row('暴擊傷害', CRIT_MULT, CRIT_MULT, (n) => `×${n}`)}
             </div>
-          </div>
+          </div>`}
           <div class="cs-mid">
+            ${this.mode === 'storage' ? `<div class="cs-who"><div class="cs-who-img" style="background-image:url(${heroSkin(this.hero, save.skins[this.hero]).portrait})"></div><b>${esc(heroName(save, this.hero))}</b><small>${base.name}・換英雄請到「出征」</small></div>` : ''}
             <div class="cs-head">裝備欄 <small>6 格，道具、防具、武器共用（同一件可以重複裝、效果疊加），擺上去才會生效</small></div>
             <div class="cs-equip">
               <div class="cs-grid">${lo.items.map((it, i) => cell('slot', i, it)).join('')}</div>
             </div>
             <div class="cs-detail">${detail}${this.msg ? `<div class="cs-msg">${this.msg}</div>` : ''}</div>
-            <div class="cs-head">技能 <small>標籤決定裝備詞條能不能套用；虛線框＝裝備／天賦追加</small></div>
+            ${this.mode === 'storage' ? '' : `<div class="cs-head">技能 <small>標籤決定裝備詞條能不能套用；虛線框＝裝備／天賦追加</small></div>
             ${this.hero === 'priest' ? `
             <div class="cs-skill"><b>${PRIEST.basic.name}</b>${tg('holyBolt')}（普攻・自動）射向最近的敵人，攻擊力 × ${PRIEST.basic.damageMult}，聖屬性</div>
             <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>${tg('holyBeam')}（招牌・自動）治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
@@ -306,14 +313,18 @@ export class CharacterScreen {
             <div class="cs-skill"><b>火焰箭</b>${tg('fireArrow')}（招牌・自動）3 支，每發攻擊力 × ${FIRE_MAGE.fireArrow.damageMult}，冷卻 ${+(FIRE_MAGE.fireArrow.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireStorm.name}</b>${tg('fireStorm')}（自動）火焰龍捲風追著敵人跑 ${FIRE_MAGE.fireStorm.duration} 秒，每 ${FIRE_MAGE.fireStorm.tickInterval} 秒攻擊力 × ${FIRE_MAGE.fireStorm.damageMult}，冷卻 ${+(FIRE_MAGE.fireStorm.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${FIRE_MAGE.fireNova.name}</b>${tg('fireNova')}（自動）周圍有敵人就爆出火焰圈，攻擊力 × ${FIRE_MAGE.fireNova.damageMult} 並擊退，冷卻 ${+(FIRE_MAGE.fireNova.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>${tg('phoenix')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}
+            <div class="cs-skill"><b>${FIRE_MAGE.phoenix.name}</b>${tg('phoenix')}（大招・自動，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）召喚火鳳凰 ${FIRE_MAGE.phoenix.duration} 秒，被打倒變成鳳凰蛋，${FIRE_MAGE.phoenix.eggTime} 秒後復活並重新計時，召喚完就開始冷卻（可同時多隻），冷卻 ${+(FIRE_MAGE.phoenix.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>`}`}
           </div>
-          <div class="cs-right">
+          ${this.mode === 'equip' ? `<div class="cs-right">
+            <div class="cs-head">轉生素質 <small>轉生系統製作中</small></div>
+            <div class="cs-rebirth">轉生後可以在這裡使用轉生藥水分配素質點（力量、敏捷等），素質項目之後設計。</div>
+          </div>` : `<div class="cs-right">
             <div class="cs-head">倉庫 <small>${save.storage.length} / ${storageCap(save)}・${pages} 頁・放著不生效</small></div>
+            <div class="cs-bank"><span class="t-gold"><i></i>倉庫金幣 <b>${fmtGold(save.gold)}</b></span></div>
             <div class="cs-pages">${pageTabs}</div>
             <div class="cs-bag">${bagCells}</div>
-            <div class="cs-upbar">${upBtn}${poor && !maxed ? '<span class="cs-up-poor">場外金幣不足</span>' : ''}</div>
-          </div>
+            <div class="cs-upbar">${upBtn}${poor && !maxed ? '<span class="cs-up-poor">倉庫金幣不足</span>' : ''}</div>
+          </div>`}
         </div>
         <div class="char-foot">
           <span class="t-gold"><i></i>${fmtGold(save.gold)}</span>
@@ -330,8 +341,8 @@ export class CharacterScreen {
       // 裝備欄之間也能互相拖曳換位置（2026-12-07 使用者）
       makeDropTarget(c, (s) => s.from !== from || (from === 'slot' && s.index !== index), (s) => this.onDrop(s, { from, index }));
     });
-    const bagArea = this.el.querySelector<HTMLElement>('.cs-bag')!;
-    makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
+    const bagArea = this.el.querySelector<HTMLElement>('.cs-bag');
+    if (bagArea) makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
   }
 }
 

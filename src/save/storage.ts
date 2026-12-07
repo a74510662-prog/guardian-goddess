@@ -183,7 +183,7 @@ export function addGold(delta: number): number {
 export function upgradeStorage(): string | null {
   const data = loadSave();
   if (data.storagePages >= STORAGE.maxPages) return `倉庫已經是最大的 ${STORAGE.maxPages} 頁`;
-  if (data.gold < STORAGE.upgradeCost) return '場外金幣不足';
+  if (data.gold < STORAGE.upgradeCost) return '倉庫金幣不足';
   data.gold -= STORAGE.upgradeCost;
   data.storagePages += 1;
   return writeSave(data) ? null : '存檔失敗';

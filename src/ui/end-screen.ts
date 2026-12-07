@@ -106,7 +106,7 @@ export function renderEndScreen(
   const max = d.victory ? LOOT.keepMax : LOOT.buybackMax;
   const tipLine = d.victory
     ? `過關：自選 ${max} 件免費帶回（穿在身上的繼續穿著，其餘放進倉庫）`
-    : `沒有守住：可自選 1 件買回（市價 ${LOOT.buybackMult} 倍 × 品質倍率，付場外金幣，可以不買）`;
+    : `沒有守住：可自選 1 件買回（市價 ${LOOT.buybackMult} 倍 × 品質倍率，付倉庫金幣，可以不買）`;
   root.innerHTML = `
     <div class="end-card es-card ${d.victory ? 'win' : 'lose'}">
       <div class="end-title">${d.victory ? '守護成功' : '女神倒下了'}</div>
@@ -211,7 +211,7 @@ export function renderEndScreen(
     (root.querySelector('.es-sell') as HTMLElement).innerHTML = d.loot.length
       ? `已選 <b>${picks.length} / ${max}</b> 件${pay ? `（買回 <span class="es-cost">${coin}-${fmtGold(pay)}</span>）` : ''}`
         + (sold.size ? `・已賣出 ${sold.size} 件 <b class="t-gold">${coin}+${fmtGold(soldGold)}</b>` : '')
-        + `・場外金幣 ${coin}${fmtGold(bank)}`
+        + `・倉庫金幣 ${coin}${fmtGold(bank)}`
         + '<small class="es-sub">按下方「再玩一次／回到主選單」時才帶回；沒選的可以按「賣出其餘」換金幣（市價 50%），不賣的離開後會消失</small>'
       : '';
     // 賣出其餘按鈕

@@ -230,3 +230,13 @@
   .hub-stage { width: auto; }
   .hub-steps { display: none; }
 }
+
+/* 2026-12-07 使用者：倉庫獨立分頁；裝備頁右邊留給轉生素質 */
+.char-main.mode-storage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.cs-who { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cs-who-img { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 2px solid var(--t-accent); background: center 25% / cover no-repeat; }
+.cs-who b { font-size: 18px; }
+.cs-who small { color: var(--t-sub); font-size: 12px; }
+.cs-bank { margin: 2px 0 8px; font-size: 16px; font-weight: 700; }
+.cs-bank b { font-size: 18px; }
+.cs-rebirth { padding: 14px; border: 2px dashed var(--t-line); border-radius: 10px; color: var(--t-sub); font-size: 14px; line-height: 1.6; }

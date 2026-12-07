@@ -14,7 +14,7 @@ import { fmtGold, fmtMult } from './format';
 import { qClass, stackTooltip } from './item-text';
 import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
 
-export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'codex' | 'settings';
+export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
 const NAV: { id: HubPage; icon: string; label: string; locked?: boolean }[] = [
   { id: 'guild', icon: '🏰', label: '集會所', locked: true },
@@ -22,6 +22,7 @@ const NAV: { id: HubPage; icon: string; label: string; locked?: boolean }[] = [
   { id: 'overview', icon: '📜', label: '總覽' },
   { id: 'talent', icon: '✨', label: '天賦' },
   { id: 'equip', icon: '🛡️', label: '裝備' },
+  { id: 'storage', icon: '📦', label: '倉庫' },
   { id: 'codex', icon: '📖', label: '圖鑑' },
   { id: 'settings', icon: '⚙️', label: '設定' },
 ];
@@ -241,8 +242,8 @@ export class Hub {
     const hero = loadSave().hero;
     // 裝備頁用角色介面本身；其他頁換掉內容
     for (const c of Array.from(this.body.children)) if (c !== this.character.el) c.remove();
-    if (this.page === 'equip') {
-      this.character.open(hero);
+    if (this.page === 'equip' || this.page === 'storage') {
+      this.character.open(hero, this.page);
       return;
     }
     this.character.el.style.display = 'none';

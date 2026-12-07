@@ -656,7 +656,7 @@ export class Hud {
       return val;
     };
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1</div>');
-    this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>右邊的 <b>×倍率</b>＝怪物掉落金幣倍率，由場外金幣決定（場外金幣越多倍率越高）。<br>本場打怪拿到的金幣，結算後會存進場外金幣。</div>');
+    this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>右邊的 <b>×倍率</b>＝怪物掉落金幣倍率，由倉庫金幣決定（倉庫金幣越多倍率越高）。<br>本場打怪拿到的金幣，結算後會存進倉庫金幣。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
     this.statExp = stat(SVG.exp, '技能點', '<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能等級沒有上限。</div>');
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
