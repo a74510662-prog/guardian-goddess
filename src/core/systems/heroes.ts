@@ -5,14 +5,14 @@ import { insideWall, type MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Projectile, Scheduled } from '../types';
-import { applyArmorBreak, applyMageBurn, damageEnemy, rollProc, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
+import { applyArmorBreak, applyMageBurn, damageEnemy, healHero, rollProc, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -917,17 +917,6 @@ function cdOf(h: Hero, key: string, base: number): number {
   return base * (1 - cdrOf(h)) * skillCdMult(skillLv(h, key));
 }
 
-/** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
-function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
-  if (!h.alive) return;
-  const amt = Math.min(h.maxHp - h.hp, Math.round(amount * healTakenMult(h)));
-  if (amt <= 0) return; // 滿血不跳「+0」
-  h.hp += amt;
-  recordHeal(h, skill, amt);
-  if (caster) recordHealDone(caster, skill, caster.id === h.id ? 'self' : 'ally', amt);
-  ctx.events.push({ type: 'heal', time, heroId: h.id, amount: amt, source: 'priest' });
-}
-
 function hpRatio(h: Hero): number {
   return h.hp / Math.max(1, h.maxHp);
 }
@@ -953,16 +942,35 @@ function updatePriest(ctx: Ctx, h: Hero): void {
   const dx = target.x - h.x;
   const dy = target.y - h.y;
   const len = Math.hypot(dx, dy) || 1;
-  const sp = P.basic.projectileSpeed;
+  const ht = holyBoltTalent(h);
+  // 光之碎片：每第 3 發多射幾顆，打附近別隻（不夠就不射）
+  const others = enemiesInRange(ctx, h.x, h.y, range).filter((e) => e !== target)
+    .sort((a, b) => dist(h.x, h.y, a.x, a.y) - dist(h.x, h.y, b.x, b.y)).slice(0, lightShardExtra(h));
+  for (const t of [target, ...others]) {
+    const tx = t.x - h.x;
+    const ty = t.y - h.y;
+    const tl2 = Math.hypot(tx, ty) || 1;
+    const id = fireHolyBolt(ctx, h, h.x, h.y, t, P.basic.damageMult, tx / tl2, ty / tl2, ht.bounces);
+    ctx.events.push({ type: 'priestBolt', time: now, heroId: h.id, projectileId: id });
+  }
+  // 詠唱迅捷：攻速
+  h.attackReadyAt = now + P.basic.interval / (1 + h.atkSpeed + ht.atkSpeed);
+  h.facing = dx >= 0 ? 1 : -1;
+  void len;
+}
+
+/** 射出一顆聖光彈（聖光彈跳也用：從被打中的敵人身上彈出去） */
+export function fireHolyBolt(ctx: Ctx, h: Hero, x: number, y: number, target: Enemy, mult: number, ux: number, uy: number, bounces: number, hitIds?: number[]): number {
+  const s = ctx.s;
+  const sp = PRIEST.basic.projectileSpeed;
   const id = s.nextId++;
   s.projectiles.push({
     id, kind: 'holyBolt', team: 'hero', ownerId: h.id, targetId: target.id,
-    x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
-    damageMult: P.basic.damageMult, baseAtk: atkFor(h, 'holyBolt'), splash: 0, expireAt: now + 2, skill: 'holyBolt',
+    x, y, px: x, py: y, speed: sp, vx: ux * sp, vy: uy * sp,
+    damageMult: mult, baseAtk: atkFor(h, 'holyBolt'), splash: 0, expireAt: s.time + 2, skill: 'holyBolt',
+    ...(bounces > 0 ? { bounces, hitIds: hitIds ?? [] } : {}),
   });
-  h.attackReadyAt = now + P.basic.interval / (1 + h.atkSpeed);
-  h.facing = dx >= 0 ? 1 : -1;
-  ctx.events.push({ type: 'priestBolt', time: now, heroId: h.id, projectileId: id });
+  return id;
 }
 
 /** 聖光束：冷卻好＋附近（普攻射程內）有敵人就放，跟其他技能一致（2026-12-07）；治療範圍內所有英雄（女神只回 2%） */

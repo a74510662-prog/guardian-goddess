@@ -231,6 +231,19 @@ export interface Hero extends Positioned {
   guardOn: boolean;
   /** 弓箭手天賦（2026-12-07）：致命層數、必殺之眼到期、上次翻滾結束時間、這次藥水狂熱已延長秒數、獵殺衝刺到期 */
   lethalStacks: number;
+  /** 祭司天賦（2026-12-07）：護盾量與到期、不流血之誓到期、護佑之風到期與減傷、
+   *  持續聖光（每秒回復量、到期、下次跳、施放者）、神聖祝福（施放者 sancBy、到期 sancUntil：守護之翼／神聖激勵／神聖餘輝用） */
+  shieldHp: number;
+  shieldUntil: number;
+  oathUntil: number;
+  windGuardUntil: number;
+  windGuardPct: number;
+  lingerAmt: number;
+  lingerUntil: number;
+  lingerNextAt: number;
+  lingerBy: EntityId;
+  sancBy: EntityId;
+  sancUntil: number;
   killerUntil: number;
   rollEndAt: number;
   frenzyExt: number;
@@ -427,6 +440,13 @@ export interface Enemy extends Positioned {
   /** 弓箭手天賦（2026-12-07）：凍結碎冰的額外倍率（元素效果強度，0＝用預設 0.2）；
    *  鷹眼凝視、震退、索命印記的到期時間與施加者 */
   shatterBonus: number;
+  /** 祭司天賦（2026-12-07）：聖痕層數、到期、每層易傷、上限、施加者；審判下次可引爆的時間 */
+  hmStacks: number;
+  hmUntil: number;
+  hmPer: number;
+  hmMax: number;
+  hmBy: EntityId;
+  judgeReadyAt: number;
   gazeUntil: number;
   gazeBy: EntityId;
   knockedUntil: number;
@@ -511,6 +531,8 @@ export interface Projectile extends Positioned {
   knock?: number;
   /** 無盡追獵：這支索命箭靠擊殺多拿了幾次追蹤 */
   bonusHits?: number;
+  /** 聖光彈跳：還能彈幾次、已打過的敵人用 hitIds */
+  bounces?: number;
   /** 飛盾：每次命中額外加上的固定傷害（天賦護甲／生命上限轉換，2026-12-07） */
   flatDmg?: number;
   /** 箭矢：算哪個技能的傷害（arrow 普攻、tumble 翻滾射擊） */

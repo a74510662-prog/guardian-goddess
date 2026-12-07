@@ -5,12 +5,13 @@ import { ELEMENT_STONE } from '../data/items';
 import { areaMultFor, elementStoneApplies, skillDamageBonus } from '../data/skill-tags';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
+import { recordHeal, recordHealDone } from './stats';
 import { random, randRange } from '../rng';
 import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { pioneerOnKill, deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { HOLY_TALENT, holyBoltTalent, holyMarkStats, isMarked, healTakenMult, pioneerOnKill, deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -110,6 +111,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   // 天賦「熾焰之心」：站在有這個天賦的火風暴裡，受到全隊任何來源的傷害提高（多道風暴取最高）
   const vuln = stormVuln(ctx, e);
   if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
+  // 祭司天賦「聖痕」：每層受到的傷害提高（全隊任何來源）
+  if (isMarked(e, o.time)) amount = Math.max(1, Math.round(amount * (1 + e.hmPer * e.hmStacks)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
   // 天賦「弱點解析」：無視部分護甲
   // 騎士天賦「破防」：每層削減一定比例護甲（全隊受益）；「粉碎」：層數到上限時護甲歸零且受到的傷害 +15%
@@ -165,6 +168,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     if (burning) wildfire(ctx, e, o.time);
     if (src) elemBurst(ctx, src, e, o.time);
     if (broken) breakFormation(ctx, e, o.time);
+    if (isMarked(e, o.time)) restLight(ctx, e, o.time);
     return;
   }
   if (!phys) return;
@@ -254,6 +258,44 @@ export function applyArmorBreak(src: Hero, e: Enemy, n: number, time: number, fo
   e.brkUntil = time + b.duration;
 }
 
+/**
+ * 聖痕（2026-12-07 祭司普攻天賦）：給敵人 +n 聖痕層數（toMax＝直接疊到上限），重新計時。
+ * force：聖光烙印等其他路線給層數時，沒點「聖痕」也照基礎數值（每層 3%、上限 1 層）。
+ */
+export function applyHolyMark(src: Hero, e: Enemy, n: number, time: number, force = false, toMax = false): void {
+  if (e.hp <= 0 || e.camp?.returning || (n <= 0 && !toMax)) return;
+  const b = holyMarkStats(src, force);
+  if (!b) return;
+  const active = isMarked(e, time);
+  e.hmPer = b.per;
+  e.hmMax = b.max;
+  e.hmBy = src.id;
+  e.hmStacks = toMax ? b.max : Math.min(b.max, (active ? e.hmStacks : 0) + n);
+  e.hmUntil = time + b.duration;
+}
+
+/** 安息之光：帶聖痕的敵人死亡時，治療周圍友方（法術攻擊 × 每級 10% × 聖痕層數） */
+function restLight(ctx: Ctx, dead: Enemy, time: number): void {
+  const src = findHero(ctx.s, dead.hmBy);
+  const r = src ? holyBoltTalent(src).rest : 0;
+  if (!src || r <= 0) return;
+  const amt = atkFor(src, 'restLight') * r * dead.hmStacks;
+  for (const o of ctx.s.heroes) {
+    if (o.alive && Math.hypot(o.x - dead.x, o.y - dead.y) <= HOLY_TALENT.restRadius * areaMultFor(src, 'holyBolt')) healHero(ctx, src, 'restLight', o, amt, time);
+  }
+}
+
+/** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
+export function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
+  if (!h.alive) return;
+  const amt = Math.min(h.maxHp - h.hp, Math.round(amount * healTakenMult(h)));
+  if (amt <= 0) return; // 滿血不跳「+0」
+  h.hp += amt;
+  recordHeal(h, skill, amt);
+  if (caster) recordHealDone(caster, skill, caster.id === h.id ? 'self' : 'ally', amt);
+  ctx.events.push({ type: 'heal', time, heroId: h.id, amount: amt, source: 'priest' });
+}
+
 /** 破陣：破防中的敵人死亡時，周圍敵人 +1 破防層數（看施加破防的騎士的天賦） */
 function breakFormation(ctx: Ctx, dead: Enemy, time: number): void {
   const src = findHero(ctx.s, dead.brkBy);
@@ -310,6 +352,7 @@ export function updateEnemyStatus(ctx: Ctx): void {
       damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });
     }
     if (e.brkStacks > 0 && now > e.brkUntil) e.brkStacks = 0;
+    if (e.hmStacks > 0 && now > e.hmUntil) e.hmStacks = 0;
     if (e.hp > 0 && e.mburnStacks > 0) {
       if (now > e.mburnUntil + DT / 2) e.mburnStacks = 0;
       else if (now >= e.mburnNextAt) {

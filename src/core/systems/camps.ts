@@ -42,7 +42,7 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
     stunUntil: 0, kvx: 0, kvy: 0,
     targetHeroId: null, targetSummonId: null, inside: true, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss: false, baseAtk: atk, spinReadyAt: 0, spinUntil: 0, spinTickAt: 0,
-    speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, shatterBonus: 0, gazeUntil: 0, gazeBy: 0, knockedUntil: 0, knockedBy: 0, markUntil: 0, markBy: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
+    speedBase: def.speed, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, shatterBonus: 0, hmStacks: 0, hmUntil: 0, hmPer: 0, hmMax: 0, hmBy: 0, judgeReadyAt: 0, gazeUntil: 0, gazeBy: 0, knockedUntil: 0, knockedBy: 0, markUntil: 0, markBy: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
     camp: { campId, slot, homeX: p.x, homeY: p.y, aggroHero: 0, returning: false, level, chargeReadyAt: 0, outSince: 0 },
   };
   s.enemies.push(e);
@@ -77,6 +77,7 @@ function startReturn(ctx: Ctx, e: Enemy): void {
   e.mburnUntil = 0;
   e.mburnStacks = 0;
   e.brkStacks = 0;
+  e.hmStacks = 0;
   e.frozenUntil = 0;
   e.slowUntil = 0;
   ctx.events.push({ type: 'campReset', time: ctx.s.time, enemyId: e.id });

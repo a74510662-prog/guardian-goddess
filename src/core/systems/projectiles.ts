@@ -3,9 +3,11 @@ import { ARCHER, FIRE_MAGE, KNIGHT_LEON, skillLevelMult, skillLvOf } from '../da
 import { dist } from '../math';
 import type { Enemy, Hero, Projectile } from '../types';
 import { damageSummon, findTargetableSummon } from './summons';
-import { applyMageBurn, damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
-import { DEATH_TALENT, deathArrowTalent, ROLL_TALENT, fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
+import { applyHolyMark, applyMageBurn, damageEnemy, healHero, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
+import { HOLY_TALENT, holyBoltTalent, isMarked, DEATH_TALENT, deathArrowTalent, ROLL_TALENT, fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
 import { areaMultFor } from '../data/skill-tags';
+import { atkFor } from '../data/attributes';
+import { fireHolyBolt } from './heroes';
 import { durMult } from './talent-fx';
 
 export function updateProjectiles(ctx: Ctx): void {
@@ -103,7 +105,9 @@ function impact(ctx: Ctx, p: Projectile): void {
       const d = dist(p.x, p.y, e.x, e.y) - e.radius;
       const main = e.id === p.targetId;
       if (!main && d > p.splash) continue;
-      const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult * (main ? 1 : 0.6));
+      // 聖光彈主目標：祭司天賦（審判、聖痕）
+      const judge = main && owner && p.kind === 'holyBolt' ? holyBoltOnMain(ctx, owner, e) : 1;
+      const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult * (main ? judge : 0.6));
       // 天賦「點燃」「濺射點燃」（只有火球，燃燒彈不算）：先上燃燒再算傷害（打死也能觸發野火）
       if (owner && (p.skill ?? 'fireball') === 'fireball' && p.kind === 'fireball' && fireballIgnites(owner, main)) applyMageBurn(owner, e, now);
       damageEnemy(ctx, e, amount, crit, {
@@ -111,6 +115,7 @@ function impact(ctx: Ctx, p: Projectile): void {
         knock: { dx: e.x - p.x + p.vx * 0.01, dy: e.y - p.y + p.vy * 0.01, speed: main ? 2 : 1.2 },
       });
     }
+    if (owner && p.kind === 'holyBolt') holyBounce(ctx, owner, p);
     return;
   }
   const { amount } = rollDamage(ctx, p.baseAtk, p.damageMult, false);
@@ -123,6 +128,42 @@ function impact(ctx: Ctx, p: Projectile): void {
       if (m) damageSummon(ctx, m, amount, 'axe');
     }
   }
+}
+
+/** 聖光彈打中主目標（祭司天賦）：審判（層數到上限 → 這發 ×3 並治療牠周圍友方，同一隻每 4 秒 1 次）、聖痕（先上再算傷害）。回傳傷害倍率 */
+function holyBoltOnMain(ctx: Ctx, owner: Hero, main: Enemy): number {
+  const s = ctx.s;
+  const now = s.time;
+  let mult = 1;
+  if (holyBoltTalent(owner).judgment && isMarked(main, now) && main.hmStacks >= main.hmMax && now >= main.judgeReadyAt) {
+    main.judgeReadyAt = now + HOLY_TALENT.judgeCd;
+    mult = HOLY_TALENT.judgeMult;
+    const r = HOLY_TALENT.judgeRadius * areaMultFor(owner, 'holyBolt');
+    for (const o of s.heroes) {
+      if (o.alive && dist(o.x, o.y, main.x, main.y) <= r) healHero(ctx, owner, 'judgment', o, atkFor(owner, 'judgment') * HOLY_TALENT.judgeHeal, now);
+    }
+    ctx.events.push({ type: 'smite', time: now, heroId: owner.id, x: main.x, y: main.y, radius: r });
+  }
+  applyHolyMark(owner, main, 1, now);
+  return mult;
+}
+
+/** 聖光彈跳：從主目標彈到附近沒打過的敵人（傷害 50%，只減一次） */
+function holyBounce(ctx: Ctx, owner: Hero, p: Projectile): void {
+  const s = ctx.s;
+  if ((p.bounces ?? 0) <= 0) return;
+  const main = s.enemies.find((e) => e.id === p.targetId);
+  if (!main) return;
+  const hit = [...(p.hitIds ?? []), main.id];
+  const next = s.enemies
+    .filter((e) => e.hp > 0 && !hit.includes(e.id) && dist(main.x, main.y, e.x, e.y) <= HOLY_TALENT.bounceRange)
+    .sort((a, b) => dist(main.x, main.y, a.x, a.y) - dist(main.x, main.y, b.x, b.y))[0];
+  if (!next) return;
+  const dx = next.x - main.x;
+  const dy = next.y - main.y;
+  const l = Math.hypot(dx, dy) || 1;
+  const first = !(p.hitIds && p.hitIds.length > 0);
+  fireHolyBolt(ctx, owner, main.x, main.y, next, first ? p.damageMult * HOLY_TALENT.bounceMult : p.damageMult, dx / l, dy / l, p.bounces! - 1, hit);
 }
 
 /** 飛盾：去程直線飛到最遠，回程追著騎士飛回來；去程、回程各打一次路徑上的敵人。回傳 false＝收回 */

@@ -227,6 +227,8 @@ function skillDmgBonusOf(h: Hero, skill: string, e: Enemy, time: number): number
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
     case 'arrow': return arrowDmgBonus(h, e, time);
+    // 聖光之力、神聖智慧
+    case 'holyBolt': return HOLY_TALENT.powerPerLv * tl(h, PRIEST_BASIC, 'lightPower') + HOLY_TALENT.wisdomPerLv * tl(h, PRIEST_BASIC, 'holyWisdom') * int10(h);
     case 'tumble': return ROLL_TALENT.precisePerLv * tl(h, ARCHER_ROLL, 'preciseVolley');
     // 旋鋒、鋼鐵旋風（犧牲護甲 1% 換旋風傷害 1%）、凝聚旋斬
     case 'whirlwind':
@@ -761,4 +763,48 @@ export function pioneerStatusResist(h: Pick<Hero, 'talents'>): number {
 /** 滿載而歸：過關可免費帶回的件數加成 */
 export function extraKeep(h: Pick<Hero, 'talents'>): number {
   return tl(h, PIONEER, 'fullLoad');
+}
+
+// ---------- 祭司・普攻「聖光彈」：聖痕 ----------
+const PRIEST_BASIC = 'priest.basic';
+
+/** 聖光彈天賦數值（草案；聖光彈跳找下一隻的範圍 5 公尺是暫定） */
+export const HOLY_TALENT = {
+  markDuration: 4, perStack: 0.03, deepenPerLv: 0.006, powerPerLv: 0.03, chantPerLv: 0.03, wisdomPerLv: 0.01,
+  bounceMult: 0.5, bounceRange: 5, judgeMult: 3, judgeHeal: 0.5, judgeRadius: 3, judgeCd: 4, restPerLv: 0.1, restRadius: 3,
+} as const;
+
+/** 聖痕參數（沒點「聖痕」且不是 force＝null；force：其他路線給層數時照基礎數值） */
+export function holyMarkStats(h: Pick<Hero, 'talents'>, force = false): { per: number; max: number; duration: number } | null {
+  if (!force && tl(h, PRIEST_BASIC, 'holyMark') <= 0) return null;
+  return {
+    per: HOLY_TALENT.perStack + HOLY_TALENT.deepenPerLv * tl(h, PRIEST_BASIC, 'markDeepen'),
+    max: 1 + tl(h, PRIEST_BASIC, 'markStack'),
+    duration: HOLY_TALENT.markDuration * durMult(h),
+  };
+}
+
+export function isMarked(e: Enemy, time: number): boolean {
+  return e.hmStacks > 0 && e.hmUntil > time;
+}
+
+/** 聖光彈：攻速、光之碎片（每第 3 發多幾顆，會推進計數）、聖光彈跳次數、審判、安息之光 */
+export function holyBoltTalent(h: Pick<Hero, 'talents'>): { atkSpeed: number; bounces: number; judgment: boolean; rest: number } {
+  return {
+    atkSpeed: HOLY_TALENT.chantPerLv * tl(h, PRIEST_BASIC, 'swiftChant'),
+    bounces: tl(h, PRIEST_BASIC, 'boltBounce'),
+    judgment: tl(h, PRIEST_BASIC, 'judgment') > 0,
+    rest: HOLY_TALENT.restPerLv * tl(h, PRIEST_BASIC, 'restLight'),
+  };
+}
+export function lightShardExtra(h: Pick<Hero, 'talents' | 'talentCount'>): number {
+  const lv = tl(h, PRIEST_BASIC, 'lightShard');
+  if (lv <= 0) return 0;
+  const n = (h.talentCount.holyBolt = (h.talentCount.holyBolt ?? 0) + 1);
+  return n % 3 === 0 ? lv : 0;
+}
+
+/** 智力每 10 點的層數（神聖智慧、神聖共鳴、睿智裁決、智慧之光、信仰之力共用） */
+export function int10(h: Pick<Hero, 'attrs'>): number {
+  return Math.floor((h.attrs.int ?? 0) / 10);
 }
