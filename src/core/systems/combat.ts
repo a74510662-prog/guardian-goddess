@@ -11,7 +11,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { HOLY_TALENT, holyBoltTalent, holyMarkStats, isMarked, healTakenMult, pioneerOnKill, deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { MERCY_TALENT, casterHealMult, mercyHealFx, priestTakenMult, HOLY_TALENT, holyBoltTalent, holyMarkStats, isMarked, healTakenMult, pioneerOnKill, deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -288,7 +288,28 @@ function restLight(ctx: Ctx, dead: Enemy, time: number): void {
 /** 祭司治療一位英雄（不超過生命上限），跳綠色數字；記到結算統計（收到的人＋祭司的治療輸出） */
 export function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
   if (!h.alive) return;
-  const amt = Math.min(h.maxHp - h.hp, Math.round(amount * healTakenMult(h)));
+  // 祭司天賦：治療量（施放者）、受到的治療（目標）
+  const full = Math.round(amount * (caster ? casterHealMult(caster, h, skill) : 1) * healTakenMult(h));
+  const amt = Math.min(h.maxHp - h.hp, full);
+  if (caster) {
+    const fx = mercyHealFx(caster);
+    // 慈悲護盾：過量治療的一部分轉成護盾（最多目標生命上限 10%，4 秒）
+    if (fx.shieldRatio > 0 && full > amt) {
+      const cap = h.maxHp * MERCY_TALENT.shieldCap;
+      const cur = time < h.shieldUntil ? h.shieldHp : 0;
+      if (cur < cap) {
+        h.shieldHp = Math.min(cap, cur + (full - amt) * fx.shieldRatio);
+        h.shieldUntil = Math.max(h.shieldUntil, time + MERCY_TALENT.shieldDuration);
+      }
+    }
+    // 不流血之誓：被治療的友方 3 秒內受到的傷害降低
+    if (fx.oath) h.oathUntil = time + MERCY_TALENT.oathDuration;
+    // 淨化：機率移除 1 個異常狀態（先暈眩、再流血）
+    if (fx.purify > 0 && (h.stunUntil > time || h.bleedStacks > 0) && rollProc(ctx, caster, fx.purify)) {
+      if (h.stunUntil > time) h.stunUntil = time;
+      else h.bleedStacks = 0;
+    }
+  }
   if (amt <= 0) return; // 滿血不跳「+0」
   h.hp += amt;
   recordHeal(h, skill, amt);
@@ -435,8 +456,15 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   // 物理防禦＝護甲；法術傷害改用魔法防禦（公式比照護甲，暫定）
   const def = o.magic ? h.mdef : h.armor;
   // 騎士天賦的減傷（盾陣等），和舉盾減傷相乘
-  const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h));
-  const amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
+  const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h)) * priestTakenMult(h, time);
+  let amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
+  // 護盾（祭司天賦）：先扣護盾
+  if (h.shieldHp > 0 && time < h.shieldUntil) {
+    const ab = Math.min(h.shieldHp, amount);
+    h.shieldHp -= ab;
+    amount -= ab;
+    if (amount <= 0) return true;
+  }
   h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
   // 騎士天賦（舉盾中）：不動如山累積受到的傷害 30%；以牙還牙反擊近戰攻擊者（傷害＝護甲 × 比例）

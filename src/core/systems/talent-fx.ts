@@ -494,7 +494,8 @@ export function shieldWallMult(h: Pick<Hero, 'talents'>): number {
 
 /** 戰地療護：受到的治療倍率（祭司、溫泉） */
 export function healTakenMult(h: Pick<Hero, 'talents'>): number {
-  return 1 + OATH_TALENT.carePerLv * tl(h, OATH, 'fieldCare');
+  // 戰地療護（騎士之誓）＋慈愛之手（慈悲之道）
+  return 1 + OATH_TALENT.carePerLv * tl(h, OATH, 'fieldCare') + lovingTaken(h);
 }
 
 /** 不倒誓言有沒有點 */
@@ -807,4 +808,64 @@ export function lightShardExtra(h: Pick<Hero, 'talents' | 'talentCount'>): numbe
 /** 智力每 10 點的層數（神聖智慧、神聖共鳴、睿智裁決、智慧之光、信仰之力共用） */
 export function int10(h: Pick<Hero, 'attrs'>): number {
   return Math.floor((h.attrs.int ?? 0) / 10);
+}
+
+// ---------- 祭司・共用「慈悲之道」（可借用）＋祭司治療流程 ----------
+const MERCY = 'priest.common';
+const PRIEST_BEAM = 'priest.skill1';
+const PRIEST_WIND = 'priest.skill3';
+
+/** 慈悲之道數值（草案；守護聖歌範圍 6 公尺是暫定） */
+export const MERCY_TALENT = {
+  lovePerLv: 0.03, faithPerLv: 0.04, prayerPerLv: 0.02, carePerLv: 0.06, careBelow: 0.5, purifyPerLv: 0.15,
+  shieldPerLv: 0.2, shieldCap: 0.1, shieldDuration: 4, wisdomPerLv: 0.01, echoPerLv: 0.04, echoMult: 0.5,
+  oathReduce: 0.1, oathDuration: 3, hymnPerLv: 0.002, hymnRadius: 6,
+} as const;
+
+/** 施放者這次治療的倍率（healHero 用）：慈愛之手、深切關懷（目標血量低於 50%）、智慧之光，加上各技能樹的治療量 */
+export function casterHealMult(c: Hero, target: Pick<Hero, 'hp' | 'maxHp'>, skill: string): number {
+  const T = MERCY_TALENT;
+  let m = 1 + T.lovePerLv * tl(c, MERCY, 'lovingHand') + T.wisdomPerLv * tl(c, MERCY, 'wisdomLight') * int10(c);
+  if (target.hp < target.maxHp * T.careBelow) m += T.carePerLv * tl(c, MERCY, 'deepCare');
+  if (skill === 'holyBeam') m += 0.04 * tl(c, PRIEST_BEAM, 'lightSpring') + 0.01 * tl(c, PRIEST_BEAM, 'holyResonance') * int10(c) - 0.15 * tl(c, PRIEST_BEAM, 'judgeLight');
+  if (skill === 'healWind') m += 0.04 * tl(c, PRIEST_WIND, 'breeze');
+  return Math.max(0, m);
+}
+
+/** 治療的附帶效果參數：淨化機率、慈悲護盾比例、不流血之誓 */
+export function mercyHealFx(c: Pick<Hero, 'talents'>): { purify: number; shieldRatio: number; oath: boolean } {
+  const T = MERCY_TALENT;
+  return {
+    purify: T.purifyPerLv * tl(c, MERCY, 'purify'),
+    shieldRatio: T.shieldPerLv * tl(c, MERCY, 'mercyShield'),
+    oath: tl(c, MERCY, 'bloodlessOath') > 0,
+  };
+}
+
+/** 迴響祈禱：施放治療技能後再放一次的機率 */
+export function echoPrayerChance(c: Pick<Hero, 'talents'>): number {
+  return MERCY_TALENT.echoPerLv * tl(c, MERCY, 'echoPrayer');
+}
+
+/** 慈悲之道給自己的數值（recomputeStats 用）：異常抗性、冷卻縮短 */
+export function mercyStats(h: Pick<Hero, 'talents'>): { statusResist: number; cdr: number } {
+  return { statusResist: MERCY_TALENT.faithPerLv * tl(h, MERCY, 'faith'), cdr: MERCY_TALENT.prayerPerLv * tl(h, MERCY, 'prayer') };
+}
+
+/** 慈愛之手：受到的治療（接在 healTakenMult） */
+function lovingTaken(h: Pick<Hero, 'talents'>): number {
+  return MERCY_TALENT.lovePerLv * tl(h, MERCY, 'lovingHand');
+}
+
+/** 守護聖歌：這位英雄給附近隊友（含自己）的生命恢復比例（×生命上限） */
+export function hymnRatio(h: Pick<Hero, 'talents'>): number {
+  return MERCY_TALENT.hymnPerLv * tl(h, MERCY, 'guardHymn');
+}
+
+/** 祭司天賦給英雄的受到傷害倍率（damageHero 用）：不流血之誓、護佑之風 */
+export function priestTakenMult(h: Pick<Hero, 'oathUntil' | 'windGuardUntil' | 'windGuardPct'>, time: number): number {
+  let m = 1;
+  if (time < h.oathUntil) m *= 1 - MERCY_TALENT.oathReduce;
+  if (time < h.windGuardUntil) m *= 1 - h.windGuardPct;
+  return m;
 }

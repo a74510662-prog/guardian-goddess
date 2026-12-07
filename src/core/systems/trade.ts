@@ -1,7 +1,7 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
 // 全部經由指令進入規則層。只有「裝備欄」（6 格，道具、防具、武器共用）裡的東西會生效。
 // 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
-import { pioneerStatusResist, commonTalentStats, knightArmorMult, knightRegenAdd, lifeSpringMult, oathStats } from './talent-fx';
+import { MERCY_TALENT, hymnRatio, mercyStats, pioneerStatusResist, commonTalentStats, knightArmorMult, knightRegenAdd, lifeSpringMult, oathStats } from './talent-fx';
 import { GUARDIAN, regenUpgradeCost } from '../constants';
 import {
   BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
@@ -56,13 +56,15 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.dodge = st.dodge;
   h.evade = st.evade;
   // 不羈步伐（開拓者之路）：異常抗性，和屬性點加起來
-  h.statusResist = Math.min(1, st.statusResist + pioneerStatusResist(h));
+  // 信仰（慈悲之道）也是異常抗性
+  const ms = mercyStats(h);
+  h.statusResist = Math.min(1, st.statusResist + pioneerStatusResist(h) + ms.statusResist);
   h.mdef = st.mdef;
   h.procBonus = st.procBonus;
   // 天賦共用路線（2026-12-07，學者之道；借用格戴著也算）
   const tc = commonTalentStats(h);
   h.elemDmg = { ...h.elemDmg, fire: h.elemDmg.fire + tc.fireDmg };
-  h.cdr += tc.cdr;
+  h.cdr += tc.cdr + ms.cdr;
   h.critBonus += tc.crit;
   h.spellDmg += tc.spellDmg;
   h.skillLvBonus = tc.skillLv;
@@ -70,6 +72,13 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   // 騎士天賦（2026-12-07）：鐵壁等護甲倍率、堅韌之心等額外生命恢復
   h.armor *= knightArmorMult(h, now);
   h.regen += knightRegenAdd(h, now);
+  // 守護聖歌（慈悲之道）：附近（含自己）英雄給的生命恢復，多位取最高
+  let hymn = 0;
+  for (const o of ctx.s.heroes) {
+    const r = hymnRatio(o);
+    if (r > hymn && o.alive && Math.hypot(o.x - h.x, o.y - h.y) <= MERCY_TALENT.hymnRadius) hymn = r;
+  }
+  h.regen += h.maxHp * hymn;
   // 生命湧泉：血量低時生命恢復提高
   h.regen *= lifeSpringMult(h);
 }
