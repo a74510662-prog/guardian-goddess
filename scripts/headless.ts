@@ -167,12 +167,14 @@ while (tick < 20 * 60 * 30) {
       dy = my / ml;
     }
     // 脫困（2026-12-08）：正面頂到障礙物（例如城門正南方的長條道具 (9.9,-21.6)）時推力互相抵銷會原地卡死。
-    // 每 1 秒檢查一次：一直想走卻幾乎沒動，就往側面（垂直目標方向）繞 1 秒；連續卡住就換邊。只影響模擬機器人。
+    // 每 1 秒檢查一次：一直想走卻幾乎沒動（且身邊沒有敵人），就往側面（垂直目標方向）繞 1 秒；連續卡住就換邊。只影響模擬機器人。
     if (dx || dy) {
       if (tick >= unstuck.until) {
         if (tick - unstuck.at >= 20) {
           const moved = Math.hypot(h.x - unstuck.x, h.y - unstuck.y);
-          if (unstuck.wanted && moved < 0.3) {
+          // 身邊有敵人＝在打架被擋（近戰本來就貼著打），不算卡住；只處理被地形卡住
+          const crowd = s.enemies.some((e) => Math.hypot(e.x - h.x, e.y - h.y) < 2.5);
+          if (unstuck.wanted && moved < 0.3 && !crowd) {
             unstuck.side = unstuck.lastEscape === unstuck.at ? -unstuck.side : unstuck.side;
             unstuck.until = tick + 20;
             unstuck.lastEscape = tick + 20;
