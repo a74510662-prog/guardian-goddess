@@ -5,14 +5,14 @@ import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Scheduled } from '../types';
-import { damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
+import { applyMageBurn, damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { FIRE_ARROW_TALENT, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -304,19 +304,63 @@ function castFireNova(ctx: Ctx, h: Hero): boolean {
   const fn = FIRE_MAGE.fireNova;
   const lv = skillLv(h, 'fireNova');
   if (lv <= 0 || !wants(h, 'fireNova') || now < (h.skillReadyAt.fireNova ?? 0)) return false;
-  const radius = fn.radius * areaMultFor(h, 'fireNova');
-  const near = enemiesInRange(ctx, h.x, h.y, radius);
-  if (near.length === 0) return false;
-  for (const e of near) {
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireNova'), fn.damageMult * skillLevelMult(lv));
-    damageEnemy(ctx, e, amount, crit, {
-      time: now, sourceHeroId: h.id, skill: 'fireNova',
-      knock: { dx: e.x - h.x, dy: e.y - h.y, speed: fn.knockback }, stun: fn.stun,
-    });
+  const tf = fireNovaTalent(h);
+  if (enemiesInRange(ctx, h.x, h.y, novaRadius(h, 1)).length === 0) return false;
+  novaBurst(ctx, h, 1, false);
+  // 天賦：二段爆發／三連爆（每 0.6 秒一波）、餘震（最後一波後 2 秒內平均震出）
+  const T = FIRE_NOVA_TALENT;
+  for (let w = 2; w <= tf.waves; w++) schedule(ctx, { type: 'novaWave', at: now + (w - 1) * T.waveGap, heroId: h.id, wave: w });
+  const last = now + (tf.waves - 1) * T.waveGap;
+  for (let i = 1; i <= tf.aftershocks; i++) {
+    schedule(ctx, { type: 'novaWave', at: last + (T.aftershockWindow * i) / (tf.aftershocks + 1), heroId: h.id, wave: 0, aftershock: true });
   }
   h.skillReadyAt.fireNova = now + fn.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireNova'));
-  ctx.events.push({ type: 'fireNova', time: now, heroId: h.id, x: h.x, y: h.y, radius });
   return true;
+}
+
+/** 新星第 wave 波的半徑（擴散；烈焰漣漪：第二波起每波比上一波大） */
+function novaRadius(h: Hero, wave: number): number {
+  const tf = fireNovaTalent(h);
+  return (FIRE_MAGE.fireNova.radius + tf.extraRadius) * areaMultFor(h, 'fireNova') * Math.pow(1 + tf.ripple, Math.max(0, wave - 1));
+}
+
+/** 新星爆一波（以法師目前位置為中心）：wave 1＝本體、2／3＝天賦後續波；aftershock＝餘震小波 */
+function novaBurst(ctx: Ctx, h: Hero, wave: number, aftershock: boolean): void {
+  const now = ctx.s.time;
+  const fn = FIRE_MAGE.fireNova;
+  const T = FIRE_NOVA_TALENT;
+  const tf = fireNovaTalent(h);
+  const lvMult = fn.damageMult * skillLevelMult(skillLv(h, 'fireNova'));
+  const radius = aftershock ? novaRadius(h, 1) * T.aftershockRadius : novaRadius(h, wave);
+  const atk = atkFor(h, 'fireNova');
+  const mult = aftershock ? T.aftershockMult : wave > 1 ? lvMult * tf.echoMult : lvMult;
+  const knock = aftershock ? T.aftershockKnock : fn.knockback;
+  const hit = enemiesInRange(ctx, h.x, h.y, radius);
+  for (const e of hit) {
+    if (e.hp <= 0) continue;
+    // 天賦「點火之環」：被打中的敵人燃燒（先上燃燒，打死也能觸發野火）
+    if (tf.ignite) applyMageBurn(h, e, now);
+    const { amount, crit } = rollDamage(ctx, atk, mult);
+    const dx = e.x - h.x;
+    const dy = e.y - h.y;
+    damageEnemy(ctx, e, amount, crit, {
+      time: now, sourceHeroId: h.id, skill: 'fireNova',
+      knock: { dx, dy, speed: knock }, ...(aftershock ? {} : { stun: fn.stun }),
+    });
+    // 天賦「衝擊波」：被擊退的敵人撞到別隻（擊退方向前方一小段內有別隻）時兩隻都受傷
+    if (tf.shock > 0) {
+      const len = Math.hypot(dx, dy) || 1;
+      const other = ctx.s.enemies.find((o) => o !== e && o.hp > 0 && o.inside
+        && ((o.x - e.x) * dx + (o.y - e.y) * dy) / len > 0 && dist(e.x, e.y, o.x, o.y) - o.radius <= T.shockReach);
+      if (other) {
+        for (const v of [e, other]) {
+          const r = rollDamage(ctx, atk, mult * tf.shock);
+          damageEnemy(ctx, v, r.amount, r.crit, { time: now, sourceHeroId: h.id, skill: 'fireNova' });
+        }
+      }
+    }
+  }
+  ctx.events.push({ type: 'fireNova', time: now, heroId: h.id, x: h.x, y: h.y, radius });
 }
 
 /** 大招・祕法★火鳳凰：附近有敵人、場上沒有自己的鳳凰時召喚（冷卻從鳳凰消失才開始算） */
@@ -923,6 +967,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'novaWave') {
+      if (h?.alive) novaBurst(ctx, h, a.wave, !!a.aftershock);
+      continue;
+    }
     if (a.type === 'healWindHop') {
       const to = s.heroes.find((x) => x.id === a.toId);
       if (!to || !to.alive) continue;

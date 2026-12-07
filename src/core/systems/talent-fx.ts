@@ -119,6 +119,37 @@ export function fireStormTalent(h: Pick<Hero, 'talents'>): {
   };
 }
 
+// ---------- 火焰法師・技能 3「烈焰新星」 ----------
+const MAGE_NOVA = 'fireMage.skill3';
+
+/** 烈焰新星天賦數值（草案；標「暫定」的是草案沒寫的） */
+export const FIRE_NOVA_TALENT = {
+  spreadPerLv: 0.2,
+  /** 二段爆發：0.6 秒後再爆，傷害 30／40／50%；三連爆再隔 0.6 秒，傷害同第二波（暫定） */
+  waveGap: 0.6, echoMult: [0.3, 0.4, 0.5],
+  ripplePerLv: 0.05,
+  /** 衝擊波：被擊退的敵人「撞到」＝擊退方向前方這個距離內有別隻（暫定的簡化判定） */
+  shockPerLv: 0.3, shockReach: 1.5,
+  /** 餘震：最後一波後 2 秒內平均震出，每次攻擊力 ×0.3、半徑＝新星的 60%（暫定）、擊退初速（暫定） */
+  aftershockWindow: 2, aftershockMult: 0.3, aftershockRadius: 0.6, aftershockKnock: 4,
+} as const;
+
+export function fireNovaTalent(h: Pick<Hero, 'talents'>): {
+  extraRadius: number; waves: number; echoMult: number; ripple: number; shock: number; aftershocks: number; ignite: boolean;
+} {
+  const T = FIRE_NOVA_TALENT;
+  const second = tl(h, MAGE_NOVA, 'secondBurst');
+  return {
+    extraRadius: T.spreadPerLv * tl(h, MAGE_NOVA, 'spread'),
+    waves: 1 + (second > 0 ? 1 : 0) + (second > 0 && tl(h, MAGE_NOVA, 'tripleBurst') > 0 ? 1 : 0),
+    echoMult: second > 0 ? T.echoMult[second - 1] : 0,
+    ripple: T.ripplePerLv * tl(h, MAGE_NOVA, 'ripple'),
+    shock: T.shockPerLv * tl(h, MAGE_NOVA, 'shockwave'),
+    aftershocks: tl(h, MAGE_NOVA, 'aftershock'),
+    ignite: tl(h, MAGE_NOVA, 'ringOfFire') > 0,
+  };
+}
+
 // ---------- 共用：各技能的增傷／暴擊（damageEnemy 每次命中呼叫） ----------
 
 /** 敵人是否燃燒中（法師燃燒或火原石燃燒都算） */
@@ -133,6 +164,8 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
     case 'fireArrow':
       return 0.03 * tl(h, MAGE_ARROW, 'hotTip') + 0.2 * tl(h, MAGE_ARROW, 'meteor')
         + (isBurning(e, time) ? 0.04 * tl(h, MAGE_ARROW, 'chaseBurn') : 0);
+    case 'fireNova':
+      return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'fireStorm':
       return 0.03 * tl(h, MAGE_STORM, 'stormPower') + (isBurning(e, time) ? 0.04 * tl(h, MAGE_STORM, 'flameVortex') : 0);
     default: return 0;
@@ -146,6 +179,7 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy): number {
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
     case 'fireArrow': return 0.02 * tl(h, MAGE_ARROW, 'precise');
     case 'fireStorm': return 0.02 * tl(h, MAGE_STORM, 'scorchWind');
+    case 'fireNova': return 0.02 * tl(h, MAGE_NOVA, 'searPain');
     default: return 0;
   }
 }

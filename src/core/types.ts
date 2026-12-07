@@ -525,6 +525,8 @@ export interface Statue {
 
 /** 排程動作：讓技能可以精確到毫秒的時間軸 */
 export type Scheduled =
+  /** 烈焰新星天賦（2026-12-07）：後續波（二段爆發／三連爆，wave＝第幾波 1 起）或餘震 */
+  | { type: 'novaWave'; at: number; heroId: EntityId; wave: number; aftershock?: boolean }
   /** volley：第幾輪（0＝本體；1＝天賦「第二輪」，傷害 50%） */
   | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number; volley?: number }
   | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number; volley?: number }
