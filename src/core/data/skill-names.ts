@@ -37,6 +37,9 @@ const NAMES: Record<string, string> = {
   // 天賦（2026-12-07）
   mageBurn: '法師燃燒',
   wildfire: '野火',
+  restLight: '安息之光',
+  judgment: '審判',
+  lingerLight: '持續聖光',
 };
 
 /** 統計時要合併的代號（同一個技能的不同部分） */

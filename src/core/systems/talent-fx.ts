@@ -227,6 +227,8 @@ function skillDmgBonusOf(h: Hero, skill: string, e: Enemy, time: number): number
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
     case 'arrow': return arrowDmgBonus(h, e, time);
+    // 淨光：神聖共鳴（智力每 10 點）、審判之光（+40%/級）
+    case 'holyBeam': return BEAM_TALENT.resonancePerLv * tl(h, PRIEST_BEAM, 'holyResonance') * int10(h) + BEAM_TALENT.judgePerLv * tl(h, PRIEST_BEAM, 'judgeLight');
     // 聖光之力、神聖智慧
     case 'holyBolt': return HOLY_TALENT.powerPerLv * tl(h, PRIEST_BASIC, 'lightPower') + HOLY_TALENT.wisdomPerLv * tl(h, PRIEST_BASIC, 'holyWisdom') * int10(h);
     case 'tumble': return ROLL_TALENT.precisePerLv * tl(h, ARCHER_ROLL, 'preciseVolley');
@@ -868,4 +870,26 @@ export function priestTakenMult(h: Pick<Hero, 'oathUntil' | 'windGuardUntil' | '
   if (time < h.oathUntil) m *= 1 - MERCY_TALENT.oathReduce;
   if (time < h.windGuardUntil) m *= 1 - h.windGuardPct;
   return m;
+}
+
+// ---------- 祭司・技能 1「聖光束」 ----------
+/** 聖光束天賦數值（草案） */
+export const BEAM_TALENT = {
+  radiusPerLv: 0.08, purgePerLv: 0.2, lingerPerLv: 0.04, lingerDuration: 4, devotionPerLv: 0.3,
+  barrierPerLv: 0.3, barrierDuration: 4, secondDelay: 1.5, secondMult: 0.5, judgePerLv: 0.4, resonancePerLv: 0.01,
+} as const;
+
+export function holyBeamTalent(h: Pick<Hero, 'talents'>): {
+  radiusMult: number; purge: number; linger: number; cdCut: number; barrier: number; brand: number; second: boolean;
+} {
+  const T = BEAM_TALENT;
+  return {
+    radiusMult: 1 + T.radiusPerLv * tl(h, PRIEST_BEAM, 'radiance'),
+    purge: T.purgePerLv * tl(h, PRIEST_BEAM, 'purgeLight'),
+    linger: T.lingerPerLv * tl(h, PRIEST_BEAM, 'lingerLight'),
+    cdCut: T.devotionPerLv * tl(h, PRIEST_BEAM, 'devotion'),
+    barrier: T.barrierPerLv * tl(h, PRIEST_BEAM, 'lightBarrier'),
+    brand: tl(h, PRIEST_BEAM, 'lightBrand'),
+    second: tl(h, PRIEST_BEAM, 'secondBeam') > 0,
+  };
 }

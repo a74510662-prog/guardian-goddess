@@ -140,7 +140,7 @@ function holyBoltOnMain(ctx: Ctx, owner: Hero, main: Enemy): number {
     mult = HOLY_TALENT.judgeMult;
     const r = HOLY_TALENT.judgeRadius * areaMultFor(owner, 'holyBolt');
     for (const o of s.heroes) {
-      if (o.alive && dist(o.x, o.y, main.x, main.y) <= r) healHero(ctx, owner, 'judgment', o, atkFor(owner, 'judgment') * HOLY_TALENT.judgeHeal, now);
+      if (o.alive && dist(o.x, o.y, main.x, main.y) <= r) healHero(ctx, owner, 'judgment', o, atkFor(owner, 'holyBolt') * HOLY_TALENT.judgeHeal, now);
     }
     ctx.events.push({ type: 'smite', time: now, heroId: owner.id, x: main.x, y: main.y, radius: r });
   }

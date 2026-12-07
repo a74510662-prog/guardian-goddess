@@ -279,7 +279,7 @@ function restLight(ctx: Ctx, dead: Enemy, time: number): void {
   const src = findHero(ctx.s, dead.hmBy);
   const r = src ? holyBoltTalent(src).rest : 0;
   if (!src || r <= 0) return;
-  const amt = atkFor(src, 'restLight') * r * dead.hmStacks;
+  const amt = atkFor(src, 'holyBolt') * r * dead.hmStacks;
   for (const o of ctx.s.heroes) {
     if (o.alive && Math.hypot(o.x - dead.x, o.y - dead.y) <= HOLY_TALENT.restRadius * areaMultFor(src, 'holyBolt')) healHero(ctx, src, 'restLight', o, amt, time);
   }

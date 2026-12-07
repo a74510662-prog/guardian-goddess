@@ -5,14 +5,14 @@ import { insideWall, type MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Projectile, Scheduled } from '../types';
-import { applyArmorBreak, applyMageBurn, damageEnemy, healHero, rollProc, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
+import { applyArmorBreak, applyHolyMark, applyMageBurn, damageEnemy, healHero, rollProc, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -30,6 +30,11 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
       const before = h.hp;
       h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
       recordHeal(h, 'regen', h.hp - before);
+    }
+    // 持續聖光（祭司天賦）：每秒回復
+    if (now < h.lingerUntil + DT / 2 && now >= h.lingerNextAt && h.lingerAmt > 0) {
+      h.lingerNextAt += 1;
+      healHero(ctx, s.heroes.find((o) => o.id === h.lingerBy), 'lingerLight', h, h.lingerAmt, now);
     }
     // 溫泉：站在裡面快速回血
     const sp = map.spring;
@@ -979,10 +984,42 @@ function castHolyBeam(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const B = PRIEST.holyBeam;
   const lv = skillLv(h, 'holyBeam');
   if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0) || !enemyNear) return false;
-  const radius = B.radius * areaMultFor(h, 'holyBeam');
-  const amount = atkFor(h, 'holyBeam') * B.healMult * skillLevelMult(lv);
+  const bt = holyBeamTalent(h);
+  beamPulse(ctx, h, 1);
+  // 二度聖光：1.5 秒後再放一次 50%；迴響祈禱：機率再放一次 50%（吃幸運）
+  if (bt.second) schedule(ctx, { type: 'beamPulse', at: now + BEAM_TALENT.secondDelay, heroId: h.id, mult: BEAM_TALENT.secondMult });
+  const echo = echoPrayerChance(h);
+  if (echo > 0 && rollProc(ctx, h, echo)) schedule(ctx, { type: 'beamPulse', at: now + 0.3, heroId: h.id, mult: MERCY_TALENT.echoMult });
+  // 虔誠祈禱：冷卻 −0.3 秒／級
+  h.skillReadyAt.holyBeam = now + cdOf(h, 'holyBeam', B.cooldown - bt.cdCut);
+  return true;
+}
+
+/** 聖光束放一次：治療範圍內英雄（光之屏障、持續聖光）、女神 2%、淨光打敵人（聖光烙印） */
+function beamPulse(ctx: Ctx, h: Hero, mult: number): void {
+  const now = ctx.s.time;
+  const B = PRIEST.holyBeam;
+  const lv = Math.max(1, skillLv(h, 'holyBeam'));
+  const bt = holyBeamTalent(h);
+  const radius = B.radius * areaMultFor(h, 'holyBeam') * bt.radiusMult;
+  const spell = atkFor(h, 'holyBeam');
+  const amount = spell * B.healMult * skillLevelMult(lv) * mult;
   const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= radius);
-  for (const o of targets) healHero(ctx, h, 'holyBeam', o, amount);
+  for (const o of targets) {
+    healHero(ctx, h, 'holyBeam', o, amount);
+    // 光之屏障：護盾（法術攻擊 ×0.3／級，4 秒）
+    if (bt.barrier > 0) {
+      o.shieldHp = (now < o.shieldUntil ? o.shieldHp : 0) + spell * bt.barrier * mult;
+      o.shieldUntil = now + BEAM_TALENT.barrierDuration * durMult(h);
+    }
+    // 持續聖光：之後 4 秒每秒再回復（法術攻擊 ×4%／級）
+    if (bt.linger > 0) {
+      if (now >= o.lingerUntil) o.lingerNextAt = now + 1;
+      o.lingerAmt = spell * bt.linger * mult;
+      o.lingerUntil = now + BEAM_TALENT.lingerDuration * durMult(h);
+      o.lingerBy = h.id;
+    }
+  }
   // 2026-12-05 使用者特例：聖光束可以幫女神回血，量只有一般角色的 2%
   const st = ctx.s.statue;
   const statueIn = st.hp > 0 && dist(h.x, h.y, st.x, st.y) - st.radius <= radius;
@@ -994,9 +1031,15 @@ function castHolyBeam(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
       ctx.events.push({ type: 'statueRegen', time: now, amount: amt });
     }
   }
-  h.skillReadyAt.holyBeam = now + cdOf(h, 'holyBeam', B.cooldown);
+  // 淨光：同時對範圍內敵人造成聖屬性傷害；聖光烙印：被打到的敵人 +聖痕層數
+  if (bt.purge > 0) {
+    for (const e of enemiesInRange(ctx, h.x, h.y, radius)) {
+      if (bt.brand > 0) applyHolyMark(h, e, bt.brand, now, true);
+      const { amount: d, crit } = rollDamage(ctx, spell, bt.purge * mult);
+      damageEnemy(ctx, e, d, crit, { time: now, sourceHeroId: h.id, skill: 'holyBeam' });
+    }
+  }
   ctx.events.push({ type: 'holyBeam', time: now, heroId: h.id, x: h.x, y: h.y, radius, targets: targets.map((o) => o.id), statue: statueIn });
-  return true;
 }
 
 /** 懲戒術：落在範圍內敵人最密集的地方（2026-12-07：本體只剩範圍傷害，僵直與聖光束聯動移到天賦） */
@@ -1103,6 +1146,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'beamPulse') {
+      if (h?.alive) beamPulse(ctx, h, a.mult);
+      continue;
+    }
     if (a.type === 'whirlWave') {
       if (h?.alive) whirlWave(ctx, h, a.at);
       continue;
