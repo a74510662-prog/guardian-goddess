@@ -40,9 +40,10 @@ function pickItem(ctx: Ctx, killer: Hero): ItemId | null {
   return pool[pool.length - 1].id;
 }
 
-/** 產生一件掉落裝備：第 4 層品質＋詞條（掉寶增益影響這裡，方案 A） */
-export function makeLootStack(rnd: () => number, id: ItemId, lootBonus: number, killer: Hero['kind']): ItemStack {
-  const q = rollQuality(rnd, lootBonus);
+/** 產生一件掉落裝備：第 4 層品質＋詞條（掉寶增益影響這裡，方案 A）。
+ *  diffQ＝難度掉寶率加成（2026-12-07）：高品質權重再 ×（1＋加成），和野怪掉寶增益相乘；只影響品質、不影響詞條階 */
+export function makeLootStack(rnd: () => number, id: ItemId, lootBonus: number, killer: Hero['kind'], diffQ = 0): ItemStack {
+  const q = rollQuality(rnd, diffQ > 0 ? (1 + lootBonus) * (1 + diffQ) - 1 : lootBonus);
   const stack: ItemStack = { id, charges: 1, loot: true };
   if (q > 0) {
     stack.q = q;
@@ -51,16 +52,26 @@ export function makeLootStack(rnd: () => number, id: ItemId, lootBonus: number, 
   return stack;
 }
 
+/** 難度掉落數量倍率（2026-12-07）：件數 × 倍率，小數部分用機率多掉 1 件（倍率剛好是整數時不擲骰子，普通 1 亂數序列不變） */
+function scaleCount(ctx: Ctx, n: number): number {
+  const m = ctx.s.diff.dropMult;
+  if (n <= 0 || m === 1) return n;
+  const v = n * m;
+  const whole = Math.floor(v);
+  return whole + (v > whole && random(ctx.s) < v - whole ? 1 : 0);
+}
+
 export function rollLoot(ctx: Ctx, e: Enemy, killer: Hero, time: number): void {
   const src = lootSource(e);
-  const n = dropCount(ctx, src, killer);
+  const n = scaleCount(ctx, dropCount(ctx, src, killer));
   const rnd = () => random(ctx.s);
+  // 困難起掉落特殊材料（強化、合成用）：系統未做，先預留（ctx.s.diff.specialMaterials）
   for (let i = 0; i < n; i++) {
     // 第 3 層：道具或裝備（道具還沒做，materialRate＝0 → 一律裝備）
     if (LOOT.materialRate > 0 && rnd() < LOOT.materialRate) continue;
     const id = pickItem(ctx, killer);
     if (!id) return;
-    const stack = makeLootStack(rnd, id, killer.lootBonus, killer.kind);
+    const stack = makeLootStack(rnd, id, killer.lootBonus, killer.kind, ctx.s.diff.lootQualityBonus);
     const slot = killer.items.findIndex((it) => it === null);
     if (slot >= 0) {
       killer.items[slot] = stack;

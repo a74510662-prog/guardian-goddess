@@ -1131,7 +1131,8 @@ html, body {
 }
 .es-card .end-title { font-size: 34px; line-height: 1.1; }
 .es-card .end-sub { margin: 4px 0 10px; }
-.es-stats { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
+.es-stats { grid-template-columns: repeat(6, 1fr); margin-bottom: 6px; }
+.es-stats .es-diff { display: block; font-size: 11px; opacity: 0.75; }
 .es-stats b { font-size: 20px; display: inline-flex; align-items: center; gap: 6px; }
 .es-stats .es-gold { color: #ffd84a; }
 .es-stats .es-exp { color: #b8e8ff; }

@@ -671,21 +671,26 @@ export class WarnZone implements Effect {
   private readonly start: number;
   private readonly follow?: () => THREE.Vector3 | null;
   private readonly mode: 'warn' | 'danger';
+  /** 甜甜圈（2026-12-07 地獄環境傷害「震波環」）：內圈半徑，中間安全；填色不放大、改成漸濃 */
+  private readonly inner: number;
 
   constructor(
     scene: THREE.Scene, pos: THREE.Vector3, radius: number, start: number, end: number,
     color: THREE.ColorRepresentation, follow?: () => THREE.Vector3 | null,
-    mode: 'warn' | 'danger' = 'warn',
+    mode: 'warn' | 'danger' = 'warn', inner = 0,
   ) {
     this.start = start;
     this.follow = follow;
     this.mode = mode;
     this.end = end;
+    this.inner = inner;
     this.ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this.fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.28 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.94, radius, 64), this.ringMat);
-    this.fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 64), this.fillMat);
-    for (const m of [ring, this.fill]) {
+    this.fill = new THREE.Mesh(inner > 0 ? new THREE.RingGeometry(inner, radius, 64) : new THREE.CircleGeometry(radius, 64), this.fillMat);
+    const meshes = [ring, this.fill];
+    if (inner > 0) meshes.push(new THREE.Mesh(new THREE.RingGeometry(inner, inner + radius * 0.06, 64), this.ringMat));
+    for (const m of meshes) {
       m.rotation.x = -Math.PI / 2;
       m.renderOrder = 3;
       this.group.add(m);
@@ -711,7 +716,7 @@ export class WarnZone implements Effect {
     const fade = Math.min(1, (this.end - vt) / 0.2);
     if (this.mode === 'warn') {
       const k = Math.min(1, Math.max(0.02, t / Math.max(0.01, this.end - this.start)));
-      this.fill.scale.set(k, k, 1);
+      if (this.inner <= 0) this.fill.scale.set(k, k, 1);
       this.ringMat.opacity = (0.75 + Math.sin(t * 30) * 0.25) * Math.min(1, t * 8);
       this.fillMat.opacity = 0.22 + 0.25 * k;
     } else {

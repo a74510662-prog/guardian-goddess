@@ -175,6 +175,8 @@ async function boot(): Promise<void> {
     const lo = getLoadout(save, heroKind);
     sim = new Simulation({
       seed, startWave,
+      // 2026-12-07 難度效果：出征頁選的難度（1～30 階）
+      difficulty: hub.selectedTier(),
       // 2026-12-05 使用者：場內金幣每場從 0 開始；場外金幣決定掉落倍率
       // 2026-12-07：屬性點（轉生素質）、天賦（自己的配點＋借用格）進關卡時套用
       players: [{
@@ -257,6 +259,7 @@ async function boot(): Promise<void> {
       equipUsed, storageUsed, storageCap: cap,
       bestWave: save.bestWave[CHAPTER] ?? reached, cleared: save.clearedChapters.includes(CHAPTER),
       keepMax: LOOT.keepMax + extraKeep(hero),
+      diffTier: s.diff.tier,
     }, (indices) => {
       // 賣出其餘：每件只能賣一次
       const fresh = indices.filter((i) => loot[i] && !sold.has(i));

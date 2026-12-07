@@ -81,6 +81,16 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.regen += h.maxHp * hymn;
   // 生命湧泉：血量低時生命恢復提高
   h.regen *= lifeSpringMult(h);
+  // 難度減益（2026-12-07，困難起）：物理防禦（護甲）、魔法防禦、閃避、異常抗性、移動速度 ×（1−減幅）
+  const db = ctx.s.diff.heroDebuff;
+  if (db > 0) {
+    const k = 1 - db;
+    h.armor *= k;
+    h.mdef *= k;
+    h.dodge *= k;
+    h.statusResist *= k;
+    h.speed *= k;
+  }
 }
 
 type Say = (m: string) => void;

@@ -2317,6 +2317,33 @@ export class GameView {
         }
         break;
       }
+      case 'hazardWarn': {
+        // 地獄環境傷害預警（2026-12-07）：紅色圓圈／直線／甜甜圈，填滿的那一刻落下
+        const st = ev.strike;
+        const end = vt + (st.hitAt - ev.time);
+        if (st.kind === 'line') this.effects.push(new WarnLine(this.scene, st.x, st.y, st.tx, st.ty, st.width, vt, end, 0xff2a1a));
+        else this.effects.push(new WarnZone(this.scene, new THREE.Vector3(st.x, 0, st.y), st.r, vt, end, 0xff2a1a, undefined, 'warn', st.inner));
+        break;
+      }
+      case 'hazardHit': {
+        // 落地特效（程式畫）：落石／地裂／震波的碎石與塵土、橘紅閃光
+        const st = ev.strike;
+        const pts: THREE.Vector3[] = [];
+        if (st.kind === 'line') {
+          for (let i = 0; i <= 6; i++) pts.push(new THREE.Vector3(st.x + ((st.tx - st.x) * i) / 6, 0.3, st.y + ((st.ty - st.y) * i) / 6));
+        } else if (st.inner > 0) {
+          const rr = (st.r + st.inner) / 2;
+          for (let i = 0; i < 10; i++) pts.push(new THREE.Vector3(st.x + Math.cos((i / 10) * Math.PI * 2) * rr, 0.3, st.y + Math.sin((i / 10) * Math.PI * 2) * rr));
+        } else pts.push(new THREE.Vector3(st.x, 0.3, st.y));
+        const big = pts.length === 1;
+        for (const p of pts) {
+          this.burst(p, big ? 18 : 7, big ? 5 : 3.5, 0xb8a080, 0x5a4630, 0.7, false);
+          this.burst(new THREE.Vector3(p.x, 0.6, p.z), big ? 10 : 4, 4, 0xffc070, 0xff3010, 0.35);
+        }
+        this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff5020, new THREE.Vector3(st.x, 0.8, st.y), big ? st.r * 2.4 : 3, vt, 0.3));
+        if (st.shape !== 'chain' || ev.hit.length) this.shake(ev.hit.includes(this.localHeroId) ? 0.35 : 0.15);
+        break;
+      }
       case 'campChargeWarn': {
         // 野豬突擊預警（紅色直線，填滿就衝）
         this.effects.push(new WarnLine(this.scene, ev.fx, ev.fy, ev.tx, ev.ty, ev.width, vt, vt + (ev.until - ev.time), 0xff2a1a));

@@ -3,7 +3,7 @@
 // - 不主動攻擊：被英雄打到才反擊（同一據點的會一起反擊）
 // - 野怪或牠追的英雄離開據點中心 CAMP.leash 公尺 → 放棄、走回出生點，生命補滿（走回去的途中不受傷害）
 import { DT } from '../constants';
-import { CAMP, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, armorHpComp, type EnemyDef } from '../data/enemies';
+import { CAMP, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, armorHpComp, enemyDefense, type EnemyDef } from '../data/enemies';
 import { distToSegment, type MapDef } from '../data/map';
 import { dist } from '../math';
 import type { Enemy, Hero } from '../types';
@@ -28,13 +28,16 @@ function spawnCampMob(ctx: Ctx, map: MapDef, campId: 'A' | 'B' | 'C', slot: numb
   const def = ENEMIES[kind];
   const p = slotPos(map, campId, slot);
   const level = Math.max(1, s.wave.index + 1);
-  const hp = Math.round(campBaseHp(def) * CAMP.perLevelHp ** (level - 1));
-  const atk = Math.round(def.atk * CAMP.perLevelAtk ** (level - 1));
+  // 難度（2026-12-07）：野怪也吃敵人素質倍率（生命上限、攻擊、護甲、魔法防禦）
+  const dm = s.diff.enemyMult;
+  const hp = Math.round(campBaseHp(def) * CAMP.perLevelHp ** (level - 1) * dm);
+  const atk = Math.round(def.atk * CAMP.perLevelAtk ** (level - 1) * dm);
+  const { armor, mdef } = enemyDefense(def.armor ?? ENEMY_ARMOR.elite, dm);
   const elite = CAMP.mobs[campId].count > 1 && slot === 0;
   // 碰撞半徑跟著畫面上的體型（菁英 ×1.3、跟班 ×0.8）
   const size = CAMP.mobs[campId].count === 1 ? 1 : elite ? 1.3 : 0.8;
   const e: Enemy = {
-    id: s.nextId++, kind, armor: def.armor ?? ENEMY_ARMOR.elite, x: p.x, y: p.y, px: p.x, py: p.y,
+    id: s.nextId++, kind, armor, mdef, x: p.x, y: p.y, px: p.x, py: p.y,
     facing: -1, moving: false,
     hp, maxHp: hp, atk, speed: def.speed,
     radius: def.radius * size, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,

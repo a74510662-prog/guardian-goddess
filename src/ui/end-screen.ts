@@ -10,6 +10,7 @@ import { QUALITY_COLORS, QUALITY_NAMES, qualityOf } from '../core/data/affixes';
 import { ITEMS, describeItem } from '../core/data/items';
 import { LOOT, lootBuybackPrice, lootSellPrice, marketPrice } from '../core/data/loot';
 import { skillDisplayName } from '../core/data/skill-names';
+import { diffLabel, diffSummary } from '../core/data/difficulty';
 import type { LootEntry } from '../core/systems/loot';
 import type { HeroRunStats } from '../core/types';
 import { fmtGold } from './format';
@@ -42,6 +43,8 @@ export interface EndScreenData {
   cleared: boolean;
   /** 過關可免費帶回幾件（基本 LOOT.keepMax＋天賦「滿載而歸」；沒給＝基本值） */
   keepMax?: number;
+  /** 這場的難度階數（2026-12-07；金幣、EXP 已在關卡內乘過難度獎勵倍率） */
+  diffTier?: number;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -65,9 +68,10 @@ function table(title: string, t: Record<string, number>, barCls: string, none: s
 
 function takenTable(st: HeroRunStats): string {
   const t = st.taken;
-  const total = t.enemy + t.boss + t.camp;
+  const env = t.env ?? 0;
+  const total = t.enemy + t.boss + t.camp + env;
   return `<div class="es-h">自身承受的傷害<small>合計 ${num(total)}</small></div>
-    ${row('一般敵人', t.enemy, total, 'taken')}${row('Boss', t.boss, total, 'taken')}${row('野怪', t.camp, total, 'taken')}`;
+    ${row('一般敵人', t.enemy, total, 'taken')}${row('Boss', t.boss, total, 'taken')}${row('野怪', t.camp, total, 'taken')}${env > 0 ? row('環境傷害', env, total, 'taken') : ''}`;
 }
 
 /** 祭司的治療輸出：依技能，下方小字分自己／隊友／女神 */
@@ -119,6 +123,7 @@ export function renderEndScreen(
         <div><span>女神剩餘生命</span><b>${Math.round(d.statueRatio * 100)}%</b></div>
         <div><span>本場獲得金幣</span><b class="es-gold">${coin}${fmtGold(d.goldEarned)}</b></div>
         <div><span>獲得 EXP</span><b class="es-exp">${num(d.stats.expEarned)}</b></div>
+        <div title="金幣、EXP、掉落數量已含難度獎勵"><span>難度</span><b>${diffLabel(d.diffTier ?? 1)}</b><small class="es-diff">獎勵 ${diffSummary(d.diffTier ?? 1).reward}</small></div>
       </div>
       <div class="end-keep es-keep"></div>
       <div class="es-body">

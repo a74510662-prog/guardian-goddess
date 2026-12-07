@@ -206,8 +206,8 @@
 .hub-stage { width: 280px; flex: none; display: flex; flex-direction: column; gap: 8px; }
 .hub-stage-title { font-family: var(--serif); font-weight: 900; font-size: 20px; color: var(--t-head-ink); }
 .hub-stage-info { font-size: 14px; border-collapse: collapse; }
-.hub-stage-info th { color: var(--t-sub); font-weight: 400; text-align: left; padding: 3px 10px 3px 0; white-space: nowrap; vertical-align: top; }
-.hub-stage-info td { padding: 3px 0; }
+.hub-stage-info th { color: var(--t-sub); font-weight: 400; text-align: left; padding: 1px 10px 1px 0; white-space: nowrap; vertical-align: top; }
+.hub-stage-info td { padding: 1px 0; }
 /* 難度：三排（普通／困難／地獄），每排後面 10 格細長橢圓難度條（2026-12-07 使用者） */
 .hub-diffs { display: flex; flex-direction: column; gap: 6px; }
 .hub-diff-row { display: flex; align-items: center; gap: 8px; }
@@ -219,6 +219,15 @@
 .hub-lv:hover:not(:disabled) { transform: scaleY(1.12); border-color: var(--t-accent); }
 .hub-lv.fill { background: var(--t-accent); border-color: var(--t-accent-d); }
 .hub-lv.cur { box-shadow: 0 0 0 2px var(--t-hi), 0 0 6px var(--t-accent); }
+/* 難度效果摘要（2026-12-07）：減益紅、增益綠，三套亮色主題底色都夠深 */
+.hub-dfx { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; padding: 4px 7px; border-radius: 8px; border: 1px solid var(--t-line); background: var(--t-panel); font-size: 12px; line-height: 1.25; }
+.hub-dfx-t { font-weight: 700; color: var(--t-ink); margin-bottom: 2px; }
+.hub-dfx-r { display: grid; grid-template-columns: 4.3em 3.3em 1fr; align-items: baseline; gap: 4px; color: var(--t-ink); }
+.hub-dfx-r .k { white-space: nowrap; }
+.hub-dfx-r b { white-space: nowrap; }
+.hub-dfx-r small { font-size: 10px; line-height: 1.2; color: var(--t-sub); }
+.hub-dfx-r.bad b { color: #b3261e; }
+.hub-dfx-r.good b { color: #1d7a34; }
 .hub-diff-row.locked { opacity: 0.5; }
 .hub-diff-row.locked .hub-lv { cursor: not-allowed; }
 .hub-stage-gold { display: flex; flex-direction: column; font-size: 16px; font-weight: 700; margin-top: auto; }
@@ -240,3 +249,9 @@
 .cs-bank { margin: 2px 0 8px; font-size: 16px; font-weight: 700; }
 .cs-bank b { font-size: 18px; }
 .cs-rebirth { padding: 14px; border: 2px dashed var(--t-line); border-radius: 10px; color: var(--t-sub); font-size: 14px; line-height: 1.6; }
+/* 2026-12-07 難度效果摘要加長後，出征頁右欄在 1280×800 要放得下「開始守護」：收緊間距 */
+.hub-stage { gap: 5px; }
+.hub-stage .hub-box-title { margin-bottom: 2px; }
+.hub-stage .hub-diffs { gap: 4px; }
+.hub-stage .hub-diff { padding: 2px 8px; }
+.hub-stage .hub-lv { height: 22px; }

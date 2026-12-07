@@ -158,7 +158,7 @@
   }
   .es-card .end-title { font-size: 26px; }
   .es-card .end-sub { font-size: 13px; margin: 2px 0 6px; }
-  .es-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .es-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .es-stats div { padding: 4px 2px; }
   .es-stats span { font-size: 10px; line-height: 1.3; }
   .es-stats b { font-size: 15px; gap: 3px; }

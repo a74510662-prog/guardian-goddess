@@ -1,3 +1,5 @@
+import type { DiffEffects } from './data/difficulty';
+import type { HazardShape } from './data/hazards';
 // 規則層的資料型別。這裡只描述「遊戲狀態」，不含任何畫面資訊。
 
 export type EntityId = number;
@@ -338,7 +340,8 @@ export interface HeroRunStats {
   /** 各技能對 Boss 的傷害 */
   dmgBoss: Record<string, number>;
   /** 自身承受的傷害：一般敵人／Boss／野怪 */
-  taken: { enemy: number; boss: number; camp: number };
+  /** env＝地獄環境傷害（2026-12-07；有受到才會出現這個欄位） */
+  taken: { enemy: number; boss: number; camp: number; env?: number };
   /** 自身的生命恢復（實際回到的量，滿血溢出不算），key＝來源：spring 溫泉、potion 藥水、regen 每秒回血、祭司技能代號 */
   heal: Record<string, number>;
   /** 祭司的治療輸出（依技能）：治療自己／隊友／女神（實際回到的量） */
@@ -349,7 +352,7 @@ export interface HeroRunStats {
 export type LootSource = 'boss' | 'boarKing' | 'camp' | 'elite' | 'normal';
 
 /** 傷害來源分類（自身承受傷害統計用） */
-export type DamageFrom = 'enemy' | 'boss' | 'camp';
+export type DamageFrom = 'enemy' | 'boss' | 'camp' | 'env';
 
 /** 裝備品質：0 普通、1 精良、2 稀有、3 傳說（2026-12-06 掉落四層判定） */
 export type Quality = 0 | 1 | 2 | 3;
@@ -379,8 +382,10 @@ export interface ItemStack {
 
 export interface Enemy extends Positioned {
   kind: EnemyKind;
-  /** 護甲（2026-12-07，見 data/enemies.ts ENEMY_ARMOR） */
+  /** 護甲（2026-12-07，見 data/enemies.ts ENEMY_ARMOR）：減免物理類傷害 */
   armor: number;
+  /** 魔法防禦（2026-12-07 難度效果定案）：公式同護甲，減免法術類傷害 */
+  mdef: number;
   facing: 1 | -1;
   moving: boolean;
   hp: number;
@@ -649,6 +654,26 @@ export interface GameState {
   /** 野區：開場是否已放好野怪、等待重生的格子 */
   campsReady: boolean;
   campRespawns: { campId: 'A' | 'B' | 'C'; slot: number; at: number }[];
+  /** 難度效果（2026-12-07，data/difficulty.ts；開場決定，整場不變） */
+  diff: DiffEffects;
+  /** 地獄環境傷害（systems/env-hazard.ts）：全隊共用的下次發動時間（0＝還沒開始計時）、預警中的落點 */
+  hazard: { nextAt: number; strikes: HazardStrike[] };
+}
+
+/** 一個環境傷害落點（2026-12-07）：圓形（r，inner>0 是甜甜圈）或直線（x,y→tx,ty、寬 width） */
+export interface HazardStrike {
+  id: EntityId;
+  shape: HazardShape;
+  heroId: EntityId;
+  hitAt: number;
+  kind: 'circle' | 'line';
+  x: number;
+  y: number;
+  r: number;
+  inner: number;
+  tx: number;
+  ty: number;
+  width: number;
 }
 
 // ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
@@ -709,6 +734,8 @@ export type GameEvent =
   | { type: 'lootDrop'; time: number; heroId: EntityId; itemId: ItemId; x: number; y: number; equipped: boolean; src: LootSource; quality: Quality }
   | { type: 'campReset'; time: number; enemyId: EntityId }
   /** 野豬突擊：預警（直線，從 f 到 t、寬 width）與開始衝刺 */
+  | { type: 'hazardWarn'; time: number; strike: HazardStrike }
+  | { type: 'hazardHit'; time: number; strike: HazardStrike; hit: EntityId[] }
   | { type: 'campChargeWarn'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; width: number; until: number }
   | { type: 'campCharge'; time: number; enemyId: EntityId; tx: number; ty: number; until: number }
   | { type: 'statueRegenUp'; time: number; level: number }

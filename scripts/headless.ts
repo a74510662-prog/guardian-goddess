@@ -8,6 +8,7 @@ import type { Command, GameEvent } from '../src/core/types';
 import { skillDisplayName } from '../src/core/data/skill-names';
 import { collectLoot } from '../src/core/systems/loot';
 import { TALENT_TREE_BY_ID } from '../src/core/data/talents';
+import { diffLabel, parseDiff } from '../src/core/data/difficulty';
 
 const mode = process.argv[2] ?? 'bot';
 const seed = Number(process.argv[3] ?? 12345);
@@ -31,8 +32,12 @@ for (const spec of (process.env.TALENTS ?? '').split(',').filter(Boolean)) {
   if (!t) throw new Error(`找不到天賦樹 ${path}`);
   (talents[t.id] ??= {})[path.slice(i + 1)] = Number(lvStr) || 1;
 }
-const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents }] });
+// DIFF=hard:3、DIFF=困難3 或 DIFF=13（1～30 階）：指定難度（2026-12-07）；不填＝普通 1
+const difficulty = parseDiff(process.env.DIFF);
+const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents }], difficulty });
 const evades = { dodge: 0, evade: 0 };
+/** 地獄環境傷害：落下次數、打中次數（機器人不會躲） */
+const hazard = { n: 0, hit: 0 };
 
 let tick = 0;
 const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
@@ -195,6 +200,7 @@ while (tick < 20 * 60 * 30) {
     }
     if (ev.type === 'heroDown') stats.heroDowns++;
     if (ev.type === 'heroEvade') evades[ev.kind]++;
+    if (ev.type === 'hazardHit') { hazard.n++; if (ev.hit.length) hazard.hit++; }
     if (ev.type === 'lootDrop') { lootDrops++; lootBySrc[ev.src] = (lootBySrc[ev.src] ?? 0) + 1; lootByQ[ev.quality]++; }
     // Boss 統計（2026-12-04 新 Boss 獸人戰士）
     if (ev.type === 'bossWarn') bossStat[ev.skill] = (bossStat[ev.skill] ?? 0) + 1;
@@ -221,6 +227,8 @@ while (tick < 20 * 60 * 30) {
 }
 
 const s = sim.state;
+// 有指定難度才印（普通 1 時輸出和以前一樣）
+if (process.env.DIFF) console.log(`難度=${diffLabel(difficulty)}（第 ${difficulty} 階）${JSON.stringify(s.diff)}${s.diff.envDamage ? ` 環境傷害 落下${hazard.n} 打中${hazard.hit}（機器人不會躲）` : ''}`);
 console.log(waveLog.join('\n'));
 const bossLeft = s.enemies.find((e) => e.boss);
 if (bossLeft) console.log(`Boss 剩餘血量=${bossLeft.hp}/${bossLeft.maxHp} 場上敵人=${s.enemies.length}`);

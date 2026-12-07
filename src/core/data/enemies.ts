@@ -31,6 +31,19 @@ export function armorHpComp(armor: number): number {
   return ARMOR_K / (ARMOR_K + Math.max(0, armor));
 }
 
+/**
+ * 敵人魔法防禦（2026-12-07 難度效果定案）：公式同護甲（ARMOR_K ÷（ARMOR_K＋值）），減免法術類傷害；
+ * 基礎值同護甲（一般 15、菁英 25、Boss 40，野怪照牠的護甲值）。
+ * 加魔法防禦前，護甲是減免「所有」傷害、生命上限再乘 armorHpComp 補償；現在護甲只擋物理、魔法防禦擋法術，
+ * 兩者基礎值相同 → 法術打起來仍是同一個減免比例，同一份生命補償就抵銷兩邊，不用再額外補償（不會讓物理職業變簡單）。
+ */
+export const ENEMY_MDEF_RATIO = 1;
+
+/** 基礎護甲＋難度倍率 → 實際護甲、魔法防禦 */
+export function enemyDefense(baseArmor: number, diffMult = 1): { armor: number; mdef: number } {
+  return { armor: baseArmor * diffMult, mdef: baseArmor * ENEMY_MDEF_RATIO * diffMult };
+}
+
 /** 菁英：同種敵人的強化版 */
 export const ELITE = {
   namePrefix: '精銳',

@@ -10,6 +10,8 @@ import { borrowSlots, presetName, usedPoints } from '../core/systems/talents';
 import { computeStats, ITEMS } from '../core/data/items';
 import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
+import { ENV_HAZARD } from '../core/data/hazards';
+import { diffEffects, diffLabel, diffSummary, diffTier, type DiffId } from '../core/data/difficulty';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
 import { getAttrs, getLoadout, getRebirths, getTalents, heroName, loadSave, writeSave } from '../save/storage';
@@ -51,13 +53,20 @@ export class Hub {
   private step: 'hero' | 'map' = 'hero';
   private race: RaceId | null = null;
   private stageId = localStorage.getItem('gg-stage') || 'ch1';
-  /** 難度＋難度條等級 1～10（2026-12-07 使用者；目前只記錄選擇，數值效果待定） */
-  private diff = 'normal';
+  /** 難度＋難度條等級 1～10（2026-12-07 使用者；效果見 core/data/difficulty.ts，開始守護時帶進關卡） */
+  private diff = (() => {
+    const d = (localStorage.getItem('gg-diff') || '').split(':')[0];
+    return DIFFICULTIES.some((x) => x.id === d && !x.lockedNote) ? d : 'normal';
+  })();
   private diffLv = (() => {
     const [d, lv] = (localStorage.getItem('gg-diff') || '').split(':');
     const n = Number(lv);
-    return d === 'normal' && n >= 1 && n <= DIFF_LEVELS ? n : 1;
+    return d === this.diff && n >= 1 && n <= DIFF_LEVELS ? n : 1;
   })();
+  /** 目前選的難度階數 1～30（開始守護時帶進規則層） */
+  selectedTier(): number {
+    return diffTier(this.diff as DiffId, this.diffLv);
+  }
   onStart: () => void = () => {};
   /** 換了出征英雄（標題背景要換角色） */
   onHeroChange: (kind: HeroKind) => void = () => {};
@@ -329,10 +338,11 @@ export class Hub {
           <div class="hub-diffs">${DIFFICULTIES.map((d) => {
             const on = d.id === this.diff;
             const lock = d.lockedNote ? ` disabled title="${d.lockedNote}"` : '';
-            const cells = Array.from({ length: DIFF_LEVELS }, (_, i) => `<button type="button" class="hub-lv${on && i < this.diffLv ? ' fill' : ''}${on && i + 1 === this.diffLv ? ' cur' : ''}" data-diff="${d.id}" data-lv="${i + 1}"${lock} aria-label="${d.name} ${i + 1}"></button>`).join('');
+            const cells = Array.from({ length: DIFF_LEVELS }, (_, i) => `<button type="button" class="hub-lv${on && i < this.diffLv ? ' fill' : ''}${on && i + 1 === this.diffLv ? ' cur' : ''}" data-diff="${d.id}" data-lv="${i + 1}"${lock} aria-label="${d.name} ${i + 1}" title="${diffFxTitle(diffTier(d.id as DiffId, i + 1))}${d.lockedNote ? `（${d.lockedNote}）` : ''}"></button>`).join('');
             return `<div class="hub-diff-row${on ? ' on' : ''}${d.lockedNote ? ' locked' : ''}"${d.lockedNote ? ` title="${d.lockedNote}"` : ''}>
               <span class="hub-diff">${d.name}${d.lockedNote ? ' 🔒' : on ? ` <b>${this.diffLv}</b>` : ''}</span><span class="hub-lvs">${cells}</span></div>`;
-          }).join('')}</div>`}
+          }).join('')}</div>
+          ${diffFxHtml(this.selectedTier())}`}
           <div class="hub-stage-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
           ${block ? `<div class="hub-block">${block}</div>` : ''}
           <button type="button" class="hub-start"${block ? ' disabled' : ''}>開始守護</button>
@@ -441,4 +451,31 @@ function talentSlotsHtml(hero: HeroKind): string {
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+/** 難度格的滑鼠提示（2026-12-07）：「困難 3：敵人素質 ×2.2、英雄減益 −3%、獎勵 230%、掉寶率 +30%」 */
+function diffFxTitle(tier: number): string {
+  const f = diffSummary(tier);
+  return `${diffLabel(tier)}：敵人素質 ${f.enemy}、英雄減益 ${f.debuff}、獎勵 ${f.reward}${f.lootQ !== '無' ? `、掉寶率 ${f.lootQ}` : ''}`;
+}
+
+/** 出征頁難度效果摘要（2026-12-07 使用者：難度三排下方顯示目前選擇難度的增益與減益，選不同格即時更新；
+ *  減益（敵人變強、英雄減益、環境傷害）紅色、增益（獎勵、掉寶率、特殊材料）綠色） */
+function diffFxHtml(tier: number): string {
+  const f = diffSummary(tier);
+  const d = diffEffects(tier);
+  // 2026-12-07 使用者：沒有作用的項目整行不顯示；全部沒變化（普通 1）只留一句說明
+  const row = (k: string, v: string, note: string, cls: string) => `<div class="hub-dfx-r ${cls}"><span class="k">${k}</span><b>${v}</b><small>${note}</small></div>`;
+  const rows = [
+    d.enemyMult > 1 ? row('敵人素質', f.enemy, '生命上限、攻擊、護甲、魔法防禦', 'bad') : '',
+    d.heroDebuff > 0 ? row('英雄減益', f.debuff, '物理防禦、魔法防禦、閃避、異常抗性、移動速度', 'bad') : '',
+    d.envDamage ? row('環境傷害', '有', `每 ${ENV_HAZARD.intervalMin}～${ENV_HAZARD.intervalMax} 秒、有預警，傷害 ${Math.round(ENV_HAZARD.baseDmg * d.enemyMult)}（無視防禦）`, 'bad') : '',
+    d.expMult > 1 ? row('獎勵', f.reward, 'EXP／金幣／掉落數量', 'good') : '',
+    d.lootQualityBonus > 0 ? row('掉寶率', f.lootQ, '高品質裝備出現機率', 'good') : '',
+    d.specialMaterials ? row('特殊材料', '掉落', '強化、合成用（未開放）', 'good') : '',
+  ].filter(Boolean);
+  return `<div class="hub-dfx">
+    <div class="hub-dfx-t">${diffLabel(tier)}${rows.length ? ' 的效果' : '：基本難度，沒有額外效果'}</div>
+    ${rows.join('')}
+  </div>`;
 }

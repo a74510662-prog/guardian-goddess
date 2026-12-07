@@ -19,6 +19,8 @@ import { updateSummons } from './systems/summons';
 import type { Command, GameEvent, GameState, Hero, HeroKind, ItemStack } from './types';
 import { talentAddedTags } from './systems/talents';
 import { sanitizeAttrs, type Attrs } from './data/attributes';
+import { diffEffects } from './data/difficulty';
+import { updateEnvHazards } from './systems/env-hazard';
 
 export interface PlayerSetup {
   id: number;
@@ -44,6 +46,8 @@ export interface GameConfig {
   statueHp?: number;
   /** 從第幾波開始（1 起算，測試用） */
   startWave?: number;
+  /** 難度階數 1～30（2026-12-07，data/difficulty.ts；不填＝普通 1） */
+  difficulty?: number;
 }
 
 export class Simulation {
@@ -102,6 +106,7 @@ export class Simulation {
     updateProjectiles(ctx);
     updateZones(ctx);
     updateSummons(ctx);
+    updateEnvHazards(ctx);
     s.enemies = s.enemies.filter((e) => e.hp > 0);
     return events;
   }
@@ -159,6 +164,8 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       waveStartTime: 0, queue: [],
     },
     campsReady: false, campRespawns: [],
+    diff: diffEffects(cfg.difficulty ?? 1),
+    hazard: { nextAt: 0, strikes: [] },
   };
   // 套用裝備數值，並以滿血開場
   const ctx: Ctx = { s: state, events: [] };

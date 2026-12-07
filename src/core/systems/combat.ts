@@ -2,7 +2,7 @@ import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
 import { ELITE, ENEMIES, CAMP } from '../data/enemies';
 import { ELEMENT_STONE } from '../data/items';
-import { areaMultFor, elementStoneApplies, skillDamageBonus } from '../data/skill-tags';
+import { areaMultFor, elementStoneApplies, hasSkillTag, skillDamageBonus } from '../data/skill-tags';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { recordHeal, recordHealDone } from './stats';
@@ -114,12 +114,16 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   // 祭司天賦「聖痕」：每層受到的傷害提高（全隊任何來源）
   if (isMarked(e, o.time)) amount = Math.max(1, Math.round(amount * (1 + e.hmPer * e.hmStacks)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
-  // 天賦「弱點解析」：無視部分護甲
+  // 魔法防禦（2026-12-07 難度效果定案）：法術類傷害（技能標籤 spell／heal，判斷方式同 atkFor）改用魔法防禦；
+  // 其他（物理、沒標籤的元素石燃燒、女神等）用護甲
+  // 天賦「弱點解析」：無視部分護甲／魔法防禦（「無視抗性」→ 兩種都算）
   // 騎士天賦「破防」：每層削減一定比例護甲（全隊受益）；「粉碎」：層數到上限時護甲歸零且受到的傷害 +15%
-  let armor = e.armor * (src ? 1 - armorPen(src) : 1);
+  //   破防目前只削護甲、不削魔法防禦（待使用者確認）；粉碎的 +15% 受到傷害對所有傷害都有效
+  const magic = !!src && (hasSkillTag(src, o.skill, 'spell') || hasSkillTag(src, o.skill, 'heal'));
+  let armor = (magic ? e.mdef : e.armor) * (src ? 1 - armorPen(src) : 1);
   if (isBroken(e, o.time)) {
     const crushed = e.brkCrush && e.brkStacks >= e.brkMax;
-    armor = crushed ? 0 : armor * Math.max(0, 1 - e.brkPer * e.brkStacks);
+    if (!magic) armor = crushed ? 0 : armor * Math.max(0, 1 - e.brkPer * e.brkStacks);
     if (crushed) amount = Math.max(1, Math.round(amount * (1 + ARMOR_BREAK.crushVuln)));
   }
   if (armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + armor)));
@@ -389,11 +393,13 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   // 野區的菁英不吃一般菁英的獎勵（照野怪自己的數值）
   // 野怪：每級獎勵 +10%
   const lvMult = e.camp ? 1 + CAMP.perLevelReward * (e.camp.level - 1) : 1;
+  // 難度獎勵（2026-12-07）：EXP、金幣乘難度倍率（普通 1＝×1）
+  const dd = ctx.s.diff;
   const baseGold = e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
-  const exp = e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult);
+  const exp = Math.round((e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult)) * dd.expMult);
   const killer = findHero(ctx.s, killerId);
-  // 掉落金幣倍率（場外金幣決定）
-  const gold = Math.round(baseGold * (killer?.goldMult ?? 1));
+  // 掉落金幣倍率（場外金幣決定）×難度
+  const gold = Math.round(baseGold * (killer?.goldMult ?? 1) * dd.goldMult);
   if (killer) {
     killer.gold += gold;
     killer.goldEarned += gold;
@@ -432,6 +438,8 @@ export interface HeroHitOptions {
   dot?: boolean;
   /** 近戰攻擊者（騎士天賦「以牙還牙」反擊用） */
   attacker?: Enemy;
+  /** 無視防禦、一律打滿（2026-12-07 地獄環境傷害）：不吃閃避／迴避、舉盾、減傷、護甲；無敵與護盾照常 */
+  pure?: boolean;
 }
 
 /** from：傷害來源分類（結算的「自身承受傷害」用）。
@@ -442,7 +450,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   if (time < h.invulnUntil) return true;
   // 屬性點：完全迴避（幸運，所有傷害含 Boss 招式）→ 閃避（敏捷，只有一般攻擊）。
   // 機率是 0 時不擲骰子，0 點的戰鬥亂數序列和沒有屬性系統時一樣
-  if (!o.dot) {
+  if (!o.dot && !o.pure) {
     if (h.evade > 0 && random(ctx.s) < h.evade) {
       ctx.events.push({ type: 'heroEvade', time, heroId: h.id, kind: 'evade' });
       return false;
@@ -457,7 +465,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   const def = o.magic ? h.mdef : h.armor;
   // 騎士天賦的減傷（盾陣等），和舉盾減傷相乘
   const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h)) * priestTakenMult(h, time) * (1 - wingsFor(ctx, h, time));
-  let amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
+  let amount = o.pure ? Math.max(1, Math.round(raw)) : Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   // 護盾（祭司天賦）：先扣護盾
   if (h.shieldHp > 0 && time < h.shieldUntil) {
     const ab = Math.min(h.shieldHp, amount);
@@ -465,7 +473,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     amount -= ab;
     if (amount <= 0) return true;
   }
-  h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
+  h.stats.taken[from] = (h.stats.taken[from] ?? 0) + Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
   // 騎士天賦（舉盾中）：不動如山累積受到的傷害 30%；以牙還牙反擊近戰攻擊者（傷害＝護甲 × 比例）
   if (h.guardOn && time < h.guardUntil) {
