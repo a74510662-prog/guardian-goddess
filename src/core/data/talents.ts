@@ -419,6 +419,21 @@ const PRIEST: TalentTree[] = [
 export const TALENT_TREES: TalentTree[] = [...MAGE, ...KNIGHT, ...ARCHER, ...PRIEST];
 export const TALENT_TREE_BY_ID: Record<string, TalentTree> = Object.fromEntries(TALENT_TREES.map((t) => [t.id, t]));
 
+/**
+ * 已有 GPT 節點圖示的樹（批次019，2026-12-08 接上）：scripts/talent-icons.py 切成
+ * public/assets/packs/human/talents/<英雄>_<路線>_<節點代號>.webp。
+ * 法師、騎士 12 棵全部有圖；弓箭手、祭司還沒出圖（交圖後在 scripts/talent-icons.py 的 SHEETS 加編號、這裡加樹代號）。
+ */
+const TALENT_ICON_TREES = new Set([
+  'fireMage.basic', 'fireMage.skill1', 'fireMage.skill2', 'fireMage.skill3', 'fireMage.ult', 'fireMage.common',
+  'knightLeon.basic', 'knightLeon.skill1', 'knightLeon.skill2', 'knightLeon.skill3', 'knightLeon.ult', 'knightLeon.common',
+]);
+const ASSET_BASE: string = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+for (const t of TALENT_TREES) {
+  if (!TALENT_ICON_TREES.has(t.id)) continue;
+  for (const n of t.nodes) n.icon ??= `${ASSET_BASE}assets/packs/human/talents/${t.hero}_${t.slot}_${n.id}.webp`;
+}
+
 /** 角色的 6 棵樹（依路線順序）；還沒設計回傳空陣列 */
 export function heroTrees(hero: HeroKind): TalentTree[] {
   return ROUTE_SLOTS.map((s) => TALENT_TREE_BY_ID[`${hero}.${s}`]).filter(Boolean);

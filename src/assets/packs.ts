@@ -2,6 +2,7 @@
 //   heroes/     可操作英雄的全身圖（朝右、去背）
 //   portraits/  英雄頭像（正方形）
 //   skills/     技能圖示（正方形）
+//   talents/    天賦節點圖示（正方形，<英雄>_<路線>_<節點代號>.webp；scripts/talent-icons.py 從批次019 切，talents.ts 自動帶網址）
 //   monsters/   這一族當敵人時的怪物圖（朝右、去背）
 //   guardian/   這一族要守護的活體守護神
 //   npcs/       這一族關卡裡的商人等 NPC

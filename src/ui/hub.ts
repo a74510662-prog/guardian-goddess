@@ -30,6 +30,12 @@ import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
+/** 主選單圖示（批次020 UI-I01，scripts/menu-icons.py 切格去背）；倉庫沒有 GPT 圖，先用 emoji */
+const MENU_ICON = (name: string) => `${import.meta.env.BASE_URL}assets/shared/ui/menu/${name}.webp`;
+/** 大陸地圖地點徽章（批次021 WLD-I01，外框畫在圖裡；同一支 scripts/menu-icons.py 切）；鎖住＝灰階淡化＋右下角共用 UI-I01 鎖頭 */
+const MAP_BADGE = (stageId: string) => `${import.meta.env.BASE_URL}assets/shared/ui/map/${stageId}.webp`;
+const MENU_IMG = new Set(['guild', 'sortie', 'overview', 'talent', 'equip', 'codex', 'settings']);
+
 const NAV: { id: HubPage; icon: string; label: string; locked?: boolean }[] = [
   { id: 'guild', icon: '🏰', label: '集會所', locked: true },
   { id: 'sortie', icon: '⚔️', label: '出征' },
@@ -240,7 +246,9 @@ export class Hub {
     this.nav.innerHTML = NAV.map((n, i) => `
       ${i === 2 ? '<div class="hub-nav-sep"></div>' : ''}
       <button type="button" class="hub-nav-btn${n.id === this.page ? ' on' : ''}${n.locked ? ' locked' : ''}" data-nav="${n.id}">
-        <span class="hub-nav-ic">${n.icon}</span><span>${n.label}${n.locked ? ' 🔒' : ''}</span></button>`).join('');
+        ${MENU_IMG.has(n.id)
+          ? `<span class="hub-nav-icw"><span class="hub-nav-ic img" style="background-image:url(${MENU_ICON(n.id)})"></span>${n.locked ? `<i class="hub-nav-lock" style="background-image:url(${MENU_ICON('lock')})"></i>` : ''}</span>`
+          : `<span class="hub-nav-ic">${n.icon}</span>`}<span>${n.label}${n.locked && !MENU_IMG.has(n.id) ? ' 🔒' : ''}</span></button>`).join('');
     this.el.querySelector('.hub-page-title')!.textContent = item.label;
     const st = this.stage;
     this.el.querySelector('.hub-chapter')!.textContent = st.hub ? st.name : `第 ${st.chapter} 章・${raceName(st.race)}　${st.name}`;
@@ -339,7 +347,7 @@ export class Hub {
       const mine = !s.hub && HERO_RACE[hero] === s.race;
       return `<button type="button" class="hub-node${s.id === st.id ? ' on' : ''}${open ? '' : ' locked'}${mine && open && s.ready ? ' mine' : ''}${s.hub ? ' city' : ''}"
         data-stage="${s.id}" style="left:${s.x}%;top:${s.y}%">
-        <span class="hub-node-ic">${open ? s.icon : '🔒'}</span>
+        <span class="hub-node-ic"><i class="hub-node-badge" style="background-image:url(${MAP_BADGE(s.id)})"></i>${open ? '' : `<i class="hub-node-lock" style="background-image:url(${MENU_ICON('lock')})"></i>`}</span>
         <span class="hub-node-name">${s.hub ? '' : `第${s.chapter}章・`}${s.name}${save.clearedChapters.includes(s.chapter) ? ' ★' : ''}</span></button>`;
     }).join('');
     return `

@@ -36,9 +36,18 @@
 }
 .hub-nav-btn:hover { background: var(--t-hi); }
 .hub-nav-btn.on { background: var(--t-hi); border-color: var(--t-accent); font-weight: 700; color: var(--t-accent-d); }
-.hub-nav-btn.locked { opacity: 0.55; }
 .hub-nav-btn.locked span:last-child { font-size: 12px; }
 .hub-nav-ic { font-size: 24px; line-height: 1.1; }
+.hub-nav-icw { position: relative; display: block; line-height: 0; }
+.hub-nav-ic.img {
+  display: block; width: 38px; height: 38px; background: center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px var(--t-shade));
+}
+.hub-nav-btn:hover .hub-nav-ic.img { transform: scale(1.06); }
+.hub-nav-btn.locked .hub-nav-ic.img { filter: grayscale(0.85) brightness(1.05); }
+/* 未開放：鎖頭疊在圖示右下角（鎖頭本身不灰） */
+.hub-nav-lock { position: absolute; right: -8px; bottom: -4px; width: 20px; height: 20px; background: center / contain no-repeat; }
+.hub-nav-btn.locked { opacity: 0.75; }
 
 .hub-main {
   flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -156,6 +165,8 @@
   .hub-nav { width: 64px; padding: 4px; }
   .hub-nav-btn { font-size: 11px; padding: 5px 0; }
   .hub-nav-ic { font-size: 18px; }
+  .hub-nav-ic.img { width: 28px; height: 28px; }
+  .hub-nav-lock { width: 15px; height: 15px; }
   .hub-head { padding: 6px 10px; }
   .hub-chapter { display: none; }
   .hub-body { padding: 8px; }
@@ -192,17 +203,23 @@
   background: none; border: 0; font: inherit; cursor: pointer; padding: 0;
 }
 .hub-node-ic {
-  width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;
-  background: var(--t-panel); border: 3px solid var(--t-line); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25); transition: transform 0.12s;
+  position: relative; width: 46px; height: 46px; border-radius: 50%; display: block; transition: transform 0.12s;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3));
 }
+/* 徽章外框畫在圖裡（WLD-I01，2026-12-07 提案題 2＝B），程式不再畫邊框 */
+.hub-node-badge { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; }
+.hub-node-lock { position: absolute; right: -7px; bottom: -5px; width: 22px; height: 22px; background: center / contain no-repeat; }
 .hub-node:hover .hub-node-ic { transform: scale(1.1); }
 .hub-node-name { font-size: 12px; font-weight: 700; color: var(--t-ink); background: var(--t-panel); padding: 1px 8px; border-radius: 8px; border: 1px solid var(--t-line); white-space: nowrap; }
-.hub-node.locked .hub-node-ic { filter: grayscale(1); opacity: 0.7; }
+/* 鎖住（題 3＝B）：灰階＋淡化，鎖頭不灰 */
+.hub-node.locked .hub-node-badge { filter: grayscale(1) brightness(1.05); opacity: 0.7; }
 .hub-node.locked .hub-node-name { color: var(--t-sub); }
-.hub-node.mine .hub-node-ic { border-color: var(--t-accent); }
-.hub-node.on .hub-node-ic { border-color: var(--t-accent-d); box-shadow: 0 0 0 4px var(--t-hi), 0 0 16px var(--t-accent); transform: scale(1.15); }
+/* 自己種族的地點：圖外一圈細的強調色外環 */
+.hub-node.mine .hub-node-badge { box-shadow: 0 0 0 2px var(--t-accent); }
+/* 選中：放大＋圖外主題強調色光圈 */
+.hub-node.on .hub-node-ic { transform: scale(1.15); }
+.hub-node.on .hub-node-badge { box-shadow: 0 0 0 3px var(--t-accent-d), 0 0 0 6px var(--t-hi), 0 0 16px var(--t-accent); }
 .hub-node.on .hub-node-name { background: var(--t-accent); color: #fff; border-color: var(--t-accent-d); }
-.hub-node.city .hub-node-ic { border-style: dashed; }
 .hub-stage { width: 280px; flex: none; display: flex; flex-direction: column; gap: 8px; }
 .hub-stage-title { font-family: var(--serif); font-weight: 900; font-size: 20px; color: var(--t-head-ink); }
 .hub-stage-info { font-size: 14px; border-collapse: collapse; }

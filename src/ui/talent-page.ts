@@ -28,7 +28,7 @@ const TOUCH_LONG_PRESS_MS = 450;
 const TOUCH_TAP_ADDS = true;
 /** 測試用點數按鈕：一次加幾點（加在場外等級＋轉生算出來的點數上，總共仍不超過 90） */
 const TEST_POINT_STEP = 10;
-/** 共用路線的程式替代圖示（批次019 GPT 圖交來前） */
+/** 共用路線的程式替代圖示（該樹還沒有 GPT 節點圖示時用；法師、騎士 2026-12-08 已換第 1 個節點圖） */
 const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️', archer: '🧭', priest: '🕊️' };
 
 /**
@@ -396,7 +396,11 @@ export class TalentPage {
     const lent = this.borrowers(t).length;
     const pts = routePoints(alloc, t);
     const need = masteryAt(t);
-    const icon = t.slot === 'common'
+    // 共用路線沒有技能圖示：有 GPT 節點圖示就用第 1 個節點的圖，沒有才用 emoji
+    const commonImg = t.slot === 'common' ? t.nodes[0]?.icon : undefined;
+    const icon = commonImg
+      ? `<span class="tl-route-ic" style="background-image:url(${commonImg})"></span>`
+      : t.slot === 'common'
       ? `<span class="tl-route-ic emo">${COMMON_ICON[t.hero] ?? '✦'}</span>`
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
     return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（${lent} 位角色當副職專精天賦使用中）` : ''}">
