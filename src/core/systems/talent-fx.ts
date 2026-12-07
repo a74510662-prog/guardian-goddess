@@ -150,6 +150,30 @@ export function fireNovaTalent(h: Pick<Hero, 'talents'>): {
   };
 }
 
+// ---------- 火焰法師・絕招「火鳳凰」 ----------
+const MAGE_PHOENIX = 'fireMage.ult';
+
+/** 火鳳凰天賦（草案）：鳳凰生命、蛋生命、吐息傷害、持續、孵化、受傷減免、浴火爆炸、焚燒吐息、雙鳳、第四道 */
+export function phoenixTalent(h: Pick<Hero, 'talents'> | undefined): {
+  hpMult: number; eggHpRatioAdd: number; breathMult: number; extraDuration: number; hatchCut: number;
+  takenMult: number; blastRadiusAdd: number; blastMult: number; burnBreath: boolean; extraCount: number; extraBreaths: number;
+} {
+  const lv = (n: string) => (h ? tl(h, MAGE_PHOENIX, n) : 0);
+  return {
+    hpMult: 1 + 0.1 * lv('bloodline'),
+    eggHpRatioAdd: 0.1 * lv('undyingEgg'),
+    breathMult: 1 + 0.03 * lv('flameBreath'),
+    extraDuration: lv('longevity'),
+    hatchCut: 0.5 * lv('quickHatch'),
+    takenMult: 1 - 0.1 * lv('blazeFeather'),
+    blastRadiusAdd: 0.2 * lv('rebirthBlast'),
+    blastMult: 1 + 0.15 * lv('rebirthBlast'),
+    burnBreath: lv('burnBreath') > 0,
+    extraCount: lv('twinPhoenix'),
+    extraBreaths: lv('fourthBreath'),
+  };
+}
+
 // ---------- 共用：各技能的增傷／暴擊（damageEnemy 每次命中呼叫） ----------
 
 /** 敵人是否燃燒中（法師燃燒或火原石燃燒都算） */

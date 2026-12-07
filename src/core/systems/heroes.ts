@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -374,7 +374,8 @@ function castPhoenix(ctx: Ctx, h: Hero): boolean {
   // 召喚完就開始冷卻，場上可以同時有多隻鳳凰
   h.skillReadyAt.phoenix = now + ph.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'phoenix'));
   // 召喚物 +N（召喚標籤）：一次多召喚 N 隻，排在法師身旁
-  const n = 1 + summonExtraFor(h, 'phoenix');
+  // 天賦「雙鳳」：每次多 1 隻，可和裝備「召喚物 +1」疊加
+  const n = 1 + summonExtraFor(h, 'phoenix') + phoenixTalent(h).extraCount;
   for (let i = 0; i < n; i++) summonPhoenix(ctx, h, h.x + h.facing * 1.2, h.y + (i - (n - 1) / 2) * 1.4);
   return true;
 }
