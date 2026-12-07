@@ -5,7 +5,7 @@ import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Scheduled } from '../types';
-import { damageEnemy, findEnemy, rollDamage, type Ctx } from './combat';
+import { damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
@@ -581,10 +581,11 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
     skill, hitsLeft: death ? A.deathArrow.hits + countExtraFor(h, 'deathArrow') : 1, nextHitAt: 0, seekRange: range,
   });
   h.facing = dx >= 0 ? 1 : -1;
-  ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire, ice: h.elemIce });
+  const elem = stoneEffectsOn(h, skill, now);
+  ctx.events.push({ type: 'arrowLaunch', time: now, heroId: h.id, projectileId: id, skill, death, fire: h.elemFire && elem, ice: h.elemIce && elem });
 }
 
-/** 翻滾射擊：自動施放往遠離最近敵人的方向翻；手動（按 E）往滑鼠位置翻。回傳 true＝開始翻滾 */
+/** 翻滾射擊：自動施放翻向最近敵人但保持距離（太近就往遠離方向翻）；手動（按 E）往滑鼠位置翻。回傳 true＝開始翻滾 */
 function castTumble(ctx: Ctx, h: Hero, map: MapDef, range: number): boolean {
   const now = ctx.s.time;
   const T = ARCHER.tumble;
@@ -593,17 +594,30 @@ function castTumble(ctx: Ctx, h: Hero, map: MapDef, range: number): boolean {
   const manual = h.castQueue === 'tumble' && h.castTx !== null && h.castTy !== null;
   let dx: number;
   let dy: number;
+  let d: number;
   if (manual) {
     dx = h.castTx! - h.x;
     dy = h.castTy! - h.y;
+    d = Math.min(T.distance, Math.hypot(dx, dy));
   } else {
     const e = nearestEnemy(ctx, h.x, h.y, range);
     if (!e) return false;
-    dx = h.x - e.x;
-    dy = h.y - e.y;
+    // 落點和最近敵人保持「射程 × keepRatio」（射程 8～12 → 4～6 公尺）
+    const keep = range * T.keepRatio;
+    const gap = dist(h.x, h.y, e.x, e.y) - keep;
+    if (gap >= T.minAdvance) {
+      // 離得夠遠：往牠翻，最多翻到保持距離為止
+      dx = e.x - h.x;
+      dy = e.y - h.y;
+      d = Math.min(T.distance, gap);
+    } else {
+      // 已經在保持距離內（或差不到 1 公尺）：照舊往遠離牠的方向翻滿距離
+      dx = h.x - e.x;
+      dy = h.y - e.y;
+      d = T.distance;
+    }
   }
   const len = Math.hypot(dx, dy);
-  const d = manual ? Math.min(T.distance, len) : T.distance;
   const ux = len > 0.01 ? dx / len : h.facing;
   const uy = len > 0.01 ? dy / len : 0;
   const tx = h.x + ux * d;

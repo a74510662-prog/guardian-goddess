@@ -32,6 +32,17 @@ export function findEnemy(s: GameState, id: EntityId): Enemy | undefined {
   return e && e.hp > 0 ? e : undefined;
 }
 
+/**
+ * 元素石的燃燒／凍結這一下會不會觸發（每顆 +5 傷害不受影響，另外算）。
+ * 2026-12-07 使用者定：弓箭手索命箭開啟期間（deathMarkUntil 內）所有攻擊都不觸發元素效果，
+ * 之後由索命箭天賦把元素效果帶回 —— 天賦接上時改這裡（可用 skill 區分哪些攻擊帶回）。
+ */
+export function stoneEffectsOn(h: Hero, skill: string, time: number): boolean {
+  void skill; // 預留給天賦：例如只讓索命箭的追蹤命中帶回元素效果
+  if (time < h.deathMarkUntil) return false;
+  return true;
+}
+
 export interface HitOptions {
   time: number;
   sourceHeroId: EntityId;
@@ -106,6 +117,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     return;
   }
   if (!phys) return;
+  // 索命箭期間元素效果被覆蓋（見 stoneEffectsOn）
+  if (!stoneEffectsOn(src!, o.skill, o.time)) return;
   // 火原石：燃燒（不疊加，只刷新時間；每次傷害取最新施放者的攻擊力）
   if (src!.elemFire) {
     if (e.burnUntil <= o.time) e.burnNextAt = o.time + E.burnTick;

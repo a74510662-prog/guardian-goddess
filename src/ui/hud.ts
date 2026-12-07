@@ -109,7 +109,7 @@ function collectStatuses(hero: Hero, t: number): StatusEntry[] {
   }
   // 2026-12-06 使用者：技能持續只顯示作用在自己身上的效果（火鳳凰等召喚物不算）
   timed('frenzy', 'skill', ICONS.frenzy, '藥水狂熱', `普攻攻擊速度 +${pct(hero.frenzyBonus)}`, hero.frenzyUntil);
-  timed('deathMark', 'skill', ICONS.deathArrow, '索命箭', `每支箭自動追蹤，並造成 ${ARCHER.deathArrow.hits} 次傷害`, hero.deathMarkUntil);
+  timed('deathMark', 'skill', ICONS.deathArrow, '索命箭', `每支箭自動追蹤，並造成 ${ARCHER.deathArrow.hits} 次傷害；元素石的燃燒／凍結暫停（+傷害照算）`, hero.deathMarkUntil);
   timed('invuln', 'buff', ICONS.sanctuary, '神聖祝福', '不受任何傷害', hero.invulnUntil);
   // 增益
   const bless = GODDESS.bless;
@@ -269,19 +269,19 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'frenzy', icon: ICONS.frenzy, name: A.frenzy.name, tag: '增益',
         stats: (hero, lv) => `攻速 <b>+${Math.round(frenzyBonus(Math.max(1, lv)) * 100)}%</b>｜持續 <b>${A.frenzy.duration}</b> 秒｜冷卻 <b>${+(A.frenzy.cooldown * (1 - hero.cdr)).toFixed(1)}</b> 秒`,
-        desc: () => `喝下特製藥水提升攻擊速度（5／15／30／60／100%），最高 5 級。`,
+        desc: () => `喝下特製藥水提升攻擊速度（${A.frenzy.bonus.map((b) => Math.round(b * 100)).join('／')}%），最高 5 級。`,
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.frenzy ?? 0) - now), A.frenzy.cooldown * (1 - hero.cdr)],
       },
       {
         key: 'tumble', icon: ICONS.tumble, name: A.tumble.name, tag: '技能', signature: true,
         stats: (hero, lv) => `每支 <b>${n(hero, A.tumble.damageMult, lv)}</b> × ${A.tumble.arrows}｜冷卻 <b>${cdOf(A.tumble.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `翻滾 ${A.tumble.distance} 公尺後射出 ${A.tumble.arrows} 支箭（敵人多就分散射）。自動施放時往遠離敵人的方向翻；按 E 往滑鼠位置翻。`,
+        desc: () => `翻滾 ${A.tumble.distance} 公尺後射出 ${A.tumble.arrows} 支箭（敵人多就分散射）。自動施放時翻向最近的敵人，但落點和牠保持約射程一半的距離（已經更近就往遠離牠的方向翻）；按 E 往滑鼠位置翻。`,
         cooldown: ready('tumble', A.tumble.cooldown),
       },
       {
         key: 'deathArrow', icon: ICONS.deathArrow, name: A.deathArrow.name, tag: '大招',
         stats: (hero, lv) => `每次 <b>${n(hero, A.deathArrow.damageMult, lv)}</b> × ${A.deathArrow.hits}｜持續 <b>${A.deathArrow.duration}</b> 秒｜冷卻 <b>${cdOf(A.deathArrow.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `${A.deathArrow.duration} 秒內射出的箭都會追蹤敵人並造成 ${A.deathArrow.hits} 次傷害（目標死了就找附近的敵人）。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        desc: () => `${A.deathArrow.duration} 秒內射出的箭都會追蹤敵人並造成 ${A.deathArrow.hits} 次傷害（目標死了就找附近的敵人）。開啟期間元素石的燃燒／凍結不會觸發（每顆 +5 傷害照算）。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
         cooldown: ready('deathArrow', A.deathArrow.cooldown),
       },
     ];
