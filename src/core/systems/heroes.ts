@@ -5,14 +5,14 @@ import type { MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
 import { randRange } from '../rng';
 import type { Enemy, Hero, Scheduled } from '../types';
-import { applyMageBurn, damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
+import { applyArmorBreak, applyMageBurn, damageEnemy, findEnemy, rollDamage, stoneEffectsOn, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { summonPhoenix } from './summons';
 import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, slashTalent, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -464,15 +464,19 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     hits.push({ e, ex, ey, d: el - e.radius });
   }
   hits.sort((a, b) => a.d - b.d);
-  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + countExtraFor(h, 'slash'))) {
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'slash'), sl.damageMult * (heavy ? sl.heavyMult : 1));
+  // 天賦：橫掃（多打幾隻）、沉重一擊（重擊增傷、重擊給 +2 破防層數）、劍勢（攻速）
+  const st = slashTalent(h);
+  for (const { e, ex, ey } of hits.slice(0, sl.maxTargets + countExtraFor(h, 'slash') + st.extraTargets)) {
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'slash'), sl.damageMult * (heavy ? sl.heavyMult * st.heavyMult : 1));
+    // 先上破防再算傷害：這一下就吃到削減
+    applyArmorBreak(h, e, heavy ? st.heavyStacks : 1, now);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'slash',
       knock: heavy ? { dx: ex, dy: ey, speed: sl.knockback } : undefined,
       stun: heavy ? sl.stun : undefined,
     });
   }
-  h.attackReadyAt = now + sl.interval / (1 + h.atkSpeed);
+  h.attackReadyAt = now + sl.interval / (1 + h.atkSpeed + st.atkSpeed);
   h.facing = ux >= 0 ? 1 : -1;
   ctx.events.push({ type: 'heroSlash', time: now, heroId: h.id, x: h.x, y: h.y, dirX: ux, dirY: uy, range: sl.range + h.radius, heavy });
 }

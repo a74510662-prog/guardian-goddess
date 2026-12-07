@@ -220,6 +220,7 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
         + (isBurning(e, time) ? 0.04 * tl(h, MAGE_ARROW, 'chaseBurn') : 0);
     case 'fireNova':
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
+    case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
     case 'fireStorm':
       return 0.03 * tl(h, MAGE_STORM, 'stormPower') + (isBurning(e, time) ? 0.04 * tl(h, MAGE_STORM, 'flameVortex') : 0);
     default: return 0;
@@ -227,9 +228,9 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
 }
 
 /** 天賦暴擊率（加在詞條暴擊率上） */
-export function talentCritBonus(h: Hero, skill: string, e: Enemy): number {
-  void e;
+export function talentCritBonus(h: Hero, skill: string, e: Enemy, time = Infinity): number {
   switch (skill) {
+    case 'slash': return isBroken(e, time) ? 0.02 * tl(h, KNIGHT_BASIC, 'seeThrough') : 0;
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
     case 'fireArrow': return 0.02 * tl(h, MAGE_ARROW, 'precise');
     case 'fireStorm': return 0.02 * tl(h, MAGE_STORM, 'scorchWind');
@@ -251,4 +252,43 @@ export function talentCritDmgBonus(h: Hero, skill: string): number {
 /** 野火等級（燃燒中敵人死亡時爆炸） */
 export function wildfireLevel(h: Pick<Hero, 'talents'>): number {
   return tl(h, MAGE_BASIC, 'wildfire');
+}
+
+// ---------- 騎士團長・普攻「聖劍橫斬」：破防 ----------
+const KNIGHT_BASIC = 'knightLeon.basic';
+
+/** 破防（天賦草案_騎士團長）：每層護甲 −8%（碎甲每級 +1%）、持續 4 秒；破陣半徑 2＋0.5/級；粉碎易傷 15% */
+export const ARMOR_BREAK = {
+  duration: 4, perStack: 0.08, shatterPerLv: 0.01,
+  heavyDmgPerLv: 0.15, crushVuln: 0.15,
+  formationRadius: 2, formationPerLv: 0.5,
+} as const;
+
+/** 騎士身上的破防參數（沒點「破防」＝null） */
+export function armorBreakStats(h: Pick<Hero, 'talents'>): { per: number; max: number; crush: boolean; duration: number } | null {
+  if (tl(h, KNIGHT_BASIC, 'armorBreak') <= 0) return null;
+  return {
+    per: ARMOR_BREAK.perStack + ARMOR_BREAK.shatterPerLv * tl(h, KNIGHT_BASIC, 'shatter'),
+    max: 1 + tl(h, KNIGHT_BASIC, 'breakStack'),
+    crush: tl(h, KNIGHT_BASIC, 'crush') > 0,
+    duration: ARMOR_BREAK.duration * durMult(h),
+  };
+}
+
+/** 敵人是否破防中 */
+export function isBroken(e: Enemy, time: number): boolean {
+  return e.brkStacks > 0 && e.brkUntil > time;
+}
+
+/** 普攻天賦：重擊傷害倍率、重擊給幾層、攻速加成、破陣半徑（0＝沒點） */
+export function slashTalent(h: Pick<Hero, 'talents'>): { heavyMult: number; heavyStacks: number; atkSpeed: number; extraTargets: number; formationR: number } {
+  const hb = tl(h, KNIGHT_BASIC, 'heavyBlow');
+  const bf = tl(h, KNIGHT_BASIC, 'breakFormation');
+  return {
+    heavyMult: 1 + ARMOR_BREAK.heavyDmgPerLv * hb,
+    heavyStacks: hb > 0 ? 2 : 1,
+    atkSpeed: 0.03 * tl(h, KNIGHT_BASIC, 'swordMomentum'),
+    extraTargets: tl(h, KNIGHT_BASIC, 'sweep'),
+    formationR: bf > 0 ? ARMOR_BREAK.formationRadius + ARMOR_BREAK.formationPerLv * bf : 0,
+  };
 }

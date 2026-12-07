@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { MAGE_BURN, WILDFIRE, armorPen, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { ARMOR_BREAK, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -66,7 +66,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   if (src) {
     // 裝備詞條（2026-12-06）：額外暴擊率（基礎 20% 沒暴擊的那 80% 裡再擲一次，合計＝20%＋詞條）
     // 天賦暴擊率（2026-12-07）也在這裡一起擲
-    const critExtra = src.critBonus + talentCritBonus(src, o.skill, e);
+    const critExtra = src.critBonus + talentCritBonus(src, o.skill, e, o.time);
     if (!crit && critExtra > 0 && random(ctx.s) < critExtra / (1 - CRIT_CHANCE)) {
       crit = true;
       amount = Math.round(amount * CRIT_MULT);
@@ -88,7 +88,13 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
   // 天賦「弱點解析」：無視部分護甲
-  const armor = e.armor * (src ? 1 - armorPen(src) : 1);
+  // 騎士天賦「破防」：每層削減一定比例護甲（全隊受益）；「粉碎」：層數到上限時護甲歸零且受到的傷害 +15%
+  let armor = e.armor * (src ? 1 - armorPen(src) : 1);
+  if (isBroken(e, o.time)) {
+    const crushed = e.brkCrush && e.brkStacks >= e.brkMax;
+    armor = crushed ? 0 : armor * Math.max(0, 1 - e.brkPer * e.brkStacks);
+    if (crushed) amount = Math.max(1, Math.round(amount * (1 + ARMOR_BREAK.crushVuln)));
+  }
   if (armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + armor)));
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
   let shattered = false;
@@ -129,8 +135,10 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   if (o.knock || stun > 0) ctx.events.push({ type: 'knock', time: o.time, targetId: e.id, stun });
   if (e.hp <= 0) {
     const burning = e.mburnStacks > 0 && e.mburnUntil > o.time;
+    const broken = isBroken(e, o.time);
     killEnemy(ctx, e, o.sourceHeroId, o.time);
     if (burning) wildfire(ctx, e, o.time);
+    if (broken) breakFormation(ctx, e, o.time);
     return;
   }
   if (!phys) return;
@@ -173,6 +181,35 @@ export function applyMageBurn(src: Hero, e: Enemy, time: number): void {
   e.mburnUntil = Math.max(active ? e.mburnUntil : 0, time + b.duration);
   e.mburnDmg = Math.max(1, Math.round(atkFor(src, 'mageBurn') * b.ratio));
   e.mburnBy = src.id;
+}
+
+/**
+ * 破防（2026-12-07 騎士普攻天賦）：給敵人 +n 破防層數，重新計時。每層削減比例、上限、粉碎看這位騎士的天賦
+ * （多位騎士時取最後施加者的數值）。沒點「破防」的騎士不會施加。
+ */
+export function applyArmorBreak(src: Hero, e: Enemy, n: number, time: number): void {
+  if (e.hp <= 0 || e.camp?.returning || n <= 0) return;
+  const b = armorBreakStats(src);
+  if (!b) return;
+  const active = isBroken(e, time);
+  e.brkPer = b.per;
+  e.brkMax = b.max;
+  e.brkCrush = b.crush;
+  e.brkBy = src.id;
+  e.brkStacks = Math.min(b.max, (active ? e.brkStacks : 0) + n);
+  e.brkUntil = time + b.duration;
+}
+
+/** 破陣：破防中的敵人死亡時，周圍敵人 +1 破防層數（看施加破防的騎士的天賦） */
+function breakFormation(ctx: Ctx, dead: Enemy, time: number): void {
+  const src = findHero(ctx.s, dead.brkBy);
+  const r = src ? slashTalent(src).formationR : 0;
+  if (!src || r <= 0) return;
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0 || e === dead) continue;
+    if (Math.hypot(e.x - dead.x, e.y - dead.y) - e.radius > r) continue;
+    applyArmorBreak(src, e, 1, time);
+  }
 }
 
 /** 野火：燃燒中的敵人死亡時爆炸，傷害周圍並把燃燒傳過去（看最後點燃牠的人的天賦） */
@@ -218,6 +255,7 @@ export function updateEnemyStatus(ctx: Ctx): void {
       e.burnNextAt += ELEMENT_STONE.burnTick;
       damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });
     }
+    if (e.brkStacks > 0 && now > e.brkUntil) e.brkStacks = 0;
     if (e.hp > 0 && e.mburnStacks > 0) {
       if (now > e.mburnUntil + DT / 2) e.mburnStacks = 0;
       else if (now >= e.mburnNextAt) {

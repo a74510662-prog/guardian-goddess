@@ -398,6 +398,13 @@ export interface Enemy extends Positioned {
   mburnDmg: number;
   mburnStacks: number;
   mburnBy: EntityId;
+  /** 破防（2026-12-07 騎士普攻天賦）：破防層數、到期時間；每層削減護甲比例、層數上限、粉碎、施加者（數值看最後施加的騎士） */
+  brkStacks: number;
+  brkUntil: number;
+  brkPer: number;
+  brkMax: number;
+  brkCrush: boolean;
+  brkBy: EntityId;
   /** 冰原石・凍結：凍結結束時間（被打就解凍）、下一次可以再被凍結的時間、緩速結束時間（Boss 不會被凍結，改成緩速） */
   frozenUntil: number;
   freezeReadyAt: number;
