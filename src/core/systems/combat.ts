@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -72,10 +72,31 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
       crit = true;
       amount = Math.round(amount * CRIT_MULT);
     }
+    // 弓箭手天賦「致命」：連續 N 次物理命中沒暴擊，第 N 次必定暴擊、暴擊倍率改成 n；必殺之眼期間必定暴擊
+    const lethal = ARCHER_HIT_SKILLS.has(o.skill) ? lethalStats(src) : null;
+    let critBase = CRIT_MULT;
+    if (lethal) {
+      if (!crit && (o.time < src.killerUntil || src.lethalStacks + 1 >= lethal.n)) {
+        if (o.time >= src.killerUntil) {
+          critBase = lethal.mult;
+          if (lethal.killerEye) src.killerUntil = o.time + EYE_TALENT.killerDuration;
+        }
+        crit = true;
+        amount = Math.round(amount * CRIT_MULT);
+      }
+      // 任何暴擊都讓層數歸零
+      src.lethalStacks = crit ? 0 : src.lethalStacks + 1;
+    }
     // 天賦暴擊傷害（2026-12-07）：暴擊倍率 ×1.5 → ×(1.5＋加成)
     if (crit) {
-      const cd = talentCritDmgBonus(src, o.skill);
-      if (cd > 0) amount = Math.round((amount * (CRIT_MULT + cd)) / CRIT_MULT);
+      const cd = talentCritDmgBonus(src, o.skill) + critBase - CRIT_MULT;
+      if (cd !== 0) amount = Math.round((amount * (CRIT_MULT + cd)) / CRIT_MULT);
+      // 鷹眼凝視：被暴擊的敵人 3 秒內，這位弓箭手對牠的暴擊率提高
+      const gaze = eagleGazeDuration(src);
+      if (gaze > 0) {
+        e.gazeUntil = o.time + gaze;
+        e.gazeBy = src.id;
+      }
     }
     // 物理／法術技能傷害、元素傷害（都含普攻；2026-12-06 使用者第二輪）
     // 看技能標籤（含裝備／天賦追加的），見 data/skill-tags.ts

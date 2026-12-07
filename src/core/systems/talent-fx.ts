@@ -234,6 +234,10 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
 
 /** 天賦暴擊率（加在詞條暴擊率上） */
 export function talentCritBonus(h: Hero, skill: string, e: Enemy, time = Infinity): number {
+  return anySkillCrit(h, e, time) + skillCrit(h, skill, e, time);
+}
+
+function skillCrit(h: Hero, skill: string, e: Enemy, time: number): number {
   switch (skill) {
     case 'slash': return isBroken(e, time) ? 0.02 * tl(h, KNIGHT_BASIC, 'seeThrough') : 0;
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
@@ -247,8 +251,8 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy, time = Infinit
 
 /** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
 export function talentCritDmgBonus(h: Hero, skill: string): number {
-  // 精煉詠唱（學者之道）：所有技能暴擊傷害
-  const all = 0.06 * tl(h, SCHOLAR, 'refined');
+  // 精煉詠唱（學者之道）、神射之心（鷹眼）：所有技能暴擊傷害
+  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h);
   switch (skill) {
     case 'fireArrow': return all + 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
     default: return all;
@@ -540,4 +544,51 @@ function arrowDmgBonus(h: Hero, e: Enemy, time: number): number {
     + T.markPerLv * tl(h, ARCHER_BASIC, 'elemMark') * n
     + (h.elemFire && h.elemIce ? T.multiPerLv * tl(h, ARCHER_BASIC, 'multiElem') : 0)
     + (n === 0 ? T.assaultPerLv * tl(h, ARCHER_BASIC, 'assaultArrow') : 0);
+}
+
+// ---------- 弓箭手・技能 1「鷹眼」：致命狀態、暴擊率、射程 ----------
+const ARCHER_EYE = 'archer.skill1';
+
+/** 鷹眼天賦數值（草案） */
+export const EYE_TALENT = {
+  lethalN: 10, lethalMult: 1.5, rhythmPerLv: 1, strikePerLv: 0.15, killerDuration: 1,
+  keenPerLv: 0.02, farPerLv: 0.3, clairPerLv: 0.5, instinctAbove: 0.8, instinctPerLv: 0.04,
+  gazePerLv: 0.03, gazeDuration: 3, visionPerLv: 0.02,
+} as const;
+
+/** 弓箭手的物理命中（算致命層數）：普攻、翻滾的箭、索命箭每次追蹤 */
+export const ARCHER_HIT_SKILLS: ReadonlySet<string> = new Set(['arrow', 'tumble', 'deathArrow']);
+
+/** 致命狀態參數（沒點「致命」＝null）：需要的層數 N、觸發時的暴擊傷害倍率 n、必殺之眼 */
+export function lethalStats(h: Pick<Hero, 'talents'>): { n: number; mult: number; killerEye: boolean } | null {
+  if (tl(h, ARCHER_EYE, 'lethal') <= 0) return null;
+  const T = EYE_TALENT;
+  return {
+    n: T.lethalN - T.rhythmPerLv * tl(h, ARCHER_EYE, 'lethalRhythm'),
+    mult: T.lethalMult + T.strikePerLv * tl(h, ARCHER_EYE, 'lethalStrike'),
+    killerEye: tl(h, ARCHER_EYE, 'killerEye') > 0,
+  };
+}
+
+/** 天賦加的普攻射程：遠望、千里眼 */
+export function archerRangeAdd(h: Pick<Hero, 'talents'>): number {
+  return EYE_TALENT.farPerLv * tl(h, ARCHER_EYE, 'farSight') + EYE_TALENT.clairPerLv * tl(h, ARCHER_EYE, 'clairvoyance');
+}
+
+/** 鷹眼凝視：被暴擊後標記的秒數（0＝沒點） */
+export function eagleGazeDuration(h: Pick<Hero, 'talents'>): number {
+  return tl(h, ARCHER_EYE, 'eagleGaze') > 0 ? EYE_TALENT.gazeDuration : 0;
+}
+
+/** 所有技能都吃的天賦暴擊率（不分技能）：銳眼、獵人直覺、鷹眼凝視 */
+function anySkillCrit(h: Hero, e: Enemy, time: number): number {
+  const T = EYE_TALENT;
+  return T.keenPerLv * tl(h, ARCHER_EYE, 'keenEye')
+    + (e.hp > e.maxHp * T.instinctAbove ? T.instinctPerLv * tl(h, ARCHER_EYE, 'hunterInstinct') : 0)
+    + (e.gazeBy === h.id && e.gazeUntil > time ? T.gazePerLv * tl(h, ARCHER_EYE, 'eagleGaze') : 0);
+}
+
+/** 所有技能都吃的天賦暴擊傷害：神射之心（靈巧每 10 點 +2%／級） */
+function anySkillCritDmg(h: Hero): number {
+  return Math.floor((h.attrs.dex ?? 0) / 10) * EYE_TALENT.visionPerLv * tl(h, ARCHER_EYE, 'eagleVision');
 }
