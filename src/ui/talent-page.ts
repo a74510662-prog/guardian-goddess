@@ -22,7 +22,7 @@ const TOUCH_TAP_ADDS = true;
 /** 測試用點數按鈕（場外等級做好後拿掉） */
 const TEST_POINT_STEP = 10;
 /** 共用路線的程式替代圖示（批次019 GPT 圖交來前） */
-const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️' };
+const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️', archer: '🧭' };
 
 /**
  * 節點圖示：有 GPT 圖（node.icon）就用圖，沒有就用程式替代（名稱前兩個字，底色依路線）。
@@ -362,8 +362,8 @@ export class TalentPage {
     const icon = t.slot === 'common'
       ? `<span class="tl-route-ic emo">${COMMON_ICON[t.hero] ?? '✦'}</span>`
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
-    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}">
-      ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${slots.includes(t.id) ? '・已戴' : ''}</small><b>${t.name}</b>
+    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}">
+      ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${slots.includes(t.id) ? '・已戴' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
       <em>${pts} 點${need === null ? '' : isMastered(alloc, t) ? '・<i class="tl-mastered">★精通</i>' : `／精通 ${need}`}</em></span></button>`;
   }
 
