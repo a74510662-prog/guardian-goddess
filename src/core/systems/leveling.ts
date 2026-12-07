@@ -1,4 +1,5 @@
 // 角色等級與技能配點：每一關從 1 級開始，打怪累積經驗升級，每升 1 級得 1 技能點。
+// 角色等級沒有上限；技能有上限（一般 10、絕招 6），全部升滿後多的技能點繼續累積在 skillPoints。
 import { HERO_SKILLS, expForLevel, levelNeededFor } from '../data/heroes';
 import type { Hero, LearnSkillCommand } from '../types';
 import type { Ctx } from './combat';
@@ -23,7 +24,7 @@ export function learnSkill(h: Hero, c: LearnSkillCommand): string | null {
   if (!def) return '這位英雄沒有這個技能';
   if (h.skillPoints <= 0) return '沒有技能點';
   const lv = h.skillLevels[c.skill] ?? 0;
-  if (def.maxLevel !== undefined && lv >= def.maxLevel) return '已經是最高等級';
+  if (lv >= def.maxLevel) return '已滿級';
   const need = levelNeededFor(def, lv);
   if (h.level < need) return `角色 ${need} 級才能${lv > 0 ? '升級' : '學'}`;
   h.skillLevels[c.skill] = lv + 1;

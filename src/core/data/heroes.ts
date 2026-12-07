@@ -15,7 +15,7 @@ export interface HeroBase {
 
 /** 等級規則 */
 export const LEVELING = {
-  /** 關卡內等級沒有上限；技能等級也沒有上限 */
+  /** 關卡內角色等級沒有上限；技能等級上限見 SKILL_MAX_LEVEL／ULT_MAX_LEVEL（2026-12-07 使用者定） */
   /** 技能每升 1 級，傷害增加基礎的 15%（5 級＝1.6 倍、10 級＝2.35 倍） */
   dmgPerSkillLevel: 0.15,
   /** 技能每升 1 級，冷卻再縮短 6%（2026-12-03 使用者定；5 級＝冷卻 × 0.76，最多縮到一半） */
@@ -49,8 +49,8 @@ export interface SkillSlotDef {
   key: string;
   /** 開場的等級（0＝還沒學，升級後花技能點學） */
   startLevel: number;
-  /** 技能等級上限（不填＝沒有上限） */
-  maxLevel?: number;
+  /** 技能等級上限（2026-12-07 起每個技能都有：一般 SKILL_MAX_LEVEL、絕招 ULT_MAX_LEVEL） */
+  maxLevel: number;
   /** 大招：角色要幾級才能學；之後每升 1 級都要再多這麼多級（6 級學、12 級升 2 級、18 級升 3 級……） */
   unlockLevel?: number;
 }
@@ -68,34 +68,24 @@ export function fireArrowCount(_level: number): number {
 /** 大招（第 4 個技能）要角色幾級才能學；之後只有角色等級是它的倍數才能再升級（2026-12-03 使用者定） */
 export const ULT_UNLOCK_LEVEL = 6;
 
+/** 技能等級上限（2026-12-07 使用者定）：技能 1～3 最高 10 級；絕招最高 6 級（角色 6/12/18/24/30/36 級才能學／升）。
+ *  全部技能都滿時，多出來的技能點繼續累積不浪費（之後可能有用途） */
+export const SKILL_MAX_LEVEL = 10;
+export const ULT_MAX_LEVEL = 6;
+
+/** 一般技能欄位 */
+const skill = (key: string): SkillSlotDef => ({ key, startLevel: 0, maxLevel: SKILL_MAX_LEVEL });
+/** 絕招欄位 */
+const ult = (key: string): SkillSlotDef => ({ key, startLevel: 0, maxLevel: ULT_MAX_LEVEL, unlockLevel: ULT_UNLOCK_LEVEL });
+
 /** 可以配點的技能（普攻不算）。順序＝配點面板的順序 */
 export const HERO_SKILLS: Record<HeroKind, SkillSlotDef[]> = {
-  fireMage: [
-    { key: 'fireArrow', startLevel: 0 },
-    { key: 'fireStorm', startLevel: 0 },
-    { key: 'fireNova', startLevel: 0 },
-    { key: 'phoenix', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
-  ],
-  knightLeon: [
-    { key: 'taunt', startLevel: 0 },
-    { key: 'shieldThrow', startLevel: 0 },
-    { key: 'shieldCharge', startLevel: 0 },
-    { key: 'whirlwind', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
-  ],
-  // 2026-12-04 使用者定：鷹眼上限 10 級、藥水狂熱上限 5 級
-  archer: [
-    { key: 'eagleEye', startLevel: 0, maxLevel: 10 },
-    { key: 'frenzy', startLevel: 0, maxLevel: 5 },
-    { key: 'tumble', startLevel: 0 },
-    { key: 'deathArrow', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
-  ],
+  fireMage: [skill('fireArrow'), skill('fireStorm'), skill('fireNova'), ult('phoenix')],
+  knightLeon: [skill('taunt'), skill('shieldThrow'), skill('shieldCharge'), ult('whirlwind')],
+  // 2026-12-04 原本鷹眼上限 10、藥水狂熱上限 5；2026-12-07 改成統一規則（都 10 級）
+  archer: [skill('eagleEye'), skill('frenzy'), skill('tumble'), ult('deathArrow')],
   // 2026-12-05 使用者定案技能；數值 2026-12-06 暫定
-  priest: [
-    { key: 'holyBeam', startLevel: 0 },
-    { key: 'smite', startLevel: 0 },
-    { key: 'healWind', startLevel: 0 },
-    { key: 'sanctuary', startLevel: 0, unlockLevel: ULT_UNLOCK_LEVEL },
-  ],
+  priest: [skill('holyBeam'), skill('smite'), skill('healWind'), ult('sanctuary')],
 };
 
 /** 弓箭手的攻擊範圍：鷹眼每級 +0.4（10 級＝12） */
@@ -335,8 +325,8 @@ export const ARCHER = {
   /** 鷹眼（被動）：每級攻擊範圍 +0.4 */
   eagleEye: { name: '鷹眼', rangePerLevel: 0.4 },
   /** 藥水狂熱（增益）：持續 15 秒、冷卻 30 秒（不隨等級縮短，等級提高的是攻速）
-   *  2026-12-07 使用者定：本體最高 +60%，其餘由天賦補到 +100% */
-  frenzy: { name: '藥水狂熱', duration: 15, cooldown: 30, bonus: [0.05, 0.15, 0.3, 0.45, 0.6] },
+   *  2026-12-07 使用者定：本體最高 +60%，其餘由天賦補到 +100%；同日技能上限統一 10 級，表格從 5 級攤成 10 級（1 級 5%、10 級 60%） */
+  frenzy: { name: '藥水狂熱', duration: 15, cooldown: 30, bonus: [0.05, 0.1, 0.15, 0.2, 0.27, 0.34, 0.41, 0.48, 0.54, 0.6] },
   /** 翻滾射擊：翻滾後射出 3 支箭。
    *  自動施放（2026-12-07 使用者定）：翻向最近的敵人，但落點和牠保持 keepRatio × 射程（約 4～6 公尺），不衝進怪物群；
    *  已經比這距離近就往遠離牠的方向翻。手動按鍵時往滑鼠位置翻 */

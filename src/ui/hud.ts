@@ -11,7 +11,7 @@ import {
 import { archerRangeOf, smiteMult } from '../core/systems/heroes';
 import { CAMP } from '../core/data/enemies';
 
-import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
+import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, SKILL_MAX_LEVEL, ULT_MAX_LEVEL, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import { MinimapPainter } from './minimap';
 import { fmtGold, fmtMult } from './format';
@@ -206,7 +206,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'whirlwind', icon: ICONS.whirlwind, name: K.whirlwind.name, tag: '大招',
         stats: (hero, lv) => `每下 <b>${n(hero, K.whirlwind.damageMult, lv)}</b>（${K.whirlwind.duration} 秒內每 ${K.whirlwind.tick} 秒）｜冷卻 <b>${cdOf(K.whirlwind.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `邊走邊旋轉，打周圍 ${K.whirlwind.radius} 公尺所有敵人。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        desc: () => `邊走邊旋轉，打周圍 ${K.whirlwind.radius} 公尺所有敵人。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升，最高 ${ULT_MAX_LEVEL} 級。`,
         cooldown: ready('whirlwind', K.whirlwind.cooldown),
       },
     ];
@@ -242,7 +242,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'sanctuary', icon: ICONS.sanctuary, name: P.sanctuary.name, tag: '大招',
         stats: (hero, lv) => `補滿生命＋無敵 <b>${P.sanctuary.duration}</b> 秒｜冷卻 <b>${cdOf(P.sanctuary.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `自動：放在範圍內生命比例最低的隊友身上（沒有隊友就放自己）。手動：按 R 放在滑鼠位置最近的角色身上。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        desc: () => `自動：放在範圍內生命比例最低的隊友身上（沒有隊友就放自己）。手動：按 R 放在滑鼠位置最近的角色身上。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升，最高 ${ULT_MAX_LEVEL} 級。`,
         cooldown: ready('sanctuary', P.sanctuary.cooldown),
       },
     ];
@@ -260,13 +260,13 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'eagleEye', icon: ICONS.eagleEye, name: A.eagleEye.name, tag: '被動',
         stats: (hero, lv) => `射程 <b>${+archerRange(lv).toFixed(1)}</b>（每級 +${A.eagleEye.rangePerLevel}）｜目前 <b>${rangeOf(hero)}</b>`,
-        desc: () => `被動：提高攻擊範圍，最高 10 級。`,
+        desc: () => `被動：提高攻擊範圍，最高 ${SKILL_MAX_LEVEL} 級。`,
         cooldown: () => [0, 1],
       },
       {
         key: 'frenzy', icon: ICONS.frenzy, name: A.frenzy.name, tag: '增益',
         stats: (hero, lv) => `攻速 <b>+${Math.round(frenzyBonus(Math.max(1, lv)) * 100)}%</b>｜持續 <b>${A.frenzy.duration}</b> 秒｜冷卻 <b>${+(A.frenzy.cooldown * (1 - hero.cdr)).toFixed(1)}</b> 秒`,
-        desc: () => `喝下特製藥水提升攻擊速度（${A.frenzy.bonus.map((b) => Math.round(b * 100)).join('／')}%），最高 5 級。`,
+        desc: () => `喝下特製藥水提升攻擊速度（1 級 +${Math.round(A.frenzy.bonus[0] * 100)}%，${A.frenzy.bonus.length} 級 +${Math.round(A.frenzy.bonus[A.frenzy.bonus.length - 1] * 100)}%），最高 ${SKILL_MAX_LEVEL} 級。`,
         cooldown: (hero, now) => [Math.max(0, (hero.skillReadyAt.frenzy ?? 0) - now), A.frenzy.cooldown * (1 - hero.cdr)],
       },
       {
@@ -278,7 +278,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'deathArrow', icon: ICONS.deathArrow, name: A.deathArrow.name, tag: '大招',
         stats: (hero, lv) => `每次 <b>${n(hero, A.deathArrow.damageMult, lv)}</b> × ${A.deathArrow.hits}｜持續 <b>${A.deathArrow.duration}</b> 秒｜冷卻 <b>${cdOf(A.deathArrow.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `${A.deathArrow.duration} 秒內射出的箭都會追蹤敵人並造成 ${A.deathArrow.hits} 次傷害（目標死了就找附近的敵人）。開啟期間元素石的燃燒／凍結不會觸發（每顆 +5 傷害照算）。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+        desc: () => `${A.deathArrow.duration} 秒內射出的箭都會追蹤敵人並造成 ${A.deathArrow.hits} 次傷害（目標死了就找附近的敵人）。開啟期間元素石的燃燒／凍結不會觸發（每顆 +5 傷害照算）。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升，最高 ${ULT_MAX_LEVEL} 級。`,
         cooldown: ready('deathArrow', A.deathArrow.cooldown),
       },
     ];
@@ -312,7 +312,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
     {
       key: 'phoenix', icon: ICONS.phoenix, name: fm.phoenix.name, tag: '大招',
       stats: (hero, lv) => `吐息 <b>${n(hero, fm.phoenix.breathMult, lv)}</b> × ${fm.phoenix.breathTargets} 隻／秒｜復活爆炸 <b>${n(hero, fm.phoenix.rebirthMult, lv)}</b>｜冷卻 <b>${cdOf(fm.phoenix.cooldown)(hero, lv)}</b> 秒`,
-      desc: () => `召喚火鳳凰 ${fm.phoenix.duration} 秒，可同時多隻；被打倒變蛋，${fm.phoenix.eggTime} 秒後復活。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升。`,
+      desc: () => `召喚火鳳凰 ${fm.phoenix.duration} 秒，可同時多隻；被打倒變蛋，${fm.phoenix.eggTime} 秒後復活。角色 ${ULT_UNLOCK_LEVEL} 級可學，每 ${ULT_UNLOCK_LEVEL} 級可再升，最高 ${ULT_MAX_LEVEL} 級。`,
       cooldown: ready('phoenix', fm.phoenix.cooldown),
     },
   ];
@@ -498,11 +498,12 @@ export class Hud {
   }
 
   /** 配點按鈕右上角的未分配點數（0 就隱藏） */
-  setUnspentPoints(n: number): void {
+  /** canSpend＝現在有技能可以升（全部升滿時點數照樣累積顯示，但不再閃爍催配點） */
+  setUnspentPoints(n: number, canSpend = n > 0): void {
     if (!this.allocBadge) return;
     this.allocBadge.textContent = n > 0 ? `${n}` : '';
     this.allocBadge.style.display = n > 0 ? 'flex' : 'none';
-    this.allocBadge.parentElement?.classList.toggle('ready', n > 0);
+    this.allocBadge.parentElement?.classList.toggle('ready', n > 0 && canSpend);
   }
   private statArmor!: HTMLSpanElement;
   private readonly invSlots: { el: HTMLDivElement; charges: HTMLSpanElement }[] = [];
@@ -978,13 +979,15 @@ export class Hud {
         // 說明裡的傷害／治療量用這個技能的有效攻擊力（屬性點依傷害類型加成，見 data/attributes.ts atkFor）
         const hero: Hero = { ...cur, atk: atkFor(cur, def.key) };
         const lv = hero.skillLevels[def.key] ?? 0;
-        const lvText = leveled ? (lv > 0 ? `Lv ${lv}` : '未學') : '';
+        const lvText = leveled && slotDef ? (lv > 0 ? `Lv ${lv}/${slotDef.maxLevel}` : '未學') : '';
         // 置頂：目前傷害與冷卻（還沒學就顯示學了之後的數值）
         // 配點模式下還沒學的技能，只顯示「升到 Lv 1」那行（避免重複）
         let top = this.learnMode && leveled && lv === 0 ? '' : `<div class="tip-now">${lv === 0 && leveled ? '學習後：' : ''}${def.stats(hero, lv)}</div>`;
         if (this.learnMode && leveled && slotDef) {
           const need = levelNeededFor(slotDef, lv);
-          top += hero.level < need
+          top += lv >= slotDef.maxLevel
+            ? '<div class="tip-key">已滿級</div>'
+            : hero.level < need
             ? `<div class="tip-key">角色 ${need} 級才能${lv > 0 ? '升級' : '學'}</div>`
             : `<div class="tip-next">升到 Lv ${lv + 1}：${def.stats(hero, lv + 1)}</div>`;
         }
@@ -1254,16 +1257,23 @@ export class Hud {
       s.btn.classList.toggle('disabled', !hero.alive || lv === 0);
       const manual = s.leveled && hero.autoCast[s.def.key] === false;
       s.btn.classList.toggle('manual', manual);
-      const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `${manual ? '手動' : '自動'} Lv${lv}`;
-      if (s.tag.textContent !== tagText) s.tag.textContent = tagText;
-      // 配點模式：可以升級的技能顯示「＋」
+      // 配點模式：可以升級的技能顯示「＋」；升滿的顯示「已滿級」
       const sd = s.leveled ? HERO_SKILLS[hero.kind].find((x) => x.key === s.def.key) : undefined;
+      const maxed = !!sd && lv >= sd.maxLevel;
+      // 技能欄等級：x/10（絕招 x/6）
+      const tagText = lv < 0 ? '自動' : lv === 0 ? '未學' : `${manual ? '手動' : '自動'} ${lv}/${sd?.maxLevel ?? '?'}`;
+      if (s.tag.textContent !== tagText) s.tag.textContent = tagText;
       const canLearn = this.learnMode && !!sd && hero.skillPoints > 0 && hero.level >= levelNeededFor(sd, Math.max(0, lv))
-        && (sd.maxLevel === undefined || lv < sd.maxLevel);
+        && lv < sd.maxLevel;
       s.btn.classList.toggle('learnable', canLearn);
+      s.btn.classList.toggle('maxed', maxed);
     }
     if (this.learnMode && hero.skillPoints <= 0) this.toggleLearn(false);
-    this.setUnspentPoints(hero.skillPoints);
+    const canSpend = HERO_SKILLS[hero.kind].some((sd) => {
+      const l = hero.skillLevels[sd.key] ?? 0;
+      return l < sd.maxLevel && hero.level >= levelNeededFor(sd, l);
+    });
+    this.setUnspentPoints(hero.skillPoints, canSpend);
 
     this.updateStatus(collectStatuses(hero, t));
 

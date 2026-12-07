@@ -74,10 +74,10 @@ export class SkillPanel {
       const lv = h.skillLevels[sk.key] ?? 0;
       const need = levelNeededFor(sk, lv);
       const locked = h.level < need;
-      const capped = sk.maxLevel !== undefined && lv >= sk.maxLevel;
+      const capped = lv >= sk.maxLevel;
       const canLearn = h.skillPoints > 0 && !capped && !locked;
-      const pips = `<b class="sp-lvnum">${lv > 0 ? `Lv ${lv}` : '未學'}</b>`;
-      const nextText = capped ? '已達最高等級' : locked ? `角色 ${need} 級才能${lv > 0 ? '升級' : '學'}` : `下一級：${levelEffect(sk.key, lv + 1)}`;
+      const pips = `<b class="sp-lvnum">${lv > 0 ? `Lv ${lv}/${sk.maxLevel}` : `未學（上限 ${sk.maxLevel}）`}</b>`;
+      const nextText = capped ? '已滿級' : locked ? `角色 ${need} 級才能${lv > 0 ? '升級' : '學'}` : `下一級：${levelEffect(sk.key, lv + 1)}`;
       return `
         <div class="sp-row ${lv === 0 ? 'unlearned' : ''}">
           <div class="sp-icon" style="background-image:url(${d?.icon ?? ''})"></div>
@@ -86,7 +86,9 @@ export class SkillPanel {
             <div class="sp-now">目前：${levelEffect(sk.key, lv)}</div>
             <div class="sp-next">${nextText}</div>
           </div>
-          <button type="button" class="sp-plus" data-skill="${sk.key}" ${canLearn ? '' : 'disabled'} aria-label="升級">＋</button>
+          ${capped
+            ? '<button type="button" class="sp-plus sp-maxed" disabled aria-label="已滿級">已滿級</button>'
+            : `<button type="button" class="sp-plus" data-skill="${sk.key}" ${canLearn ? '' : 'disabled'} aria-label="升級">＋</button>`}
         </div>`;
     }).join('');
   }
