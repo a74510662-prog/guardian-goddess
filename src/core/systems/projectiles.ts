@@ -1,10 +1,12 @@
 import { DT } from '../constants';
 import { ARCHER, FIRE_MAGE, KNIGHT_LEON, skillLevelMult, skillLvOf } from '../data/heroes';
 import { dist } from '../math';
-import type { Enemy, Projectile } from '../types';
+import type { Enemy, Hero, Projectile } from '../types';
 import { damageSummon, findTargetableSummon } from './summons';
 import { applyMageBurn, damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
-import { fireballIgnites } from './talent-fx';
+import { fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
+import { areaMultFor } from '../data/skill-tags';
+import { durMult } from './talent-fx';
 
 export function updateProjectiles(ctx: Ctx): void {
   const s = ctx.s;
@@ -130,11 +132,15 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
   const st = KNIGHT_LEON.shieldThrow;
   const owner = findHero(s, p.ownerId);
   if (!owner || !owner.alive || now >= p.expireAt) return false;
+  const tt = shieldThrowTalent(owner);
   if (p.returning) {
     const dx = owner.x - p.x;
     const dy = owner.y - p.y;
     const len = Math.hypot(dx, dy) || 1;
-    if (len <= owner.radius + 0.4) return false;
+    if (len <= owner.radius + 0.4) {
+      shieldCaught(ctx, p, owner, tt);
+      return false;
+    }
     p.vx = (dx / len) * p.speed;
     p.vy = (dy / len) * p.speed;
   }
@@ -145,18 +151,42 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
     p.hitIds = [];
   }
   const hit = p.hitIds ?? (p.hitIds = []);
+  // 重盾之魂：護甲越高路線越寬（最多 2 倍）；有範圍標籤後也吃範圍加成
+  const hitR = st.hitRadius * tt.widthMult * areaMultFor(owner, 'shieldThrow');
+  const knock = st.knockback + tt.knock;
+  const stun = st.stun + tt.stun;
   for (const e of s.enemies) {
     if (e.hp <= 0 || hit.includes(e.id)) continue;
-    if (dist(p.x, p.y, e.x, e.y) - e.radius > st.hitRadius) continue;
+    if (dist(p.x, p.y, e.x, e.y) - e.radius > hitR) continue;
     hit.push(e.id);
-    const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult, true, p.flatDmg ?? 0);
-    damageEnemy(ctx, e, amount, crit, {
-      time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow',
-      knock: p.returning || st.knockback <= 0 ? undefined : { dx: p.vx, dy: p.vy, speed: st.knockback },
-      stun: p.returning || st.stun <= 0 ? undefined : st.stun,
-    });
+    shieldHit(ctx, p, owner, tt, e, !p.returning && knock > 0 ? { dx: p.vx, dy: p.vy, speed: knock } : undefined, !p.returning && stun > 0 ? stun : undefined);
   }
   return true;
+}
+
+/** 飛盾打中一隻：攻擊力部分＋天賦轉換（護甲 × 比例、破甲重擊看破防層數、守護者之怒） */
+function shieldHit(ctx: Ctx, p: Projectile, owner: Hero, tt: ReturnType<typeof shieldThrowTalent>, e: Enemy,
+  knock?: { dx: number; dy: number; speed: number }, stun?: number): void {
+  const now = ctx.s.time;
+  const stacks = isBroken(e, now) ? e.brkStacks : 0;
+  const flat = (p.flatDmg ?? 0) + Math.max(0, owner.armor) * (tt.armorRatio + tt.smash * stacks);
+  const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult, true, flat);
+  damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow', knock, stun });
+}
+
+/** 飛盾回到手上：鐵壁迴響（護甲加成 4 秒）、彈射（多彈向附近敵人，每隻一次） */
+function shieldCaught(ctx: Ctx, p: Projectile, owner: Hero, tt: ReturnType<typeof shieldThrowTalent>): void {
+  const now = ctx.s.time;
+  if (tt.echo > 0) owner.echoUntil = now + THROW_TALENT.echoDuration * durMult(owner);
+  if (tt.ricochet <= 0) return;
+  const cands = ctx.s.enemies
+    .filter((e) => e.hp > 0 && e.inside && dist(owner.x, owner.y, e.x, e.y) - e.radius <= THROW_TALENT.ricochetRange)
+    .sort((a, b) => dist(owner.x, owner.y, a.x, a.y) - dist(owner.x, owner.y, b.x, b.y))
+    .slice(0, tt.ricochet);
+  for (const e of cands) {
+    shieldHit(ctx, p, owner, tt, e);
+    ctx.events.push({ type: 'shieldThrow', time: now, heroId: owner.id, projectileId: p.id, dirX: e.x - owner.x, dirY: e.y - owner.y });
+  }
 }
 
 /** 弓箭手的箭：追蹤目標。普通箭打一次就消失；索命箭打 3 次（目標死了就在攻擊範圍內找最近的敵人打剩下的次數）。回傳 false＝消失 */

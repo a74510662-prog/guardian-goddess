@@ -232,6 +232,7 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy, time = Infinit
   switch (skill) {
     case 'slash': return isBroken(e, time) ? 0.02 * tl(h, KNIGHT_BASIC, 'seeThrough') : 0;
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
+    case 'shieldThrow': return 0.02 * tl(h, KNIGHT_THROW, 'heavyShield');
     case 'fireArrow': return 0.02 * tl(h, MAGE_ARROW, 'precise');
     case 'fireStorm': return 0.02 * tl(h, MAGE_STORM, 'scorchWind');
     case 'fireNova': return 0.02 * tl(h, MAGE_NOVA, 'searPain');
@@ -325,9 +326,11 @@ export function retaliateRatio(h: Pick<Hero, 'talents'>): number {
 }
 
 /** 騎士天賦的護甲倍率（recomputeStats 每 tick 套用）：鐵壁（舉盾中） */
-export function knightArmorMult(h: Pick<Hero, 'talents' | 'guardUntil'>, now: number): number {
+export function knightArmorMult(h: Pick<Hero, 'talents' | 'guardUntil' | 'echoUntil'>, now: number): number {
   let m = 1;
   if (now < h.guardUntil) m += GUARD_TALENT.ironWallPerLv * tl(h, KNIGHT_GUARD, 'ironWall');
+  // 鐵壁迴響（飛盾回到手上後 4 秒）
+  if (now < h.echoUntil) m += THROW_TALENT.echoPerLv * tl(h, KNIGHT_THROW, 'wallEcho');
   return m;
 }
 
@@ -336,4 +339,32 @@ export function knightRegenAdd(h: Pick<Hero, 'talents' | 'guardUntil' | 'maxHp'>
   let r = 0;
   if (now < h.guardUntil) r += h.maxHp * GUARD_TALENT.toughHeartPerLv * tl(h, KNIGHT_GUARD, 'toughHeart');
   return r;
+}
+
+// ---------- 騎士團長・技能 2「飛盾投擲」（增傷一律看護甲） ----------
+const KNIGHT_THROW = 'knightLeon.skill2';
+
+/** 飛盾天賦數值（草案；震盪的擊退初速 4、僵直 0.5 秒＝原本體效果；彈射找目標範圍是暫定） */
+export const THROW_TALENT = {
+  concussKnock: 4, concussStun: 0.5, stunPerLv: 0.2,
+  rimPerLv: 0.1, weightPerLv: 0.3, smashPerLv: 0.02,
+  soulPer10: 0.05, soulCap: 2, ricochetRange: 8, echoPerLv: 0.03, echoDuration: 4,
+} as const;
+
+export function shieldThrowTalent(h: Pick<Hero, 'talents' | 'armor'>): {
+  knock: number; stun: number; extraShields: number; armorRatio: number; smash: number; widthMult: number; ricochet: number; echo: number;
+} {
+  const T = THROW_TALENT;
+  const concuss = tl(h, KNIGHT_THROW, 'concuss') > 0;
+  return {
+    knock: concuss ? T.concussKnock : 0,
+    stun: concuss ? T.concussStun + T.stunPerLv * tl(h, KNIGHT_THROW, 'stun') : 0,
+    extraShields: tl(h, KNIGHT_THROW, 'multiShield'),
+    // 精鋼盾緣＋鋼鐵重量：每次命中加護甲 × 比例
+    armorRatio: T.rimPerLv * tl(h, KNIGHT_THROW, 'steelRim') + T.weightPerLv * tl(h, KNIGHT_THROW, 'steelWeight'),
+    smash: T.smashPerLv * tl(h, KNIGHT_THROW, 'armorSmash'),
+    widthMult: tl(h, KNIGHT_THROW, 'shieldSoul') > 0 ? Math.min(T.soulCap, 1 + T.soulPer10 * Math.floor(Math.max(0, h.armor) / 10)) : 1,
+    ricochet: tl(h, KNIGHT_THROW, 'ricochet'),
+    echo: T.echoPerLv * tl(h, KNIGHT_THROW, 'wallEcho'),
+  };
 }

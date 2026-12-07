@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -655,7 +655,8 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const dy = best.y - h.y;
   const base = Math.atan2(dy, dx);
   // 投射物 +N（投射物標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
-  const n = 1 + countExtraFor(h, 'shieldThrow');
+  // 多重飛盾（天賦）和投射物 +N 疊加
+  const n = 1 + countExtraFor(h, 'shieldThrow') + shieldThrowTalent(h).extraShields;
   // 守護者之怒：盾放下後的下一次飛盾，每次命中加上生命上限 ×3%／級（用掉就沒了）
   const flat = h.wrathFlat;
   h.wrathFlat = 0;
