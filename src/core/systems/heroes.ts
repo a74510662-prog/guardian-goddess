@@ -697,7 +697,7 @@ function updatePriest(ctx: Ctx, h: Hero): void {
 
   // 技能（含絕招）：冷卻好＋範圍內有敵人就放；兩個法術之間至少隔 spellGap 秒（手動按的不受限）
   if (now >= (h.skillReadyAt.spell ?? 0) || h.castQueue !== null) {
-    if (castSanctuary(ctx, h, enemyNear) || castHolyBeam(ctx, h) || castHealWind(ctx, h, enemyNear) || castSmite(ctx, h)) {
+    if (castSanctuary(ctx, h, enemyNear) || castHolyBeam(ctx, h, enemyNear) || castHealWind(ctx, h, enemyNear) || castSmite(ctx, h)) {
       h.skillReadyAt.spell = now + FIRE_MAGE.spellGap;
     }
   }
@@ -721,14 +721,13 @@ function updatePriest(ctx: Ctx, h: Hero): void {
   ctx.events.push({ type: 'priestBolt', time: now, heroId: h.id, projectileId: id });
 }
 
-/** 聖光束：範圍內有敵人就放，治療範圍內所有英雄（女神只回 2%） */
-function castHolyBeam(ctx: Ctx, h: Hero): boolean {
+/** 聖光束：冷卻好＋附近（普攻射程內）有敵人就放，跟其他技能一致（2026-12-07）；治療範圍內所有英雄（女神只回 2%） */
+function castHolyBeam(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const now = ctx.s.time;
   const B = PRIEST.holyBeam;
   const lv = h.skillLevels.holyBeam ?? 0;
-  if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0)) return false;
+  if (lv <= 0 || !wants(h, 'holyBeam') || now < (h.skillReadyAt.holyBeam ?? 0) || !enemyNear) return false;
   const radius = B.radius * areaMultFor(h, 'holyBeam');
-  if (enemiesInRange(ctx, h.x, h.y, radius).length === 0) return false;
   const amount = atkFor(h, 'holyBeam') * B.healMult * skillLevelMult(lv);
   const targets = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= radius);
   for (const o of targets) healHero(ctx, h, 'holyBeam', o, amount);
@@ -748,7 +747,7 @@ function castHolyBeam(ctx: Ctx, h: Hero): boolean {
   return true;
 }
 
-/** 懲戒術：落在範圍內敵人最密集的地方；聖光束等級越高傷害越高 */
+/** 懲戒術：落在範圍內敵人最密集的地方（2026-12-07：本體只剩範圍傷害，僵直與聖光束聯動移到天賦） */
 function castSmite(ctx: Ctx, h: Hero): boolean {
   const now = ctx.s.time;
   const S = PRIEST.smite;
@@ -771,7 +770,7 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   for (const e of ctx.s.enemies) {
     if (e.hp <= 0 || dist(best.x, best.y, e.x, e.y) - e.radius > sr) continue;
     const { amount, crit } = rollDamage(ctx, atkFor(h, 'smite'), mult);
-    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: 0.2 });
+    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite' });
   }
   h.skillReadyAt.smite = now + cdOf(h, 'smite', S.cooldown);
   h.facing = best.x >= h.x ? 1 : -1;
@@ -779,10 +778,10 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   return true;
 }
 
-/** 懲戒術的傷害倍率（技能等級＋聖光束等級加成） */
+/** 懲戒術的傷害倍率（技能等級） */
 export function smiteMult(h: Pick<Hero, 'skillLevels'>): number {
   const S = PRIEST.smite;
-  return S.damageMult * skillLevelMult(Math.max(1, h.skillLevels.smite ?? 1)) * (1 + S.smiteBonusPerBeam * (h.skillLevels.holyBeam ?? 0));
+  return S.damageMult * skillLevelMult(Math.max(1, h.skillLevels.smite ?? 1));
 }
 
 /** 治癒之風：範圍內有敵人就放。先跳生命比例最低的友方，之後在角色之間輪流跳，共 5 次；只有自己一人時只跳一次 */

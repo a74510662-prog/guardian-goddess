@@ -130,11 +130,6 @@ function collectStatuses(hero: Hero, t: number): StatusEntry[] {
     out.push({ id: 'heavy', type: 'passive', icon: STATUS_SVG.heavy, name: '聖劍重擊',
       desc: `每第 ${sl.heavyEvery} 下聖劍橫斬是重擊：傷害 ×${sl.heavyMult}，並擊退＋僵直 ${sl.stun} 秒<br>目前累積 ${n} / ${sl.heavyEvery} 下`, label: `${n}/${sl.heavyEvery}` });
   }
-  const beam = hero.skillLevels.holyBeam ?? 0;
-  if (hero.kind === 'priest' && beam > 0) {
-    out.push({ id: 'beamBonus', type: 'passive', icon: ICONS.holyBeam, name: '聖光加持',
-      desc: `聖光束每一級讓懲戒術傷害 +${pct(PRIEST.smite.smiteBonusPerBeam)}，目前 +${pct(PRIEST.smite.smiteBonusPerBeam * beam)}`, label: `Lv${beam}` });
-  }
   const stoneDesc = hero.physBonus > 0 ? `<br>元素石合計：物理技能每次傷害 +${hero.physBonus}` : '';
   if (hero.elemFire) {
     const E = ELEMENT_STONE;
@@ -229,13 +224,13 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
       {
         key: 'holyBeam', icon: ICONS.holyBeam, name: P.holyBeam.name, tag: '招牌技', signature: true,
         stats: (hero, lv) => `治療 <b>${heal(hero, P.holyBeam.healMult, lv)}</b>｜女神 <b>${Math.max(1, Math.round(heal(hero, P.holyBeam.healMult, lv) * P.holyBeam.goddessRatio))}</b>｜冷卻 <b>${cdOf(P.holyBeam.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `治療周圍 ${P.holyBeam.radius} 公尺內的友方；女神只回一般角色的 ${P.holyBeam.goddessRatio * 100}%。等級越高，懲戒術傷害越高。`,
+        desc: () => `治療周圍 ${P.holyBeam.radius} 公尺內的友方（附近有敵人時施放）；女神只回一般角色的 ${P.holyBeam.goddessRatio * 100}%。`,
         cooldown: ready('holyBeam', P.holyBeam.cooldown),
       },
       {
         key: 'smite', icon: ICONS.smite, name: P.smite.name, tag: '技能',
         stats: (hero, lv) => `傷害 <b>${Math.round(hero.atk * smiteMult({ skillLevels: { ...hero.skillLevels, smite: Math.max(1, lv) } }))}</b>｜冷卻 <b>${cdOf(P.smite.cooldown)(hero, lv)}</b> 秒`,
-        desc: () => `聖光落在 ${P.smite.range} 公尺內敵人最多的地方，打半徑 ${P.smite.radius} 公尺內所有敵人。聖光束每 1 級，傷害再 +${P.smite.smiteBonusPerBeam * 100}%。`,
+        desc: () => `聖光落在 ${P.smite.range} 公尺內敵人最多的地方，打半徑 ${P.smite.radius} 公尺內所有敵人。`,
         cooldown: ready('smite', P.smite.cooldown),
       },
       {

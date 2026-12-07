@@ -379,8 +379,8 @@ export const PRIEST = {
   basic: { name: '聖光彈', interval: 0.45, range: 7, damageMult: 1.0, projectileSpeed: 15 },
   /** 聖光束：治療範圍內的友方（含召喚物）；女神只回一般角色的 2%（使用者特例） */
   holyBeam: { name: '聖光束', cooldown: 8, radius: 7, healMult: 1.6, goddessRatio: 0.02 },
-  /** 懲戒術：對目標周圍的敵人造成傷害；聖光束每級再加 smiteBonusPerBeam 倍 */
-  smite: { name: '懲戒術', cooldown: 5, range: 8, radius: 2.8, damageMult: 2.0, smiteBonusPerBeam: 0.12 },
+  /** 懲戒術：對目標周圍的敵人造成傷害（2026-12-07：命中僵直、聖光束等級聯動都移到天賦） */
+  smite: { name: '懲戒術', cooldown: 5, range: 8, radius: 2.8, damageMult: 2.0 },
   /** 治癒之風：連鎖跳 5 次（一人時只跳一次）；跳躍範圍＝攻擊範圍 × 2 */
   healWind: { name: '治癒之風', cooldown: 12, hops: 5, hopGap: 0.22, healMult: 1.0 },
   /** 絕招・神聖祝福：補滿生命並無敵 8 秒 */

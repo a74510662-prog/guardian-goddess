@@ -352,8 +352,8 @@ export class CharacterScreen {
             ${this.mode === 'storage' ? '' : `<div class="cs-head">技能 <small>標籤決定裝備詞條能不能套用；虛線框＝裝備／天賦追加</small></div>
             ${this.hero === 'priest' ? `
             <div class="cs-skill"><b>${PRIEST.basic.name}</b>${tg('holyBolt')}（普攻・自動）射向最近的敵人，攻擊力 × ${PRIEST.basic.damageMult}，聖屬性</div>
-            <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>${tg('holyBeam')}（招牌・自動）治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
-            <div class="cs-skill"><b>${PRIEST.smite.name}</b>${tg('smite')}（自動）聖光落在敵群，攻擊力 × ${PRIEST.smite.damageMult}，聖光束每級再 +${PRIEST.smite.smiteBonusPerBeam * 100}%，冷卻 ${+(PRIEST.smite.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.holyBeam.name}</b>${tg('holyBeam')}（招牌・自動）附近有敵人時治療周圍 ${PRIEST.holyBeam.radius} 公尺內的友方，攻擊力 × ${PRIEST.holyBeam.healMult}；女神只回 ${PRIEST.holyBeam.goddessRatio * 100}%，冷卻 ${+(PRIEST.holyBeam.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
+            <div class="cs-skill"><b>${PRIEST.smite.name}</b>${tg('smite')}（自動）聖光落在敵群，攻擊力 × ${PRIEST.smite.damageMult}，冷卻 ${+(PRIEST.smite.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${PRIEST.healWind.name}</b>${tg('healWind')}（自動）金色光流在友方之間連鎖跳 ${PRIEST.healWind.hops} 次，每跳攻擊力 × ${PRIEST.healWind.healMult}，冷卻 ${+(PRIEST.healWind.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>
             <div class="cs-skill"><b>${PRIEST.sanctuary.name}</b>${tg('sanctuary')}（大招・自動／按 R 指定，${ULT_UNLOCK_LEVEL} 級可學、每 ${ULT_UNLOCK_LEVEL} 級可升 1 級）補滿一位友方的生命並無敵 ${PRIEST.sanctuary.duration} 秒，冷卻 ${+(PRIEST.sanctuary.cooldown * (1 - st.cdr)).toFixed(1)} 秒</div>` : this.hero === 'archer' ? `
             <div class="cs-skill"><b>${ARCHER.basic.name}</b>${tg('arrow')}（普攻・自動）射向最近的敵人，攻擊力 × ${ARCHER.basic.damageMult}；裝備元素石時帶燃燒／凍結</div>
