@@ -330,9 +330,6 @@ export class Hub {
       </div>
       <div class="hub-mapwrap">
         <div class="hub-map">
-          <svg class="hub-map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points="${STAGES.filter((x) => !x.hub).sort((p, q) => p.chapter - q.chapter).map((x) => `${x.x},${x.y}`).join(' ')}" />
-          </svg>
           ${fog}
           ${nodes}
         </div>
