@@ -830,7 +830,8 @@ function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   if (!target) target = inRange.filter((o) => o.id !== h.id).sort((a, b) => hpRatio(a) - hpRatio(b))[0] ?? h;
   h.castTx = h.castTy = null;
   healHero(ctx, h, 'sanctuary', target, target.maxHp);
-  target.invulnUntil = now + U.duration;
+  // 無敵時間：本體 3 秒；天賦「恩典延長」接戰鬥時加在這裡，總長不超過 maxDuration（6 秒）
+  target.invulnUntil = now + Math.min(U.maxDuration, U.duration);
   h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown);
   if (target.id !== h.id) h.facing = target.x >= h.x ? 1 : -1;
   ctx.events.push({ type: 'sanctuary', time: now, heroId: h.id, targetId: target.id, until: target.invulnUntil });

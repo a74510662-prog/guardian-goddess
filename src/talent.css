@@ -109,9 +109,10 @@
 .tl-test span { font-size: 11px; color: var(--t-warn, #c0602a); font-weight: 700; margin-right: auto; white-space: nowrap; }
 .tl-test button { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 7px; cursor: pointer; border: 1.5px solid var(--t-warn, #c0602a); background: var(--t-panel); color: var(--t-warn, #c0602a); }
 .tl-test button:disabled { opacity: 0.45; cursor: not-allowed; }
+.tl-test .tl-br { flex-basis: 100%; height: 0; }
 .tl-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tl-slot {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 46px;
   padding: 4px; border-radius: 10px; border: 2px dashed var(--t-line); background: var(--t-panel); color: var(--t-sub);
   font: inherit; font-size: 12px; text-align: center;
 }

@@ -402,7 +402,8 @@ export const PRIEST = {
   /** 治癒之風：連鎖跳 5 次（一人時只跳一次）；跳躍範圍＝攻擊範圍 × 2 */
   healWind: { name: '治癒之風', cooldown: 12, hops: 5, hopGap: 0.22, healMult: 1.0 },
   /** 絕招・神聖祝福：補滿生命並無敵 8 秒 */
-  sanctuary: { name: '神聖祝福', cooldown: 60, duration: 8 },
+  /** 2026-12-07 使用者：無敵時間 8 秒太久 → 本體 3 秒；天賦「恩典延長」每級 +0.6 秒，最多到 6 秒（sanctuaryMaxDuration） */
+  sanctuary: { name: '神聖祝福', cooldown: 60, duration: 3, maxDuration: 6 },
 };
 
 /** 治癒之風的跳躍範圍（攻擊範圍的 2 倍） */

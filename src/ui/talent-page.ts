@@ -24,7 +24,7 @@ const TOUCH_TAP_ADDS = true;
 /** 測試用點數按鈕（場外等級做好後拿掉） */
 const TEST_POINT_STEP = 10;
 /** 共用路線的程式替代圖示（批次019 GPT 圖交來前） */
-const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️', archer: '🧭' };
+const COMMON_ICON: Partial<Record<HeroKind, string>> = { fireMage: '📘', knightLeon: '🛡️', archer: '🧭', priest: '🕊️' };
 
 /**
  * 節點圖示：有 GPT 圖（node.icon）就用圖，沒有就用程式替代（名稱前兩個字，底色依路線）。
@@ -356,14 +356,14 @@ export class TalentPage {
             <button type="button" class="hub-btn small tl-reset${this.confirmReset ? ' confirm' : ''}">${this.confirmReset ? '確定全部重置？' : '全部重置'}</button>
             <div class="tl-test" title="場外等級還沒做，先用這兩個按鈕測試"><span>測試用點數</span>
               <button type="button" class="tl-test-add"${st.points >= TALENT_POINT_CAP ? ' disabled' : ''}>＋${TEST_POINT_STEP} 點</button>
-              <button type="button" class="tl-test-zero">歸零</button></div>
+              <button type="button" class="tl-test-zero">歸零</button>
+              <i class="tl-br"></i><span class="tl-test-rb" title="轉生還沒做，先用這兩個按鈕測試借用格解鎖與突破">測試用轉生 <b>${rebirths}</b> 次</span>
+              <button type="button" class="tl-rb-sub"${rebirths <= 0 ? ' disabled' : ''}>－1</button>
+              <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>
           </div>
           <div class="hub-box tl-borrow-box">
             <div class="hub-box-title">借用格 <small>借其他職業已精通的路線</small></div>
             ${this.slotsHtml()}
-            <div class="tl-test" title="轉生還沒做，先用這兩個按鈕測試借用格解鎖與突破"><span>測試用轉生 <b>${rebirths}</b> 次</span>
-              <button type="button" class="tl-rb-sub"${rebirths <= 0 ? ' disabled' : ''}>－1</button>
-              <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>
           </div>
           <div class="hub-box tl-detail"></div>
         </div>
