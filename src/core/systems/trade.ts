@@ -1,6 +1,7 @@
 // 交易與裝備：向商人買賣、使用消耗品、向女神祈求服務、在倉庫與裝備欄之間搬東西。
 // 全部經由指令進入規則層。只有「裝備欄」（6 格，道具、防具、武器共用）裡的東西會生效。
 // 2026-12-03 使用者定：裝備欄不限制數量，同類型、同一件裝備都可以重複裝（武器也可以裝好幾把），數值全部疊加。
+import { commonTalentStats } from './talent-fx';
 import { GUARDIAN, regenUpgradeCost } from '../constants';
 import {
   BUFFS, GODDESS, GODDESS_RANGE, ITEMS, SHOP_NAMES, SHOP_RANGE, SHOP_STOCK, computeStats, sellPrice,
@@ -52,6 +53,14 @@ export function recomputeStats(ctx: Ctx, h: Hero): void {
   h.statusResist = st.statusResist;
   h.mdef = st.mdef;
   h.procBonus = st.procBonus;
+  // 天賦共用路線（2026-12-07，學者之道；借用格戴著也算）
+  const tc = commonTalentStats(h);
+  h.elemDmg = { ...h.elemDmg, fire: h.elemDmg.fire + tc.fireDmg };
+  h.cdr += tc.cdr;
+  h.critBonus += tc.crit;
+  h.spellDmg += tc.spellDmg;
+  h.skillLvBonus = tc.skillLv;
+  h.areaMult += tc.area;
 }
 
 type Say = (m: string) => void;

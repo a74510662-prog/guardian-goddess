@@ -8,7 +8,7 @@ import { FIRE_MAGE, skillLevelMult, skillLv } from '../data/heroes';
 import { dist } from '../math';
 import type { Enemy, EntityId, Hero, Summon } from '../types';
 import { applyMageBurn, damageEnemy, findEnemy, findHero, rollDamage, type Ctx } from './combat';
-import { phoenixTalent } from './talent-fx';
+import { durMult, phoenixTalent } from './talent-fx';
 
 const P = FIRE_MAGE.phoenix;
 
@@ -24,7 +24,7 @@ export function summonPhoenix(ctx: Ctx, h: Hero, x: number, y: number): Summon {
   const hp = Math.round(h.maxHp * P.hpRatio * tf.hpMult);
   const m: Summon = {
     id: s.nextId++, kind: 'phoenix', ownerId: h.id, x, y, px: x, py: y,
-    hp, maxHp: hp, phase: 'alive', phaseEndsAt: now + P.duration + tf.extraDuration, facing: h.facing,
+    hp, maxHp: hp, phase: 'alive', phaseEndsAt: now + (P.duration + tf.extraDuration) * durMult(h), facing: h.facing,
     targetId: 0, ax: x, ay: y, nextShotAt: now + 0.5, nextHitAt: now + P.hitTick,
   };
   s.summons.push(m);
@@ -133,7 +133,7 @@ function rebirth(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
   if (owner) m.maxHp = Math.round(owner.maxHp * P.hpRatio * tf.hpMult);
   m.hp = m.maxHp;
   m.phase = 'alive';
-  m.phaseEndsAt = now + P.duration + tf.extraDuration;
+  m.phaseEndsAt = now + (P.duration + tf.extraDuration) * durMult(owner);
   // 天賦「浴火爆炸」：半徑＋傷害
   const radius = P.rebirthRadius + tf.blastRadiusAdd;
   m.nextShotAt = now + 0.5;

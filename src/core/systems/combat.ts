@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { MAGE_BURN, WILDFIRE, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { MAGE_BURN, WILDFIRE, armorPen, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -87,7 +87,9 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   const vuln = stormVuln(ctx, e);
   if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
-  if (e.armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + e.armor)));
+  // 天賦「弱點解析」：無視部分護甲
+  const armor = e.armor * (src ? 1 - armorPen(src) : 1);
+  if (armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + armor)));
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
   let shattered = false;
   let shatterBonus = 0;
@@ -239,8 +241,10 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   if (killer) {
     killer.gold += gold;
     killer.goldEarned += gold;
-    killer.exp += exp;
-    killer.stats.expEarned += exp;
+    // 天賦「學院典籍」：經驗加成
+    const gain = Math.round(exp * commonTalentStats(killer).expMult);
+    killer.exp += gain;
+    killer.stats.expEarned += gain;
     killer.kills += 1;
     checkLevelUp(ctx, killer);
     // 野怪：本場掉寶機率 +10%

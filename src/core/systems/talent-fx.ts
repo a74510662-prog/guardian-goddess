@@ -20,7 +20,7 @@ export const WILDFIRE = { radius: [1.6, 2.0, 2.4], dmg: [0.3, 0.45, 0.6] } as co
 export function mageBurnStats(h: Pick<Hero, 'talents'>): { ratio: number; duration: number; maxStacks: number } {
   return {
     ratio: MAGE_BURN.atkRatio * (1 + 0.1 * tl(h, MAGE_BASIC, 'deepBurn')),
-    duration: MAGE_BURN.duration + 0.6 * tl(h, MAGE_BASIC, 'longBurn'),
+    duration: (MAGE_BURN.duration + 0.6 * tl(h, MAGE_BASIC, 'longBurn')) * durMult(h),
     maxStacks: 1 + tl(h, MAGE_BASIC, 'burnStack'),
   };
 }
@@ -80,7 +80,7 @@ export function fireArrowShockStun(h: Pick<Hero, 'talents'>): number {
 }
 /** 焦土持續秒數（0＝沒點） */
 export function fireArrowScorch(h: Pick<Hero, 'talents'>): number {
-  return FIRE_ARROW_TALENT.scorchPerLv * tl(h, MAGE_ARROW, 'scorch');
+  return FIRE_ARROW_TALENT.scorchPerLv * tl(h, MAGE_ARROW, 'scorch') * durMult(h);
 }
 /** 第二輪 */
 export function fireArrowSecondVolley(h: Pick<Hero, 'talents'>): boolean {
@@ -108,6 +108,7 @@ export function fireStormTalent(h: Pick<Hero, 'talents'>): {
   const T = FIRE_STORM_TALENT;
   const inferno = tl(h, MAGE_STORM, 'infernoVortex');
   return {
+    // 長燃旋風；元素共振整段持續 ×（呼叫端用 durMult）
     extraDuration: T.durationPerLv * tl(h, MAGE_STORM, 'longStorm'),
     radiusMult: 1 + T.radiusPerLv * tl(h, MAGE_STORM, 'expand'),
     extraCount: tl(h, MAGE_STORM, 'twinStorm'),
@@ -174,6 +175,35 @@ export function phoenixTalent(h: Pick<Hero, 'talents'> | undefined): {
   };
 }
 
+// ---------- 火焰法師・共用「學者之道」（可借用：其他職業戴在借用格也生效） ----------
+const SCHOLAR = 'fireMage.common';
+
+/** 共用路線給的全身數值（recomputeStats 每次重算時加上去） */
+export function commonTalentStats(h: Pick<Hero, 'talents' | 'attrs'>): {
+  expMult: number; fireDmg: number; cdr: number; crit: number; spellDmg: number; skillLv: number; area: number;
+} {
+  return {
+    expMult: 1 + 0.02 * tl(h, SCHOLAR, 'tome'),
+    fireDmg: 0.03 * tl(h, SCHOLAR, 'fireAffinity'),
+    cdr: 0.02 * tl(h, SCHOLAR, 'meditate'),
+    crit: 0.015 * tl(h, SCHOLAR, 'insight'),
+    // 睿智之思：智力每 10 點，法術傷害每級 +1%
+    spellDmg: Math.floor((h.attrs.int ?? 0) / 10) * 0.01 * tl(h, SCHOLAR, 'inspiration'),
+    skillLv: tl(h, SCHOLAR, 'erudite'),
+    area: 0.04 * tl(h, SCHOLAR, 'attune'),
+  };
+}
+
+/** 弱點解析：無視敵人護甲的比例（草案寫「抗性」，敵人目前只有護甲 → 先當護甲穿透，暫定） */
+export function armorPen(h: Pick<Hero, 'talents'>): number {
+  return 0.07 * tl(h, SCHOLAR, 'weakness');
+}
+
+/** 元素共振：所有技能持續時間倍率 */
+export function durMult(h: Pick<Hero, 'talents'> | undefined): number {
+  return 1 + 0.04 * (h ? tl(h, SCHOLAR, 'resonance') : 0);
+}
+
 // ---------- 共用：各技能的增傷／暴擊（damageEnemy 每次命中呼叫） ----------
 
 /** 敵人是否燃燒中（法師燃燒或火原石燃燒都算） */
@@ -210,9 +240,11 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy): number {
 
 /** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
 export function talentCritDmgBonus(h: Hero, skill: string): number {
+  // 精煉詠唱（學者之道）：所有技能暴擊傷害
+  const all = 0.06 * tl(h, SCHOLAR, 'refined');
   switch (skill) {
-    case 'fireArrow': return 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
-    default: return 0;
+    case 'fireArrow': return all + 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
+    default: return all;
   }
 }
 

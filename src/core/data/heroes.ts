@@ -42,7 +42,7 @@ export type SkillLvHolder = { skillLevels: Record<string, number>; skillLvBonus?
 /**
  * 戰鬥用的技能等級：配點的等級＋天賦「技能等級 +N」（法師博學多聞，h.skillLvBonus）。
  * 還沒學（0 級）的技能不會因為加成變成會用。加成可以突破上限（技能 16、絕招 7；2026-12-07 使用者定）。
- * 2026-12-07：天賦效果還沒接戰鬥，skillLvBonus 目前一律 0；接博學多聞時在 recomputeStats 設定這個欄位即可。
+ * 2026-12-07：skillLvBonus 由 recomputeStats 依天賦（博學多聞）設定。
  * 借用技能（天賦格）固定 5 級、不吃這個加成（之後做關卡內借用時另外算，不要走這裡）。
  */
 export function skillLv(h: SkillLvHolder, key: string): number {

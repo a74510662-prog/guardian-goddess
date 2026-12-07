@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -285,7 +285,7 @@ function castFireStorm(ctx: Ctx, h: Hero): boolean {
     const id = ctx.s.nextId++;
     ctx.s.zones.push({
       id, kind: 'fireStorm', ownerId: h.id, x, y, px: x, py: y,
-      radius: fs.radius * areaMultFor(h, 'fireStorm') * tf.radiusMult, endAt: now + fs.duration + tf.extraDuration, nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
+      radius: fs.radius * areaMultFor(h, 'fireStorm') * tf.radiusMult, endAt: now + (fs.duration + tf.extraDuration) * durMult(h), nextTickAt: now + fs.tickInterval, tickInterval: fs.tickInterval,
       damageMult: fs.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'fireStorm'), speed: fs.speed, targetId: t.id,
       born: now, baseRadius: fs.radius * areaMultFor(h, 'fireStorm') * tf.radiusMult,
       ...(tf.growth > 0 ? { growth: tf.growth } : {}), ...(tf.pull > 0 ? { pull: tf.pull, slow: tf.slow } : {}),
@@ -420,11 +420,11 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
       if (tt.tauntEnemies) for (const e of near) {
-        e.tauntUntil = now + ta.duration;
+        e.tauntUntil = now + ta.duration * durMult(h);
         e.tauntBy = h.id;
         e.targetHeroId = h.id;
       }
-      h.guardUntil = now + ta.duration;
+      h.guardUntil = now + ta.duration * durMult(h);
       h.guardReduce = ta.reduce;
       h.skillReadyAt.taunt = now + tt.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'taunt'));
       ctx.events.push({
@@ -486,7 +486,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind'));
     if (near.length > 0) {
-      const duration = ww.duration + countExtraFor(h, 'whirlwind') * ww.tick;
+      const duration = (ww.duration + countExtraFor(h, 'whirlwind') * ww.tick) * durMult(h);
       h.spinUntil = now + duration;
       h.spinTickAt = now;
       h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'whirlwind'));
@@ -654,7 +654,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   // 藥水狂熱：範圍內有敵人就喝，攻速提升
   const flv = skillLv(h, 'frenzy');
   if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && near().length > 0) {
-    h.frenzyUntil = now + A.frenzy.duration;
+    h.frenzyUntil = now + A.frenzy.duration * durMult(h);
     h.frenzyBonus = frenzyBonus(flv);
     h.skillReadyAt.frenzy = now + A.frenzy.cooldown * (1 - cdrOf(h));
     ctx.events.push({ type: 'frenzy', time: now, heroId: h.id, until: h.frenzyUntil, bonus: h.frenzyBonus });
@@ -663,7 +663,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   // 大招・索命箭：範圍內有敵人就開啟，期間射出的箭都會追蹤、各打 3 次
   const dlv = skillLv(h, 'deathArrow');
   if (dlv > 0 && wants(h, 'deathArrow') && now >= (h.skillReadyAt.deathArrow ?? 0) && near().length > 0) {
-    h.deathMarkUntil = now + A.deathArrow.duration;
+    h.deathMarkUntil = now + A.deathArrow.duration * durMult(h);
     h.skillReadyAt.deathArrow = now + A.deathArrow.cooldown * (1 - cdrOf(h)) * skillCdMult(dlv);
     ctx.events.push({ type: 'deathMark', time: now, heroId: h.id, until: h.deathMarkUntil });
   }
@@ -948,7 +948,7 @@ function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   h.castTx = h.castTy = null;
   healHero(ctx, h, 'sanctuary', target, target.maxHp);
   // 無敵時間：本體 3 秒；天賦「恩典延長」接戰鬥時加在這裡，總長不超過 maxDuration（6 秒）
-  target.invulnUntil = now + Math.min(U.maxDuration, U.duration);
+  target.invulnUntil = now + Math.min(U.maxDuration, U.duration * durMult(h));
   h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown);
   if (target.id !== h.id) h.facing = target.x >= h.x ? 1 : -1;
   ctx.events.push({ type: 'sanctuary', time: now, heroId: h.id, targetId: target.id, until: target.invulnUntil });
