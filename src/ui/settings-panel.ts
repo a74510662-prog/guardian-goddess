@@ -5,6 +5,7 @@ import {
   DEFAULT_KEYS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, keyOf, resetKeys, setKey, setSetting, settings,
   type KeyAction, type Settings,
 } from '../settings';
+import { PAD_BUTTONS } from '../input/gamepad';
 import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
 
 export type SettingsTab = 'sound' | 'video' | 'game' | 'keys';
@@ -184,6 +185,12 @@ export class SettingsPanel {
       row('縮放視角', '', '<span class="set-key fixed">滾輪</span>'),
       row('關閉／暫停', '先關開著的視窗，沒有就暫停', '<span class="set-key fixed">Esc</span>'),
     ]);
+    // 2026-12-08 使用者：遊戲手把（按鈕跟著上面的鍵盤動作走，改鍵後手把照樣對應同一個動作）
+    const padCard = card('遊戲手把（接上就能用）', [
+      row('移動', '', '<span class="set-key fixed">左搖桿／十字鍵</span>'),
+      row('轉動／縮放視角', '左右轉視角、上下拉近拉遠', '<span class="set-key fixed">右搖桿</span>'),
+      ...PAD_BUTTONS.map((p) => row(p.act === 'Escape' ? '關閉／暫停' : actionName(p.act), '', `<span class="set-key fixed">${p.label}</span>`)),
+    ]);
     const msg = this.conflict
       ? `<div class="set-confirm">「${keyLabel(this.conflict.code)}」已經用在「${actionName(this.conflict.other)}」，要互換嗎？
           <span class="set-confirm-btns"><button type="button" class="set-btn" data-key-op="swap">互換</button><button type="button" class="set-btn" data-key-op="cancel">取消</button></span></div>`
@@ -196,7 +203,7 @@ export class SettingsPanel {
         return row(a.name, changed ? `預設：${keyLabel(DEFAULT_KEYS[a.id])}` : '',
           `<span class="set-key${cap ? ' wait' : ''}">${cap ? '請按新的按鍵…（Esc 取消）' : keyLabel(keys[a.id])}</span>
            <button type="button" class="set-btn" data-key="${a.id}">${cap ? '取消' : '修改'}</button>`);
-      }))).join('') + fixed;
+      }))).join('') + fixed + padCard;
   }
 
   // ---------------- 事件 ----------------

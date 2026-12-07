@@ -33,6 +33,7 @@ import { Hud } from './ui/hud';
 import { GameCursor } from './ui/cursor';
 import { SettingsPanel } from './ui/settings-panel';
 import { actionFor, onSettings, settings, type Settings } from './settings';
+import { GamepadInput } from './input/gamepad';
 import './settings.css';
 
 const gameCursor = new GameCursor();
@@ -75,6 +76,11 @@ async function boot(): Promise<void> {
   const input = new InputManager(stage);
   const hud = new Hud(app);
   hud.root.style.display = 'none';
+  // 2026-12-08 使用者：遊戲手把（左搖桿移動、按鈕對應快捷鍵、右搖桿轉視角／縮放）
+  const pad = new GamepadInput();
+  pad.onRotate = (rad) => { if (running) view.rotateRad(rad); };
+  pad.onZoom = (r) => { if (running) view.zoomScale(r); };
+  pad.onConnect = (_name, on) => { if (running) hud.toast(on ? '🎮 已連接手把' : '🎮 手把已中斷', on); };
   const bag = new BagPanel(app);
   const skillPanel = new SkillPanel(app);
   let dialog: TradeDialog | null = null;
@@ -348,7 +354,7 @@ async function boot(): Promise<void> {
   pauseScreen.innerHTML = `
     <div class="end-card pause-card">
       <div class="end-title">暫停</div>
-      <div class="end-sub">電腦：點地面移動（可按住跟著游標），或方向鍵<br>手機：按住畫面左側拖曳搖桿</div>
+      <div class="end-sub">電腦：點地面移動（可按住跟著游標），或方向鍵<br>手機：按住畫面左側拖曳搖桿<br>手把：左搖桿移動，Start 暫停／繼續（按鍵對照見 設定 › 操作）</div>
       <div class="end-buttons vertical">
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
@@ -846,6 +852,7 @@ async function boot(): Promise<void> {
       let steps = 0;
       while (acc >= DT && steps < MAX_STEPS_PER_FRAME * gameSpeed) {
         let [dx, dy] = input.direction();
+        if (dx === 0 && dy === 0 && input.enabled) [dx, dy] = pad.direction();
         // 方向鍵／搖桿是「畫面上」的方向，視角轉動後換算成地圖方向
         if (dx !== 0 || dy !== 0) {
           const yw = view.cameraYaw();
