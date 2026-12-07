@@ -1,5 +1,7 @@
 // 畫面層：讀規則層狀態做補幀，依事件的精確時間播放特效。
 // 只「讀」狀態，絕不修改規則層的資料。
+import { onSettings, settings, type Quality } from '../settings';
+import { fadeWithSetting } from './fx-settings';
 import * as THREE from 'three';
 import type { SpriteKey } from '../assets/manifest';
 import { DT } from '../core/constants';
@@ -195,6 +197,7 @@ export class GameView {
     spr.scale.set(height * FX[key].aspect, height, 1);
     spr.renderOrder = 6;
     spr.userData.tex = t;
+    fadeWithSetting(spr);
     return spr;
   }
   /** 殘影：複製目前這一格，留在原地淡出 */
@@ -437,8 +440,10 @@ export class GameView {
     this.container = container;
     const mobile = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ antialias: !mobile || devicePixelRatio < 2, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
-    this.renderer.shadowMap.enabled = true;
+    this.mobile = mobile;
+    this.quality = settings().quality;
+    this.renderer.setPixelRatio(this.pixelRatioFor(this.quality));
+    this.renderer.shadowMap.enabled = this.quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false; // 場景是靜態的，影子只算一次
     container.appendChild(this.renderer.domElement);
@@ -470,7 +475,38 @@ export class GameView {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+    onSettings((st) => this.setQuality(st.quality));
   }
+
+  private readonly mobile: boolean;
+  private quality: Quality;
+  /** 畫質（2026-12-08 設定頁）：低＝解析度 1 倍、無陰影；中＝最多 1.5 倍；高＝原本（電腦最多 2 倍、手機 1.75 倍） */
+  private pixelRatioFor(q: Quality): number {
+    if (q === 'low') return 1;
+    if (q === 'mid') return Math.min(devicePixelRatio, 1.5);
+    return Math.min(devicePixelRatio, this.mobile ? 1.75 : 2);
+  }
+
+  setQuality(q: Quality): void {
+    if (q === this.quality) return;
+    const shadowsWas = this.quality !== 'low';
+    this.quality = q;
+    this.renderer.setPixelRatio(this.pixelRatioFor(q));
+    const shadows = q !== 'low';
+    if (shadows !== shadowsWas) {
+      // 開關陰影要讓材質重新編譯
+      this.renderer.shadowMap.enabled = shadows;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
+      });
+    }
+    this.resize();
+  }
+
+  /** 英雄頭上名稱（main.ts 提供：本機英雄用玩家取的名字） */
+  heroLabel: (kind: string, playerId: number) => string = (kind) => kind;
 
   /** 開新的一局：重建場景物件 */
   reset(sim: Simulation, localPlayerId: number): void {
@@ -1712,6 +1748,8 @@ export class GameView {
   private readonly chargeTrail = new Map<number, number>();
 
   private shake(amount: number): void {
+    // 設定「畫面震動」關閉
+    if (!settings().shake) return;
     this.trauma = Math.min(0.8, this.trauma + amount);
   }
 
@@ -1726,10 +1764,20 @@ export class GameView {
 
   private updateOverlay(s: GameState): void {
     const ov = this.overlay;
+    const cfg = settings();
+    const heroById = new Map(s.heroes.map((h) => [h.id, h]));
     for (const [id, v] of this.heroVis) {
       const [sx, sy, vis] = this.toScreen(v.pos.x, v.unit.height * 0.75, v.pos.z);
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
+      // 2026-12-08 使用者：關卡內每位英雄頭上顯示血量（HP）；倒地時隱藏
+      const h = heroById.get(id);
+      const showBar = !!h && h.alive && (cfg.heroBar || cfg.heroName);
+      if (showBar && h) {
+        const [bx, by, bv] = this.toScreen(v.pos.x, v.unit.height + 0.12, v.pos.z);
+        ov.setHeroBar(id, bx, by, h.hp / h.maxHp, Math.ceil(h.hp), Math.round(h.maxHp), cfg.heroBar, cfg.heroBarNum,
+          cfg.heroName ? this.heroLabel(h.kind, h.playerId) : '', id === this.localHeroId, bv && v.unit.root.visible);
+      } else ov.hideHeroBar(id);
     }
     const byId = new Map(s.enemies.map((en) => [en.id, en]));
     for (const [id, v] of this.enemyVis) {
@@ -1741,7 +1789,9 @@ export class GameView {
       const e = v.deadAt < 0 ? byId.get(id) : undefined;
       if (e) {
         const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
-        ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level);
+        // 2026-12-08 設定頁：怪物頭上狀態（預設菁英／Boss／野怪，「一般怪物也顯示」打開才全部）
+        const tags = cfg.enemyStatus && (cfg.enemyStatusAll || e.elite || e.boss || e.camp) ? enemyStatusTags(e, s.time) : '';
+        ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level, tags);
         // 野豬突擊：衝刺時腳下揚起塵土
         if (this.vt < (this.chargeTrail.get(id) ?? 0) && Math.random() < 0.7) {
           this.burst(new THREE.Vector3(v.pos.x, 0.25, v.pos.z), 3, 2.5, 0xb8a888, 0x6a5a40, 0.5, false);
@@ -2873,4 +2923,20 @@ function opaqueAt(mesh: THREE.Mesh, uv: THREE.Vector2): boolean {
   const px = Math.min(a.w - 1, Math.floor(fu * a.w));
   const py = Math.min(a.h - 1, Math.floor((1 - uv.y) * a.h));
   return a.data[(py * a.w + px) * 4 + 3] > 60;
+}
+
+/** 怪物頭上的狀態小標（HTML）：燃燒、凍結、緩速、破防、聖痕、印記…（2026-12-08 設定頁） */
+function enemyStatusTags(e: Enemy, t: number): string {
+  const out: string[] = [];
+  const tag = (cls: string, text: string) => out.push(`<i class="st-${cls}">${text}</i>`);
+  const mb = e.mburnStacks > 0 && t < e.mburnUntil;
+  if (t < e.burnUntil || mb) tag('burn', mb && e.mburnStacks > 1 ? `燃燒×${e.mburnStacks}` : '燃燒');
+  if (t < e.frozenUntil) tag('ice', '凍結');
+  else if (t < e.slowUntil || t < e.zoneSlowUntil) tag('ice', '緩速');
+  if (e.brkStacks > 0 && t < e.brkUntil) tag('brk', `破防×${e.brkStacks}`);
+  if (e.hmStacks > 0 && t < e.hmUntil) tag('holy', `聖痕×${e.hmStacks}`);
+  if (t < e.markUntil) tag('mark', '索命');
+  if (t < e.gazeUntil) tag('mark', '凝視');
+  if (t < e.tauntUntil) tag('taunt', '嘲諷');
+  return out.join('');
 }

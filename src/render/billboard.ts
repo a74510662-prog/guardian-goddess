@@ -1,6 +1,7 @@
 // 永遠面向鏡頭的 2D 角色（billboard）。支援左右翻轉、閃白、染色、透明度。
 import * as THREE from 'three';
 import { SPRITES, type SpriteAsset, type SpriteKey } from '../assets/manifest';
+import { FLASH_GAIN } from './fx-settings';
 
 /** 角色動作：待機、走路、攻擊、施法（之後可再加受擊、死亡……） */
 /** 'throw'～'death' 是 Boss 獸人戰士專用（批次006） */
@@ -54,6 +55,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D map;
   uniform float flash;
+  uniform float flashGain;
   uniform float opacity;
   uniform float flip;
   uniform vec3 tint;
@@ -70,7 +72,7 @@ const fragmentShader = /* glsl */ `
     vec3 col = c.rgb * tint;
     float g = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(col, vec3(g), grey);
-    col = mix(col, vec3(1.0), flash);
+    col = mix(col, vec3(1.0), flash * flashGain);
     gl_FragColor = vec4(col, c.a * opacity);
     #include <colorspace_fragment>
   }
@@ -81,6 +83,7 @@ export function createBillboardMaterial(texture: THREE.Texture): THREE.ShaderMat
     uniforms: {
       map: { value: texture },
       flash: { value: 0 },
+      flashGain: FLASH_GAIN,
       opacity: { value: 1 },
       flip: { value: 0 },
       tint: { value: new THREE.Color(1, 1, 1) },

@@ -1,5 +1,6 @@
 // 程式產生的粒子：固定大小的池子，每幀在 CPU 更新後一次送進 GPU。
 import * as THREE from 'three';
+import { FX_ALPHA, FX_KEEP } from './fx-settings';
 
 export interface ParticleSpec {
   x: number;
@@ -37,13 +38,14 @@ const vertexShader = /* glsl */ `
 `;
 
 const fragmentShader = /* glsl */ `
+  uniform float uAlpha;
   varying float vAlpha;
   varying vec3 vColor;
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
     float a = smoothstep(0.5, 0.0, d);
     if (vAlpha * a < 0.01) discard;
-    gl_FragColor = vec4(vColor, vAlpha * a);
+    gl_FragColor = vec4(vColor, vAlpha * a * uAlpha);
     #include <colorspace_fragment>
   }
 `;
@@ -95,7 +97,7 @@ export class ParticleSystem {
     geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 300 } },
+      uniforms: { uScale: { value: 300 }, uAlpha: FX_ALPHA },
       vertexShader,
       fragmentShader,
       transparent: true,
@@ -113,6 +115,8 @@ export class ParticleSystem {
   }
 
   emit(p: ParticleSpec): void {
+    // 設定「特效數量」：減少／最低時隨機略過一部分粒子（只影響畫面）
+    if (FX_KEEP.value < 1 && Math.random() > FX_KEEP.value) return;
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.max;
     this.pos[i * 3] = p.x;

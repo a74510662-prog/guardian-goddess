@@ -500,7 +500,8 @@ html, body {
   /* 依螢幕大小縮放：所有尺寸用 em */
   /* 2026-12-04：大螢幕（2K、4K、超寬）上限放寬到 20px，避免東西太小、空隙太大 */
   /* 2026-12-04 使用者：介面縮小（原本約佔畫面三分之一）→ 約佔 20% */
-  font-size: clamp(7px, min(0.66vw, 1.22vh), 17px);
+  /* 2026-12-08 設定頁「介面大小」：乘上 --ui-zoom */
+  font-size: calc(clamp(7px, min(0.66vw, 1.22vh), 17px) * var(--ui-zoom, 1));
   --slot: 3.3em;
   pointer-events: auto;
   touch-action: none;
@@ -910,7 +911,7 @@ html, body {
 
 /* 手機橫向等矮螢幕：精簡操作台（隱藏物品欄、縮小各區塊） */
 @media (max-height: 480px) and (min-width: 601px) {
-  .console { font-size: clamp(7px, 1.05vw, 10px); --slot: 2.55em; }
+  .console { font-size: calc(clamp(7px, 1.05vw, 10px) * var(--ui-zoom, 1)); --slot: 2.55em; }
   .c-merlons { height: 0.8em; }
   .c-body { padding: 0.5em 0.8em calc(0.5em + env(safe-area-inset-bottom)); gap: 0.6em; }
   .c-map { width: auto; height: 9em; padding: 0.35em; }
@@ -1047,7 +1048,7 @@ html, body {
 /* ===== 2026-12-05 使用者：手機 UI 太大擋住畫面 → 手機版操作台重新排版 ===== */
 /* 手機橫向（矮螢幕）：拿掉左右裝飾、側邊按鈕排兩欄、整條操作台固定高度（約佔畫面 28%） */
 @media (max-height: 480px) and (min-width: 601px) {
-  .console { font-size: clamp(7px, 1.05vw, 10.5px); }
+  .console { font-size: calc(clamp(7px, 1.05vw, 10.5px) * var(--ui-zoom, 1)); }
   .c-deco { display: none; }
   .c-body { display: flex; padding: 0.4em 0.6em calc(0.4em + env(safe-area-inset-bottom)); }
   .c-main { flex: 1 1 auto; min-width: 0; height: 10.4em; gap: 0.5em; }

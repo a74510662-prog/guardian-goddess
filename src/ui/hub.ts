@@ -26,7 +26,7 @@ import { CharacterScreen } from './character';
 import { attrPointsHtml } from './attr-text';
 import { fmtGold } from './format';
 import { qClass, stackTooltip } from './item-text';
-import { THEMES, setThemeMode, themeMode, type ThemeMode } from './theme';
+import type { SettingsPanel } from './settings-panel';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
@@ -81,6 +81,8 @@ export class Hub {
     return diffTier(this.diff as DiffId, this.diffLv);
   }
   onStart: () => void = () => {};
+  /** 設定頁（2026-12-08：和關卡內暫停的設定視窗是同一套元件，main.ts 建好後放進來） */
+  settings: SettingsPanel | null = null;
   /** 轉生確認視窗開著 */
   private rebirthAsk = false;
   private rebirthMsg = '';
@@ -150,11 +152,6 @@ export class Hub {
         localStorage.setItem('gg-diff', `${this.diff}:${this.diffLv}`);
         return this.render();
       }
-      const th = t.closest<HTMLElement>('[data-theme-mode]');
-      if (th) {
-        setThemeMode(th.dataset.themeMode as ThemeMode);
-        return this.render();
-      }
     });
     this.body.addEventListener('change', (e) => {
       const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('.hub-race');
@@ -167,6 +164,11 @@ export class Hub {
     });
     window.addEventListener('keydown', (e) => {
       if (!this.visible || (e.target as HTMLElement).closest('input, textarea')) return;
+      // 設定頁：Esc 關閉（回到出征）；正在改鍵時 Esc 是取消改鍵
+      if (this.page === 'settings') {
+        if (e.key === 'Escape' && !this.settings?.busy) this.go('sortie');
+        return;
+      }
       if (this.page !== 'sortie') return;
       if (this.step === 'map') {
         if (e.key === 'Enter') this.tryStart();
@@ -260,6 +262,14 @@ export class Hub {
       return;
     }
     this.character.el.style.display = 'none';
+    if (this.page === 'settings' && this.settings) {
+      const page = document.createElement('div');
+      page.className = 'hub-page hub-settings';
+      page.appendChild(this.settings.el);
+      this.body.appendChild(page);
+      this.settings.open();
+      return;
+    }
     if (this.page === 'talent') {
       this.body.appendChild(this.talent.el);
       this.talent.render();
@@ -279,7 +289,6 @@ export class Hub {
         <p>六族全部通關後開放世界主城：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
         <button type="button" class="hub-btn" data-go="sortie">回到出征</button></div>`;
       case 'codex': return `<div class="hub-empty"><div class="hub-empty-ic">📖</div><b>圖鑑尚未開放</b><p>之後會收錄遇過的怪物、取得過的裝備。</p></div>`;
-      case 'settings': return this.settingsHtml();
       default: return '';
     }
   }
@@ -498,22 +507,6 @@ export class Hub {
       ? `轉生完成（第 ${info.rebirths} 次）${info.potion ? `・屬性點 +${info.attrPoints}` : ''}${info.talentsReset ? '・天賦已全部退回' : ''}`
       : '';
     this.render();
-  }
-
-  private settingsHtml(): string {
-    const mode = themeMode();
-    const opt = (m: ThemeMode, name: string, desc: string, sw = '') => `
-      <button type="button" class="hub-theme${mode === m ? ' on' : ''}" data-theme-mode="${m}">
-        ${sw}<b>${name}</b><small>${desc}</small></button>`;
-    return `
-      <div class="hub-box">
-        <div class="hub-box-title">介面配色 <small>回到主畫面時套用</small></div>
-        <div class="hub-themes">
-          ${opt('rotate', '每次輪流', '每次回主畫面換下一套')}
-          ${opt('random', '隨機', '每次回主畫面隨機一套')}
-          ${THEMES.map((t) => opt(t.id, t.name, t.desc, `<span class="hub-swatch" data-sw="${t.id}"></span>`)).join('')}
-        </div>
-      </div>`;
   }
 }
 

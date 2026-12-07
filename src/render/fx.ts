@@ -1,5 +1,7 @@
 // 有時間軸的特效物件：法陣、火焰箭光束、爆炸閃光、焦痕、動態光源。
 import * as THREE from 'three';
+import { fadeWithSetting } from './fx-settings';
+import { settings } from '../settings';
 
 export interface Effect {
   /** 回傳 false 代表播完，會被移除 */
@@ -49,6 +51,8 @@ export class MagicCircle implements Effect {
     this.inner = new THREE.Mesh(new THREE.PlaneGeometry(radius * 1.2, radius * 1.2), this.mat);
     this.inner.position.z = 0.01;
     if (withInner) this.mesh.add(this.inner);
+    fadeWithSetting(this.mesh);
+    fadeWithSetting(this.inner);
     this.y = pos.y;
     this.start = start;
     this.end = start + duration;
@@ -96,6 +100,7 @@ export class GlowBurst implements Effect {
     }));
     this.sprite.position.copy(pos);
     this.sprite.renderOrder = 6;
+    fadeWithSetting(this.sprite);
     this.start = start;
     this.dur = dur;
     this.size = size;
@@ -152,6 +157,7 @@ export class SheetFx implements Effect {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), this.mat);
     this.mesh.position.copy(pos);
     this.mesh.renderOrder = 7;
+    fadeWithSetting(this.mesh);
     this.start = start;
     this.dur = dur;
     this.frames = frames;
@@ -296,6 +302,8 @@ export class FireArrowStreak implements Effect {
       map: tex, color: 0xffc060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     this.head.scale.set(1.3, 1.3, 1);
+    fadeWithSetting(this.head);
+    if (art) fadeWithSetting(this.mesh);
     this.head.renderOrder = 8;
     this.mesh.visible = false;
     this.head.visible = false;
@@ -355,6 +363,8 @@ export class LightPool {
   }
 
   flash(x: number, y: number, z: number, color: THREE.ColorRepresentation, peak: number, start: number, dur: number): void {
+    // 設定「無閃光」：爆炸等瞬間打亮的點光源不打
+    if (settings().noFlash) return;
     const l = this.lights[this.next];
     this.next = (this.next + 1) % this.lights.length;
     l.light.position.set(x, y, z);

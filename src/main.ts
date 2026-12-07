@@ -8,18 +8,18 @@ import { heroSkin } from './assets/manifest';
 import { DT, goldDropMult } from './core/constants';
 import { Simulation } from './core/sim';
 import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
-import type { Command, GameEvent } from './core/types';
+import type { Command, GameEvent, HeroKind } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
-import { addGold, bestWaveAt, claimLoot, getAttrs, getLoadout, getOuter, getRebirths, loadSave, recordResult, storageCap } from './save/storage';
+import { addGold, bestWaveAt, claimLoot, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, recordResult, storageCap } from './save/storage';
 import { effectiveTalents } from './core/systems/talents';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
 import { renderEndScreen } from './ui/end-screen';
 import { ITEMS } from './core/data/items';
-import { FIRE_MAGE, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
+import { FIRE_MAGE, HEROES, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } from './core/data/heroes';
 import { gateDetour } from './core/data/map';
 import { BagPanel } from './ui/bag';
 import { SkillPanel } from './ui/skills-panel';
@@ -31,6 +31,9 @@ import './light.css';
 import { TradeDialog } from './ui/dialog';
 import { Hud } from './ui/hud';
 import { GameCursor } from './ui/cursor';
+import { SettingsPanel } from './ui/settings-panel';
+import { actionFor, onSettings, settings, type Settings } from './settings';
+import './settings.css';
 
 const gameCursor = new GameCursor();
 // 介面金幣圖示（2026-12-06 HUM-I04 王國星紋金幣定稿）：CSS 用 var(--coin-icon)
@@ -63,6 +66,12 @@ async function boot(): Promise<void> {
 
   const view = new GameView(stage);
   const sound = new Sound();
+  // 英雄頭上名稱（2026-12-08）：本機英雄用玩家取的名字，其他英雄用職業名
+  view.heroLabel = (kind, playerId) => {
+    const k = kind as HeroKind;
+    if (playerId === LOCAL_PLAYER) return heroName(loadSave(), k);
+    return HEROES[k]?.name ?? kind;
+  };
   const input = new InputManager(stage);
   const hud = new Hud(app);
   hud.root.style.display = 'none';
@@ -184,7 +193,11 @@ async function boot(): Promise<void> {
         talents: effectiveTalents(heroKind, save.talents, getRebirths(save, heroKind)),
         // 2026-12-08：場外等級 1:1 加在起始素質上（關卡內等級仍從 1 開始）
         outerLevel: getOuter(save, heroKind).lv,
-      }],
+      },
+      // 測試用（只在本機開發版）：網址加 ?extra=knightLeon,priest 多放幾位英雄（多英雄頭上血條截圖用）
+      ...(import.meta.env.DEV ? (new URLSearchParams(location.search).get('extra') ?? '').split(',').filter((k) => PLAYABLE_HEROES.includes(k as HeroKind))
+        .map((k, i) => ({ id: LOCAL_PLAYER + 1 + i, hero: k as HeroKind })) : []),
+      ],
     });
     localHeroId = sim.state.players.find((p) => p.id === LOCAL_PLAYER)!.heroId;
     // 新的一場：原地警戒的位置不沿用
@@ -340,13 +353,10 @@ async function boot(): Promise<void> {
         <button type="button" class="btn-resume">繼續遊戲</button>
         <button type="button" class="btn-restart btn-sub">重新開始</button>
         <button type="button" class="btn-quit btn-sub">回到主選單</button>
+        <button type="button" class="btn-settings btn-sub">設定</button>
         <button type="button" class="btn-test btn-sub">測試模式：關</button>
       </div>
-      <div class="vol-box">
-        <label>音樂 <input type="range" class="vol-music" min="0" max="100" step="5"></label>
-        <label>音效 <input type="range" class="vol-sfx" min="0" max="100" step="5"></label>
-      </div>
-      <div class="pause-hint">按 Esc 或 P 也可以繼續</div>
+      <div class="pause-hint">按 Esc 也可以繼續</div>
     </div>`;
   app.appendChild(pauseScreen);
 
@@ -358,6 +368,7 @@ async function boot(): Promise<void> {
     if (p && !canPause()) return;
     paused = p;
     pauseScreen.style.display = p ? '' : 'none';
+    if (!p) showSettingsModal(false);
     sound.setPaused(p);
     input.release();
     view.setMoveMarker(null);
@@ -371,12 +382,55 @@ async function boot(): Promise<void> {
     hud.setMuted(sound.muted);
   };
   hud.setMuted(sound.muted);
-  const volMusic = pauseScreen.querySelector('.vol-music') as HTMLInputElement;
-  const volSfx = pauseScreen.querySelector('.vol-sfx') as HTMLInputElement;
-  volMusic.value = String(Math.round(sound.musicVol * 100));
-  volSfx.value = String(Math.round(sound.sfxVol * 100));
-  volMusic.addEventListener('input', () => sound.setMusicVol(Number(volMusic.value) / 100));
-  volSfx.addEventListener('input', () => sound.setSfxVol(Number(volSfx.value) / 100));
+  // M 鍵、操作台喇叭、設定頁的靜音同步
+  sound.onMuteChange = (m) => hud.setMuted(m);
+
+  // ---- 設定（2026-12-08）：主選單「設定」頁＋關卡內暫停的設定視窗，同一套元件 ----
+  const settingsCtx = { sound, inGame: () => running, toggleFullscreen: () => toggleFullscreen() };
+  const hubSettings = new SettingsPanel({ ...settingsCtx, onClose: () => hub.go('sortie') }, false);
+  hub.settings = hubSettings;
+  const setModal = document.createElement('div');
+  setModal.className = 'set-modal';
+  setModal.style.display = 'none';
+  setModal.innerHTML = '<div class="set-modal-card"><div class="set-modal-title">設定</div></div>';
+  const modalSettings = new SettingsPanel({ ...settingsCtx, onClose: () => showSettingsModal(false) }, true);
+  setModal.firstElementChild!.appendChild(modalSettings.el);
+  app.appendChild(setModal);
+  function showSettingsModal(on: boolean): void {
+    setModal.style.display = on ? '' : 'none';
+    if (on) modalSettings.open();
+  }
+  const settingsModalOpen = () => setModal.style.display !== 'none';
+  pauseScreen.querySelector('.btn-settings')!.addEventListener('click', () => showSettingsModal(true));
+  setModal.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  // 套用畫面類設定：介面大小、文字大小、亮度、FPS 顯示
+  const fpsMeter = document.createElement('div');
+  fpsMeter.className = 'fps-meter';
+  app.appendChild(fpsMeter);
+  let lastKeys = JSON.stringify(settings().keys);
+  function applySettings(st: Readonly<Settings>): void {
+    const r = document.documentElement.style;
+    r.setProperty('--ui-zoom', String(st.uiScale));
+    r.setProperty('--txt', st.textSize === 'xl' ? '1.3' : st.textSize === 'large' ? '1.15' : '1');
+    r.setProperty('--bright', String(st.brightness));
+    fpsMeter.style.display = st.showFps ? '' : 'none';
+    // 改鍵：操作台技能格上的按鍵字要跟著換
+    const k = JSON.stringify(st.keys);
+    if (k !== lastKeys) {
+      lastKeys = k;
+      hud.refreshKeys();
+    }
+    if (!st.muteUnfocused) sound.setBackgroundMuted(false);
+    else sound.setBackgroundMuted(document.hidden || !document.hasFocus());
+  }
+  applySettings(settings());
+  onSettings(applySettings);
+  // 視窗不在前景時靜音
+  const bgMute = () => sound.setBackgroundMuted(settings().muteUnfocused && (document.hidden || !document.hasFocus()));
+  window.addEventListener('blur', bgMute);
+  window.addEventListener('focus', bgMute);
+  document.addEventListener('visibilitychange', bgMute);
 
   // ---- 測試模式（2026-12-03 使用者要求）：畫面右上角出現小面板，可以加等級、加金幣 ----
   let testMode = localStorage.getItem('gg-test-mode') === '1';
@@ -463,29 +517,42 @@ async function boot(): Promise<void> {
   };
   document.addEventListener('fullscreenchange', () => hud.setFullscreen(!!document.fullscreenElement));
   window.addEventListener('keydown', (e) => {
-    // F1：鏡頭回到英雄（瀏覽器的 F1 說明頁要擋掉）
-    if (e.code === 'F1') {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    // 關卡內的設定視窗開著：只處理 Esc（關閉設定視窗，回到暫停畫面）
+    if (settingsModalOpen()) {
+      if (e.code === 'Escape' && !modalSettings.busy) showSettingsModal(false);
+      return;
+    }
+    // 2026-12-08：按鍵改成讀設定（設定頁「操作」可自訂）；Esc 固定
+    const act = actionFor(e.code);
+    const play = canPause() && !paused;
+    // 鏡頭回到英雄（預設 F1：瀏覽器的 F1 說明頁要擋掉）
+    if (act === 'camHome') {
       e.preventDefault();
       view.followHero();
       return;
     }
-    if (e.code === 'KeyF' && !e.repeat && !(e.target instanceof HTMLInputElement)) return toggleFullscreen();
-    // 1～6：使用物品欄
-    const m = /^(Digit|Numpad)([1-6])$/.exec(e.code);
-    if (m && canPause() && !paused && sim) {
-      pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot: Number(m[2]) - 1 });
+    if (act === 'fullscreen') {
+      if (!e.repeat) toggleFullscreen();
       return;
     }
-    if (e.code === 'KeyM') return hud.onToggleMute();
-    if (e.code === 'KeyB' && canPause() && !paused) { sound.ui('panel'); return bag.toggle(); }
-    if (e.code === 'KeyA' && canPause() && !paused) return setAutoHunt(!autoHunt);
-    if (e.code === 'KeyK' && canPause() && !paused) return hud.toggleLearn();
-    if (e.code === 'KeyC' && canPause() && !paused) return hud.toggleAttrs();
-    // Q／W／E／R：手動施放第一列的技能
-    const sk = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
-    if (sk >= 0 && canPause() && !paused) return hud.castSlot(sk);
+    // 物品欄 1～6
+    if (act && act.startsWith('item')) {
+      if (play && sim) pendingCmds.push({ type: 'useItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot: Number(act.slice(4)) - 1 });
+      return;
+    }
+    if (act === 'mute') return hud.onToggleMute();
+    if (act === 'bag' && play) { sound.ui('panel'); return bag.toggle(); }
+    if (act === 'autoHunt' && play) return setAutoHunt(!autoHunt);
+    if (act === 'learn' && play) return hud.toggleLearn();
+    if (act === 'attrs' && play) return hud.toggleAttrs();
+    // 技能 1～4：手動施放第一列的技能
+    if (act && act.startsWith('skill')) {
+      if (play) hud.castSlot(Number(act.slice(5)) - 1);
+      return;
+    }
     if (e.code === 'Escape' && hud.learnMode && !paused) return hud.toggleLearn(false);
-    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (e.code !== 'Escape' && act !== 'pause') return;
     if (e.code === 'Escape' && bag.isOpen && !paused) return bag.toggle(false);
     // Esc 先關交易框，再處理暫停
     if (e.code === 'Escape' && dialog?.isOpen && !paused) return dialog.close();
@@ -748,8 +815,22 @@ async function boot(): Promise<void> {
     return goTo(target.x, target.y, stopAt);
   }
 
+  // FPS 上限與顯示（2026-12-08 設定頁）
+  let lastDraw = 0;
+  let fpsCount = 0;
+  let fpsAt = 0;
   function frame(now: number): void {
     requestAnimationFrame(frame);
+    const cap = settings().fpsCap;
+    // 留 1 毫秒餘裕，避免 60 上限在 60Hz 螢幕上掉成 30
+    if (cap > 0 && now - lastDraw < 1000 / cap - 1) return;
+    lastDraw = now;
+    fpsCount++;
+    if (now - fpsAt >= 500) {
+      if (settings().showFps) fpsMeter.textContent = `FPS ${Math.round((fpsCount * 1000) / (now - fpsAt))}`;
+      fpsCount = 0;
+      fpsAt = now;
+    }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!sim) return;

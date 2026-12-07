@@ -1,0 +1,157 @@
+/* 設定頁（2026-12-08）：分頁列在上、每區塊一張圓角卡片、列左名稱＋小字說明、右邊開關／分段按鈕／滑桿。
+   顏色一律用 hub.css 的主題變數（三套亮色配色）。 */
+.set-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; height: 100%; color: var(--t-ink); }
+.set-tabs { display: flex; gap: 6px; flex: none; padding-bottom: 8px; border-bottom: 2px solid var(--t-line); }
+.set-tab {
+  padding: 7px 22px; border-radius: 10px 10px 4px 4px; border: 2px solid var(--t-line); background: var(--t-panel);
+  color: var(--t-sub); font: inherit; font-size: calc(15px * var(--txt, 1)); font-weight: 700; cursor: pointer;
+}
+.set-tab:hover { color: var(--t-head-ink); border-color: var(--t-accent); }
+.set-tab.on { background: var(--t-accent); color: #fff; border-color: var(--t-accent-d); box-shadow: 0 3px 0 var(--t-accent-d); }
+.set-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 4px 2px 0; }
+.set-card { background: var(--t-card); border: 1.5px solid var(--t-line); border-radius: 14px; padding: 8px 14px 6px; flex: none; }
+.set-card-title { font-weight: 900; color: var(--t-head-ink); font-size: calc(15px * var(--txt, 1)); padding: 4px 0 6px; border-bottom: 1px dashed var(--t-line); }
+.set-card-title small { font-weight: 400; color: var(--t-sub); font-size: 12px; margin-left: 6px; }
+.set-card .hub-themes { margin: 8px 0 6px; }
+.set-row { display: flex; align-items: center; gap: 14px; padding: 8px 2px; border-bottom: 1px solid var(--t-line); }
+.set-row:last-child { border-bottom: none; }
+.set-row.disabled { opacity: 0.5; }
+.set-row.disabled .set-ctl { pointer-events: none; }
+.set-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-label b { font-size: calc(14px * var(--txt, 1)); color: var(--t-ink); }
+.set-label small { font-size: calc(12px * var(--txt, 1)); color: var(--t-sub); line-height: 1.4; }
+.set-ctl { flex: none; display: flex; align-items: center; gap: 8px; }
+
+/* 開關 */
+.set-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; cursor: pointer;
+  font: inherit; font-size: 13px; color: var(--t-sub); min-width: 70px;
+}
+.set-toggle i {
+  position: relative; width: 44px; height: 24px; border-radius: 12px; background: var(--t-line); transition: background 0.15s;
+  box-shadow: inset 0 1px 3px var(--t-shade);
+}
+.set-toggle i::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: left 0.15s;
+}
+.set-toggle.on i { background: var(--t-accent); }
+.set-toggle.on i::after { left: 23px; }
+.set-toggle.on span { color: var(--t-accent-d); font-weight: 700; }
+
+/* 分段按鈕 */
+.set-seg { display: inline-flex; border: 2px solid var(--t-line); border-radius: 10px; overflow: hidden; background: var(--t-panel); }
+.set-seg button {
+  padding: 5px 14px; border: none; border-left: 1.5px solid var(--t-line); background: none; color: var(--t-ink);
+  font: inherit; font-size: calc(13px * var(--txt, 1)); cursor: pointer; min-width: 52px;
+}
+.set-seg button:first-child { border-left: none; }
+.set-seg button:hover { background: var(--t-hi); }
+.set-seg button.on { background: var(--t-accent); color: #fff; font-weight: 700; }
+
+/* 滑桿 */
+.set-range { width: 180px; accent-color: var(--t-accent); cursor: pointer; }
+.set-val { width: 3.2em; text-align: right; font-weight: 700; color: var(--t-accent-d); font-variant-numeric: tabular-nums; }
+
+/* 一般按鈕 */
+.set-btn {
+  padding: 5px 16px; border-radius: 9px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-head-ink);
+  font: inherit; font-size: calc(13px * var(--txt, 1)); font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 var(--t-line);
+}
+.set-btn:hover { border-color: var(--t-accent); }
+.set-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.set-btn.danger { color: #fff; background: #d0533e; border-color: #a83a28; box-shadow: 0 2px 0 #a83a28; }
+
+/* 按鍵 */
+.set-keys-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; color: var(--t-sub); flex: none; }
+.set-key {
+  display: inline-block; min-width: 3.2em; padding: 4px 10px; border-radius: 7px; text-align: center;
+  background: var(--t-panel); border: 2px solid var(--t-line); border-bottom-width: 4px; font-weight: 900; color: var(--t-head-ink);
+  font-size: calc(13px * var(--txt, 1));
+}
+.set-key.fixed { color: var(--t-sub); }
+.set-key.wait { border-color: var(--t-accent); color: var(--t-accent-d); animation: set-blink 0.8s ease-in-out infinite alternate; }
+@keyframes set-blink { from { background: var(--t-panel); } to { background: var(--t-hi); } }
+
+.set-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin: 6px 0; border-radius: 10px;
+  background: var(--t-hi); border: 2px solid var(--t-accent); font-size: 13px; color: var(--t-ink); flex: none;
+}
+.set-confirm b { color: var(--t-bad); }
+.set-confirm-btns { display: inline-flex; gap: 8px; margin-left: auto; }
+.set-msg { font-size: 13px; color: var(--t-good); padding: 6px 2px; flex: none; }
+
+.set-foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex: none; padding-top: 8px; border-top: 2px solid var(--t-line); }
+.set-esc { font-size: 13px; color: var(--t-sub); }
+.set-close {
+  padding: 7px 26px; border-radius: 10px; border: 2px solid var(--t-accent-d); background: var(--t-accent); color: #fff;
+  font: inherit; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 var(--t-accent-d);
+}
+
+/* 主選單的設定頁：撐滿右側大框 */
+.hub-settings { height: 100%; }
+/* 關卡內暫停時的設定視窗 */
+.set-modal {
+  position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 14, 30, 0.45); backdrop-filter: blur(2px); padding: 3vh 3vw;
+}
+.set-modal-card {
+  width: min(860px, 100%); height: min(680px, 94vh); display: flex; flex-direction: column; gap: 8px;
+  background: var(--t-bg); border: 2px solid var(--t-line); border-radius: 18px; padding: 12px 16px 14px;
+  box-shadow: 0 10px 34px var(--t-shade); zoom: var(--ui-zoom, 1);
+}
+.set-modal-title { font-family: var(--serif); font-weight: 900; font-size: 22px; color: var(--t-head-ink); }
+
+/* ---------- 設定套用到遊戲畫面 ---------- */
+/* 介面大小：操作台用 em 縮放（寫在 style.css .console）；其他面板用 zoom */
+.hub-frame, .hud-top, .end-card { zoom: var(--ui-zoom, 1); }
+/* 文字大小 */
+.c-tooltip { font-size: calc(13px * var(--txt, 1)); }
+.toast { font-size: calc(15px * var(--txt, 1)); }
+.npc-label { font-size: calc(13px * var(--txt, 1)); }
+/* 亮度：只調 3D 畫面 */
+.stage canvas { filter: brightness(var(--bright, 1)); }
+
+/* 顯示 FPS */
+.fps-meter {
+  position: absolute; left: 8px; top: 8px; z-index: 20; padding: 2px 8px; border-radius: 6px; pointer-events: none;
+  background: rgba(0, 0, 0, 0.55); color: #9effa0; font: 700 12px/1.4 Consolas, monospace;
+}
+
+/* 英雄頭上血條＋名稱（2026-12-08 使用者：關卡角色頭上顯示 HP）；疊在 3D 畫面上，維持深色描邊 */
+.hero-head { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; will-change: transform; }
+.hero-head-name {
+  font-size: calc(12px * var(--txt, 1)); font-weight: 900; color: #fff; white-space: nowrap;
+  text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 2px #000;
+}
+.hero-head.local .hero-head-name { color: #ffe9a0; }
+.hero-head-bar {
+  position: relative; width: 58px; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(0, 0, 0, 0.95); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); overflow: hidden;
+}
+.hero-head-bar.with-num { height: 12px; width: 70px; }
+.hero-head-fill { height: 100%; background: linear-gradient(#7ff07a, #36b832); transition: width 0.12s; }
+.hero-head-fill.mid { background: linear-gradient(#ffe06a, #e0a81e); }
+.hero-head-fill.low { background: linear-gradient(#ff7a62, #d0301e); }
+.hero-head-num {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 900 9px/1 Arial, var(--sans); color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; white-space: nowrap;
+}
+
+/* 怪物頭上狀態小標 */
+.st-tags {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 2px;
+  display: flex; gap: 2px; white-space: nowrap;
+}
+.st-tags i {
+  font-style: normal; font-size: 10px; font-weight: 900; line-height: 1; padding: 2px 4px; border-radius: 6px; color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.8); border: 1px solid rgba(0, 0, 0, 0.5);
+}
+.st-burn { background: #e0601e; }
+.st-ice { background: #3a9ad8; }
+.st-brk { background: #8a6a4a; }
+.st-holy { background: #d0a020; }
+.st-mark { background: #b03060; }
+.st-taunt { background: #6a5ad0; }
+/* 有狀態小標時，僵直標籤往上讓位 */
+.hpbar .st-tags ~ .stun-tag, .hpbar:has(.st-tags:not(:empty)) .stun-tag { bottom: 24px; }

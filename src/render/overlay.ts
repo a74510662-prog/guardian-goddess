@@ -1,5 +1,7 @@
 // 疊在 3D 畫面上的 DOM 文字：傷害數字、血條、「僵直」標籤。
 // 傷害數字用「格位」排列：同一個目標的數字由下往上一格一格放，保證不重疊。
+// 2026-12-08：英雄頭上血條＋名稱、怪物頭上狀態小標；傷害數字依設定（全部／減少／無、透明度）。
+import { settings } from '../settings';
 
 export type NumberStyle = 'hero' | 'crit' | 'hurt' | 'statue' | 'heal' | 'dodge';
 
@@ -22,7 +24,8 @@ const MAX_SLOTS = 6;
 export class Overlay {
   readonly el: HTMLDivElement;
   private readonly groups = new Map<number, Group>();
-  private readonly bars = new Map<number, { root: HTMLDivElement; fill: HTMLDivElement; stun: HTMLDivElement }>();
+  private readonly bars = new Map<number, { root: HTMLDivElement; fill: HTMLDivElement; stun: HTMLDivElement; tags?: HTMLDivElement; tagHtml?: string }>();
+  private readonly heroBars = new Map<number, { root: HTMLDivElement; name: HTMLDivElement; bar: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; key: string }>();
   private readonly pool: HTMLDivElement[] = [];
 
   constructor(parent: HTMLElement) {
@@ -47,6 +50,9 @@ export class Overlay {
   spawnNumber(id: number, amount: number | string, style: NumberStyle, now: number): void {
     const g = this.groups.get(id);
     if (!g) return;
+    // 設定「傷害數字」：無＝都不跳；減少＝一般命中不跳（暴擊、受傷、治療、閃避照跳）
+    const mode = settings().dmgNumbers;
+    if (mode === 'none' || (mode === 'less' && style === 'hero')) return;
     const word = typeof amount === 'string' ? amount : null;
     // 2026-12-06 使用者：傷害與治癒數字不顯示小數點（四捨五入；治療不到 1 就不跳）
     const n = word === null ? Math.round(amount as number) : 0;
@@ -88,7 +94,7 @@ export class Overlay {
 
   /** 敵人血條＋僵直標籤 */
   /** level：野怪等級（有給就一直顯示血條，左邊標 Lv） */
-  setBar(id: number, sx: number, sy: number, ratio: number, stunned: boolean, visible: boolean, level?: number): void {
+  setBar(id: number, sx: number, sy: number, ratio: number, stunned: boolean, visible: boolean, level?: number, tags = ''): void {
     let b = this.bars.get(id);
     if (!b) {
       const root = document.createElement('div');
@@ -108,9 +114,18 @@ export class Overlay {
       b = { root, fill, stun };
       this.bars.set(id, b);
     }
-    const show = visible && (ratio < 0.999 || stunned || level !== undefined);
+    const show = visible && (ratio < 0.999 || stunned || level !== undefined || tags !== '');
     b.root.style.display = show ? 'block' : 'none';
     if (!show) return;
+    if (tags !== (b.tagHtml ?? '')) {
+      if (!b.tags) {
+        b.tags = document.createElement('div');
+        b.tags.className = 'st-tags';
+        b.root.append(b.tags);
+      }
+      b.tags.innerHTML = tags;
+      b.tagHtml = tags;
+    }
     b.root.style.transform = `translate3d(${sx - 22}px, ${sy}px, 0)`;
     b.fill.style.width = `${Math.max(0, ratio) * 100}%`;
     b.fill.style.background = ratio > 0.5 ? '#5fd35a' : ratio > 0.25 ? '#f0c22e' : '#f0482e';
@@ -151,6 +166,48 @@ export class Overlay {
     el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
   }
 
+  /** 英雄頭上血條（2026-12-08 使用者）：bar＝顯示血條、num＝血條上的數字、name＝名稱（空字串＝不顯示） */
+  setHeroBar(id: number, sx: number, sy: number, ratio: number, hp: number, maxHp: number, bar: boolean, num: boolean, name: string, local: boolean, visible: boolean): void {
+    let b = this.heroBars.get(id);
+    if (!b) {
+      const root = document.createElement('div');
+      root.className = 'hero-head';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'hero-head-name';
+      const barEl = document.createElement('div');
+      barEl.className = 'hero-head-bar';
+      const fill = document.createElement('div');
+      fill.className = 'hero-head-fill';
+      const numEl = document.createElement('span');
+      numEl.className = 'hero-head-num';
+      barEl.append(fill, numEl);
+      root.append(nameEl, barEl);
+      this.el.appendChild(root);
+      b = { root, name: nameEl, bar: barEl, fill, num: numEl, key: '' };
+      this.heroBars.set(id, b);
+    }
+    b.root.style.display = visible ? 'flex' : 'none';
+    if (!visible) return;
+    b.root.classList.toggle('local', local);
+    b.root.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+    const key = `${bar ? 1 : 0}${num ? 1 : 0}|${name}|${hp}/${maxHp}`;
+    if (key === b.key) return;
+    b.key = key;
+    b.name.style.display = name ? '' : 'none';
+    if (b.name.textContent !== name) b.name.textContent = name;
+    b.bar.style.display = bar ? '' : 'none';
+    b.bar.classList.toggle('with-num', num);
+    b.fill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+    b.fill.className = `hero-head-fill${ratio <= 0.25 ? ' low' : ratio <= 0.5 ? ' mid' : ''}`;
+    b.num.style.display = num ? '' : 'none';
+    b.num.textContent = `${hp} / ${maxHp}`;
+  }
+
+  hideHeroBar(id: number): void {
+    const b = this.heroBars.get(id);
+    if (b) b.root.style.display = 'none';
+  }
+
   removeBar(id: number): void {
     const b = this.bars.get(id);
     if (b) {
@@ -160,6 +217,7 @@ export class Overlay {
   }
 
   update(now: number): void {
+    const dmgAlpha = settings().dmgAlpha;
     for (const [id, g] of this.groups) {
       let alive = 0;
       for (let i = 0; i < g.slots.length; i++) {
@@ -178,7 +236,7 @@ export class Overlay {
         const x = g.sx + 26;
         const y = g.sy - i * SLOT_HEIGHT;
         n.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(0, -50%) scale(${pop})`;
-        n.el.style.opacity = g.visible ? String(fade) : '0';
+        n.el.style.opacity = g.visible ? String(fade * dmgAlpha) : '0';
       }
       while (g.slots.length > 0 && !g.slots[g.slots.length - 1]) g.slots.pop();
       if (alive === 0 && g.slots.length === 0 && !this.liveAnchors.has(id)) this.groups.delete(id);
@@ -212,5 +270,7 @@ export class Overlay {
     for (const g of this.groups.values()) for (const n of g.slots) if (n) this.release(n);
     this.groups.clear();
     for (const id of [...this.bars.keys()]) this.removeBar(id);
+    for (const b of this.heroBars.values()) b.root.remove();
+    this.heroBars.clear();
   }
 }

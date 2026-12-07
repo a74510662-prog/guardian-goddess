@@ -25,6 +25,7 @@ import { affixHtml, stackNameHtml } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
 import { atkFor } from '../core/data/attributes';
 import { attrPointsHtml, derivedHtml } from './attr-text';
+import { keyOf, settings, type KeyAction } from '../settings';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -169,8 +170,8 @@ export interface SkillDef {
 /** 各英雄在操作台顯示的技能 */
 /** 配點按鈕在技能格的位置（4 欄：第二列最後一格） */
 const ALLOCATE_SLOT = 7;
-/** 第一列技能的快捷鍵（2026-12-03 取消 WASD 移動後改成 QWER） */
-const SKILL_KEYS = ['Q', 'W', 'E', 'R'];
+/** 第一列技能的快捷鍵（2026-12-03 取消 WASD 移動後改成 QWER；2026-12-08 可在設定頁改鍵） */
+const SKILL_KEY_ACTIONS: KeyAction[] = ['skill1', 'skill2', 'skill3', 'skill4'];
 const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
@@ -402,6 +403,7 @@ export class Hud {
   private readonly respawn: HTMLDivElement;
   private readonly arrow: HTMLDivElement;
   private readonly vignette: HTMLDivElement;
+  private mapWrap!: HTMLDivElement;
   private readonly statueAlarm: HTMLDivElement;
   private bannerUntil = 0;
   /** 波次倒數：大數字與上一次顯示的秒數 */
@@ -480,6 +482,14 @@ export class Hud {
   }
 
   /** 快捷鍵 Q/W/E/R 對應第一列第 i 格 */
+  /** 改鍵後重畫技能格上的按鍵字（2026-12-08） */
+  refreshKeys(): void {
+    const k = this.heroKind;
+    if (!k) return;
+    this.heroKind = null;
+    this.setHero(k);
+  }
+
   castSlot(i: number): void {
     const s = this.skillEls.find((x) => x.leveled && x.btn === this.cmdGrid.children[i]);
     if (s) this.onCast(s.def.key);
@@ -581,6 +591,7 @@ export class Hud {
 
     // 小地圖＋側邊按鈕
     const mapWrap = h('div', 'c-map c-recess', main);
+    this.mapWrap = mapWrap;
     this.minimap = h('canvas', 'minimap', mapWrap);
     // 2026-12-04 使用者：小地圖放大、少露磚牆 → 畫布照地圖長寬比（不再是正方形）
     {
@@ -624,18 +635,18 @@ export class Hud {
     pauseBtn.type = 'button';
     pauseBtn.setAttribute('aria-label', '暫停');
     pauseBtn.addEventListener('click', () => this.onPause());
-    this.bindTip(pauseBtn, () => '<b>暫停</b><div class="tip-desc">快捷鍵：Esc 或 P</div>');
+    this.bindTip(pauseBtn, () => `<b>暫停</b><div class="tip-desc">快捷鍵：Esc 或 ${keyOf('pause')}</div>`);
     const bagBtn = h('button', 'c-sidebtn', side, SVG.bag);
     bagBtn.type = 'button';
     bagBtn.setAttribute('aria-label', '臨時包包');
     bagBtn.addEventListener('click', () => this.onToggleBag());
-    this.bindTip(bagBtn, () => '<b>臨時包包</b><div class="tip-desc">快捷鍵：B<br>本場掉落、卸下的東西放這裡（不生效），可以裝上或直接賣出</div>');
+    this.bindTip(bagBtn, () => `<b>臨時包包</b><div class="tip-desc">快捷鍵：${keyOf('bag')}<br>本場掉落、卸下的東西放這裡（不生效），可以裝上或直接賣出</div>`);
     // 2026-12-04 使用者：移除操作說明按鈕，原位置改成全螢幕切換
     const fsBtn = h('button', 'c-sidebtn', side, SVG.fullscreen);
     fsBtn.type = 'button';
     fsBtn.setAttribute('aria-label', '全螢幕');
     fsBtn.addEventListener('click', () => this.onToggleFullscreen());
-    this.bindTip(fsBtn, () => `<b>${document.fullscreenElement ? '離開全螢幕' : '全螢幕'}</b><div class="tip-desc">快捷鍵：F</div>`);
+    this.bindTip(fsBtn, () => `<b>${document.fullscreenElement ? '離開全螢幕' : '全螢幕'}</b><div class="tip-desc">快捷鍵：${keyOf('fullscreen')}</div>`);
     this.fsBtn = fsBtn;
     // 2026-12-04 使用者：全螢幕下面加速按鈕（1 → 2 → 3 倍速循環）
     const speedBtn = h('button', 'c-sidebtn speed', side);
@@ -650,7 +661,7 @@ export class Hud {
     muteBtn.type = 'button';
     muteBtn.setAttribute('aria-label', '靜音');
     muteBtn.addEventListener('click', () => this.onToggleMute());
-    this.bindTip(muteBtn, () => `<b>${this.muted ? '取消靜音' : '靜音'}</b><div class="tip-desc">快捷鍵：M<br>音量在暫停畫面調整</div>`);
+    this.bindTip(muteBtn, () => `<b>${this.muted ? '取消靜音' : '靜音'}</b><div class="tip-desc">快捷鍵：${keyOf('mute')}<br>音量在暫停畫面的「設定」調整</div>`);
     this.muteBtn = muteBtn;
 
     // 頭像
@@ -699,7 +710,7 @@ export class Hud {
     this.attrBtn = h('button', 'attr-btn', status, '屬性');
     this.attrBtn.type = 'button';
     this.attrBtn.addEventListener('click', () => this.toggleAttrs());
-    this.bindTip(this.attrBtn, () => '<b>屬性</b><div class="tip-desc">六項屬性點與衍生數值（物理／法術攻擊、閃避、迴避、異常抗性…）<br>快捷鍵：C</div>');
+    this.bindTip(this.attrBtn, () => `<b>屬性</b><div class="tip-desc">六項屬性點與衍生數值（物理／法術攻擊、閃避、迴避、異常抗性…）<br>快捷鍵：${keyOf('attrs')}</div>`);
     this.attrPop = h('div', 'attr-pop', this.root);
     const head = h('div', 'attr-pop-head', this.attrPop, '<b>屬性</b><small>快捷鍵 C</small>');
     const close = h('button', 'attr-pop-close', head, '×');
@@ -972,8 +983,8 @@ export class Hud {
         this.allocBtn = btn;
         btn.addEventListener('click', () => this.toggleLearn());
         this.bindTip(btn, () => this.learnMode
-          ? '<b>配點中</b><span class="tip-tag">按 K</span><div class="tip-desc">點有「＋」的技能升級；再點一次這裡結束配點。</div>'
-          : '<b>技能配點</b><span class="tip-tag">按 K</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>');
+          ? `<b>配點中</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">點有「＋」的技能升級；再點一次這裡結束配點。</div>`
+          : `<b>技能配點</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>`);
         continue;
       }
       // 2026-12-04 使用者：自動戰鬥移到普攻旁邊，再旁邊是原地警戒
@@ -982,9 +993,9 @@ export class Hud {
         const btn = h('div', `slot mode ${auto ? 'auto' : 'guard'}`, this.cmdGrid, auto ? SVG.auto : SVG.guard);
         btn.dataset.label = auto ? '自動' : '警戒';
         if (auto) {
-          h('span', 'slot-key', btn, 'A');
+          h('span', 'slot-key', btn, keyOf('autoHunt'));
           btn.addEventListener('click', () => this.onToggleAutoHunt());
-          this.bindTip(btn, () => '<b>自動戰鬥</b><div class="tip-desc">快捷鍵：A</div>');
+          this.bindTip(btn, () => `<b>自動戰鬥</b><div class="tip-desc">快捷鍵：${keyOf('autoHunt')}</div>`);
           this.autoBtn = btn;
           btn.classList.toggle('on', this.autoOn);
         } else {
@@ -1005,7 +1016,7 @@ export class Hud {
       const slotDef = HERO_SKILLS[kind].find((sk) => sk.key === def.key);
       const leveled = slotDef !== undefined;
       // 第一列四個技能的快捷鍵
-      const hotkey = leveled && i < 4 ? SKILL_KEYS[i] : '';
+      const hotkey = leveled && i < 4 ? keyOf(SKILL_KEY_ACTIONS[i]) : '';
       if (hotkey) h('span', 'slot-key', btn, hotkey);
       const tipHtml = () => {
         const cur = this.curHero;
@@ -1202,8 +1213,12 @@ export class Hud {
       this.drawMinimap(s, view, localHeroId);
     }
 
+    const cfg = settings();
+    // 設定「面板」：小地圖（2026-12-08）
+    const mapDisp = cfg.showMinimap ? '' : 'none';
+    if (this.mapWrap.style.display !== mapDisp) this.mapWrap.style.display = mapDisp;
     // 連擊數
-    if (view.combo >= 2) {
+    if (view.combo >= 2 && cfg.showCombo) {
       this.combo.style.display = 'flex';
       if (view.combo !== this.lastComboShown) {
         this.comboNum.textContent = String(view.combo);
@@ -1220,8 +1235,9 @@ export class Hud {
 
     if (now > this.bannerUntil) this.banner.classList.remove('show');
 
-    this.vignette.style.opacity = String(Math.max(0, 0.7 - (now - this.hurtAt) * 2));
-    this.statueAlarm.style.opacity = String(Math.max(0, 0.6 - (now - this.statueHitAt) * 1.5));
+    // 設定「無閃光」：受傷紅框、女神受擊紅框都不顯示
+    this.vignette.style.opacity = cfg.noFlash ? '0' : String(Math.max(0, 0.7 - (now - this.hurtAt) * 2));
+    this.statueAlarm.style.opacity = cfg.noFlash ? '0' : String(Math.max(0, 0.6 - (now - this.statueHitAt) * 1.5));
 
     // 神像不在可見區域內時，邊緣顯示指示箭頭（避開底部操作台）
     const ch = this.consoleHeight();
@@ -1229,7 +1245,7 @@ export class Hud {
     const H = this.root.clientHeight - ch;
     const [sx, sy] = view.statueScreen();
     const onScreen = sx > 0 && sx < W && sy > 0 && sy < H;
-    if (onScreen || !hero) {
+    if (onScreen || !hero || !cfg.showStatueArrow) {
       this.arrow.style.display = 'none';
     } else {
       const cx = W / 2;

@@ -152,7 +152,7 @@ export interface EnemyInfo { kind: string; elite: boolean; boss: boolean; camp: 
 /** 這幾個聲音跟位置有關：離鏡頭越遠越小聲 */
 const POSITIONAL = new Set(['hit', 'crit', 'enemyDie', 'swing', 'thud', 'boom', 'fireCast', 'nova', 'breath', 'bow', 'arrowHit', 'ice', 'shatter', 'spin', 'taunt']);
 
-const KEY = { music: 'gg-vol-music', sfx: 'gg-vol-sfx', mute: 'gg-mute' };
+const KEY = { music: 'gg-vol-music', sfx: 'gg-vol-sfx', mute: 'gg-mute', master: 'gg-vol-master', ui: 'gg-vol-ui' };
 const readVol = (k: string, d: number) => {
   try {
     const v = localStorage.getItem(k);
@@ -167,12 +167,19 @@ export class Sound {
   private master!: GainNode;
   private musicBus!: GainNode;
   private sfxBus!: GainNode;
+  /** 介面音效另一條（2026-12-08 設定頁：介面音效音量） */
+  private uiBus!: GainNode;
   private noise!: AudioBuffer;
   private last = new Map<string, number>();
   private live = new Map<string, number>();
   musicVol = readVol(KEY.music, 0.5);
   sfxVol = readVol(KEY.sfx, 0.7);
   muted = readVol(KEY.mute, 0) > 0;
+  /** 總音量、介面音效音量（2026-12-08 設定頁；預設 100%＝原本的音量） */
+  masterVol = readVol(KEY.master, 1);
+  uiVol = readVol(KEY.ui, 1);
+  /** 視窗不在前景而暫時靜音（設定「視窗不在前景時靜音」） */
+  private bgMuted = false;
   private music: Music | null = null;
   /** 聽者位置（鏡頭跟著的地方） */
   listener = { x: 0, y: 0 };
@@ -191,7 +198,7 @@ export class Sound {
       const ctx = new AC();
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 1;
+      this.master.gain.value = this.masterGain();
       // 總輸出加一個壓縮器，聲音疊很多時不會破音
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
@@ -201,6 +208,9 @@ export class Sound {
       this.sfxBus = ctx.createGain();
       this.musicBus.connect(this.master);
       this.sfxBus.connect(this.master);
+      this.uiBus = ctx.createGain();
+      this.uiBus.connect(this.master);
+      this.uiBus.gain.value = this.uiVol;
       this.musicBus.gain.value = this.musicVol * 0.5;
       this.sfxBus.gain.value = this.sfxVol;
       const len = ctx.sampleRate;
@@ -225,11 +235,11 @@ export class Sound {
   }
 
   /** 播正式音效；檔案還沒載好就播 fallback 合成音。loopFor：循環播放幾秒（key 相同的會先停掉舊的） */
-  private sfx(id: string, fallback: string | null, x?: number, y?: number, gain = 1, loopFor = 0, delay = 0): void {
+  private sfx(id: string, fallback: string | null, x?: number, y?: number, gain = 1, loopFor = 0, delay = 0, ui = false): void {
     const ctx = this.ctx;
     const buf = this.samples.get(id);
     const def = SAMPLES[id];
-    if (!ctx || this.sfxVol <= 0 || this.muted) return;
+    if (!ctx || (ui ? this.uiVol : this.sfxVol) <= 0 || this.muted) return;
     if (!buf || !def) {
       if (fallback) this.play(fallback, x, y, gain);
       return;
@@ -249,7 +259,7 @@ export class Sound {
     if (def.jit) src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.08;
     const g = ctx.createGain();
     g.gain.value = vol;
-    src.connect(g).connect(this.sfxBus);
+    src.connect(g).connect(ui ? this.uiBus : this.sfxBus);
     const t0 = now + delay;
     let dur = buf.duration / src.playbackRate.value;
     // 注意：一定要先 start 才能 stop（2026-12-05 順序錯了會丟錯誤，害 Boss 招式特效沒畫出來）
@@ -270,8 +280,39 @@ export class Sound {
 
   /** 介面音效（main.ts 呼叫）：click 按鈕、panel 開關介面、learn 學技能 */
   ui(kind: 'click' | 'panel' | 'learn'): void {
-    this.sfx(kind === 'click' ? 'SFX-UI-01' : kind === 'panel' ? 'SFX-UI-02' : 'SFX-UI-06', null);
+    this.sfx(kind === 'click' ? 'SFX-UI-01' : kind === 'panel' ? 'SFX-UI-02' : 'SFX-UI-06', null, undefined, undefined, 1, 0, 0, true);
   }
+
+  /** 總輸出音量：靜音或背景靜音時 0 */
+  private masterGain(): number {
+    return this.muted || this.bgMuted ? 0 : this.masterVol;
+  }
+
+  private applyMaster(tc = 0.03): void {
+    if (this.ctx) this.master.gain.setTargetAtTime(this.masterGain(), this.ctx.currentTime, tc);
+  }
+
+  setMasterVol(v: number): void {
+    this.masterVol = v;
+    try { localStorage.setItem(KEY.master, String(v)); } catch { /* 存不了就算了 */ }
+    this.applyMaster(0.05);
+  }
+
+  setUiVol(v: number): void {
+    this.uiVol = v;
+    try { localStorage.setItem(KEY.ui, String(v)); } catch { /* 存不了就算了 */ }
+    if (this.ctx) this.uiBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+
+  /** 視窗切到背景時暫時靜音（不寫存檔，回到前景就恢復） */
+  setBackgroundMuted(m: boolean): void {
+    if (this.bgMuted === m) return;
+    this.bgMuted = m;
+    this.applyMaster();
+  }
+
+  /** 靜音狀態改變時通知（M 鍵、操作台按鈕、設定頁三處同步） */
+  onMuteChange: (m: boolean) => void = () => {};
 
   setMusicVol(v: number): void {
     this.musicVol = v;
@@ -289,7 +330,8 @@ export class Sound {
   setMuted(m: boolean): void {
     this.muted = m;
     try { localStorage.setItem(KEY.mute, m ? '1' : '0'); } catch { /* 存不了就算了 */ }
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.03);
+    this.applyMaster();
+    this.onMuteChange(m);
   }
 
   /** 暫停時整個靜音（音樂也停在原地） */

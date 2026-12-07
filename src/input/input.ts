@@ -1,6 +1,8 @@
 // 輸入層：鍵盤（方向鍵；2026-12-03 取消 WASD，讓 QWER 給技能用）＋手機虛擬搖桿，只輸出「移動方向」，
 // 再由主迴圈包成指令交給規則層。畫面座標：x 往右、y 往下（對應地圖的 +y）。
 
+import { settings } from '../settings';
+
 export class InputManager {
   private readonly keys = new Set<string>();
   private joyActive = false;
@@ -45,7 +47,7 @@ export class InputManager {
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (isMoveKey(e.code)) {
+      if (isMoveKey(e.code) && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
         this.keys.add(e.code);
         e.preventDefault();
       }
@@ -209,14 +211,17 @@ export class InputManager {
     if (this.joyActive && (this.joyX !== 0 || this.joyY !== 0)) return [this.joyX, this.joyY];
     let x = 0;
     let y = 0;
-    if (this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('ArrowRight')) x += 1;
-    if (this.keys.has('ArrowUp')) y -= 1;
-    if (this.keys.has('ArrowDown')) y += 1;
+    // 2026-12-08：移動鍵可在設定頁改（預設方向鍵）
+    const k = settings().keys;
+    if (this.keys.has(k.moveLeft)) x -= 1;
+    if (this.keys.has(k.moveRight)) x += 1;
+    if (this.keys.has(k.moveUp)) y -= 1;
+    if (this.keys.has(k.moveDown)) y += 1;
     return [x, y];
   }
 }
 
 function isMoveKey(code: string): boolean {
-  return ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code);
+  const k = settings().keys;
+  return code === k.moveUp || code === k.moveDown || code === k.moveLeft || code === k.moveRight;
 }
