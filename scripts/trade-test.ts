@@ -2,6 +2,7 @@
 // 裝備欄 6 格（道具、防具、武器共用，同一件可重複裝、數值疊加），倉庫放著不生效。
 import { Simulation } from '../src/core/sim';
 import { ITEMS } from '../src/core/data/items';
+import { FIRE_MAGE } from '../src/core/data/heroes';
 import type { Command, GameEvent } from '../src/core/types';
 
 let pass = 0;
@@ -32,22 +33,27 @@ const goTo = (shop: string) => {
   h.y = h.py = n.y + 1.5;
 };
 
+// 數值一律從資料讀（2026-12-08：原本寫死攻擊 42、生命 250，法師平衡改過後測試過期）
+const BASE_ATK = FIRE_MAGE.atk;
+const RING_ATK = ITEMS.ringPower.stats?.atk ?? 0;
+const RUBY_ATK = ITEMS.staffRuby.stats?.atk ?? 0;
+
 check('開局帶入金錢、裝備欄、倉庫', h.gold === 1000 && h.items[0]?.charges === 2 && h.bag.length === 1);
-check('倉庫裡的戒指不生效', h.atk === 42, `攻擊=${h.atk}`);
+check('倉庫裡的戒指不生效', h.atk === BASE_ATK, `攻擊=${h.atk}`);
 run([{ type: 'equip', playerId: 1, bagIndex: 0 }]);
-check('從倉庫裝上戒指 → 生效', h.atk === 52 && h.items[1]?.id === 'ringPower' && h.bag.length === 0, `攻擊=${h.atk}`);
+check('從倉庫裝上戒指 → 生效', h.atk === BASE_ATK + RING_ATK && h.items[1]?.id === 'ringPower' && h.bag.length === 0, `攻擊=${h.atk}`);
 run([{ type: 'unequip', playerId: 1, slot: 1 }]);
-check('卸下戒指 → 回倉庫、失效', h.atk === 42 && h.items[1] === null && h.bag[0]?.id === 'ringPower');
+check('卸下戒指 → 回倉庫、失效', h.atk === BASE_ATK && h.items[1] === null && h.bag[0]?.id === 'ringPower', `攻擊=${h.atk}`);
 
 let ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
 check('距離太遠不能買', !h.items.some((i) => i?.id === 'staffRuby'), msgs(ev));
 
 goTo('weapon');
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
-check('武器放進裝備欄空格並生效', h.items[1]?.id === 'staffRuby' && h.gold === 680 && h.atk === 60, `${msgs(ev)} 裝備=${slots()}`);
+check('武器放進裝備欄空格並生效', h.items[1]?.id === 'staffRuby' && h.gold === 680 && h.atk === BASE_ATK + RUBY_ATK, `${msgs(ev)} 裝備=${slots()}`);
 
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffApprentice' }]);
-check('已有武器 → 第二把也直接裝上、攻擊疊加', h.items.filter((i) => i?.id === 'staffRuby' || i?.id === 'staffApprentice').length === 2 && h.atk > 60, `${msgs(ev)} 裝備=${slots()} 攻擊=${h.atk}`);
+check('已有武器 → 第二把也直接裝上、攻擊疊加', h.items.filter((i) => i?.id === 'staffRuby' || i?.id === 'staffApprentice').length === 2 && h.atk > BASE_ATK + RUBY_ATK, `${msgs(ev)} 裝備=${slots()} 攻擊=${h.atk}`);
 const atk2 = h.atk;
 
 ev = run([{ type: 'buy', playerId: 1, shop: 'weapon', itemId: 'staffRuby' }]);
@@ -80,9 +86,10 @@ goTo('item');
 ev = run([{ type: 'buy', playerId: 1, shop: 'item', itemId: 'potionHeal' }]);
 check('藥水疊到裝備欄同種格子', h.items[0]?.charges === 3, msgs(ev));
 
-h.hp = 100;
+// 法師生命上限很低（基礎 80＋鎖子甲 40），回復量會被生命上限封頂
+h.hp = 1;
 run([{ type: 'useItem', playerId: 1, slot: 0 }]);
-check('喝裝備欄的藥水', h.hp === 250 && h.items[0]?.charges === 2, `HP=${h.hp}`);
+check('喝裝備欄的藥水（回復量不超過生命上限）', h.hp === Math.min(1 + (ITEMS.potionHeal.heal ?? 0), h.maxHp) && h.items[0]?.charges === 2, `HP=${h.hp}／${h.maxHp}`);
 
 // 護甲減傷：24 護甲 → 受到 60/(60+24) ≈ 71%
 const before = h.hp;
