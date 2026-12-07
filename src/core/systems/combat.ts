@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { deathArrowTalent, braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -41,8 +41,9 @@ export function findEnemy(s: GameState, id: EntityId): Enemy | undefined {
  * 之後由索命箭天賦把元素效果帶回 —— 天賦接上時改這裡（可用 skill 區分哪些攻擊帶回）。
  */
 export function stoneEffectsOn(h: Hero, skill: string, time: number): boolean {
-  void skill; // 預留給天賦：例如只讓索命箭的追蹤命中帶回元素效果
-  if (time < h.deathMarkUntil) return false;
+  void skill;
+  // 天賦「元素覺醒」：索命箭期間元素效果恢復觸發
+  if (time < h.deathMarkUntil && !deathArrowTalent(h).elemAwaken) return false;
   return true;
 }
 

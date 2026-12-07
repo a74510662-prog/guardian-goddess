@@ -4,7 +4,7 @@ import { dist } from '../math';
 import type { Enemy, Hero, Projectile } from '../types';
 import { damageSummon, findTargetableSummon } from './summons';
 import { applyMageBurn, damageEnemy, damageHero, damageStatue, findEnemy, findHero, rollDamage, type Ctx } from './combat';
-import { ROLL_TALENT, fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
+import { DEATH_TALENT, deathArrowTalent, ROLL_TALENT, fireballIgnites, isBroken, shieldThrowTalent, THROW_TALENT } from './talent-fx';
 import { areaMultFor } from '../data/skill-tags';
 import { durMult } from './talent-fx';
 
@@ -235,6 +235,32 @@ function updateArrow(ctx: Ctx, p: Projectile): boolean {
   });
   p.hitsLeft = (p.hitsLeft ?? 1) - 1;
   p.nextHitAt = now + ARCHER_HIT_GAP;
+  const owner = death ? findHero(s, p.ownerId) : undefined;
+  if (owner) {
+    const dt = deathArrowTalent(owner);
+    // 無盡追獵：擊殺時追蹤次數 +1（每支最多 +3）
+    if (dt.endless && target.hp <= 0 && (p.bonusHits ?? 0) < DEATH_TALENT.endlessCap) {
+      p.bonusHits = (p.bonusHits ?? 0) + 1;
+      p.hitsLeft += 1;
+    }
+    if (target.hp > 0) {
+      // 索命印記：3 秒內受到這位弓箭手所有傷害提高
+      if (dt.mark) {
+        target.markUntil = now + DEATH_TALENT.markDuration;
+        target.markBy = owner.id;
+      }
+      // 元素纏身：目標身上的元素效果延長
+      if (dt.entangle > 0) {
+        if (target.burnUntil > now) target.burnUntil += dt.entangle;
+        if (target.frozenUntil > now) {
+          target.frozenUntil += dt.entangle;
+          target.stunUntil = Math.max(target.stunUntil, target.frozenUntil);
+          target.freezeReadyAt += dt.entangle;
+        }
+        if (target.slowUntil > now) target.slowUntil += dt.entangle;
+      }
+    }
+  }
   // 萬箭齊發：穿透的箭改追附近還沒打過的敵人
   if (!death && p.hitsLeft > 0) {
     const hit = p.hitIds ?? (p.hitIds = []);

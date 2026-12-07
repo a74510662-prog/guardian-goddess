@@ -509,6 +509,8 @@ export interface Projectile extends Positioned {
   maxDist?: number;
   /** 翻滾射擊天賦（2026-12-07）：擊退初速（衝擊箭）、穿透時已打過的敵人用 hitIds */
   knock?: number;
+  /** 無盡追獵：這支索命箭靠擊殺多拿了幾次追蹤 */
+  bonusHits?: number;
   /** 飛盾：每次命中額外加上的固定傷害（天賦護甲／生命上限轉換，2026-12-07） */
   flatDmg?: number;
   /** 箭矢：算哪個技能的傷害（arrow 普攻、tumble 翻滾射擊） */

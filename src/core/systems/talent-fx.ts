@@ -214,6 +214,10 @@ export function isBurning(e: Enemy, time: number): boolean {
 
 /** 天賦增傷（加在技能傷害加成上，0.1＝+10%） */
 export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): number {
+  return anySkillDmg(h, e, time) + skillDmgBonusOf(h, skill, e, time);
+}
+
+function skillDmgBonusOf(h: Hero, skill: string, e: Enemy, time: number): number {
   switch (skill) {
     case 'fireball': return 0.03 * tl(h, MAGE_BASIC, 'searing');
     case 'fireArrow':
@@ -681,4 +685,33 @@ function rollCritDmg(h: Hero, skill: string, e: Enemy | undefined, time: number)
   if (skill === 'tumble') cd += T.lethalRollPerLv * tl(h, ARCHER_ROLL, 'lethalRoll');
   if (e && e.knockedBy === h.id && e.knockedUntil > time) cd += T.shockPerLv * tl(h, ARCHER_ROLL, 'knockShock');
   return cd;
+}
+
+// ---------- 弓箭手・絕招「索命箭」（ARCHER_ULT 宣告在普攻那段） ----------
+/** 索命箭天賦數值（草案） */
+export const DEATH_TALENT = {
+  chainPerLv: 0.06, huntPerLv: 2, relentlessPerLv: 0.6, entanglePerLv: 0.3, coldPerLv: 2.4,
+  endlessCap: 3, markPerLv: 0.04, markDuration: 3,
+} as const;
+
+export function deathArrowTalent(h: Pick<Hero, 'talents'>): {
+  extraHits: number; elemAwaken: boolean; extraDuration: number; multAdd: number; seekAdd: number; entangle: number; cdCut: number; endless: boolean; mark: boolean;
+} {
+  const T = DEATH_TALENT;
+  return {
+    extraHits: tl(h, ARCHER_ULT, 'soulChase'),
+    elemAwaken: tl(h, ARCHER_ULT, 'elemAwaken') > 0,
+    extraDuration: T.huntPerLv * tl(h, ARCHER_ULT, 'huntTime'),
+    multAdd: T.chainPerLv * tl(h, ARCHER_ULT, 'deathChain'),
+    seekAdd: T.relentlessPerLv * tl(h, ARCHER_ULT, 'relentless'),
+    entangle: T.entanglePerLv * tl(h, ARCHER_ULT, 'elemEntangle'),
+    cdCut: T.coldPerLv * tl(h, ARCHER_ULT, 'coldHunter'),
+    endless: tl(h, ARCHER_ULT, 'endlessHunt') > 0,
+    mark: tl(h, ARCHER_ULT, 'deathMark') > 0,
+  };
+}
+
+/** 所有技能都吃的天賦增傷：索命印記（被索命箭打中 3 秒內，受到這位弓箭手所有傷害提高） */
+function anySkillDmg(h: Hero, e: Enemy, time: number): number {
+  return e.markBy === h.id && e.markUntil > time ? DEATH_TALENT.markPerLv * tl(h, ARCHER_ULT, 'deathMark') : 0;
 }

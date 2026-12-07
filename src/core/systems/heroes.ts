@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -765,8 +765,10 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   // 大招・索命箭：範圍內有敵人就開啟，期間射出的箭都會追蹤、各打 3 次
   const dlv = skillLv(h, 'deathArrow');
   if (dlv > 0 && wants(h, 'deathArrow') && now >= (h.skillReadyAt.deathArrow ?? 0) && near().length > 0) {
-    h.deathMarkUntil = now + A.deathArrow.duration * durMult(h);
-    h.skillReadyAt.deathArrow = now + A.deathArrow.cooldown * (1 - cdrOf(h)) * skillCdMult(dlv);
+    // 天賦：獵殺時刻（持續 +2 秒／級）、冷酷獵手（冷卻 −2.4 秒／級）
+    const dt = deathArrowTalent(h);
+    h.deathMarkUntil = now + (A.deathArrow.duration + dt.extraDuration) * durMult(h);
+    h.skillReadyAt.deathArrow = now + (A.deathArrow.cooldown - dt.cdCut) * (1 - cdrOf(h)) * skillCdMult(dlv);
     ctx.events.push({ type: 'deathMark', time: now, heroId: h.id, until: h.deathMarkUntil });
   }
 
@@ -793,12 +795,14 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
   const len = Math.hypot(dx, dy) || 1;
   const sp = A.basic.projectileSpeed;
   const id = s.nextId++;
-  const dmg = death ? mult * A.deathArrow.damageMult * skillLevelMult(skillLv(h, 'deathArrow')) : mult;
+  // 索命連環：每次追蹤倍率 +0.06／級；追魂：追蹤次數 +1／級；不死不休：找下一隻的範圍
+  const dt = deathArrowTalent(h);
+  const dmg = death ? mult * (A.deathArrow.damageMult + dt.multAdd) * skillLevelMult(skillLv(h, 'deathArrow')) : mult;
   s.projectiles.push({
     id, kind: death ? 'deathArrow' : 'arrow', team: 'hero', ownerId: h.id, targetId: target.id,
     x: h.x, y: h.y, px: h.x, py: h.y, speed: sp, vx: (dx / len) * sp, vy: (dy / len) * sp,
     damageMult: dmg, baseAtk: atkFor(h, skill), splash: 0, expireAt: now + (death ? 8 : 2),
-    skill, hitsLeft: death ? A.deathArrow.hits + countExtraFor(h, 'deathArrow') : 1, nextHitAt: 0, seekRange: range,
+    skill, hitsLeft: death ? A.deathArrow.hits + countExtraFor(h, 'deathArrow') + dt.extraHits : 1, nextHitAt: 0, seekRange: range + (death ? dt.seekAdd : 0),
   });
   h.facing = dx >= 0 ? 1 : -1;
   const elem = stoneEffectsOn(h, skill, now);
