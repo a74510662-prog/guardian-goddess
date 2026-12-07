@@ -2,7 +2,7 @@ import { DT } from '../constants';
 import { FIRE_MAGE } from '../data/heroes';
 import { dist } from '../math';
 import type { Enemy, Zone } from '../types';
-import { damageEnemy, findEnemy, rollDamage, type Ctx } from './combat';
+import { applyMageBurn, damageEnemy, findEnemy, findHero, rollDamage, type Ctx } from './combat';
 
 /** 持續性範圍效果：火焰龍捲風追著敵人跑、燃燒地面原地燒，每隔一段時間對範圍內敵人造成傷害 */
 export function updateZones(ctx: Ctx): void {
@@ -14,9 +14,15 @@ export function updateZones(ctx: Ctx): void {
     if (z.kind === 'fireStorm') moveStorm(ctx, z);
     if (now >= z.nextTickAt) {
       z.nextTickAt += z.tickInterval;
+      // 焦土（天賦）：不直接傷害，只點燃範圍內敵人（法師燃燒）
+      const owner = z.kind === 'scorch' ? findHero(s, z.ownerId) : undefined;
       for (const e of s.enemies) {
         if (e.hp <= 0 || !e.inside) continue;
         if (dist(z.x, z.y, e.x, e.y) - e.radius > z.radius) continue;
+        if (z.kind === 'scorch') {
+          if (owner) applyMageBurn(owner, e, now);
+          continue;
+        }
         const { amount, crit } = rollDamage(ctx, z.baseAtk, z.damageMult);
         damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: z.ownerId, skill: z.kind });
       }

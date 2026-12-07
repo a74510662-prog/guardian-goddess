@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { MAGE_BURN, WILDFIRE, mageBurnStats, talentCritBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { MAGE_BURN, WILDFIRE, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -71,10 +71,15 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
       crit = true;
       amount = Math.round(amount * CRIT_MULT);
     }
+    // 天賦暴擊傷害（2026-12-07）：暴擊倍率 ×1.5 → ×(1.5＋加成)
+    if (crit) {
+      const cd = talentCritDmgBonus(src, o.skill);
+      if (cd > 0) amount = Math.round((amount * (CRIT_MULT + cd)) / CRIT_MULT);
+    }
     // 物理／法術技能傷害、元素傷害（都含普攻；2026-12-06 使用者第二輪）
     // 看技能標籤（含裝備／天賦追加的），見 data/skill-tags.ts
     // 天賦增傷（2026-12-07）和詞條同一區相加
-    const bonus = skillDamageBonus(src, o.skill) + talentDmgBonus(src, o.skill, e);
+    const bonus = skillDamageBonus(src, o.skill) + talentDmgBonus(src, o.skill, e, o.time);
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
   if (phys && src!.physBonus > 0) amount += src!.physBonus;

@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { chainBallExtra, fireballSplashMult } from './talent-fx';
+import { FIRE_ARROW_TALENT, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -137,7 +137,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
   const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow');
+  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow') + fireArrowExtra(h);
   if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
@@ -153,11 +153,15 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
         type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
         targetId: target.id, tx: target.x, ty: target.y, castTime: fa.castTime, count: arrows,
       });
-      for (let i = 0; i < arrows; i++) {
-        schedule(ctx, {
-          type: 'fireArrowLaunch', at: now + fa.castTime + i * fa.interval,
-          heroId: h.id, targetId: target.id, index: i,
-        });
+      // 天賦「第二輪」：1 秒後再落一輪（傷害 50%，不佔施法時間）
+      const volleys = fireArrowSecondVolley(h) ? 2 : 1;
+      for (let v = 0; v < volleys; v++) {
+        for (let i = 0; i < arrows; i++) {
+          schedule(ctx, {
+            type: 'fireArrowLaunch', at: now + fa.castTime + i * fa.interval + v * FIRE_ARROW_TALENT.secondDelay,
+            heroId: h.id, targetId: target.id, index: i, volley: v,
+          });
+        }
       }
       return;
     }
@@ -186,6 +190,54 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
       h.attackReadyAt = now + def.basic.interval / (1 + h.atkSpeed);
       h.facing = target.x >= h.x ? 1 : -1;
     }
+  }
+}
+
+/** 火焰箭落地：主目標＋天賦（爆裂小圈、震波、焦土）。第二輪傷害 50% */
+function fireArrowHit(ctx: Ctx, h: Hero | undefined, a: Extract<Scheduled, { type: 'fireArrowHit' }>): void {
+  const s = ctx.s;
+  const fa = FIRE_MAGE.fireArrow;
+  const target = findEnemy(s, a.targetId);
+  const x = target?.x ?? a.x;
+  const y = target?.y ?? a.y;
+  const burst = h ? fireArrowBurstRadius(h) * areaMultFor(h, 'fireArrow') : 0;
+  ctx.events.push({
+    type: 'fireArrowImpact', time: a.at, x, y, hit: !!(target && h),
+    ...(burst > 0 ? { burst } : {}), ...(h && fireArrowMeteor(h) > 0 ? { meteor: true } : {}),
+  });
+  if (!h) return;
+  const mult = fa.damageMult * skillLevelMult(skillLv(h, 'fireArrow')) * (a.volley ? FIRE_ARROW_TALENT.secondMult : 1);
+  const atk = atkFor(h, 'fireArrow');
+  if (target) {
+    const { amount, crit } = rollDamage(ctx, atk, mult);
+    damageEnemy(ctx, target, amount, crit, {
+      time: a.at, sourceHeroId: h.id, skill: 'fireArrow',
+      knock: { dx: target.x - h.x, dy: target.y - h.y, speed: fa.knockback },
+      stun: fa.stun,
+    });
+  }
+  // 爆裂：落點炸一小圈（該支傷害 30%，主目標不重複吃）；震波：小圈也擊退＋僵直
+  if (burst > 0) {
+    const stun = fireArrowShockStun(h);
+    for (const e of enemiesInRange(ctx, x, y, burst)) {
+      if (e === target) continue;
+      const { amount, crit } = rollDamage(ctx, atk, mult * FIRE_ARROW_TALENT.burstRatio);
+      damageEnemy(ctx, e, amount, crit, {
+        time: a.at, sourceHeroId: h.id, skill: 'fireArrow',
+        ...(stun > 0 ? { knock: { dx: e.x - x, dy: e.y - y, speed: FIRE_ARROW_TALENT.shockKnock }, stun } : {}),
+      });
+    }
+  }
+  // 焦土：落點留下燃燒地面，範圍內的敵人上法師燃燒
+  const scorch = fireArrowScorch(h);
+  if (scorch > 0) {
+    const T = FIRE_ARROW_TALENT;
+    s.zones.push({
+      id: s.nextId++, kind: 'scorch', ownerId: h.id, x, y, px: x, py: y,
+      radius: burst > 0 ? burst : T.scorchRadius * areaMultFor(h, 'fireArrow'),
+      endAt: a.at + scorch, nextTickAt: a.at, tickInterval: T.scorchTick,
+      damageMult: 0, baseAtk: 0, speed: 0, targetId: 0,
+    });
   }
 }
 
@@ -894,25 +946,14 @@ export function processScheduled(ctx: Ctx): void {
       const fromY = (cast?.ty ?? cy) + randRange(s, -0.6, 0.6);
       ctx.events.push({
         type: 'fireArrowLaunch', time: a.at, heroId: a.heroId, targetId: target?.id ?? 0,
-        index: a.index, hitTime, fromX, fromY,
+        index: a.index, hitTime, fromX, fromY, ...(h && fireArrowMeteor(h) > 0 ? { meteor: true } : {}),
       });
       ctx.s.scheduled.push({
         type: 'fireArrowHit', at: hitTime, heroId: a.heroId, targetId: target?.id ?? 0,
-        index: a.index, x: target?.x ?? cx, y: target?.y ?? cy,
+        index: a.index, x: target?.x ?? cx, y: target?.y ?? cy, volley: a.volley,
       });
     } else if (a.type === 'fireArrowHit') {
-      const target = findEnemy(s, a.targetId);
-      if (target && h) {
-        const { amount, crit } = rollDamage(ctx, atkFor(h, 'fireArrow'), fa.damageMult * skillLevelMult(skillLv(h, 'fireArrow')));
-        ctx.events.push({ type: 'fireArrowImpact', time: a.at, x: target.x, y: target.y, hit: true });
-        damageEnemy(ctx, target, amount, crit, {
-          time: a.at, sourceHeroId: h.id, skill: 'fireArrow',
-          knock: { dx: target.x - h.x, dy: target.y - h.y, speed: fa.knockback },
-          stun: fa.stun,
-        });
-      } else {
-        ctx.events.push({ type: 'fireArrowImpact', time: a.at, x: a.x, y: a.y, hit: false });
-      }
+      fireArrowHit(ctx, h, a);
     }
   }
 }

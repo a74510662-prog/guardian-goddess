@@ -428,7 +428,7 @@ export interface BossState {
 export type ProjectileKind = 'fireball' | 'axe' | 'holyBolt' | 'fireBomb' | 'shield' | 'arrow' | 'deathArrow';
 
 /** 持續性的範圍效果：火焰龍捲風（會移動追怪）、燃燒地面（不動） */
-export type ZoneKind = 'fireStorm' | 'burnGround';
+export type ZoneKind = 'fireStorm' | 'burnGround' | 'scorch';
 export interface Zone extends Positioned {
   kind: ZoneKind;
   ownerId: EntityId;
@@ -514,8 +514,9 @@ export interface Statue {
 
 /** 排程動作：讓技能可以精確到毫秒的時間軸 */
 export type Scheduled =
-  | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number }
-  | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number }
+  /** volley：第幾輪（0＝本體；1＝天賦「第二輪」，傷害 50%） */
+  | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number; volley?: number }
+  | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number; volley?: number }
   /** 祭司・治癒之風：第 index 跳，從 fromId 跳到 toId 並治療 */
   | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number };
 
@@ -567,8 +568,8 @@ export type GameEvent =
   | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue' | 'summon'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
   | { type: 'knock'; time: number; targetId: EntityId; stun: number }
   | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number; count: number }
-  | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number }
-  | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean }
+  | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number; /** 天賦「流星」 */ meteor?: boolean }
+  | { type: 'fireArrowImpact'; time: number; x: number; y: number; hit: boolean; /** 天賦「爆裂」／「流星」的爆炸半徑（0＝沒有） */ burst?: number; meteor?: boolean }
   | { type: 'fireballLaunch'; time: number; projectileId: EntityId; heroId: EntityId }
   | { type: 'fireStormCast'; time: number; heroId: EntityId; zoneId: EntityId; x: number; y: number }
   | { type: 'fireBombLaunch'; time: number; projectileId: EntityId; heroId: EntityId }

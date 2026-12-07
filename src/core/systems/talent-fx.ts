@@ -44,13 +44,63 @@ export function chainBallExtra(h: Pick<Hero, 'talents' | 'talentCount'>): number
   return n % 3 === 0 ? lv : 0;
 }
 
+// ---------- 火焰法師・技能 1「火焰箭」 ----------
+const MAGE_ARROW = 'fireMage.skill1';
+
+/** 火焰箭天賦數值（草案；標「暫定」的是草案沒寫的） */
+export const FIRE_ARROW_TALENT = {
+  /** 爆裂：小圈傷害＝該支的 30%，每級半徑 +0.3 */
+  burstRatio: 0.3, burstPerLv: 0.3,
+  /** 流星：沒點爆裂時的基礎半徑 */
+  meteorRadius: 1.2,
+  /** 震波：爆裂小圈的擊退初速（暫定）、每級僵直 */
+  shockKnock: 3, shockStunPerLv: 0.1,
+  /** 焦土：每級持續 +0.5 秒；半徑＝爆裂半徑，沒有爆裂時 1.0（暫定）；每 0.5 秒點燃一次範圍內敵人（暫定） */
+  scorchPerLv: 0.5, scorchRadius: 1.0, scorchTick: 0.5,
+  /** 第二輪：1 秒後再落一輪，傷害 50% */
+  secondDelay: 1, secondMult: 0.5,
+} as const;
+
+/** 多重火箭：多幾支 */
+export function fireArrowExtra(h: Pick<Hero, 'talents'>): number {
+  return tl(h, MAGE_ARROW, 'multiArrow');
+}
+/** 流星（0＝沒點） */
+export function fireArrowMeteor(h: Pick<Hero, 'talents'>): number {
+  return tl(h, MAGE_ARROW, 'meteor');
+}
+/** 爆裂小圈半徑（還沒乘裝備範圍；0＝沒有） */
+export function fireArrowBurstRadius(h: Pick<Hero, 'talents'>): number {
+  const r = FIRE_ARROW_TALENT.burstPerLv * tl(h, MAGE_ARROW, 'burst');
+  return fireArrowMeteor(h) > 0 ? Math.max(r, FIRE_ARROW_TALENT.meteorRadius) : r;
+}
+/** 震波：爆裂小圈的僵直秒數（0＝沒點） */
+export function fireArrowShockStun(h: Pick<Hero, 'talents'>): number {
+  return FIRE_ARROW_TALENT.shockStunPerLv * tl(h, MAGE_ARROW, 'shock');
+}
+/** 焦土持續秒數（0＝沒點） */
+export function fireArrowScorch(h: Pick<Hero, 'talents'>): number {
+  return FIRE_ARROW_TALENT.scorchPerLv * tl(h, MAGE_ARROW, 'scorch');
+}
+/** 第二輪 */
+export function fireArrowSecondVolley(h: Pick<Hero, 'talents'>): boolean {
+  return tl(h, MAGE_ARROW, 'secondVolley') > 0;
+}
+
 // ---------- 共用：各技能的增傷／暴擊（damageEnemy 每次命中呼叫） ----------
 
+/** 敵人是否燃燒中（法師燃燒或火原石燃燒都算） */
+export function isBurning(e: Enemy, time: number): boolean {
+  return (e.mburnStacks > 0 && e.mburnUntil > time) || e.burnUntil > time;
+}
+
 /** 天賦增傷（加在技能傷害加成上，0.1＝+10%） */
-export function talentDmgBonus(h: Hero, skill: string, e: Enemy): number {
-  void e; // 之後「打燃燒中的敵人」類節點會用到
+export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): number {
   switch (skill) {
     case 'fireball': return 0.03 * tl(h, MAGE_BASIC, 'searing');
+    case 'fireArrow':
+      return 0.03 * tl(h, MAGE_ARROW, 'hotTip') + 0.2 * tl(h, MAGE_ARROW, 'meteor')
+        + (isBurning(e, time) ? 0.04 * tl(h, MAGE_ARROW, 'chaseBurn') : 0);
     default: return 0;
   }
 }
@@ -60,6 +110,15 @@ export function talentCritBonus(h: Hero, skill: string, e: Enemy): number {
   void e;
   switch (skill) {
     case 'fireball': return 0.02 * tl(h, MAGE_BASIC, 'sharpFlame');
+    case 'fireArrow': return 0.02 * tl(h, MAGE_ARROW, 'precise');
+    default: return 0;
+  }
+}
+
+/** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
+export function talentCritDmgBonus(h: Hero, skill: string): number {
+  switch (skill) {
+    case 'fireArrow': return 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
     default: return 0;
   }
 }

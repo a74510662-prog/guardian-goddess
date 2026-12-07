@@ -253,6 +253,9 @@ export const FX = {
   fireArrow: { url: packUrl('human', 'skills', 'fx_fire_arrow.webp'), aspect: 0.3815, frames: 1 },
   fireArrowImpact: { url: packUrl('human', 'skills', 'fx_fire_arrow_impact.webp'), aspect: 1, frames: 3 },
   fireCircle: { url: packUrl('human', 'skills', 'fx_fire_circle.webp'), aspect: 1, frames: 1 },
+  /** 天賦「流星」（批次016 HUM-S15 4 格循環，頭在左下）、落地爆炸 6 格（HUM-S16，地面橢圓中心約在下方 80%） */
+  meteor: { url: packUrl('human', 'skills', 'fx_meteor.webp'), aspect: 1, frames: 4 },
+  meteorImpact: { url: packUrl('human', 'skills', 'fx_meteor_impact.webp'), aspect: 1, frames: 6, ax: 0.5, ay: 0.8 },
   /** 火鳳凰火焰吐息 4 格（從左邊嘴巴往右下噴） */
   phoenixBreath: { url: packUrl('human', 'skills', 'fx_phoenix_breath.webp'), aspect: 1, frames: 4 },
   /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */

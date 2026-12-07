@@ -1394,7 +1394,7 @@ export class GameView {
         this.scene.add(ground);
         v = { ground, born: this.vt, spin: 0, art: [] };
         this.zoneVis.set(zn.id, v);
-        if (zn.kind === 'burnGround') {
+        if (zn.kind !== 'fireStorm') {
           this.effects.push(new Decal(this.scene, this.tex.scorch, zn.x, zn.y, zn.radius * 2.4, this.vt, zn.endAt - s.time + 1.5));
           // 火海圖是斜看畫的：平貼地面，縱向拉長抵銷畫裡的透視，讓橢圓在地上變回圓形
           const bg = FX.burnGround;
@@ -2012,6 +2012,10 @@ export class GameView {
       }
       case 'fireArrowLaunch': {
         const fa = FIRE_MAGE.fireArrow;
+        if (ev.meteor) {
+          this.launchMeteor(ev);
+          break;
+        }
         const from = new THREE.Vector3(ev.fromX, fa.skyHeight - 0.1, ev.fromY);
         const last = new THREE.Vector3(ev.fromX, 0.6, ev.fromY);
         const tp = this.enemyVis.get(ev.targetId);
@@ -2034,6 +2038,8 @@ export class GameView {
       }
       case 'fireArrowImpact':
         this.impactFireArrow(ev.x, ev.y, ev.hit);
+        // 天賦「爆裂」小圈／「流星」落地爆炸（HUM-S16），大小跟著爆炸半徑
+        if (ev.burst) this.anchoredFx('meteorImpact', new THREE.Vector3(ev.x, 0.02, ev.y + 0.05), ev.burst * 2.6 * (ev.meteor ? 1.15 : 0.9), ev.meteor ? 0.7 : 0.45);
         break;
       default:
         this.playOtherEvent(ev);
@@ -2755,6 +2761,38 @@ export class GameView {
     // 手繪吐息命中爆炸（批次002 HUM-S05）
     this.fx('phoenixBreathHit', p.clone().setZ(p.z + 0.1), 2.0, 0.35);
     if (withLight) this.lights.flash(p.x, 1.5, p.z, 0xff8020, 20, vt, 0.2);
+  }
+
+  /** 天賦「流星」：從右上斜斜砸向目標（HUM-S15 4 格循環，頭在左下），沿路噴火星 */
+  private launchMeteor(ev: Extract<GameEvent, { type: 'fireArrowLaunch' }>): void {
+    const fa = FIRE_MAGE.fireArrow;
+    const vt = this.vt;
+    const flight = ev.hitTime - ev.time;
+    const start = new THREE.Vector3(ev.fromX + 3.2, fa.skyHeight + 1.2, ev.fromY - 0.4);
+    const last = new THREE.Vector3(ev.fromX, 0.6, ev.fromY);
+    const tp = this.enemyVis.get(ev.targetId);
+    if (tp) last.set(tp.pos.x, tp.unit.height * 0.4, tp.pos.z);
+    const size = 2.6;
+    const sheet = new SheetFx(this.scene, this.fxt('meteor'), FX.meteor.frames, start, size, size, vt, flight + 0.02, 0.24);
+    // 圖裡的隕石頭在左下（約 22%、78%）：把頭對到位置上
+    sheet.anchor(0.22, 0.78);
+    const cur = new THREE.Vector3();
+    this.effects.push({
+      update: (t: number) => {
+        const k = Math.min(1, Math.max(0, (t - vt) / flight));
+        cur.copy(start).lerp(this.targetPoint(ev.targetId, last), k * k);
+        sheet.mesh.position.copy(cur);
+        sheet.mesh.quaternion.copy(this.camera.quaternion);
+        this.additive.emit({
+          x: cur.x + (Math.random() - 0.5) * 0.4, y: cur.y, z: cur.z + (Math.random() - 0.5) * 0.4,
+          vx: (Math.random() - 0.5) * 1.5, vy: 1, vz: (Math.random() - 0.5) * 1.5,
+          life: 0.35, size: 0.7, sizeEnd: 0.05, color: 0xffd060, colorEnd: 0xd02000,
+        });
+        return sheet.update(t);
+      },
+      dispose: () => sheet.dispose(),
+    });
+    this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xffa040, start, 2.2, vt, 0.2));
   }
 
   /** 火焰箭命中：閃光＋火花＋焦痕＋光源＋震動 */
