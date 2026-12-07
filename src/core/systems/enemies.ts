@@ -231,7 +231,7 @@ function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined, summon?: Summon): vo
   if (summon) damageSummon(ctx, summon, amount, e.kind);
   else if (hero) {
     // 一般攻擊：可以被閃避（屬性點・敏捷）；躲掉就不會流血
-    const hit = damageHero(ctx, hero, amount, now, e.kind, e.boss ? 'boss' : 'enemy', { basic: true });
+    const hit = damageHero(ctx, hero, amount, now, e.kind, e.boss ? 'boss' : 'enemy', { basic: true, attacker: e });
     // Boss 獸人戰士：普攻附加流血
     if (e.boss && hit) applyBleed(ctx, e, hero);
   } else damageStatue(ctx, amount, now, e.kind);

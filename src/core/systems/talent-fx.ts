@@ -292,3 +292,48 @@ export function slashTalent(h: Pick<Hero, 'talents'>): { heavyMult: number; heav
     formationR: bf > 0 ? ARMOR_BREAK.formationRadius + ARMOR_BREAK.formationPerLv * bf : 0,
   };
 }
+
+// ---------- 騎士團長・技能 1「堅守之盾」 ----------
+const KNIGHT_GUARD = 'knightLeon.skill1';
+
+/** 堅守之盾天賦數值（草案；標「暫定」的是草案沒寫的） */
+export const GUARD_TALENT = {
+  reducePerLv: 0.02, reduceCap: 0.7, durationPerLv: 0.3, roarPerLv: 1,
+  ironWallPerLv: 0.08, retaliatePerLv: 0.4, toughHeartPerLv: 0.004,
+  quakeRadius: 3, quakePerLv: 0.02, immovableRatio: 0.3, immovableRadius: 3, wrathPerLv: 0.03,
+} as const;
+
+/** 舉盾時要用的天賦參數 */
+export function guardTalent(h: Pick<Hero, 'talents'>): {
+  taunt: boolean; reduceAdd: number; extraDuration: number; roar: number; quake: number; immovable: boolean; wrath: number;
+} {
+  const T = GUARD_TALENT;
+  return {
+    taunt: tl(h, KNIGHT_GUARD, 'taunt') > 0,
+    reduceAdd: T.reducePerLv * tl(h, KNIGHT_GUARD, 'shieldGuard'),
+    extraDuration: T.durationPerLv * tl(h, KNIGHT_GUARD, 'enduring'),
+    roar: T.roarPerLv * tl(h, KNIGHT_GUARD, 'roar'),
+    quake: T.quakePerLv * tl(h, KNIGHT_GUARD, 'shieldQuake'),
+    immovable: tl(h, KNIGHT_GUARD, 'immovable') > 0,
+    wrath: T.wrathPerLv * tl(h, KNIGHT_GUARD, 'guardianWrath'),
+  };
+}
+
+/** 以牙還牙：反擊傷害＝護甲 ×（0.4×級數）；0＝沒點 */
+export function retaliateRatio(h: Pick<Hero, 'talents'>): number {
+  return GUARD_TALENT.retaliatePerLv * tl(h, KNIGHT_GUARD, 'retaliate');
+}
+
+/** 騎士天賦的護甲倍率（recomputeStats 每 tick 套用）：鐵壁（舉盾中） */
+export function knightArmorMult(h: Pick<Hero, 'talents' | 'guardUntil'>, now: number): number {
+  let m = 1;
+  if (now < h.guardUntil) m += GUARD_TALENT.ironWallPerLv * tl(h, KNIGHT_GUARD, 'ironWall');
+  return m;
+}
+
+/** 騎士天賦的額外生命恢復（每秒，絕對值）：堅韌之心（舉盾中） */
+export function knightRegenAdd(h: Pick<Hero, 'talents' | 'guardUntil' | 'maxHp'>, now: number): number {
+  let r = 0;
+  if (now < h.guardUntil) r += h.maxHp * GUARD_TALENT.toughHeartPerLv * tl(h, KNIGHT_GUARD, 'toughHeart');
+  return r;
+}

@@ -149,7 +149,7 @@ function updateShield(ctx: Ctx, p: Projectile): boolean {
     if (e.hp <= 0 || hit.includes(e.id)) continue;
     if (dist(p.x, p.y, e.x, e.y) - e.radius > st.hitRadius) continue;
     hit.push(e.id);
-    const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult);
+    const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult, true, p.flatDmg ?? 0);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow',
       knock: p.returning || st.knockback <= 0 ? undefined : { dx: p.vx, dy: p.vy, speed: st.knockback },

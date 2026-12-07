@@ -214,7 +214,7 @@ export interface Hero extends Positioned {
   springAcc: number;
   springNextAt: number;
   /** 盾牌衝鋒中（騎士）：目標點、最晚結束時間、已撞過的敵人；null＝沒有在衝鋒 */
-  charge: { tx: number; ty: number; endAt: number; hit: EntityId[] } | null;
+  charge: { tx: number; ty: number; endAt: number; hit: EntityId[]; flat?: number } | null;
   /** 旋風迴旋斬結束時間（騎士大招） */
   spinUntil: number;
   /** 旋風迴旋斬下一次造成傷害的時間 */
@@ -223,6 +223,14 @@ export interface Hero extends Positioned {
   guardUntil: number;
   /** 減傷比例 0..1 */
   guardReduce: number;
+  /** 騎士天賦（2026-12-07）：舉盾中（偵測盾放下）、不動如山累積的傷害、守護者之怒待用的額外傷害、
+   *  鐵壁迴響結束時間、盾陣結束時間、不倒誓言下次可觸發時間 */
+  guardOn: boolean;
+  guardAbsorb: number;
+  wrathFlat: number;
+  echoUntil: number;
+  formationUntil: number;
+  neverFallAt: number;
   /** 被暈眩（Boss 雙斧跳砍）：這段時間不能移動、攻擊、放技能 */
   stunUntil: number;
   /** 流血（Boss 普攻）：層數、結束時間、下一次扣血時間、每層每次傷害 */
@@ -481,6 +489,8 @@ export interface Projectile extends Positioned {
   ox?: number;
   oy?: number;
   maxDist?: number;
+  /** 飛盾：每次命中額外加上的固定傷害（天賦護甲／生命上限轉換，2026-12-07） */
+  flatDmg?: number;
   /** 箭矢：算哪個技能的傷害（arrow 普攻、tumble 翻滾射擊） */
   skill?: string;
   /** 索命箭：還剩幾次傷害、下一次可以造成傷害的時間、索敵範圍（角色攻擊範圍） */

@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, slashTalent, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -416,21 +416,51 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   const tt = def.taunt;
   const tlv = skillLv(h, 'taunt');
   const ta = tauntAt(tlv);
+  const gt = guardTalent(h);
+  // 盾放下：不動如山爆發、守護者之怒待用
+  if (h.guardOn && now >= h.guardUntil) {
+    h.guardOn = false;
+    if (gt.immovable && h.guardAbsorb > 0) {
+      const r = GUARD_TALENT.immovableRadius * areaMultFor(h, 'taunt');
+      for (const e of enemiesInRange(ctx, h.x, h.y, r)) {
+        const { amount, crit } = rollDamage(ctx, h.guardAbsorb, 1);
+        damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'taunt' });
+      }
+      ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: r });
+    }
+    h.guardAbsorb = 0;
+    if (gt.wrath > 0) h.wrathFlat = h.maxHp * gt.wrath;
+  }
   if (tlv > 0 && wants(h, 'taunt') && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
-      if (tt.tauntEnemies) for (const e of near) {
-        e.tauntUntil = now + ta.duration * durMult(h);
+      // 持久（每級 +0.3 秒）、元素共振／盾牌之類的持續倍率
+      const duration = (ta.duration + gt.extraDuration) * durMult(h);
+      // 嘲諷（天賦）：怒吼加大嘲諷範圍（範圍標籤加成也吃）
+      const tauntR = (tt.radius + gt.roar) * areaMultFor(h, 'taunt');
+      if (tt.tauntEnemies || gt.taunt) for (const e of enemiesInRange(ctx, h.x, h.y, tauntR)) {
+        e.tauntUntil = now + duration;
         e.tauntBy = h.id;
         e.targetHeroId = h.id;
       }
-      h.guardUntil = now + ta.duration * durMult(h);
-      h.guardReduce = ta.reduce;
+      h.guardUntil = now + duration;
+      h.guardOn = true;
+      h.guardAbsorb = 0;
+      // 盾衛：減傷上限 60% → 70%
+      h.guardReduce = Math.min(gt.reduceAdd > 0 ? GUARD_TALENT.reduceCap : tt.reduceMax, ta.reduce + gt.reduceAdd);
       h.skillReadyAt.taunt = now + tt.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'taunt'));
       ctx.events.push({
         type: 'shieldTaunt', time: now, heroId: h.id, x: h.x, y: h.y,
-        radius: tt.radius, duration: ta.duration, count: near.length,
+        radius: tt.radius, duration, count: near.length,
       });
+      // 盾震：舉盾瞬間震擊周圍，傷害＝生命上限 ×2%／級
+      if (gt.quake > 0) {
+        const r = GUARD_TALENT.quakeRadius * areaMultFor(h, 'taunt');
+        for (const e of enemiesInRange(ctx, h.x, h.y, r)) {
+          const { amount, crit } = rollDamage(ctx, h.maxHp, gt.quake);
+          damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'taunt' });
+        }
+      }
     }
   }
 
@@ -536,7 +566,9 @@ function castShieldCharge(ctx: Ctx, h: Hero): boolean {
   const stop = Math.max(0, len - best.radius - h.radius);
   const tx = h.x + (dx / len) * stop;
   const ty = h.y + (dy / len) * stop;
-  h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [] };
+  // 守護者之怒：這次衝鋒的路線與落地每次命中都加上（用掉就沒了）
+  h.charge = { tx, ty, endAt: now + stop / sc.speed + 0.15, hit: [], flat: h.wrathFlat };
+  h.wrathFlat = 0;
   h.skillReadyAt.shieldCharge = now + sc.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'shieldCharge'));
   h.facing = dx >= 0 ? 1 : -1;
   h.moving = true;
@@ -566,7 +598,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const ex = e.x - h.x;
     const ey = e.y - h.y;
     const side = ex * -uy + ey * ux >= 0 ? 1 : -1;
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm, true, c.flat);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: sc.pathKnock } : undefined,
@@ -578,7 +610,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   h.moving = false;
   const impactR = sc.impactRadius * areaMultFor(h, 'shieldCharge');
   for (const e of enemiesInRange(ctx, h.x, h.y, impactR)) {
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm);
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.impactMult * lm, true, c.flat);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.impactKnock > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: sc.impactKnock } : undefined,
@@ -624,6 +656,9 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
   const base = Math.atan2(dy, dx);
   // 投射物 +N（投射物標籤）：多丟 N 面盾，依序偏 +20°、-20°、+40°…
   const n = 1 + countExtraFor(h, 'shieldThrow');
+  // 守護者之怒：盾放下後的下一次飛盾，每次命中加上生命上限 ×3%／級（用掉就沒了）
+  const flat = h.wrathFlat;
+  h.wrathFlat = 0;
   for (let i = 0; i < n; i++) {
     const off = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 9);
     const ux = Math.cos(base + off);
@@ -634,7 +669,7 @@ function castShieldThrow(ctx: Ctx, h: Hero): void {
       x: h.x, y: h.y, px: h.x, py: h.y, speed: st.speed,
       vx: ux * st.speed, vy: uy * st.speed,
       damageMult: st.damageMult * skillLevelMult(lv), baseAtk: atkFor(h, 'shieldThrow'), splash: 0, expireAt: now + 4,
-      returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range,
+      returning: false, hitIds: [], ox: h.x, oy: h.y, maxDist: st.range, flatDmg: flat,
     });
     ctx.events.push({ type: 'shieldThrow', time: now, heroId: h.id, projectileId: id, dirX: ux, dirY: uy });
   }

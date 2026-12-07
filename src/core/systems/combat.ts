@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { ARMOR_BREAK, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { ARMOR_BREAK, GUARD_TALENT, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -19,8 +19,9 @@ export interface Ctx {
 }
 
 /** 傷害公式（暫定）：攻擊力 × 倍率 × 0.9～1.1，20% 暴擊 ×1.5 */
-export function rollDamage(ctx: Ctx, atk: number, mult: number, canCrit = true): { amount: number; crit: boolean } {
-  const base = atk * mult * randRange(ctx.s, DAMAGE_RANDOM_MIN, DAMAGE_RANDOM_MAX);
+/** flat：天賦轉換的額外傷害（護甲／生命上限 × 比例），和攻擊力部分一起吃浮動與暴擊 */
+export function rollDamage(ctx: Ctx, atk: number, mult: number, canCrit = true, flat = 0): { amount: number; crit: boolean } {
+  const base = (atk * mult + flat) * randRange(ctx.s, DAMAGE_RANDOM_MIN, DAMAGE_RANDOM_MAX);
   const crit = canCrit && random(ctx.s) < CRIT_CHANCE;
   return { amount: Math.max(1, Math.round(crit ? base * CRIT_MULT : base)), crit };
 }
@@ -309,6 +310,8 @@ export interface HeroHitOptions {
   basic?: boolean;
   magic?: boolean;
   dot?: boolean;
+  /** 近戰攻擊者（騎士天賦「以牙還牙」反擊用） */
+  attacker?: Enemy;
 }
 
 /** from：傷害來源分類（結算的「自身承受傷害」用）。
@@ -335,6 +338,15 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   const amount = Math.max(1, Math.round((raw * guard * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   h.stats.taken[from] += Math.min(amount, Math.max(0, h.hp));
   h.hp -= amount;
+  // 騎士天賦（舉盾中）：不動如山累積受到的傷害 30%；以牙還牙反擊近戰攻擊者（傷害＝護甲 × 比例）
+  if (h.guardOn && time < h.guardUntil) {
+    if (guardTalent(h).immovable) h.guardAbsorb += amount * GUARD_TALENT.immovableRatio;
+    const rr = retaliateRatio(h);
+    if (rr > 0 && o.attacker && o.attacker.hp > 0) {
+      const r = rollDamage(ctx, h.armor, rr);
+      damageEnemy(ctx, o.attacker, r.amount, r.crit, { time, sourceHeroId: h.id, skill: 'taunt' });
+    }
+  }
   ctx.events.push({
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,
     x: h.x, y: h.y, sourceTeam: 'enemy', skill,
