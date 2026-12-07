@@ -3,6 +3,7 @@
 #     → public/assets/shared/ui/menu/<名稱>.webp
 #   批次021 WLD-I01 大陸地圖地點徽章：王都、草原圖騰部落、巨樹森林堡壘、死地墓城／四元素聖域、深海珊瑚宮、世界主城、未知地點（備用）
 #     → public/assets/shared/ui/map/<關卡代號>.webp
+#   UI-I02 倉庫（單張）→ public/assets/shared/ui/menu/storage.webp
 # 輸出透明底、128×128、物件置中
 from pathlib import Path
 import numpy as np
@@ -48,9 +49,30 @@ def cut_sheet(src: Path, sub: str, names: list[str]) -> None:
         print(f'  {sub}/{nm}: {im.size}')
 
 
+# 單張圖示（整張只有 1 個圖示）
+SINGLES = [
+    (ART / 'UI' / '物品圖示' / 'UI-I02.png', 'menu', 'storage'),  # 批次 UI-I02 倉庫（2026-12-08）
+]
+
+
+def cut_single(src: Path, sub: str, name: str) -> None:
+    out = ROOT / 'public' / 'assets' / 'shared' / 'ui' / sub
+    raw = np.asarray(Image.open(src).convert('RGB'))
+    pad = 4
+    im = key_magenta(raw[pad:-pad, pad:-pad])
+    im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
+    s = max(im.size)
+    sq = Image.new('RGBA', (s, s), (0, 0, 0, 0))
+    sq.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
+    sq.resize((SIZE, SIZE), Image.LANCZOS).save(out / f'{name}.webp', quality=90)
+    print(f'  {sub}/{name}: {im.size}')
+
+
 def main() -> None:
     for src, sub, names in SHEETS:
         cut_sheet(src, sub, names)
+    for src, sub, name in SINGLES:
+        cut_single(src, sub, name)
 
 
 if __name__ == '__main__':

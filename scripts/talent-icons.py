@@ -1,4 +1,4 @@
-# 天賦節點圖示（批次019 HUM-S23～S34）切格：python scripts/talent-icons.py
+# 天賦節點圖示（批次019 HUM-S23～S34、批次022 HUM-S35～S46）切格：python scripts/talent-icons.py
 # 每張 1536×1024、白線 4 欄×3 列，第 1～10 格＝天賦樹節點（順序同 talents.ts 的節點順序），第 11、12 格留黑。
 # 輸出 public/assets/packs/human/talents/<英雄>_<路線>_<節點代號>.webp（128×128）
 # 新樹交圖後：在 SHEETS 加一筆，並在 talents.ts 的 TALENT_ICON_TREES 加上樹代號。
@@ -18,6 +18,11 @@ SHEETS = {
     'HUM-S26': 'fireMage.skill3', 'HUM-S27': 'fireMage.ult', 'HUM-S28': 'fireMage.common',
     'HUM-S29': 'knightLeon.basic', 'HUM-S30': 'knightLeon.skill1', 'HUM-S31': 'knightLeon.skill2',
     'HUM-S32': 'knightLeon.skill3', 'HUM-S33': 'knightLeon.ult', 'HUM-S34': 'knightLeon.common',
+    # 批次022（2026-12-08）
+    'HUM-S35': 'archer.basic', 'HUM-S36': 'archer.skill1', 'HUM-S37': 'archer.skill2',
+    'HUM-S38': 'archer.skill3', 'HUM-S39': 'archer.ult', 'HUM-S40': 'archer.common',
+    'HUM-S41': 'priest.basic', 'HUM-S42': 'priest.skill1', 'HUM-S43': 'priest.skill2',
+    'HUM-S44': 'priest.skill3', 'HUM-S45': 'priest.ult', 'HUM-S46': 'priest.common',
 }
 
 

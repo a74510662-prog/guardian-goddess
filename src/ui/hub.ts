@@ -30,11 +30,11 @@ import type { SettingsPanel } from './settings-panel';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
-/** 主選單圖示（批次020 UI-I01，scripts/menu-icons.py 切格去背）；倉庫沒有 GPT 圖，先用 emoji */
+/** 主選單圖示（批次020 UI-I01＋倉庫 UI-I02，scripts/menu-icons.py 切格去背） */
 const MENU_ICON = (name: string) => `${import.meta.env.BASE_URL}assets/shared/ui/menu/${name}.webp`;
 /** 大陸地圖地點徽章（批次021 WLD-I01，外框畫在圖裡；同一支 scripts/menu-icons.py 切）；鎖住＝灰階淡化＋右下角共用 UI-I01 鎖頭 */
 const MAP_BADGE = (stageId: string) => `${import.meta.env.BASE_URL}assets/shared/ui/map/${stageId}.webp`;
-const MENU_IMG = new Set(['guild', 'sortie', 'overview', 'talent', 'equip', 'codex', 'settings']);
+const MENU_IMG = new Set(['guild', 'sortie', 'overview', 'talent', 'equip', 'storage', 'codex', 'settings']);
 
 const NAV: { id: HubPage; icon: string; label: string; locked?: boolean }[] = [
   { id: 'guild', icon: '🏰', label: '集會所', locked: true },
