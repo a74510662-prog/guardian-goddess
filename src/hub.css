@@ -208,10 +208,19 @@
 .hub-stage-info { font-size: 14px; border-collapse: collapse; }
 .hub-stage-info th { color: var(--t-sub); font-weight: 400; text-align: left; padding: 3px 10px 3px 0; white-space: nowrap; vertical-align: top; }
 .hub-stage-info td { padding: 3px 0; }
-.hub-diffs { display: flex; gap: 6px; flex-wrap: wrap; }
-.hub-diff { font: inherit; font-weight: 700; padding: 5px 12px; border-radius: 8px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-ink); cursor: pointer; }
-.hub-diff.on { border-color: var(--t-accent); background: var(--t-hi); color: var(--t-accent-d); }
-.hub-diff:disabled { opacity: 0.5; cursor: not-allowed; }
+/* 難度：三排（普通／困難／地獄），每排後面 10 格細長橢圓難度條（2026-12-07 使用者） */
+.hub-diffs { display: flex; flex-direction: column; gap: 6px; }
+.hub-diff-row { display: flex; align-items: center; gap: 8px; }
+.hub-diff { flex: none; width: 5.2em; font-weight: 700; padding: 4px 8px; border-radius: 8px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-ink); text-align: center; white-space: nowrap; }
+.hub-diff b { color: var(--t-accent-d); }
+.hub-diff-row.on .hub-diff { border-color: var(--t-accent); background: var(--t-hi); color: var(--t-accent-d); }
+.hub-lvs { display: flex; gap: 4px; flex: 1; }
+.hub-lv { flex: 1; min-width: 8px; max-width: 16px; height: 24px; padding: 0; border-radius: 999px; border: 2px solid var(--t-line); background: var(--t-panel); cursor: pointer; transition: transform 0.1s, background 0.1s; }
+.hub-lv:hover:not(:disabled) { transform: scaleY(1.12); border-color: var(--t-accent); }
+.hub-lv.fill { background: var(--t-accent); border-color: var(--t-accent-d); }
+.hub-lv.cur { box-shadow: 0 0 0 2px var(--t-hi), 0 0 6px var(--t-accent); }
+.hub-diff-row.locked { opacity: 0.5; }
+.hub-diff-row.locked .hub-lv { cursor: not-allowed; }
 .hub-stage-gold { display: flex; flex-direction: column; font-size: 16px; font-weight: 700; margin-top: auto; }
 .hub-stage-gold small { font-size: 12px; font-weight: 400; color: var(--t-sub); }
 .hub-block { font-size: 13px; font-weight: 700; color: var(--t-warn, #c0602a); text-align: center; }

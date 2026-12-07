@@ -6,7 +6,7 @@ import { HEROES, PLAYABLE_HEROES, ARCHER, FIRE_MAGE, KNIGHT_LEON, PRIEST } from 
 import { computeStats, ITEMS } from '../core/data/items';
 import { skillTagBadges } from '../core/data/skill-tags';
 import type { HeroKind } from '../core/types';
-import { DIFFICULTIES, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
+import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
 import { ICONS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
 import { getLoadout, heroName, loadSave, writeSave } from '../save/storage';
 import { CharacterScreen } from './character';
@@ -78,7 +78,13 @@ export class Hub {
   private step: 'hero' | 'map' = 'hero';
   private race: RaceId | null = null;
   private stageId = localStorage.getItem('gg-stage') || 'ch1';
+  /** 難度＋難度條等級 1～10（2026-12-07 使用者；目前只記錄選擇，數值效果待定） */
   private diff = 'normal';
+  private diffLv = (() => {
+    const [d, lv] = (localStorage.getItem('gg-diff') || '').split(':');
+    const n = Number(lv);
+    return d === 'normal' && n >= 1 && n <= DIFF_LEVELS ? n : 1;
+  })();
   onStart: () => void = () => {};
   /** 換了出征英雄（標題背景要換角色） */
   onHeroChange: (kind: HeroKind) => void = () => {};
@@ -130,6 +136,8 @@ export class Hub {
       const diff = t.closest<HTMLElement>('[data-diff]:not([disabled])');
       if (diff) {
         this.diff = diff.dataset.diff!;
+        this.diffLv = Number(diff.dataset.lv) || 1;
+        localStorage.setItem('gg-diff', `${this.diff}:${this.diffLv}`);
         return this.render();
       }
       const th = t.closest<HTMLElement>('[data-theme-mode]');
@@ -251,7 +259,7 @@ export class Hub {
       case 'talent': return `<div class="hub-empty"><div class="hub-empty-ic">✨</div><b>天賦樹製作中</b>
         <p>6 條路線（普攻、技能 1～3、絕招、共用）、3 欄 × 4 排天賦樹、天賦格 4 格、5 組天賦方案。<br>天賦點數＝場外等級＋5 × 轉生次數（上限 ${TALENT_CAP}）。</p></div>`;
       case 'guild': return `<div class="hub-empty"><div class="hub-empty-ic">🏰</div><b>集會所尚未開放</b>
-        <p>六族全部通關後開放世界主城（大陸地圖上的一個地點）：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
+        <p>六族全部通關後開放世界主城：和其他玩家交流、1～4 人連線組隊、角色配置。</p>
         <button type="button" class="hub-btn" data-go="sortie">回到出征</button></div>`;
       case 'codex': return `<div class="hub-empty"><div class="hub-empty-ic">📖</div><b>圖鑑尚未開放</b><p>之後會收錄遇過的怪物、取得過的裝備。</p></div>`;
       case 'settings': return this.settingsHtml();
@@ -342,7 +350,13 @@ export class Hub {
             ${st.ready ? `<tr><th>紀錄</th><td>${cleared ? '★ 已通關　' : ''}最佳 ${best > 0 ? `第 ${best} 波` : '尚無'}</td></tr>` : ''}
           </table>
           ${st.hub ? '' : `<div class="hub-box-title">難度</div>
-          <div class="hub-diffs">${DIFFICULTIES.map((d) => `<button type="button" class="hub-diff${d.id === this.diff ? ' on' : ''}" data-diff="${d.id}"${d.lockedNote ? ` disabled title="${d.lockedNote}"` : ''}>${d.name}${d.lockedNote ? ' 🔒' : ''}</button>`).join('')}</div>`}
+          <div class="hub-diffs">${DIFFICULTIES.map((d) => {
+            const on = d.id === this.diff;
+            const lock = d.lockedNote ? ` disabled title="${d.lockedNote}"` : '';
+            const cells = Array.from({ length: DIFF_LEVELS }, (_, i) => `<button type="button" class="hub-lv${on && i < this.diffLv ? ' fill' : ''}${on && i + 1 === this.diffLv ? ' cur' : ''}" data-diff="${d.id}" data-lv="${i + 1}"${lock} aria-label="${d.name} ${i + 1}"></button>`).join('');
+            return `<div class="hub-diff-row${on ? ' on' : ''}${d.lockedNote ? ' locked' : ''}"${d.lockedNote ? ` title="${d.lockedNote}"` : ''}>
+              <span class="hub-diff">${d.name}${d.lockedNote ? ' 🔒' : on ? ` <b>${this.diffLv}</b>` : ''}</span><span class="hub-lvs">${cells}</span></div>`;
+          }).join('')}</div>`}
           <div class="hub-stage-gold"><span class="t-gold"><i></i>${fmtGold(save.gold)}</span><small>怪物掉落金幣 ${fmtMult(this.info.goldMult(save.gold))}</small></div>
           ${block ? `<div class="hub-block">${block}</div>` : ''}
           <button type="button" class="hub-start"${block ? ' disabled' : ''}>開始守護</button>

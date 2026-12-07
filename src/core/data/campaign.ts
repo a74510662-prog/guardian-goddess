@@ -28,11 +28,14 @@ export interface Difficulty {
   /** 未開放時的說明 */
   lockedNote?: string;
 }
-/** 2026-12-03 使用者：全部關卡解鎖後才做難度調整 → 先只開「普通」 */
+/** 2026-12-03 使用者：全部關卡解鎖後才做難度調整 → 先只開「普通」
+ *  2026-12-07 使用者：每種難度後面接 10 格難度條（等級 1～10），影響怪物數量、傷害、生命上限；
+ *  地獄另外加對每位玩家的環境傷害（未來討論）；困難／地獄維持六章通關後開放 */
+export const DIFF_LEVELS = 10;
 export const DIFFICULTIES: Difficulty[] = [
   { id: 'normal', name: '普通' },
-  { id: 'hard', name: '困難', lockedNote: '全部章節解鎖後開放' },
-  { id: 'hell', name: '煉獄', lockedNote: '全部章節解鎖後開放' },
+  { id: 'hard', name: '困難', lockedNote: '六章全部通關後開放' },
+  { id: 'hell', name: '地獄', lockedNote: '六章全部通關後開放' },
 ];
 
 export interface Stage {
