@@ -140,6 +140,13 @@ h.items[0] = { id: 'ringGuard', charges: 1 };
 const n0 = h.bag.length;
 run([{ type: 'unequip', playerId: 1, slot: 0 }]);
 check('卸下放進臨時包包（不限格數）', h.bag.length === n0 + 1 && h.items[0] === null);
+h.items.fill(null);
+h.items[0] = { id: 'ringGuard', charges: 1 };
+run([{ type: 'moveItem', playerId: 1, from: 0, to: 3 }]);
+check('裝備欄搬到空格', h.items[0] === null && h.items[3]?.id === 'ringGuard', slots());
+h.items[1] = { id: 'armorChain', charges: 1 };
+run([{ type: 'moveItem', playerId: 1, from: 1, to: 3 }]);
+check('裝備欄互換', h.items[1]?.id === 'ringGuard' && h.items[3]?.id === 'armorChain', slots());
 
 console.log(`\n${pass} 通過，${failCount} 失敗`);
 process.exit(failCount ? 1 : 0);

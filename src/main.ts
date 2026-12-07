@@ -482,6 +482,9 @@ async function boot(): Promise<void> {
   hud.onUnequip = (slot) => {
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'unequip', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, slot });
   };
+  hud.onMoveItem = (from, to) => {
+    if (sim && canPause() && !paused) pendingCmds.push({ type: 'moveItem', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, from, to });
+  };
   hud.onCast = (skill) => {
     if (!sim || !canPause() || paused) return;
     // 翻滾射擊（弓箭手）：手動施放時往滑鼠在地面上的位置翻

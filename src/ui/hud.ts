@@ -432,6 +432,8 @@ export class Hud {
   onEquip: (bagIndex: number, slot?: number) => void = () => {};
   /** 裝備欄 → 臨時包包 */
   onUnequip: (slot: number) => void = () => {};
+  /** 裝備欄格子之間拖曳換位置 */
+  onMoveItem: (from: number, to: number) => void = () => {};
   /** 開關臨時包包面板 */
   onToggleBag: () => void = () => {};
   /** 開關自動尋敵戰鬥 */
@@ -749,7 +751,9 @@ export class Hud {
       slot.draggable = true;
       makeDraggable(slot, () => (this.curHero?.items[i] ? { from: 'slot', index: i } : null));
       // 臨時包包（關卡內唯一的包包）→ 拖到裝備欄某格（有東西就互換）
-      makeDropTarget(slot, (s) => s.from === 'bag' && this.curHero?.bag[s.index] !== undefined, (s) => this.onEquip(s.index, i));
+      // 裝備欄格子之間拖曳：搬過去或互換（2026-12-07 使用者）
+      makeDropTarget(slot, (s) => (s.from === 'bag' && this.curHero?.bag[s.index] !== undefined) || (s.from === 'slot' && s.index !== i),
+        (s) => (s.from === 'bag' ? this.onEquip(s.index, i) : this.onMoveItem(s.index, i)));
       this.invSlots.push({ el: slot, charges });
     }
 

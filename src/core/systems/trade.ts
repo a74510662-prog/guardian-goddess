@@ -123,6 +123,9 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
     case 'unequip':
       unequip(h, c, fail);
       break;
+    case 'moveItem':
+      moveGear(h, c.from, c.to);
+      break;
     default:
       return;
   }

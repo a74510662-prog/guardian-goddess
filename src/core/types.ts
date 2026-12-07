@@ -79,6 +79,14 @@ export interface UnequipCommand {
   playerId: number;
   slot: number;
 }
+/** 裝備欄某格搬到另一格（有東西就互換）（2026-12-07 使用者） */
+export interface MoveItemCommand {
+  type: 'moveItem';
+  tick: number;
+  playerId: number;
+  from: number;
+  to: number;
+}
 /** 使用物品欄的消耗品 */
 export interface UseItemCommand {
   type: 'useItem';
@@ -130,7 +138,7 @@ export interface SetAutoCastCommand {
   skill: string;
   auto: boolean;
 }
-export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | LearnSkillCommand | CheatCommand | CastSkillCommand | SetAutoCastCommand;
+export type Command = MoveCommand | BuyCommand | SellCommand | UseItemCommand | GoddessCommand | EquipCommand | UnequipCommand | MoveItemCommand | LearnSkillCommand | CheatCommand | CastSkillCommand | SetAutoCastCommand;
 
 // ---- 狀態 ----
 export interface Player {
