@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { WIND_TALENT, healWindTalent, isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { sanctuaryTalent, WIND_TALENT, healWindTalent, isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -1211,29 +1211,70 @@ function healWindLand(ctx: Ctx, h: Hero | undefined, a: Extract<Scheduled, { typ
 }
 type EntityIdLike = number;
 
-/** 絕招・神聖祝福：補滿生命＋無敵 8 秒。
- *  自動：範圍內生命比例較低的友軍 > 生命較高的友軍 > 自己；手動：放在滑鼠點的位置最近的角色身上 */
+/** 絕招・神聖祝福：補滿生命＋無敵 3 秒。
+ *  自動：範圍內生命比例較低的友軍 > 生命較高的友軍 > 自己；手動：放在滑鼠點的位置最近的角色身上。
+ *  天賦：神蹟（可以放在倒地的友方身上，自動時倒地的最優先）、雙重祝福（第 2 位＝生命比例次低） */
 function castSanctuary(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const now = ctx.s.time;
   const U = PRIEST.sanctuary;
   const lv = skillLv(h, 'sanctuary');
   if (lv <= 0 || !wants(h, 'sanctuary') || now < (h.skillReadyAt.sanctuary ?? 0) || !enemyNear) return false;
-  const inRange = ctx.s.heroes.filter((o) => o.alive && dist(h.x, h.y, o.x, o.y) <= HEAL_WIND_HOP_RANGE);
+  const ut = sanctuaryTalent(h);
+  const inRange = ctx.s.heroes.filter((o) => (o.alive || (ut.miracle && o !== h)) && dist(h.x, h.y, o.x, o.y) <= HEAL_WIND_HOP_RANGE);
   let target: Hero | undefined;
   if (h.castQueue === 'sanctuary' && h.castTx !== null && h.castTy !== null) {
     const tx = h.castTx;
     const ty = h.castTy;
     target = inRange.slice().sort((a, b) => dist(tx, ty, a.x, a.y) - dist(tx, ty, b.x, b.y))[0];
   }
-  if (!target) target = inRange.filter((o) => o.id !== h.id).sort((a, b) => hpRatio(a) - hpRatio(b))[0] ?? h;
+  const order = inRange.filter((o) => o.id !== h.id).sort((a, b) => (a.alive ? hpRatio(a) : -1) - (b.alive ? hpRatio(b) : -1));
+  if (!target) target = order[0] ?? h;
+  const targets = [target];
+  if (ut.double) {
+    const second = [...order, h].find((o) => o !== target);
+    if (second) targets.push(second);
+  }
   h.castTx = h.castTy = null;
-  healHero(ctx, h, 'sanctuary', target, target.maxHp);
-  // 無敵時間：本體 3 秒；天賦「恩典延長」接戰鬥時加在這裡，總長不超過 maxDuration（6 秒）
-  target.invulnUntil = now + Math.min(U.maxDuration, U.duration * durMult(h));
-  h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown);
+  // 恩典延長：無敵 +0.6 秒／級，總長不超過 maxDuration（6 秒）
+  const duration = Math.min(U.maxDuration, (U.duration + ut.extraDuration) * durMult(h));
+  for (const t of targets) {
+    if (!t.alive) {
+      // 神蹟：倒地的友方立刻原地復活
+      t.alive = true;
+      t.hp = 1;
+      t.stunUntil = 0;
+      t.bleedStacks = 0;
+      ctx.events.push({ type: 'heroRespawn', time: now, heroId: t.id });
+    }
+    healHero(ctx, h, 'sanctuary', t, t.maxHp);
+    t.invulnUntil = now + duration;
+    t.sancBy = h.id;
+    t.sancUntil = now + duration;
+    t.sancInspire = ut.inspire;
+    t.sancWings = ut.wings;
+    t.sancWingsR = ut.wingsRadius * areaMultFor(h, 'sanctuary');
+    if (ut.glow > 0) schedule(ctx, { type: 'sanctuaryEnd', at: now + duration, heroId: h.id, targetId: t.id });
+    ctx.events.push({ type: 'sanctuary', time: now, heroId: h.id, targetId: t.id, until: t.invulnUntil });
+  }
+  // 迅捷恩典（−2.4 秒／級）、信仰之力（智力每 10 點 −0.5%／級）
+  h.skillReadyAt.sanctuary = now + cdOf(h, 'sanctuary', U.cooldown - ut.cdCut) * ut.cdMult;
   if (target.id !== h.id) h.facing = target.x >= h.x ? 1 : -1;
-  ctx.events.push({ type: 'sanctuary', time: now, heroId: h.id, targetId: target.id, until: target.invulnUntil });
   return true;
+}
+
+/** 神聖餘輝：祝福結束時在被祝福者身上光爆，治療周圍友方並對敵人造成同量傷害；光爆擴散給聖痕 */
+function sanctuaryEnd(ctx: Ctx, h: Hero, t: Hero | undefined, time: number): void {
+  if (!t || !t.alive) return;
+  const ut = sanctuaryTalent(h);
+  const r = ut.glowRadius * areaMultFor(h, 'sanctuary');
+  const amt = atkFor(h, 'sanctuary') * ut.glow;
+  for (const o of ctx.s.heroes) if (o.alive && dist(t.x, t.y, o.x, o.y) <= r) healHero(ctx, h, 'sanctuary', o, amt, time);
+  for (const e of enemiesInRange(ctx, t.x, t.y, r)) {
+    if (ut.glowMarks > 0) applyHolyMark(h, e, ut.glowMarks, time, true);
+    const { amount, crit } = rollDamage(ctx, amt, 1);
+    damageEnemy(ctx, e, amount, crit, { time, sourceHeroId: h.id, skill: 'sanctuary' });
+  }
+  ctx.events.push({ type: 'smite', time, heroId: h.id, x: t.x, y: t.y, radius: r });
 }
 
 function schedule(ctx: Ctx, a: Scheduled): void {
@@ -1249,6 +1290,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'sanctuaryEnd') {
+      if (h) sanctuaryEnd(ctx, h, s.heroes.find((o) => o.id === a.targetId), a.at);
+      continue;
+    }
     if (a.type === 'smitePulse') {
       if (h?.alive) smiteStrike(ctx, h, a.x, a.y, a.mult);
       continue;

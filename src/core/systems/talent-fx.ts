@@ -719,7 +719,8 @@ export function deathArrowTalent(h: Pick<Hero, 'talents'>): {
 
 /** 所有技能都吃的天賦增傷：索命印記（被索命箭打中 3 秒內，受到這位弓箭手所有傷害提高） */
 function anySkillDmg(h: Hero, e: Enemy, time: number): number {
-  return e.markBy === h.id && e.markUntil > time ? DEATH_TALENT.markPerLv * tl(h, ARCHER_ULT, 'deathMark') : 0;
+  // 神聖激勵：被神聖祝福的英雄造成的傷害提高
+  return (time < h.sancUntil ? h.sancInspire : 0) + e.markBy === h.id && e.markUntil > time ? DEATH_TALENT.markPerLv * tl(h, ARCHER_ULT, 'deathMark') : 0;
 }
 
 // ---------- 弓箭手・共用「開拓者之路」（可借用：其他職業戴在借用格也生效） ----------
@@ -946,5 +947,35 @@ export function healWindTalent(h: Pick<Hero, 'talents'>): {
     mark: tl(h, PRIEST_WIND, 'markWind'),
     rain: tl(h, PRIEST_WIND, 'sweetRain') > 0,
     storm: T.stormPerLv * tl(h, PRIEST_WIND, 'storm'),
+  };
+}
+
+// ---------- 祭司・絕招「神聖祝福」 ----------
+const PRIEST_ULT = 'priest.ult';
+
+/** 神聖祝福天賦數值（草案） */
+export const SANC_TALENT = {
+  extendPerLv: 0.6, swiftPerLv: 2.4, glowPerLv: 0.3, glowRadius: 3, wingsPerLv: 0.03, wingsRadius: 3,
+  inspirePerLv: 0.04, sanctumPerLv: 1, faithPerLv: 0.005, spreadPerLv: 1,
+} as const;
+
+export function sanctuaryTalent(h: Pick<Hero, 'talents' | 'attrs'>): {
+  extraDuration: number; cdCut: number; cdMult: number; glow: number; glowRadius: number; glowMarks: number;
+  wings: number; wingsRadius: number; inspire: number; double: boolean; miracle: boolean;
+} {
+  const T = SANC_TALENT;
+  const spread = tl(h, PRIEST_ULT, 'burstSpread');
+  return {
+    extraDuration: T.extendPerLv * tl(h, PRIEST_ULT, 'graceExtend'),
+    cdCut: T.swiftPerLv * tl(h, PRIEST_ULT, 'swiftGrace'),
+    cdMult: 1 - T.faithPerLv * tl(h, PRIEST_ULT, 'faithPower') * int10(h),
+    glow: T.glowPerLv * tl(h, PRIEST_ULT, 'afterglow'),
+    glowRadius: T.glowRadius + T.spreadPerLv * spread,
+    glowMarks: spread,
+    wings: T.wingsPerLv * tl(h, PRIEST_ULT, 'guardWings'),
+    wingsRadius: T.wingsRadius + T.sanctumPerLv * tl(h, PRIEST_ULT, 'sanctum'),
+    inspire: T.inspirePerLv * tl(h, PRIEST_ULT, 'inspire'),
+    double: tl(h, PRIEST_ULT, 'doubleBless') > 0,
+    miracle: tl(h, PRIEST_ULT, 'miracle') > 0,
   };
 }

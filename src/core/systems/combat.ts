@@ -456,7 +456,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   // 物理防禦＝護甲；法術傷害改用魔法防禦（公式比照護甲，暫定）
   const def = o.magic ? h.mdef : h.armor;
   // 騎士天賦的減傷（盾陣等），和舉盾減傷相乘
-  const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h)) * priestTakenMult(h, time);
+  const taken = knightTakenMult(h, time) * (1 - auraFor(ctx, h)) * priestTakenMult(h, time) * (1 - wingsFor(ctx, h, time));
   let amount = Math.max(1, Math.round((raw * guard * taken * ARMOR_K) / (ARMOR_K + Math.max(0, def))));
   // 護盾（祭司天賦）：先扣護盾
   if (h.shieldHp > 0 && time < h.shieldUntil) {
@@ -496,6 +496,16 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     ctx.events.push({ type: 'heroDown', time, heroId: h.id, respawnAt: h.respawnAt });
   }
   return true;
+}
+
+/** 守護之翼（神聖祝福天賦）：被祝福的英雄周圍其他友方的減傷，多位取最高 */
+function wingsFor(ctx: Ctx, h: Hero, time: number): number {
+  let best = 0;
+  for (const o of ctx.s.heroes) {
+    if (o === h || !o.alive || time >= o.sancUntil || o.sancWings <= best) continue;
+    if (Math.hypot(o.x - h.x, o.y - h.y) <= o.sancWingsR) best = o.sancWings;
+  }
+  return best;
 }
 
 /** 守護光環：附近（6 公尺內，暫定）英雄身上光環的減傷，含自己（2026-12-07 使用者選 B），多位取最高 */

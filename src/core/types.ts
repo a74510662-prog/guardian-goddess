@@ -244,6 +244,10 @@ export interface Hero extends Positioned {
   lingerBy: EntityId;
   sancBy: EntityId;
   sancUntil: number;
+  /** 神聖祝福天賦：神聖激勵（被祝福者造成的傷害）、守護之翼（周圍其他友方的減傷與範圍） */
+  sancInspire: number;
+  sancWings: number;
+  sancWingsR: number;
   killerUntil: number;
   rollEndAt: number;
   frenzyExt: number;
@@ -598,6 +602,8 @@ export type Scheduled =
   /** 騎士盾牌衝鋒天賦「餘震」：在落地點再震一次 */
   | { type: 'whirlWave'; at: number; heroId: EntityId }
   /** 聖光束再放一次（二度聖光、迴響祈禱）：mult＝治療量與傷害倍率 */
+  /** 神聖祝福結束（神聖餘輝光爆） */
+  | { type: 'sanctuaryEnd'; at: number; heroId: EntityId; targetId: EntityId }
   | { type: 'smitePulse'; at: number; heroId: EntityId; x: number; y: number; mult: number }
   | { type: 'beamPulse'; at: number; heroId: EntityId; mult: number }
   | { type: 'chargeAftershock'; at: number; heroId: EntityId; x: number; y: number; radius: number; flat: number };
