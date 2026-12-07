@@ -250,6 +250,13 @@ export function unequipGear(g: Gear, slot: number): string | null {
   return null;
 }
 
+/** 裝備欄 → 裝備欄：搬到另一格，目標格有東西就互換 */
+export function moveGear(g: Gear, from: number, to: number): string | null {
+  if (from === to || !g.items[from] || to < 0 || to >= g.items.length) return null;
+  [g.items[from], g.items[to]] = [g.items[to], g.items[from]];
+  return null;
+}
+
 function equip(h: Hero, c: EquipCommand, fail: Say): void {
   // 臨時包包 → 裝備欄：換下來的東西回到臨時包包
   const err = equipGear(h, c.bagIndex, c.slot);

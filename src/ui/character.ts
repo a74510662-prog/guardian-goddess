@@ -6,7 +6,7 @@ import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL, PRIEST } from
 import {
   BAG_SIZE, ITEMS, STORAGE, computeStats, sellPrice, describeItem, isConsumable,
 } from '../core/data/items';
-import { equipGear, unequipGear, type Gear } from '../core/systems/trade';
+import { equipGear, moveGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
 import { NAME_MAX, cleanName, getLoadout, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
 import { fmtGold } from './format';
@@ -184,6 +184,7 @@ export class CharacterScreen {
   private onDrop(src: DragSrc, to: { from: 'slot' | 'bag'; index: number }): void {
     if (src.from === 'bag' && to.from === 'slot') this.mutate((g) => equipGear(g, src.index, to.index));
     else if (src.from === 'slot' && to.from === 'bag') this.mutate((g) => unequipGear(g, src.index));
+    else if (src.from === 'slot' && to.from === 'slot') this.mutate((g) => moveGear(g, src.index, to.index));
   }
 
   private render(): void {
@@ -326,7 +327,8 @@ export class CharacterScreen {
       const from = c.dataset.from as 'slot' | 'bag';
       const index = Number(c.dataset.index);
       makeDraggable(c, () => (c.classList.contains('empty') ? null : { from, index }));
-      makeDropTarget(c, (s) => s.from !== from, (s) => this.onDrop(s, { from, index }));
+      // 裝備欄之間也能互相拖曳換位置（2026-12-07 使用者）
+      makeDropTarget(c, (s) => s.from !== from || (from === 'slot' && s.index !== index), (s) => this.onDrop(s, { from, index }));
     });
     const bagArea = this.el.querySelector<HTMLElement>('.cs-bag')!;
     makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
