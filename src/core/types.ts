@@ -219,6 +219,9 @@ export interface Hero extends Positioned {
   spinUntil: number;
   /** 旋風迴旋斬下一次造成傷害的時間 */
   spinTickAt: number;
+  /** 旋風迴旋斬：轉了第幾下（破防旋斬用）、旋轉中（偵測結束放終結劍氣） */
+  spinTicks: number;
+  spinOn: boolean;
   /** 減傷狀態結束時間（騎士：堅守之盾） */
   guardUntil: number;
   /** 減傷比例 0..1 */
@@ -550,6 +553,7 @@ export type Scheduled =
   /** 祭司・治癒之風：第 index 跳，從 fromId 跳到 toId 並治療 */
   | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number }
   /** 騎士盾牌衝鋒天賦「餘震」：在落地點再震一次 */
+  | { type: 'whirlWave'; at: number; heroId: EntityId }
   | { type: 'chargeAftershock'; at: number; heroId: EntityId; x: number; y: number; radius: number; flat: number };
 
 export type WavePhase = 'prepare' | 'spawning' | 'clearing' | 'break' | 'victory' | 'defeat';

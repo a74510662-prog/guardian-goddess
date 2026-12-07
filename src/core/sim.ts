@@ -137,7 +137,7 @@ function createState(cfg: GameConfig, map: MapDef, waves: WaveDef[]): GameState 
       casting: null, gold: Math.max(0, ps.gold ?? 0), exp: 0, kills: 0,
       items: Array.from({ length: INVENTORY_SIZE }, (_, i) => (ps.items?.[i] ? { ...ps.items[i]!, affixes: ps.items[i]!.affixes?.map((a) => ({ ...a })) } : null)),
       bag: (ps.bag ?? []).map((b) => ({ ...b })),
-      regen: 0, cdr: 0, armor: 0, blessUntil: 0, goddessReadyAt: { repair: 0, bless: 0 }, goldEarned: 0, goldMult: Math.max(1, ps.goldMult ?? 1), swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, guardUntil: 0, guardReduce: 0, guardOn: false, guardAbsorb: 0, wrathFlat: 0, echoUntil: 0, formationUntil: 0, neverFallAt: 0, stunUntil: 0, bleedStacks: 0, bleedUntil: 0, bleedNextAt: 0, bleedDmg: 0, hasteUntil: 0, furyUntil: 0,
+      regen: 0, cdr: 0, armor: 0, blessUntil: 0, goddessReadyAt: { repair: 0, bless: 0 }, goldEarned: 0, goldMult: Math.max(1, ps.goldMult ?? 1), swingCount: 0, springAcc: 0, springNextAt: 0, charge: null, spinUntil: 0, spinTickAt: 0, spinTicks: 0, spinOn: false, guardUntil: 0, guardReduce: 0, guardOn: false, guardAbsorb: 0, wrathFlat: 0, echoUntil: 0, formationUntil: 0, neverFallAt: 0, stunUntil: 0, bleedStacks: 0, bleedUntil: 0, bleedNextAt: 0, bleedDmg: 0, hasteUntil: 0, furyUntil: 0,
       level: 1, skillPoints: 0, skillLvBonus: 0,
       skillLevels: Object.fromEntries(HERO_SKILLS[ps.hero].map((sk) => [sk.key, sk.startLevel])),
       castTx: null, castTy: null, physBonus: 0, elemFire: false, elemIce: false,

@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { durMult, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { durMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -517,21 +517,36 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
   const now = s.time;
   const ww = KNIGHT_LEON.whirlwind;
   const lv = skillLv(h, 'whirlwind');
+  const wt = whirlTalent(h);
+  const radius = ww.radius * areaMultFor(h, 'whirlwind') * wt.radiusMult;
+  // 旋轉結束：終結劍氣（每道間隔 0.3 秒）
+  if (h.spinOn && now >= h.spinUntil) {
+    h.spinOn = false;
+    for (let i = 0; i < wt.waves; i++) schedule(ctx, { type: 'whirlWave', at: now + WHIRL_TALENT.waveGap * i, heroId: h.id });
+  }
   if (now >= h.spinUntil && lv > 0 && wants(h, 'whirlwind') && now >= (h.skillReadyAt.whirlwind ?? 0)) {
-    const near = enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind'));
+    const near = enemiesInRange(ctx, h.x, h.y, radius);
     if (near.length > 0) {
-      const duration = (ww.duration + countExtraFor(h, 'whirlwind') * ww.tick) * durMult(h);
+      // 長旋（每級 +0.3 秒）
+      const duration = (ww.duration + wt.extraDuration + countExtraFor(h, 'whirlwind') * ww.tick) * durMult(h);
       h.spinUntil = now + duration;
       h.spinTickAt = now;
-      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'whirlwind'));
-      ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius: ww.radius * areaMultFor(h, 'whirlwind'), duration });
+      h.spinTicks = 0;
+      h.spinOn = true;
+      // 急旋：冷卻 −4%／級
+      h.skillReadyAt.whirlwind = now + ww.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'whirlwind')) * wt.cdMult;
+      ctx.events.push({ type: 'whirlwind', time: now, heroId: h.id, radius, duration });
     }
   }
   if (now >= h.spinUntil) return false;
   if (now >= h.spinTickAt) {
     h.spinTickAt += ww.tick;
-    for (const e of enemiesInRange(ctx, h.x, h.y, ww.radius * areaMultFor(h, 'whirlwind') + h.radius)) {
-      const { amount, crit } = rollDamage(ctx, atkFor(h, 'whirlwind'), ww.damageMult * skillLevelMult(lv));
+    h.spinTicks += 1;
+    // 破防旋斬：每 N 下給 +1 破防層數（沒點普攻「破防」也照基礎數值）
+    const brk = wt.breakEvery > 0 && h.spinTicks % wt.breakEvery === 0;
+    for (const e of enemiesInRange(ctx, h.x, h.y, radius + h.radius)) {
+      const { amount, crit } = rollDamage(ctx, atkFor(h, 'whirlwind'), ww.damageMult * skillLevelMult(lv), true, wt.flat);
+      if (brk) applyArmorBreak(h, e, 1, now, true);
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: h.id, skill: 'whirlwind',
         knock: ww.knockback > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback } : undefined,
@@ -631,6 +646,16 @@ function updateCharge(ctx: Ctx, h: Hero): void {
   for (let i = 1; i <= shocks; i++) {
     schedule(ctx, { type: 'chargeAftershock', at: now + CHARGE_TALENT.aftershockDelay * i, heroId: h.id, x: h.x, y: h.y, radius: impactR, flat: impactFlat });
   }
+}
+
+/** 終結劍氣：旋轉結束時放出衝擊波（半徑 5 公尺、攻擊力 ×2，吃旋風的天賦增傷與範圍加成） */
+function whirlWave(ctx: Ctx, h: Hero, time: number): void {
+  const r = WHIRL_TALENT.waveRadius * areaMultFor(h, 'whirlwind');
+  for (const e of enemiesInRange(ctx, h.x, h.y, r)) {
+    const { amount, crit } = rollDamage(ctx, atkFor(h, 'whirlwind'), WHIRL_TALENT.waveMult);
+    damageEnemy(ctx, e, amount, crit, { time, sourceHeroId: h.id, skill: 'whirlwind' });
+  }
+  ctx.events.push({ type: 'shieldChargeImpact', time, heroId: h.id, x: h.x, y: h.y, radius: r });
 }
 
 /** 餘震：在落地點再震一次，傷害＝落地的 50%（不再暈眩） */
@@ -1032,6 +1057,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'whirlWave') {
+      if (h?.alive) whirlWave(ctx, h, a.at);
+      continue;
+    }
     if (a.type === 'chargeAftershock') {
       if (h?.alive) chargeAftershock(ctx, h, a);
       continue;

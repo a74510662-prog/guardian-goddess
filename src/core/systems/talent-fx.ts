@@ -221,6 +221,10 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
     case 'fireNova':
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
+    // 旋鋒、鋼鐵旋風（犧牲護甲 1% 換旋風傷害 1%）、凝聚旋斬
+    case 'whirlwind':
+      return WHIRL_TALENT.edgePerLv * tl(h, KNIGHT_WHIRL, 'whirlEdge') + WHIRL_TALENT.steelPerLv * tl(h, KNIGHT_WHIRL, 'steelWhirl')
+        + WHIRL_TALENT.focusDmgPerLv * tl(h, KNIGHT_WHIRL, 'focusSpin');
     case 'fireStorm':
       return 0.03 * tl(h, MAGE_STORM, 'stormPower') + (isBurning(e, time) ? 0.04 * tl(h, MAGE_STORM, 'flameVortex') : 0);
     default: return 0;
@@ -266,8 +270,9 @@ export const ARMOR_BREAK = {
 } as const;
 
 /** 騎士身上的破防參數（沒點「破防」＝null） */
-export function armorBreakStats(h: Pick<Hero, 'talents'>): { per: number; max: number; crush: boolean; duration: number } | null {
-  if (tl(h, KNIGHT_BASIC, 'armorBreak') <= 0) return null;
+export function armorBreakStats(h: Pick<Hero, 'talents'>, force = false): { per: number; max: number; crush: boolean; duration: number } | null {
+  // force：破防旋斬等其他路線給層數時，沒點普攻「破防」也照基礎數值（每層 8%、上限 1 層）
+  if (!force && tl(h, KNIGHT_BASIC, 'armorBreak') <= 0) return null;
   return {
     per: ARMOR_BREAK.perStack + ARMOR_BREAK.shatterPerLv * tl(h, KNIGHT_BASIC, 'shatter'),
     max: 1 + tl(h, KNIGHT_BASIC, 'breakStack'),
@@ -326,8 +331,10 @@ export function retaliateRatio(h: Pick<Hero, 'talents'>): number {
 }
 
 /** 騎士天賦的護甲倍率（recomputeStats 每 tick 套用）：鐵壁（舉盾中） */
-export function knightArmorMult(h: Pick<Hero, 'talents' | 'guardUntil' | 'echoUntil'>, now: number): number {
+export function knightArmorMult(h: Pick<Hero, 'talents' | 'guardUntil' | 'echoUntil' | 'spinUntil'>, now: number): number {
   let m = 1;
+  // 鋼鐵旋風：旋轉中犧牲護甲（每級 10%）
+  if (now < h.spinUntil) m -= WHIRL_TALENT.steelPerLv * tl(h, KNIGHT_WHIRL, 'steelWhirl');
   if (now < h.guardUntil) m += GUARD_TALENT.ironWallPerLv * tl(h, KNIGHT_GUARD, 'ironWall');
   // 鐵壁迴響（飛盾回到手上後 4 秒）
   if (now < h.echoUntil) m += THROW_TALENT.echoPerLv * tl(h, KNIGHT_THROW, 'wallEcho');
@@ -399,8 +406,41 @@ export function chargeTalent(h: Pick<Hero, 'talents' | 'maxHp'>): {
 }
 
 /** 騎士天賦：受到的傷害倍率（damageHero 用）。盾陣（衝鋒落地後 3 秒） */
-export function knightTakenMult(h: Pick<Hero, 'talents' | 'formationUntil'>, time: number): number {
+export function knightTakenMult(h: Pick<Hero, 'talents' | 'formationUntil' | 'spinUntil'>, time: number): number {
   let m = 1;
+  if (whirlUnstoppable(h, time)) m *= 1 - WHIRL_TALENT.undyingTaken;
   if (time < h.formationUntil) m *= 1 - CHARGE_TALENT.formationPerLv * tl(h, KNIGHT_CHARGE, 'shieldFormation');
   return m;
+}
+
+// ---------- 騎士團長・絕招「旋風迴旋斬」 ----------
+const KNIGHT_WHIRL = 'knightLeon.ult';
+
+/** 旋風天賦數值（草案；終結劍氣每道間隔 0.3 秒是暫定） */
+export const WHIRL_TALENT = {
+  edgePerLv: 0.04, spinPerLv: 0.3, hurricanePerLv: 0.06, quickPerLv: 0.04,
+  steelPerLv: 0.1, fleshPerLv: 0.004, focusRadiusPerLv: 0.1, focusDmgPerLv: 0.15,
+  undyingTaken: 0.3, waveRadius: 5, waveMult: 2, waveGap: 0.3,
+} as const;
+
+export function whirlTalent(h: Pick<Hero, 'talents' | 'maxHp'>): {
+  extraDuration: number; radiusMult: number; breakEvery: number; cdMult: number; flat: number; waves: number;
+} {
+  const T = WHIRL_TALENT;
+  const bs = tl(h, KNIGHT_WHIRL, 'breakSpin');
+  return {
+    extraDuration: T.spinPerLv * tl(h, KNIGHT_WHIRL, 'longSpin'),
+    // 颶風加大、凝聚旋斬縮小
+    radiusMult: Math.max(0.1, 1 + T.hurricanePerLv * tl(h, KNIGHT_WHIRL, 'hurricane') - T.focusRadiusPerLv * tl(h, KNIGHT_WHIRL, 'focusSpin')),
+    // 破防旋斬：1 級每 3 下、2 級每 2 下、3 級每下（0＝沒點）
+    breakEvery: bs > 0 ? 4 - bs : 0,
+    cdMult: 1 - T.quickPerLv * tl(h, KNIGHT_WHIRL, 'quickSpin'),
+    flat: h.maxHp * T.fleshPerLv * tl(h, KNIGHT_WHIRL, 'fleshWhirl'),
+    waves: tl(h, KNIGHT_WHIRL, 'finalWave'),
+  };
+}
+
+/** 不滅旋風：旋轉中霸體（不會被暈眩、拉動） */
+export function whirlUnstoppable(h: Pick<Hero, 'talents' | 'spinUntil'>, time: number): boolean {
+  return time < h.spinUntil && tl(h, KNIGHT_WHIRL, 'undyingWhirl') > 0;
 }

@@ -12,6 +12,7 @@ import { random } from '../rng';
 import type { MapDef } from '../data/map';
 import type { BossState, Enemy, Hero } from '../types';
 import { damageHero, damageStatue, rollDamage, statusDuration, type Ctx } from './combat';
+import { whirlUnstoppable } from './talent-fx';
 
 export function newBossState(now: number): BossState {
   const t = now + BOSS.firstSkillDelay;
@@ -187,7 +188,8 @@ export function updateBossSkills(ctx: Ctx, e: Enemy, map: MapDef): boolean {
         if (t >= 1) {
           ctx.events.push({ type: 'bossJumpLand', time: now, enemyId: e.id, x: act.tx, y: act.ty, radius: BOSS.jumpRadius });
           for (const h of hitArea(ctx, e, act.tx, act.ty, BOSS.jumpRadius, BOSS.jumpMult, 'bossJump')) {
-            if (!h.alive) continue;
+            // 騎士天賦「不滅旋風」：旋轉中霸體
+            if (!h.alive || whirlUnstoppable(h, now)) continue;
             h.stunUntil = Math.max(h.stunUntil, now + statusDuration(h, BOSS.jumpStun));
             ctx.events.push({ type: 'heroStun', time: now, heroId: h.id, until: h.stunUntil });
           }
@@ -211,7 +213,7 @@ export function updateBossSkills(ctx: Ctx, e: Enemy, map: MapDef): boolean {
         if (dist(e.x, e.y, tx, ty) > 0.5) moveToward(e, tx, ty, e.speed * BOSS.tornadoSpeed);
         // 把範圍內的英雄往中心吸
         for (const h of s.heroes) {
-          if (!h.alive) continue;
+          if (!h.alive || whirlUnstoppable(h, now)) continue;
           const d = dist(e.x, e.y, h.x, h.y);
           if (d > BOSS.tornadoRadius || d < 0.3) continue;
           const k = Math.min(d - 0.3, BOSS.tornadoPull * DT);

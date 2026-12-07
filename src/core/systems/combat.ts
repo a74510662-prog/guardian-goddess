@@ -188,9 +188,9 @@ export function applyMageBurn(src: Hero, e: Enemy, time: number): void {
  * 破防（2026-12-07 騎士普攻天賦）：給敵人 +n 破防層數，重新計時。每層削減比例、上限、粉碎看這位騎士的天賦
  * （多位騎士時取最後施加者的數值）。沒點「破防」的騎士不會施加。
  */
-export function applyArmorBreak(src: Hero, e: Enemy, n: number, time: number): void {
+export function applyArmorBreak(src: Hero, e: Enemy, n: number, time: number, force = false): void {
   if (e.hp <= 0 || e.camp?.returning || n <= 0) return;
-  const b = armorBreakStats(src);
+  const b = armorBreakStats(src, force);
   if (!b) return;
   const active = isBroken(e, time);
   e.brkPer = b.per;
