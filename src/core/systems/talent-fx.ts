@@ -2,6 +2,7 @@
 // 配點來源：Hero.talents（進關卡時由 systems/talents.ts effectiveTalents 算好，含借用格）。
 // 規則層：不可 import three 或 DOM。數字標「暫定」的是草案沒寫、先由主 Claude 定的，實玩再調。
 import type { Enemy, Hero } from '../types';
+import { HEROES } from '../data/heroes';
 
 /** 某節點的級數（沒點＝0） */
 export function tl(h: Pick<Hero, 'talents'> | null | undefined, tree: string, node: string): number {
@@ -250,9 +251,10 @@ function skillCrit(h: Hero, skill: string, e: Enemy, time: number): number {
 }
 
 /** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
-export function talentCritDmgBonus(h: Hero, skill: string): number {
-  // 精煉詠唱（學者之道）、神射之心（鷹眼）：所有技能暴擊傷害
-  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h);
+export function talentCritDmgBonus(h: Hero, skill: string, e?: Enemy, time = 0): number {
+  void e;
+  // 精煉詠唱（學者之道）、神射之心（鷹眼）、藥水狂熱樹：所有技能暴擊傷害
+  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h) + brewCritDmg(h, time);
   switch (skill) {
     case 'fireArrow': return all + 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
     default: return all;
@@ -591,4 +593,57 @@ function anySkillCrit(h: Hero, e: Enemy, time: number): number {
 /** 所有技能都吃的天賦暴擊傷害：神射之心（靈巧每 10 點 +2%／級） */
 function anySkillCritDmg(h: Hero): number {
   return Math.floor((h.attrs.dex ?? 0) / 10) * EYE_TALENT.visionPerLv * tl(h, ARCHER_EYE, 'eagleVision');
+}
+
+// ---------- 弓箭手・技能 2「藥水狂熱」：攻速補到 100%、移動速度、暴擊傷害 ----------
+const ARCHER_BREW = 'archer.skill2';
+
+/** 藥水狂熱天賦數值（草案） */
+export const BREW_TALENT = {
+  hastePerLv: 0.08, windPerLv: 0.04, fiercePerLv: 0.08, longPerLv: 1, quickPerLv: 1,
+  bravePerLv: 0.2, braveCap: 5, afterglowPerLv: 0.1, afterglowDuration: 3, dosePerLv: 0.02, galePerLv: 0.005,
+} as const;
+
+/** 施放時用：攻速加成、持續秒數加成、冷卻秒數減少、藥效爆發 */
+export function frenzyTalent(h: Pick<Hero, 'talents'>): { hasteAdd: number; extraDuration: number; cdCut: number; resetTumble: boolean } {
+  const T = BREW_TALENT;
+  return {
+    hasteAdd: T.hastePerLv * tl(h, ARCHER_BREW, 'frenzyBrew'),
+    extraDuration: T.longPerLv * tl(h, ARCHER_BREW, 'longBrew'),
+    cdCut: T.quickPerLv * tl(h, ARCHER_BREW, 'quickMix'),
+    resetTumble: tl(h, ARCHER_BREW, 'brewBurst') > 0,
+  };
+}
+
+/** 越戰越勇：藥效期間擊殺時延長（每次施放最多 5 秒）。killEnemy 呼叫 */
+export function braveFightOnKill(h: Hero, time: number): void {
+  const lv = tl(h, ARCHER_BREW, 'braveFight');
+  if (lv <= 0 || time >= h.frenzyUntil) return;
+  const add = Math.min(BREW_TALENT.bravePerLv * lv, BREW_TALENT.braveCap - h.frenzyExt);
+  if (add <= 0) return;
+  h.frenzyExt += add;
+  h.frenzyUntil += add;
+}
+
+/** 移動速度比基礎（角色本身的速度）高幾 %（0.1＝10%；疾風烈性、開拓者之道用） */
+export function speedAboveBase(h: Pick<Hero, 'kind' | 'speed'>): number {
+  return Math.max(0, h.speed / HEROES[h.kind].speed - 1);
+}
+
+/** 藥水狂熱樹的移動速度倍率加成（0.1＝+10%）：疾風藥劑（藥效期間）、餘勁（藥效結束後 3 秒） */
+export function brewSpeedAdd(h: Pick<Hero, 'talents' | 'frenzyUntil'>, now: number): number {
+  if (now < h.frenzyUntil) return BREW_TALENT.windPerLv * tl(h, ARCHER_BREW, 'windBrew');
+  if (h.frenzyUntil > 0 && now < h.frenzyUntil + BREW_TALENT.afterglowDuration) return BREW_TALENT.afterglowPerLv * tl(h, ARCHER_BREW, 'afterglow');
+  return 0;
+}
+
+/** 藥水狂熱樹的暴擊傷害（所有技能）：烈性藥劑、致死劑量（藥效期間）、疾風烈性（一直有） */
+function brewCritDmg(h: Hero, time: number): number {
+  const T = BREW_TALENT;
+  let cd = T.galePerLv * tl(h, ARCHER_BREW, 'galeFierce') * Math.floor(speedAboveBase(h) * 100);
+  if (time < h.frenzyUntil) {
+    cd += T.fiercePerLv * tl(h, ARCHER_BREW, 'fierceBrew');
+    cd += T.dosePerLv * tl(h, ARCHER_BREW, 'lethalDose') * Math.floor((h.frenzyBonus + h.atkSpeed) * 10 + 1e-9);
+  }
+  return cd;
 }

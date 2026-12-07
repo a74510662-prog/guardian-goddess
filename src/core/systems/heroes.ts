@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -24,6 +24,8 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     }
     // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
     recomputeStats(ctx, h);
+    // 弓箭手天賦的移動速度（要地圖判斷城牆內外、隊友位置，所以放這裡）
+    h.speed *= 1 + talentSpeedAdd(ctx, map, h);
     if (h.regen > 0) {
       const before = h.hp;
       h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
@@ -80,6 +82,12 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     else updateFireMage(ctx, h);
     resolveCastQueue(ctx, h);
   }
+}
+
+/** 天賦給的移動速度倍率加成（0.1＝+10%）：藥水狂熱樹（之後開拓者之路也加在這裡） */
+function talentSpeedAdd(ctx: Ctx, map: MapDef, h: Hero): number {
+  void map;
+  return brewSpeedAdd(h, ctx.s.time);
 }
 
 /** 這個技能現在可以放嗎：自動施放，或玩家剛按了它 */
@@ -744,9 +752,13 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   // 藥水狂熱：範圍內有敵人就喝，攻速提升
   const flv = skillLv(h, 'frenzy');
   if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && near().length > 0) {
-    h.frenzyUntil = now + A.frenzy.duration * durMult(h);
-    h.frenzyBonus = frenzyBonus(flv);
-    h.skillReadyAt.frenzy = now + A.frenzy.cooldown * (1 - cdrOf(h));
+    // 天賦：狂熱藥劑（攻速）、藥效延長、快速調配、藥效爆發（翻滾射擊冷卻重置）
+    const ft = frenzyTalent(h);
+    h.frenzyUntil = now + (A.frenzy.duration + ft.extraDuration) * durMult(h);
+    h.frenzyBonus = frenzyBonus(flv) + ft.hasteAdd;
+    h.frenzyExt = 0;
+    h.skillReadyAt.frenzy = now + (A.frenzy.cooldown - ft.cdCut) * (1 - cdrOf(h));
+    if (ft.resetTumble) h.skillReadyAt.tumble = now;
     ctx.events.push({ type: 'frenzy', time: now, heroId: h.id, until: h.frenzyUntil, bonus: h.frenzyBonus });
   }
 

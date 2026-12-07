@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { braveFightOnKill, ARCHER_HIT_SKILLS, eagleGazeDuration, lethalStats, EYE_TALENT, elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -89,7 +89,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     }
     // 天賦暴擊傷害（2026-12-07）：暴擊倍率 ×1.5 → ×(1.5＋加成)
     if (crit) {
-      const cd = talentCritDmgBonus(src, o.skill) + critBase - CRIT_MULT;
+      const cd = talentCritDmgBonus(src, o.skill, e, o.time) + critBase - CRIT_MULT;
       if (cd !== 0) amount = Math.round((amount * (CRIT_MULT + cd)) / CRIT_MULT);
       // 鷹眼凝視：被暴擊的敵人 3 秒內，這位弓箭手對牠的暴擊率提高
       const gaze = eagleGazeDuration(src);
@@ -337,6 +337,8 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     killer.exp += gain;
     killer.stats.expEarned += gain;
     killer.kills += 1;
+    // 弓箭手天賦：越戰越勇（藥效期間擊殺延長）
+    braveFightOnKill(killer, time);
     checkLevelUp(ctx, killer);
     // 野怪：本場掉寶機率 +10%
     // 2026-12-05 使用者：只有菁英（中間那隻）和野豬王給掉寶增益，跟班不給
