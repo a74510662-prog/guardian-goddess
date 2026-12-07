@@ -229,6 +229,12 @@ export interface Hero extends Positioned {
   /** 騎士天賦（2026-12-07）：舉盾中（偵測盾放下）、不動如山累積的傷害、守護者之怒待用的額外傷害、
    *  鐵壁迴響結束時間、盾陣結束時間、不倒誓言下次可觸發時間 */
   guardOn: boolean;
+  /** 弓箭手天賦（2026-12-07）：致命層數、必殺之眼到期、上次翻滾結束時間、這次藥水狂熱已延長秒數、獵殺衝刺到期 */
+  lethalStacks: number;
+  killerUntil: number;
+  rollEndAt: number;
+  frenzyExt: number;
+  killDashUntil: number;
   guardAbsorb: number;
   wrathFlat: number;
   echoUntil: number;
@@ -418,6 +424,15 @@ export interface Enemy extends Positioned {
   brkBy: EntityId;
   /** 冰原石・凍結：凍結結束時間（被打就解凍）、下一次可以再被凍結的時間、緩速結束時間（Boss 不會被凍結，改成緩速） */
   frozenUntil: number;
+  /** 弓箭手天賦（2026-12-07）：凍結碎冰的額外倍率（元素效果強度，0＝用預設 0.2）；
+   *  鷹眼凝視、震退、索命印記的到期時間與施加者 */
+  shatterBonus: number;
+  gazeUntil: number;
+  gazeBy: EntityId;
+  knockedUntil: number;
+  knockedBy: EntityId;
+  markUntil: number;
+  markBy: EntityId;
   freezeReadyAt: number;
   slowUntil: number;
   /** 範圍緩速（天賦炎獄漩渦，2026-12-07）：比例與到期時間（每 tick 由風暴刷新） */

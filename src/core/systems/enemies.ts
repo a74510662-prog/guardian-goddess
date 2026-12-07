@@ -41,7 +41,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
     stunUntil: 0, kvx: 0, kvy: 0,
     targetHeroId: null, targetSummonId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
     elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
-    speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
+    speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, shatterBonus: 0, gazeUntil: 0, gazeBy: 0, knockedUntil: 0, knockedBy: 0, markUntil: 0, markBy: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
   };
   e.speedBase = e.speed;
   if (boss) e.bossState = newBossState(s.time);

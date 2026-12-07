@@ -2,7 +2,7 @@ import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
 import { ELITE, ENEMIES, CAMP } from '../data/enemies';
 import { ELEMENT_STONE } from '../data/items';
-import { elementStoneApplies, skillDamageBonus } from '../data/skill-tags';
+import { areaMultFor, elementStoneApplies, skillDamageBonus } from '../data/skill-tags';
 import { DT } from '../constants';
 import { checkLevelUp } from './leveling';
 import { random, randRange } from '../rng';
@@ -10,7 +10,7 @@ import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '..
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
 import { atkFor, procChance } from '../data/attributes';
-import { ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
+import { elemBurstRadius, elemDurMult, elemPowerMult, elemStoneDmgMult, ARMOR_BREAK, GUARD_TALENT, OATH_TALENT, auraReduce, hasNeverFall, knightTakenMult, guardTalent, retaliateRatio, MAGE_BURN, WILDFIRE, armorBreakStats, armorPen, isBroken, slashTalent, commonTalentStats, mageBurnStats, talentCritBonus, talentCritDmgBonus, talentDmgBonus, wildfireLevel } from './talent-fx';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -83,7 +83,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     const bonus = skillDamageBonus(src, o.skill) + talentDmgBonus(src, o.skill, e, o.time);
     if (bonus > 0) amount = Math.max(1, Math.round(amount * (1 + bonus)));
   }
-  if (phys && src!.physBonus > 0) amount += src!.physBonus;
+  // 元素石每顆 +5（天賦「元素灌注」放大）
+  if (phys && src!.physBonus > 0) amount += src!.physBonus * elemStoneDmgMult(src!);
   // 天賦「熾焰之心」：站在有這個天賦的火風暴裡，受到全隊任何來源的傷害提高（多道風暴取最高）
   const vuln = stormVuln(ctx, e);
   if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
@@ -102,7 +103,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   let shatterBonus = 0;
   if (e.frozenUntil > o.time) {
     const before = amount;
-    amount = Math.round(amount * E.shatterMult);
+    // 碎冰倍率 1.2；凍結時的元素效果強度（弓箭手天賦）放大的是多出來的 0.2
+    amount = Math.round(amount * (1 + (e.shatterBonus || E.shatterMult - 1)));
     shatterBonus = amount - before;
     if (e.stunUntil <= e.frozenUntil) e.stunUntil = o.time;
     e.frozenUntil = 0;
@@ -139,31 +141,60 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     const broken = isBroken(e, o.time);
     killEnemy(ctx, e, o.sourceHeroId, o.time);
     if (burning) wildfire(ctx, e, o.time);
+    if (src) elemBurst(ctx, src, e, o.time);
     if (broken) breakFormation(ctx, e, o.time);
     return;
   }
   if (!phys) return;
   // 索命箭期間元素效果被覆蓋（見 stoneEffectsOn）
   if (!stoneEffectsOn(src!, o.skill, o.time)) return;
+  // 元素效果的強度與持續時間（弓箭手天賦：元素強化、頑強元素、元素蝕骨、元素延長；沒點＝×1）
+  const pow = elemPowerMult(src!, e, o.skill);
+  const dur = elemDurMult(src!);
   // 火原石：燃燒（不疊加，只刷新時間；每次傷害取最新施放者的攻擊力）
-  if (src!.elemFire) {
-    if (e.burnUntil <= o.time) e.burnNextAt = o.time + E.burnTick;
-    e.burnUntil = o.time + E.burnDuration;
-    e.burnDmg = Math.max(1, Math.round(src!.atk * E.burnAtkRatio));
-    e.burnBy = src!.id;
-  }
+  if (src!.elemFire) applyStoneBurn(e, o.time, Math.max(1, Math.round(src!.atk * E.burnAtkRatio * pow)), E.burnDuration * dur, src!.id);
   // 冰原石：凍結（Boss 改成緩速）；剛被打碎的這一下不會馬上又凍住
-  if (src!.elemIce && !shattered && o.time >= e.freezeReadyAt) {
-    if (e.boss) {
-      e.slowUntil = o.time + E.bossSlowDuration;
-      e.freezeReadyAt = o.time + E.bossSlowDuration;
-      ctx.events.push({ type: 'freeze', time: o.time, enemyId: e.id, until: e.slowUntil, slow: true });
-    } else {
-      e.frozenUntil = o.time + E.freezeDuration;
-      e.freezeReadyAt = e.frozenUntil + E.freezeImmune;
-      e.stunUntil = Math.max(e.stunUntil, e.frozenUntil);
-      ctx.events.push({ type: 'freeze', time: o.time, enemyId: e.id, until: e.frozenUntil, slow: false });
-    }
+  if (src!.elemIce && !shattered) applyStoneFreeze(ctx, e, o.time, dur, (E.shatterMult - 1) * pow);
+}
+
+/** 元素石燃燒（元素爆發擴散也用） */
+function applyStoneBurn(e: Enemy, time: number, dmg: number, duration: number, by: EntityId): void {
+  if (e.burnUntil <= time) e.burnNextAt = time + ELEMENT_STONE.burnTick;
+  e.burnUntil = Math.max(e.burnUntil, time + duration);
+  e.burnDmg = dmg;
+  e.burnBy = by;
+}
+
+/** 元素石凍結（Boss 改成緩速）；dur＝持續時間倍率、shatter＝碎冰多出來的倍率 */
+function applyStoneFreeze(ctx: Ctx, e: Enemy, time: number, dur: number, shatter: number): void {
+  const E = ELEMENT_STONE;
+  if (time < e.freezeReadyAt) return;
+  if (e.boss) {
+    e.slowUntil = time + E.bossSlowDuration * dur;
+    e.freezeReadyAt = e.slowUntil;
+    ctx.events.push({ type: 'freeze', time, enemyId: e.id, until: e.slowUntil, slow: true });
+  } else {
+    e.frozenUntil = time + E.freezeDuration * dur;
+    e.freezeReadyAt = e.frozenUntil + E.freezeImmune;
+    e.stunUntil = Math.max(e.stunUntil, e.frozenUntil);
+    e.shatterBonus = shatter;
+    ctx.events.push({ type: 'freeze', time, enemyId: e.id, until: e.frozenUntil, slow: false });
+  }
+}
+
+/** 元素爆發（弓箭手普攻終極）：帶元素效果的敵人死亡時，把身上的元素效果擴散到周圍（看擊殺者的天賦） */
+function elemBurst(ctx: Ctx, src: Hero, dead: Enemy, time: number): void {
+  const base = elemBurstRadius(src);
+  if (base <= 0) return;
+  const burning = dead.burnUntil > time;
+  const frozen = dead.frozenUntil > time || dead.slowUntil > time;
+  if (!burning && !frozen) return;
+  const r = base * areaMultFor(src, 'arrow');
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0 || e === dead || e.camp?.returning) continue;
+    if (Math.hypot(e.x - dead.x, e.y - dead.y) - e.radius > r) continue;
+    if (burning) applyStoneBurn(e, time, dead.burnDmg, dead.burnUntil - time, dead.burnBy);
+    if (frozen) applyStoneFreeze(ctx, e, time, elemDurMult(src), dead.shatterBonus || ELEMENT_STONE.shatterMult - 1);
   }
 }
 

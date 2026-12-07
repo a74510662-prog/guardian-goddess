@@ -221,6 +221,7 @@ export function talentDmgBonus(h: Hero, skill: string, e: Enemy, time: number): 
     case 'fireNova':
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
+    case 'arrow': return arrowDmgBonus(h, e, time);
     // 旋鋒、鋼鐵旋風（犧牲護甲 1% 換旋風傷害 1%）、凝聚旋斬
     case 'whirlwind':
       return WHIRL_TALENT.edgePerLv * tl(h, KNIGHT_WHIRL, 'whirlEdge') + WHIRL_TALENT.steelPerLv * tl(h, KNIGHT_WHIRL, 'steelWhirl')
@@ -492,4 +493,51 @@ export function hasNeverFall(h: Pick<Hero, 'talents'>): boolean {
 /** 守護光環：這位英雄給附近隊友的減傷比例 */
 export function auraReduce(h: Pick<Hero, 'talents'>): number {
   return OATH_TALENT.auraPerLv * tl(h, OATH, 'guardianAura');
+}
+
+// ---------- 弓箭手・普攻「元素箭矢」：元素效果（元素石帶給敵人的狀態）的強度與持續時間 ----------
+const ARCHER_BASIC = 'archer.basic';
+const ARCHER_ULT = 'archer.ult';
+
+/** 元素箭矢天賦數值（草案）。元素穿透：敵人還沒有元素抗性（之後跟地圖難度一起做），目前沒有效果 */
+export const ELEM_TALENT = {
+  powerPerLv: 0.06, infusePerLv: 0.1, forgedPerLv: 0.03, extendPerLv: 0.08, piercePerLv: 0.04,
+  markPerLv: 0.04, multiPerLv: 0.05, assaultPerLv: 0.06, burstRadius: 2, bossPowerPerLv: 0.1,
+} as const;
+
+/** 敵人身上有幾種元素效果（元素石的燃燒、凍結／Boss 緩速；之後的中毒、感電加在這裡） */
+export function elemEffectCount(e: Enemy, time: number): number {
+  return (e.burnUntil > time ? 1 : 0) + (e.frozenUntil > time || e.slowUntil > time ? 1 : 0);
+}
+
+/** 這一下觸發的元素效果強度倍率：元素強化、頑強元素（對 Boss）、元素蝕骨（索命箭追蹤命中） */
+export function elemPowerMult(h: Pick<Hero, 'talents'>, e: Enemy, skill: string): number {
+  return 1 + ELEM_TALENT.powerPerLv * tl(h, ARCHER_BASIC, 'elemPower')
+    + (e.boss ? ELEM_TALENT.bossPowerPerLv * tl(h, ARCHER_BASIC, 'stubbornElem') : 0)
+    + (skill === 'deathArrow' ? 0.08 * tl(h, ARCHER_ULT, 'elemCorrode') : 0);
+}
+
+/** 元素效果持續時間倍率：元素延長 */
+export function elemDurMult(h: Pick<Hero, 'talents'>): number {
+  return 1 + ELEM_TALENT.extendPerLv * tl(h, ARCHER_BASIC, 'elemExtend');
+}
+
+/** 元素石傷害（每顆 +5）倍率：元素灌注 */
+export function elemStoneDmgMult(h: Pick<Hero, 'talents'>): number {
+  return 1 + ELEM_TALENT.infusePerLv * tl(h, ARCHER_BASIC, 'elemInfuse');
+}
+
+/** 元素爆發半徑（0＝沒點；還沒乘範圍加成） */
+export function elemBurstRadius(h: Pick<Hero, 'talents'>): number {
+  return tl(h, ARCHER_BASIC, 'elemBurst') > 0 ? ELEM_TALENT.burstRadius : 0;
+}
+
+/** 普攻（元素箭矢）的天賦增傷：精鍛箭矢、元素印記、多重元素、強襲箭矢 */
+function arrowDmgBonus(h: Hero, e: Enemy, time: number): number {
+  const T = ELEM_TALENT;
+  const n = elemEffectCount(e, time);
+  return T.forgedPerLv * tl(h, ARCHER_BASIC, 'forgedArrow')
+    + T.markPerLv * tl(h, ARCHER_BASIC, 'elemMark') * n
+    + (h.elemFire && h.elemIce ? T.multiPerLv * tl(h, ARCHER_BASIC, 'multiElem') : 0)
+    + (n === 0 ? T.assaultPerLv * tl(h, ARCHER_BASIC, 'assaultArrow') : 0);
 }
