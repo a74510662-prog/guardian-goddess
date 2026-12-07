@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -1050,7 +1050,9 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   if (lv <= 0 || !wants(h, 'smite') || now < (h.skillReadyAt.smite ?? 0)) return false;
   const cands = enemiesInRange(ctx, h.x, h.y, S.range);
   if (cands.length === 0) return false;
-  const sr = S.radius * areaMultFor(h, 'smite');
+  const st = smiteTalent(h);
+  // 神罰範圍：半徑 +8%／級
+  const sr = S.radius * areaMultFor(h, 'smite') * st.radiusMult;
   let best = cands[0];
   let bestN = -1;
   for (const c of cands) {
@@ -1061,16 +1063,30 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
       best = c;
     }
   }
-  const mult = smiteMult(h);
-  for (const e of ctx.s.enemies) {
-    if (e.hp <= 0 || dist(best.x, best.y, e.x, e.y) - e.radius > sr) continue;
-    const { amount, crit } = rollDamage(ctx, atkFor(h, 'smite'), mult);
-    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite' });
-  }
-  h.skillReadyAt.smite = now + cdOf(h, 'smite', S.cooldown);
+  smiteStrike(ctx, h, best.x, best.y, 1);
+  // 連續懲戒：每 0.5 秒在同一處再落一次（40%）
+  for (let i = 1; i <= st.chains; i++) schedule(ctx, { type: 'smitePulse', at: now + SMITE_TALENT.chainDelay * i, heroId: h.id, x: best.x, y: best.y, mult: SMITE_TALENT.chainMult });
+  // 迅捷懲戒：冷卻 −0.2 秒／級
+  h.skillReadyAt.smite = now + cdOf(h, 'smite', S.cooldown - st.cdCut);
   h.facing = best.x >= h.x ? 1 : -1;
-  ctx.events.push({ type: 'smite', time: now, heroId: h.id, x: best.x, y: best.y, radius: sr });
   return true;
+}
+
+/** 懲戒術落下一次：天譴（聖痕疊滿）、聖痕引爆（每層加法術攻擊 ×4%／級）、震懾／神威（僵直） */
+function smiteStrike(ctx: Ctx, h: Hero, x: number, y: number, m: number): void {
+  const now = ctx.s.time;
+  const st = smiteTalent(h);
+  const sr = PRIEST.smite.radius * areaMultFor(h, 'smite') * st.radiusMult;
+  const mult = smiteMult(h) * m;
+  const atk = atkFor(h, 'smite');
+  for (const e of ctx.s.enemies) {
+    if (e.hp <= 0 || dist(x, y, e.x, e.y) - e.radius > sr) continue;
+    if (st.doom) applyHolyMark(h, e, 0, now, true, true);
+    const flat = st.burst > 0 && isMarked(e, now) ? atk * st.burst * e.hmStacks * m : 0;
+    const { amount, crit } = rollDamage(ctx, atk, mult, true, flat);
+    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: st.stun > 0 ? st.stun : undefined });
+  }
+  ctx.events.push({ type: 'smite', time: now, heroId: h.id, x, y, radius: sr });
 }
 
 /** 懲戒術的傷害倍率（技能等級） */
@@ -1146,6 +1162,10 @@ export function processScheduled(ctx: Ctx): void {
   for (const a of due) {
     const h = s.heroes.find((x) => x.id === a.heroId);
     const fa = FIRE_MAGE.fireArrow;
+    if (a.type === 'smitePulse') {
+      if (h?.alive) smiteStrike(ctx, h, a.x, a.y, a.mult);
+      continue;
+    }
     if (a.type === 'beamPulse') {
       if (h?.alive) beamPulse(ctx, h, a.mult);
       continue;

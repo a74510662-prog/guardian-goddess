@@ -2,7 +2,7 @@
 // 配點來源：Hero.talents（進關卡時由 systems/talents.ts effectiveTalents 算好，含借用格）。
 // 規則層：不可 import three 或 DOM。數字標「暫定」的是草案沒寫、先由主 Claude 定的，實玩再調。
 import type { Enemy, Hero } from '../types';
-import { HEROES } from '../data/heroes';
+import { HEROES, skillLv } from '../data/heroes';
 
 /** 某節點的級數（沒點＝0） */
 export function tl(h: Pick<Hero, 'talents'> | null | undefined, tree: string, node: string): number {
@@ -227,6 +227,7 @@ function skillDmgBonusOf(h: Hero, skill: string, e: Enemy, time: number): number
       return 0.03 * tl(h, MAGE_NOVA, 'blast') + (isBurning(e, time) ? 0.06 * tl(h, MAGE_NOVA, 'detonate') : 0);
     case 'slash': return 0.03 * tl(h, KNIGHT_BASIC, 'holyEdge');
     case 'arrow': return arrowDmgBonus(h, e, time);
+    case 'smite': return smiteDmgBonus(h);
     // 淨光：神聖共鳴（智力每 10 點）、審判之光（+40%/級）
     case 'holyBeam': return BEAM_TALENT.resonancePerLv * tl(h, PRIEST_BEAM, 'holyResonance') * int10(h) + BEAM_TALENT.judgePerLv * tl(h, PRIEST_BEAM, 'judgeLight');
     // 聖光之力、神聖智慧
@@ -892,4 +893,34 @@ export function holyBeamTalent(h: Pick<Hero, 'talents'>): {
     brand: tl(h, PRIEST_BEAM, 'lightBrand'),
     second: tl(h, PRIEST_BEAM, 'secondBeam') > 0,
   };
+}
+
+// ---------- 祭司・技能 2「懲戒術」 ----------
+const PRIEST_SMITE = 'priest.skill2';
+
+/** 懲戒術天賦數值（草案） */
+export const SMITE_TALENT = {
+  powerPerLv: 0.03, areaPerLv: 0.08, aweStun: 0.2, mightPerLv: 0.2, linkPerLv: 0.024, swiftPerLv: 0.2,
+  burstPerLv: 0.04, verdictPerLv: 0.01, chainDelay: 0.5, chainMult: 0.4,
+} as const;
+
+export function smiteTalent(h: Pick<Hero, 'talents'>): { radiusMult: number; stun: number; cdCut: number; burst: number; doom: boolean; chains: number } {
+  const T = SMITE_TALENT;
+  const awe = tl(h, PRIEST_SMITE, 'awe') > 0;
+  return {
+    radiusMult: 1 + T.areaPerLv * tl(h, PRIEST_SMITE, 'wrathArea'),
+    stun: awe ? T.aweStun + T.mightPerLv * tl(h, PRIEST_SMITE, 'divineMight') : 0,
+    cdCut: T.swiftPerLv * tl(h, PRIEST_SMITE, 'swiftSmite'),
+    burst: T.burstPerLv * tl(h, PRIEST_SMITE, 'markBurst'),
+    doom: tl(h, PRIEST_SMITE, 'doom') > 0,
+    chains: tl(h, PRIEST_SMITE, 'chainSmite'),
+  };
+}
+
+/** 懲戒術增傷：懲戒之力、聖光聯動（聖光束每 1 級）、睿智裁決（智力每 10 點） */
+function smiteDmgBonus(h: Hero): number {
+  const T = SMITE_TALENT;
+  return T.powerPerLv * tl(h, PRIEST_SMITE, 'smitePower')
+    + T.linkPerLv * tl(h, PRIEST_SMITE, 'beamLink') * skillLv(h, 'holyBeam')
+    + T.verdictPerLv * tl(h, PRIEST_SMITE, 'wiseVerdict') * int10(h);
 }

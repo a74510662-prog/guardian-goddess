@@ -596,6 +596,7 @@ export type Scheduled =
   /** 騎士盾牌衝鋒天賦「餘震」：在落地點再震一次 */
   | { type: 'whirlWave'; at: number; heroId: EntityId }
   /** 聖光束再放一次（二度聖光、迴響祈禱）：mult＝治療量與傷害倍率 */
+  | { type: 'smitePulse'; at: number; heroId: EntityId; x: number; y: number; mult: number }
   | { type: 'beamPulse'; at: number; heroId: EntityId; mult: number }
   | { type: 'chargeAftershock'; at: number; heroId: EntityId; x: number; y: number; radius: number; flat: number };
 
