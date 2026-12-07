@@ -12,7 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
-import { isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
+import { WIND_TALENT, healWindTalent, isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
@@ -1101,26 +1101,113 @@ function castHealWind(ctx: Ctx, h: Hero, enemyNear: boolean): boolean {
   const W = PRIEST.healWind;
   const lv = skillLv(h, 'healWind');
   if (lv <= 0 || !wants(h, 'healWind') || now < (h.skillReadyAt.healWind ?? 0) || !enemyNear) return false;
+  if (!planHealWind(ctx, h, 1, 0)) return false;
+  // 迴響祈禱：機率 0.3 秒後再放一次 50%
+  const echo = echoPrayerChance(h);
+  if (echo > 0 && rollProc(ctx, h, echo)) planHealWind(ctx, h, MERCY_TALENT.echoMult, 0.3);
+  // 疾風：冷卻 −0.6 秒／級
+  h.skillReadyAt.healWind = now + cdOf(h, 'healWind', W.cooldown - healWindTalent(h).cdCut);
+  ctx.events.push({ type: 'healWindCast', time: now, heroId: h.id });
+  return true;
+}
+
+/** 排好一次治癒之風的每一跳。天賦：連綿（多跳）、風之裁決（最後幾跳改跳敵人；只有自己時剩下全跳敵人） */
+function planHealWind(ctx: Ctx, h: Hero, mult: number, delay: number): boolean {
+  const now = ctx.s.time;
+  const W = PRIEST.healWind;
+  const lv = Math.max(1, skillLv(h, 'healWind'));
+  const wt = healWindTalent(h);
   const alive = ctx.s.heroes.filter((o) => o.alive);
-  const amount = Math.round(atkFor(h, 'healWind') * W.healMult * skillLevelMult(lv));
+  const amount = Math.round(atkFor(h, 'healWind') * W.healMult * skillLevelMult(lv) * mult);
   // 預估治療後的生命，讓之後幾跳去找還缺血的人
   const hp = new Map(alive.map((o) => [o.id, o.hp]));
   const ratio = (o: Hero) => (hp.get(o.id) ?? 0) / Math.max(1, o.maxHp);
   const pick = (cx: number, cy: number, notId: EntityIdLike) => alive
     .filter((o) => o.id !== notId && dist(cx, cy, o.x, o.y) <= HEAL_WIND_HOP_RANGE)
     .sort((a, b) => ratio(a) - ratio(b))[0];
-  let from: Hero = h;
+  let from: { id: number; x: number; y: number } = h;
   let cur = pick(h.x, h.y, -1);
   if (!cur) return false;
-  for (let i = 0; i < W.hops + countExtraFor(h, 'healWind') && cur; i++) {
-    schedule(ctx, { type: 'healWindHop', at: now + i * W.hopGap, heroId: h.id, fromId: from.id, toId: cur.id, index: i, amount });
+  const total = W.hops + countExtraFor(h, 'healWind') + wt.extraHops;
+  const solo = alive.length <= 1;
+  // 跳友方的次數：一般＝總跳數 − 風之裁決級數；只有自己時本體只跳 1 次
+  const allyHops = solo ? 1 : Math.max(1, total - wt.enemyHops);
+  const enemyHops = wt.enemyHops > 0 ? (solo ? total - 1 : total - allyHops) : 0;
+  const count = new Map<number, number>();
+  let i = 0;
+  for (; i < allyHops && cur; i++) {
+    const nth = (count.get(cur.id) ?? 0) + 1;
+    count.set(cur.id, nth);
+    schedule(ctx, { type: 'healWindHop', at: now + delay + i * W.hopGap, heroId: h.id, fromId: from.id, toId: cur.id, index: i, amount, nth,
+      last: i === allyHops - 1 && enemyHops === 0 });
     hp.set(cur.id, Math.min(cur.maxHp, (hp.get(cur.id) ?? 0) + amount));
     from = cur;
     cur = pick(from.x, from.y, from.id);
   }
-  h.skillReadyAt.healWind = now + cdOf(h, 'healWind', W.cooldown);
-  ctx.events.push({ type: 'healWindCast', time: now, heroId: h.id });
+  // 風之裁決：跳到敵人身上（離上一跳最近、還沒跳過的優先）
+  const used: number[] = [];
+  for (let k = 0; k < enemyHops; k++, i++) {
+    const fx = from.x;
+    const fy = from.y;
+    const cands = enemiesInRange(ctx, fx, fy, HEAL_WIND_HOP_RANGE).sort((a, b) => dist(fx, fy, a.x, a.y) - dist(fx, fy, b.x, b.y));
+    const e = cands.find((c) => !used.includes(c.id)) ?? cands[0];
+    if (!e) break;
+    used.push(e.id);
+    schedule(ctx, { type: 'healWindHop', at: now + delay + i * W.hopGap, heroId: h.id, fromId: from.id, toId: e.id, index: i,
+      amount: Math.round(atkFor(h, 'healWind') * WIND_TALENT.verdictMult * mult), enemy: true, last: k === enemyHops - 1 });
+    from = e;
+  }
   return true;
+}
+
+/** 治癒之風的一跳落下（友方治療／敵人傷害），含生命之流、源源不絕、護佑之風、聖痕之風、狂風、甘霖 */
+function healWindLand(ctx: Ctx, h: Hero | undefined, a: Extract<Scheduled, { type: 'healWindHop' }>): void {
+  const s = ctx.s;
+  const wt = h ? healWindTalent(h) : null;
+  const healOne = (o: Hero) => {
+    const extra = wt ? o.maxHp * wt.flow : 0;
+    const nthBonus = wt && (a.nth ?? 1) >= 2 ? 1 + wt.ceaseless : 1;
+    healHero(ctx, h, 'healWind', o, (a.amount + extra) * nthBonus, a.at);
+    if (wt && wt.guard > 0) {
+      // 護佑之風：多位祭司時取較高的
+      const prev = a.at < o.windGuardUntil ? o.windGuardPct : 0;
+      o.windGuardPct = Math.max(prev, wt.guard);
+      o.windGuardUntil = a.at + WIND_TALENT.guardDuration;
+    }
+  };
+  const hitEnemy = (e: Enemy) => {
+    if (!h || e.hp <= 0) return;
+    if (wt && wt.mark > 0) applyHolyMark(h, e, wt.mark, a.at, true);
+    const { amount, crit } = rollDamage(ctx, a.amount, 1);
+    damageEnemy(ctx, e, amount, crit, { time: a.at, sourceHeroId: h.id, skill: 'healWind' });
+  };
+  let x: number;
+  let y: number;
+  if (a.enemy) {
+    const e = s.enemies.find((en) => en.id === a.toId && en.hp > 0);
+    if (!e) return;
+    ctx.events.push({ type: 'healWindHop', time: a.at, heroId: a.heroId, fromId: a.fromId, toId: a.toId, index: a.index });
+    x = e.x;
+    y = e.y;
+    hitEnemy(e);
+    // 狂風：落點周圍的敵人一起受傷
+    if (wt && wt.storm > 0) for (const o of enemiesInRange(ctx, x, y, wt.storm)) if (o !== e) hitEnemy(o);
+  } else {
+    const to = s.heroes.find((o) => o.id === a.toId);
+    if (!to || !to.alive) return;
+    ctx.events.push({ type: 'healWindHop', time: a.at, heroId: a.heroId, fromId: a.fromId, toId: a.toId, index: a.index });
+    x = to.x;
+    y = to.y;
+    healOne(to);
+    // 狂風：落點周圍的友方一起治療
+    if (wt && wt.storm > 0) for (const o of s.heroes) if (o !== to && o.alive && dist(x, y, o.x, o.y) <= wt.storm) healOne(o);
+  }
+  // 甘霖：最後一跳落下時，治療周圍 4 公尺所有友方一次
+  if (a.last && wt?.rain && h) {
+    const r = WIND_TALENT.rainRadius * areaMultFor(h, 'healWind');
+    const amt = Math.round(atkFor(h, 'healWind') * PRIEST.healWind.healMult * skillLevelMult(Math.max(1, skillLv(h, 'healWind'))));
+    for (const o of s.heroes) if (o.alive && dist(x, y, o.x, o.y) <= r) healHero(ctx, h, 'healWind', o, amt, a.at);
+  }
 }
 type EntityIdLike = number;
 
@@ -1183,10 +1270,7 @@ export function processScheduled(ctx: Ctx): void {
       continue;
     }
     if (a.type === 'healWindHop') {
-      const to = s.heroes.find((x) => x.id === a.toId);
-      if (!to || !to.alive) continue;
-      ctx.events.push({ type: 'healWindHop', time: a.at, heroId: a.heroId, fromId: a.fromId, toId: a.toId, index: a.index });
-      healHero(ctx, h, 'healWind', to, a.amount, a.at);
+      healWindLand(ctx, h, a);
       continue;
     }
     if (a.type === 'fireArrowLaunch') {

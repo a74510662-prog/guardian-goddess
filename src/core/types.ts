@@ -592,7 +592,9 @@ export type Scheduled =
   | { type: 'fireArrowLaunch'; at: number; heroId: EntityId; targetId: EntityId; index: number; volley?: number }
   | { type: 'fireArrowHit'; at: number; heroId: EntityId; targetId: EntityId; index: number; x: number; y: number; volley?: number }
   /** 祭司・治癒之風：第 index 跳，從 fromId 跳到 toId 並治療 */
-  | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number }
+  | { type: 'healWindHop'; at: number; heroId: EntityId; fromId: EntityId; toId: EntityId; index: number; amount: number;
+      /** 天賦：跳到敵人（風之裁決）、同一位第幾次被跳到（源源不絕）、最後一跳（甘霖） */
+      enemy?: boolean; nth?: number; last?: boolean }
   /** 騎士盾牌衝鋒天賦「餘震」：在落地點再震一次 */
   | { type: 'whirlWave'; at: number; heroId: EntityId }
   /** 聖光束再放一次（二度聖光、迴響祈禱）：mult＝治療量與傷害倍率 */

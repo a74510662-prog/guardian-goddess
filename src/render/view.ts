@@ -2187,8 +2187,9 @@ export class GameView {
       }
       case 'healWindHop': {
         // 金色水流帶：從上一位拱到下一位（只有自己時繞一圈），到達時在對方身上濺起水花
-        const fromV = this.heroVis.get(ev.fromId);
-        const toV = this.heroVis.get(ev.toId);
+        // 天賦「風之裁決」會跳到敵人身上：英雄找不到就找敵人
+        const fromV = this.heroVis.get(ev.fromId) ?? this.enemyVis.get(ev.fromId);
+        const toV = this.heroVis.get(ev.toId) ?? this.enemyVis.get(ev.toId);
         if (toV) {
           const a = fromV ?? toV;
           const ribbon = new FlowRibbon(this.scene, this.fxt('healWindFlow'), FX.healWindFlow.frames, FX.healWindFlow.aspect,

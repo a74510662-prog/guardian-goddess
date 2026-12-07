@@ -924,3 +924,27 @@ function smiteDmgBonus(h: Hero): number {
     + T.linkPerLv * tl(h, PRIEST_SMITE, 'beamLink') * skillLv(h, 'holyBeam')
     + T.verdictPerLv * tl(h, PRIEST_SMITE, 'wiseVerdict') * int10(h);
 }
+
+// ---------- 祭司・技能 3「治癒之風」（PRIEST_WIND 宣告在慈悲之道那段） ----------
+/** 治癒之風天賦數值（草案） */
+export const WIND_TALENT = {
+  verdictMult: 1.0, flowPerLv: 0.006, galePerLv: 0.6, ceaselessPerLv: 0.1, guardPerLv: 0.02, guardDuration: 3,
+  rainRadius: 4, stormPerLv: 0.5,
+} as const;
+
+export function healWindTalent(h: Pick<Hero, 'talents'>): {
+  extraHops: number; enemyHops: number; flow: number; cdCut: number; ceaseless: number; guard: number; mark: number; rain: boolean; storm: number;
+} {
+  const T = WIND_TALENT;
+  return {
+    extraHops: tl(h, PRIEST_WIND, 'endless'),
+    enemyHops: tl(h, PRIEST_WIND, 'windVerdict'),
+    flow: T.flowPerLv * tl(h, PRIEST_WIND, 'lifeFlow'),
+    cdCut: T.galePerLv * tl(h, PRIEST_WIND, 'gale'),
+    ceaseless: T.ceaselessPerLv * tl(h, PRIEST_WIND, 'ceaseless'),
+    guard: T.guardPerLv * tl(h, PRIEST_WIND, 'blessWind'),
+    mark: tl(h, PRIEST_WIND, 'markWind'),
+    rain: tl(h, PRIEST_WIND, 'sweetRain') > 0,
+    storm: T.stormPerLv * tl(h, PRIEST_WIND, 'storm'),
+  };
+}
