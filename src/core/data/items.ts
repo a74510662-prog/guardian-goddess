@@ -3,6 +3,7 @@ import type { BuffKind, HeroKind, ItemId, ItemStack, ShopId, SkillTag } from '..
 import { HEROES } from './heroes';
 import { affixValue } from './affixes';
 import { deriveAttrs, type Attrs } from './attributes';
+import { CDR_CAP } from '../constants';
 
 export interface ItemStats {
   atk?: number;
@@ -361,7 +362,7 @@ export function computeStats(kind: HeroKind, items: (ItemStack | null)[], atkMul
   out.armor = Math.round(out.armor * 10) / 10;
   out.mdef = Math.round(out.mdef * 10) / 10;
   out.areaMult = 1 + area;
-  out.cdr = Math.min(0.5, out.cdr);
+  out.cdr = Math.min(CDR_CAP, out.cdr);
   out.critBonus = Math.min(0.8, out.critBonus);
   return out;
 }

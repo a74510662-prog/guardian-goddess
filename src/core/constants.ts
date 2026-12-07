@@ -53,3 +53,6 @@ export function goldDropMult(bank: number): number {
 export function regenUpgradeCost(level: number): number {
   return GUARDIAN.regen.baseCost * 2 ** (level - 1);
 }
+
+/** 冷卻縮短總上限（2026-12-07 使用者，暫定）：屬性＋裝備＋之後的天賦合計最多 50% */
+export const CDR_CAP = 0.5;

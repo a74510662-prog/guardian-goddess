@@ -1,5 +1,5 @@
 // 屬性點的顯示（2026-12-07）：裝備頁（角色介面）與關卡內的屬性面板共用同一份文字。
-import { ARMOR_K, CRIT_CHANCE } from '../core/constants';
+import { ARMOR_K, CDR_CAP, CRIT_CHANCE } from '../core/constants';
 import {
   ATTR_CAPS, ATTR_INFO, ATTR_KEYS, ATTR_PER_POINT, RANGED_PHYSICAL_SKILLS, type Attrs,
 } from '../core/data/attributes';
@@ -50,14 +50,14 @@ export function derivedRows(v: AttrView): [string, string, string][] {
     ['物理技能傷害', pct(v.physDmg), '物理類型技能的傷害加成（含普攻；力量＋裝備詞條）'],
     ['技能傷害', pct(v.skillDmg), '所有技能的傷害加成（含普攻；靈巧）'],
     ['攻擊速度', `+${pct(v.atkSpeed)}`, '普攻攻速加成（敏捷＋裝備詞條）'],
-    ['冷卻縮短', pct(v.cdr), '技能冷卻縮短（敏捷、靈巧、裝備；合計最多 50%）'],
+    ['冷卻縮短', pct(v.cdr), `技能冷卻縮短（敏捷、靈巧、裝備、之後的天賦；合計最多 ${Math.round(CDR_CAP * 100)}%）`],
     ['暴擊率', pct(CRIT_CHANCE + v.critBonus), '基礎 20%＋幸運＋裝備詞條'],
     ['閃避率', pct(v.dodge), `躲開敵人的一般攻擊（普攻、投射物）；最高 ${pct(ATTR_CAPS.dodge)}`],
     ['完全迴避率', pct(v.evade), `躲開所有傷害（含 Boss 招式）；最高 ${pct(ATTR_CAPS.evade)}`],
     ['異常抗性', pct(v.statusResist), `縮短身上異常狀態的時間（暈眩、流血）；最高 ${pct(ATTR_CAPS.statusResist)}`],
     ['護甲', `${+v.armor.toFixed(1)}${red(v.armor)}`, `物理防禦：受到的傷害 × ${ARMOR_K} ÷ (${ARMOR_K} + 護甲)`],
     ['魔法防禦', `${+v.mdef.toFixed(1)}${red(v.mdef)}`, '減少敵人法術類型的傷害（公式比照護甲）；目前還沒有敵人使用法術攻擊'],
-    ['特殊效果觸發', `+${pct(v.procBonus)}`, '機率觸發效果的機率 ×（1＋這個值）；目前還沒有機率觸發的效果'],
+    ['特殊效果觸發', `+${pct(v.procBonus)}`, '機率觸發效果（含天賦的機率效果，例如靈感、連續翻滾）的機率 ×（1＋這個值）；天賦效果接進戰鬥後生效'],
   ];
 }
 

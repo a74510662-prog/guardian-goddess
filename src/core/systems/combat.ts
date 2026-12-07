@@ -9,6 +9,7 @@ import { random, randRange } from '../rng';
 import type { DamageFrom, Enemy, EntityId, GameEvent, GameState, Hero } from '../types';
 import { statSkillKey } from '../data/skill-names';
 import { rollLoot } from './loot';
+import { procChance } from '../data/attributes';
 
 /** 系統共用的上下文：目前狀態＋這個 tick 產生的事件 */
 export interface Ctx {
@@ -241,6 +242,19 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
     ctx.events.push({ type: 'heroDown', time, heroId: h.id, respawnAt: h.respawnAt });
   }
   return true;
+}
+
+/**
+ * 英雄方機率型效果的共用判定（2026-12-07 使用者：幸運的「特殊效果觸發機率」也套用在天賦的機率效果）。
+ * base＝原本的機率（0.03＝3%），實際機率＝procChance（base ×（1＋幸運加成），最高 100%）。
+ * 機率是 0 時不擲骰子。天賦的機率效果接進戰鬥時一律用這個，例如：
+ * - 法師「學者之道」靈感 inspiration：每級 3% 施放技能後冷卻立刻轉好
+ * - 弓箭手翻滾射擊「連續翻滾」chainRoll：每級 10% 翻滾後重置冷卻
+ * - 之後祭司天賦的機率效果
+ */
+export function rollProc(ctx: Ctx, h: Hero, base: number): boolean {
+  if (base <= 0) return false;
+  return random(ctx.s) < procChance(h, base);
 }
 
 /** 異常狀態持續時間（屬性點・異常抗性：體質＋智力，2026-12-07）：目前用在 Boss 跳砍暈眩、Boss 普攻流血 */

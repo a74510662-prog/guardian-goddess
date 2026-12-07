@@ -142,7 +142,8 @@ export function atkFor(h: TypedAtk, skill: string): number {
 
 /**
  * 特殊效果觸發機率（幸運）：乘在英雄方「有機率觸發」的效果上（相對加成，最高 100%）。
- * 2026-12-07 目前英雄方沒有機率觸發的效果（元素石燃燒／凍結是必定觸發），之後的天賦／裝備機率效果一律用這個。
+ * 2026-12-07 使用者：天賦的機率效果（靈感、連續翻滾…）也吃。戰鬥裡用 systems/combat.ts 的 rollProc 擲骰。
+ * 目前天賦效果還沒接進戰鬥，所以還沒有呼叫端（元素石燃燒／凍結是必定觸發，不算）。
  */
 export function procChance(h: { procBonus: number }, base: number): number {
   return Math.min(1, base * (1 + h.procBonus));
