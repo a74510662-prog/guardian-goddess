@@ -21,6 +21,7 @@ import { getRebirths, heroName, loadSave } from '../save/storage';
 import { borrowSlots } from '../core/systems/talents';
 import { borrowSkillLevel } from '../core/data/talents';
 import { skillPointsSpent } from '../core/systems/leveling';
+import { loadAutoSkill } from './auto-skill-panel';
 import { affixHtml, stackNameHtml } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
 import { atkFor } from '../core/data/attributes';
@@ -505,6 +506,10 @@ export class Hud {
   onLearn: (skill: string) => void = () => {};
   private allocBadge: HTMLElement | null = null;
   private allocBtn: HTMLElement | null = null;
+  /** 配點按鈕左上角的「自動」小鈕（2026-12-08 自動配點） */
+  private allocAuto: HTMLElement | null = null;
+  /** 打開自動配點設定 */
+  onOpenAutoSkill: () => void = () => {};
   /** 配點模式：技能欄切換成「點技能升級」 */
   learnMode = false;
 
@@ -987,10 +992,14 @@ export class Hud {
         btn.style.backgroundImage = `url(${ALLOCATE_ICON})`;
         this.allocBadge = h('span', 'alloc-badge', btn);
         this.allocBtn = btn;
+        // 2026-12-08 使用者：自動配點；左上角小鈕打開設定（開啟時亮綠）
+        this.allocAuto = h('span', 'alloc-auto', btn, '自動');
+        this.allocAuto.addEventListener('click', (e) => { e.stopPropagation(); this.onOpenAutoSkill(); });
+        btn.addEventListener('contextmenu', (e) => { e.preventDefault(); this.onOpenAutoSkill(); });
         btn.addEventListener('click', () => this.toggleLearn());
         this.bindTip(btn, () => this.learnMode
           ? `<b>配點中</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">點有「＋」的技能升級，或按 ${keyOf('skill1')}／${keyOf('skill2')}／${keyOf('skill3')}／${keyOf('skill4')} 升級對應格；再點一次這裡結束配點。</div>`
-          : `<b>技能配點</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。</div>`);
+          : `<b>技能配點</b><span class="tip-tag">按 ${keyOf('learn')}</span><div class="tip-desc">有技能點時點這裡，技能欄會切換成配點模式，直接點技能升級。<br>左上角「自動」（或按右鍵）：自動配點設定${this.curHero && loadAutoSkill(this.curHero.kind).on ? '（<b>已開啟</b>）' : ''}。</div>`);
         continue;
       }
       // 2026-12-04 使用者：自動戰鬥移到普攻旁邊，再旁邊是原地警戒
@@ -1333,6 +1342,7 @@ export class Hud {
       return l < sd.maxLevel && hero.level >= levelNeededFor(sd, l);
     });
     this.setUnspentPoints(hero.skillPoints, canSpend);
+    this.allocAuto?.classList.toggle('on', loadAutoSkill(hero.kind).on);
 
     this.updateStatus(collectStatuses(hero, t));
 

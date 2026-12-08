@@ -27,6 +27,7 @@ import { attrPointsHtml } from './attr-text';
 import { fmtGold } from './format';
 import { qClass, stackTooltip } from './item-text';
 import type { SettingsPanel } from './settings-panel';
+import { autoSkillPanel, loadAutoSkill } from './auto-skill-panel';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
@@ -123,6 +124,12 @@ export class Hub {
       const go = t.closest<HTMLElement>('[data-go]');
       if (go) return this.go(go.dataset.go as HubPage);
       if (t.closest('.hub-start')) return this.tryStart();
+      // 自動配點設定（2026-12-08 使用者要求）：關卡外也能設定，改完更新按鈕上的開／關
+      if (t.closest('.hub-auto-skill')) {
+        const p = autoSkillPanel();
+        p.onChange = () => this.render();
+        return p.toggle(loadSave().hero);
+      }
       // 轉生（2026-12-08）：按鈕 → 確認視窗 → 確定
       if (t.closest('.hub-rebirth')) { this.rebirthAsk = true; return this.render(); }
       if (t.closest('.rb-cancel') || t.classList.contains('rb-wrap')) { this.rebirthAsk = false; return this.render(); }
@@ -197,6 +204,7 @@ export class Hub {
 
   hide(): void {
     this.el.style.display = 'none';
+    autoSkillPanel().close();
   }
 
   go(page: HubPage): void {
@@ -433,7 +441,7 @@ export class Hub {
             <div class="attr-pts">${attrPointsHtml(getAttrs(save, hero).alloc)}</div>
           </div>
           <div class="hub-box">
-            <div class="hub-box-title">技能</div>
+            <div class="hub-box-title">技能<button type="button" class="hub-btn small hub-auto-skill${loadAutoSkill(hero).on ? ' on' : ''}" title="升級拿到技能點時自動升級技能">自動配點：${loadAutoSkill(hero).on ? '開' : '關'}</button></div>
             ${SKILLS[hero].map((s, i) => `
               <div class="hub-skill"><span class="hub-skill-ic" style="background-image:url(${s.icon})"></span>
                 <span class="hub-skill-slot">${SKILL_SLOT[i]}</span><b>${s.name}</b>${skillTagBadges(holder, s.key)}</div>`).join('')}

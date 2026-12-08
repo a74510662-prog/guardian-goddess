@@ -23,6 +23,8 @@ import { FIRE_MAGE, HEROES, KNIGHT_LEON, PLAYABLE_HEROES, PRIEST, archerRange } 
 import { gateDetour } from './core/data/map';
 import { BagPanel } from './ui/bag';
 import { SkillPanel } from './ui/skills-panel';
+import { autoSkillPanel, loadAutoSkill } from './ui/auto-skill-panel';
+import { pickAutoSkill } from './core/systems/auto-skill';
 import { Hub } from './ui/hub';
 import { nextTheme } from './ui/theme';
 import './hub.css';
@@ -175,6 +177,7 @@ async function boot(): Promise<void> {
   };
   /** 回到主選單：依設定換一套配色 */
   function showHub(): void {
+    autoSkillPanel().close();
     nextTheme();
     hub.show('sortie');
   }
@@ -597,6 +600,11 @@ async function boot(): Promise<void> {
     if (sim && canPause() && !paused) sound.ui('learn');
     if (sim && canPause() && !paused) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill });
   };
+  // 自動配點設定（2026-12-08 使用者要求）：配點按鈕左上角「自動」或右鍵打開
+  hud.onOpenAutoSkill = () => {
+    const me = sim?.state.heroes.find((x) => x.playerId === LOCAL_PLAYER);
+    if (me) autoSkillPanel().toggle(me.kind, () => sim?.state.heroes.find((x) => x.playerId === LOCAL_PLAYER), true);
+  };
   hud.onToggleBag = () => {
     if (canPause()) { sound.ui('panel'); bag.toggle(); }
   };
@@ -852,6 +860,12 @@ async function boot(): Promise<void> {
       // 沒有任何手動操作或指定目標時，自動尋敵
       else if ((autoHunt || guardAnchor) && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = guardAnchor ? guardDirection(guardAnchor) : huntDirection();
       // 玩家輸入 → 指令 → 規則層
+      // 自動配點（2026-12-08 使用者要求）：有技能點就依設定挑一個技能，走 learnSkill 指令（一個 tick 最多一點）
+      const me = sim.state.heroes.find((x) => x.playerId === LOCAL_PLAYER);
+      if (me && me.skillPoints > 0 && !pendingCmds.some((c) => c.type === 'learnSkill')) {
+        const pick = pickAutoSkill(me, loadAutoSkill(me.kind));
+        if (pick) pendingCmds.push({ type: 'learnSkill', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, skill: pick });
+      }
       const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
       pendingCmds = [];
       view.pushEvents(sim.step(cmds));
