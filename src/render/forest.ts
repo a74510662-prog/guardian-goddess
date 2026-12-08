@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import atlasInfo from '../assets/forest-atlas.json';
 import { packUrl } from '../assets/packs';
-import { FOREST_DECOR, type MapDef } from '../core/data/map';
+import { distToSegment, FOREST_DECOR, type MapDef } from '../core/data/map';
 
 const sceneUrl = (f: string) => packUrl('human', 'scene', `${f}.webp`);
 type AtlasKey = keyof typeof atlasInfo;
@@ -79,7 +79,13 @@ export class ForestScene {
       // 樹根貼在樹腳下，其他的在樹旁邊
       const off = f === 'decal_roots' ? 0.6 : 2.5 + gr() * 2;
       const a = gr() * Math.PI * 2;
-      this.decal(f, t.x + Math.cos(a) * off, t.y + Math.sin(a) * off * 0.6 + (f === 'decal_roots' ? 0.8 : 0), 3.6 + gr() * 1.6, 0.007 + i * 0.0001, gr() * 0.8 - 0.4);
+      const dx = t.x + Math.cos(a) * off;
+      const dz = t.y + Math.sin(a) * off * 0.6 + (f === 'decal_roots' ? 0.8 : 0);
+      const w = 3.6 + gr() * 1.6;
+      const rot = gr() * 0.8 - 0.4;
+      // 小門 → 野區的小徑上不鋪落葉（2026-12-08，不然小徑被蓋掉看不出來）
+      if (map.posterns.some((q) => distToSegment({ x: dx, y: dz }, q, q.toward) < w * 0.45 + 0.8)) continue;
+      this.decal(f, dx, dz, w, 0.007 + i * 0.0001, rot);
     }
   }
 

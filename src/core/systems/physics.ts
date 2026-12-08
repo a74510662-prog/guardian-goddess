@@ -1,4 +1,4 @@
-import type { MapDef } from '../data/map';
+import { posternOffset, type MapDef } from '../data/map';
 import type { GameState } from '../types';
 
 interface Body {
@@ -46,6 +46,23 @@ export function resolveWall(map: MapDef, b: Body, radius: number): boolean {
   if (d < 1e-4 || Math.abs(d - map.wallR) >= t) return false;
   // 城門開口：開口中心兩側 gateHalf 以內可以通過（扣掉身體寬度）
   if (map.gates.some((g) => Math.hypot(g.x - b.x, g.y - b.y) < map.gateHalf - radius)) return false;
+  // 小門（2026-12-08）：沿著穿牆通道判斷，通道寬 posternHalf 兩側扣掉身體寬度；敵人身體夠小也一樣過得去
+  if (map.posterns.some((q) => posternOffset(map, q, b.x, b.y) < map.posternHalf - radius)) return false;
+  // 小門門框導引：頂到小門旁 POSTERN_FUNNEL 以內的牆時，往門口中線滑一點（每次最多 0.15 公尺），
+  // 手動斜著走也進得去；主要是沿著牆走的話滑不贏，會照常走過去
+  const POSTERN_FUNNEL = 0.8;
+  for (const q of map.posterns) {
+    const lim = map.posternHalf - radius;
+    const off = posternOffset(map, q, b.x, b.y);
+    if (off >= lim + POSTERN_FUNNEL) continue;
+    const ux = (q.x - c.x) / map.wallR;
+    const uy = (q.y - c.y) / map.wallR;
+    const cross = dx * uy - dy * ux;
+    const step = Math.min(0.15, off - lim + 0.02) * Math.sign(cross);
+    b.x -= uy * step;
+    b.y += ux * step;
+    if (posternOffset(map, q, b.x, b.y) < lim) return false;
+  }
   const target = d < map.wallR ? map.wallR - t : map.wallR + t;
   b.x = c.x + (dx / d) * target;
   b.y = c.y + (dy / d) * target;

@@ -123,12 +123,20 @@ export function buildWorld(map: MapDef): WorldRefs {
   const gateAngles = map.gates.map((g) => Math.atan2(g.x - WC.x, WC.y - g.y));
   const APRON = 3.2;
   const apronHalf = map.gateHalf + 2.2;
+  const posternAngles = map.posterns.map((q) => Math.atan2(q.x - WC.x, WC.y - q.y));
+  const P_APRON = 1.6;
+  const pApronHalf = map.posternHalf + 1.2;
   for (let i = 0; i <= 256; i++) {
     const a = map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 256;
     let r = map.wallR;
     for (const ga of gateAngles) {
       const d = Math.abs(a - ga) * map.wallR;
       if (d < apronHalf) r = Math.max(r, map.wallR + APRON * Math.sqrt(1 - (d / apronHalf) ** 2));
+    }
+    // 小門（2026-12-08）：門口鋪一小塊石板
+    for (const pa of posternAngles) {
+      const d = Math.abs(a - pa) * map.wallR;
+      if (d < pApronHalf) r = Math.max(r, map.wallR + P_APRON * Math.sqrt(1 - (d / pApronHalf) ** 2));
     }
     const p = fromWall(r, a);
     cityShape.lineTo(p.x, -p.z);
@@ -161,6 +169,8 @@ export function buildWorld(map: MapDef): WorldRefs {
     g.lineCap = 'round';
     g.lineJoin = 'round';
     const lanePaths = map.lanes.map((lane, li) => [map.spawns[li], ...lane]);
+    // 小門 → 野區據點的小徑（2026-12-08）：比三路窄很多，一樣畫進泥土路遮罩
+    const trailPaths = map.posterns.map((q) => [q, q.toward]);
     // 外圈淡、內圈實：疊幾層模糊的線，邊緣不規則一點
     const strokes: [number, number, number][] = [
       [map.laneWidth + 2.4, 0.35, 10],
@@ -175,6 +185,13 @@ export function buildWorld(map: MapDef): WorldRefs {
         g.beginPath();
         g.moveTo(tx(pts[0].x), ty(pts[0].y));
         for (const q of pts.slice(1)) g.lineTo(tx(q.x), ty(q.y));
+        g.stroke();
+      }
+      g.lineWidth = Math.max(0.6, lw - map.laneWidth + 1.6) * PX;
+      for (const pts of trailPaths) {
+        g.beginPath();
+        g.moveTo(tx(pts[0].x), ty(pts[0].y));
+        g.lineTo(tx(pts[1].x), ty(pts[1].y));
         g.stroke();
       }
     }
@@ -275,6 +292,7 @@ export function buildWorld(map: MapDef): WorldRefs {
     const a = map.wallA0 + ((i + 0.5) / ARC_SEGS) * arcSpan;
     const p = fromWall(map.wallR, a);
     if (map.gates.some((g) => Math.hypot(g.x - p.x, g.y - p.z) < map.gateHalf + segLen / 2)) continue;
+    if (map.posterns.some((q) => Math.hypot(q.x - p.x, q.y - p.z) < map.posternHalf + segLen / 2)) continue;
     // 朝北（上方）的牆矮、朝東的高、朝南（擋住城內）的再變矮
     const h = a <= Math.PI / 2 ? 0.45 + 0.55 * Math.max(0, Math.sin(a)) : 0.3 + 0.7 * Math.sin(a);
     wallSeg(p.x, p.z, -a, segLen * 1.04, h);
@@ -312,6 +330,25 @@ export function buildWorld(map: MapDef): WorldRefs {
     for (const sgn of [-1, 1]) {
       const p = fromWall(map.wallR, a + sgn * da);
       tower(p.x, p.z, roofBlue);
+    }
+  }
+
+  // 小門兩側：方形石柱＋門楣（比城門的塔小，一看就是小出口）
+  for (const q of map.posterns) {
+    const a = Math.atan2(q.x - WC.x, WC.y - q.y);
+    const da = (map.posternHalf + 0.35) / map.wallR;
+    for (const sgn of [-1, 1]) {
+      const p = fromWall(map.wallR, a + sgn * da);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.9, map.wallHalf * 2 + 0.3), stoneDark);
+      post.position.set(p.x, 1.45, p.z);
+      post.rotation.y = -a;
+      shadowAll(post);
+      root.add(post);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.7, 4), roofBlue);
+      cap.position.set(p.x, 3.25, p.z);
+      cap.rotation.y = -a + Math.PI / 4;
+      shadowAll(cap);
+      root.add(cap);
     }
   }
 

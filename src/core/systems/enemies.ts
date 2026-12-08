@@ -137,7 +137,7 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
     const ty = tgt.y;
     const tr = tgt.radius;
     // 追的英雄在城牆另一側：先走到最近的城門
-    const via = gateDetour(map, e.x, e.y, tx, ty);
+    const via = gateDetour(map, e.x, e.y, tx, ty, false); // 敵人只走三個城門（小門要不要給敵人走待使用者決定）
     if (via) {
       const dv = dist(e.x, e.y, via.x, via.y) || 1;
       if (Math.abs(via.x - e.x) > 0.05) e.facing = via.x > e.x ? 1 : -1;

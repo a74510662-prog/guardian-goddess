@@ -123,6 +123,15 @@ export class MinimapPainter {
         g.stroke();
       });
     };
+    // 小門 → 野區的小徑（2026-12-08）
+    g.strokeStyle = '#9a7c50';
+    g.lineWidth = Math.max(1.5 * u, 1.6 * k);
+    for (const q of map.posterns) {
+      g.beginPath();
+      g.moveTo(X(q.x), Y(q.y));
+      g.lineTo(X(q.toward.x), Y(q.toward.y));
+      g.stroke();
+    }
     lane(map.laneWidth * k + 2 * u, '#5a4a30');
     lane(map.laneWidth * k, '#b89a68');
     lane(map.laneWidth * k * 0.35, 'rgba(220,200,150,0.35)');
@@ -169,14 +178,18 @@ export class MinimapPainter {
     g.arc(X(sp.x), Y(sp.y), sp.r * k, 0, Math.PI * 2);
     g.fill();
     // 城牆（城門留空）：深色底＋淺色牆頂
-    const gateAng = map.gates.map((gt) => Math.atan2(gt.x - WC.x, WC.y - gt.y)).sort((a, b) => a - b);
-    const gw2 = map.gateHalf / map.wallR;
+    // 開口：三個城門＋兩個小門（2026-12-08），[角度, 半寬角度]
+    const ang = (p: { x: number; y: number }) => Math.atan2(p.x - WC.x, WC.y - p.y);
+    const gaps: [number, number][] = [
+      ...map.gates.map((gt) => [ang(gt), map.gateHalf / map.wallR] as [number, number]),
+      ...map.posterns.map((q) => [ang(q), map.posternHalf / map.wallR] as [number, number]),
+    ].sort((a, b) => a[0] - b[0]);
     for (const [w, col] of [[4.5 * u, '#3a342a'], [2.5 * u, '#e0d6c2']] as const) {
       g.strokeStyle = col;
       g.lineWidth = w;
       g.lineCap = 'butt';
       let a0 = map.wallA0;
-      for (const ga of [...gateAng, map.wallA1 + gw2]) {
+      for (const [ga, gw2] of [...gaps, [map.wallA1 + 1, 1] as [number, number]]) {
         g.beginPath();
         g.arc(X(WC.x), Y(WC.y), map.wallR * k, A(a0), A(Math.min(map.wallA1, ga - gw2)));
         g.stroke();

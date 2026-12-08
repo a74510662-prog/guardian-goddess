@@ -88,6 +88,12 @@ export interface MapDef {
   /** 城門（城牆上的開口中心）與半寬 */
   gates: Point[];
   gateHalf: number;
+  /**
+   * 小門（2026-12-08 使用者：兩道城牆再開個小出口直接前往野區）：比城門窄，不算在 gates 裡
+   * （波次出怪用 gate 索引 0～2）。toward＝小門外通往的野區據點（畫面畫一條小徑）
+   */
+  posterns: (Point & { toward: Point })[];
+  posternHalf: number;
   /** 女神神像位置與台座半徑 */
   statue: Point;
   statueRadius: number;
@@ -235,6 +241,17 @@ const CAMPS: CampDef[] = [
 ];
 
 /**
+ * 小門（2026-12-08 使用者：「兩道城牆的地方再開個小出口讓玩家可以直接前往野區」）
+ * 上路～中路那段牆開一個對著野區 A、中路～下路那段牆開一個對著野區 B：開在牆上離據點最近的點（女神→據點方向），
+ * 走出去一直線就到空地。半寬 1.6＝城門（3.2）的一半，英雄（半徑 0.45～0.55）可通過。
+ */
+const POSTERN_HALF = 1.6;
+const POSTERNS = CAMPS.filter((c) => c.id === 'A' || c.id === 'B').map((c) => {
+  const d = Math.hypot(c.x - W.x, c.y - W.y);
+  return { x: W.x + ((c.x - W.x) / d) * WALL_R, y: W.y + ((c.y - W.y) / d) * WALL_R, toward: { x: c.x, y: c.y } };
+});
+
+/**
  * 森林（批次009 HUM-E11～E13，2026-12-04 使用者：森林樹木、草地、靜態花草；物件要有碰撞）
  * 只種在城牆外、地圖範圍內，避開三條路（路邊再留 2.5 公尺）、城門、敵營出生處、野區據點空地。
  * r＝碰撞半徑（樹幹／岩石），0＝花草可以踩過去；s＝圖的高度（公尺）。畫面層 render/forest.ts 用 art 找圖。
@@ -291,6 +308,8 @@ function forestDecor(): ForestDecor[] {
     if (Math.hypot(p.x - BASE.x, p.y - BASE.y) < 9 + r) return false;
     if (CAMPS.some((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r + 1.5 + r)) return false;
     if (GATES.some((g) => Math.hypot(p.x - g.x, p.y - g.y) < 8 + r)) return false;
+    // 小門口與小門→野區的小徑不長樹（小徑兩側各留 4 公尺；鏡頭在南方，太近的樹冠會把小徑蓋掉）
+    if (POSTERNS.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 5 + r || distToSegment(p, q, q.toward) < 4 + r)) return false;
     // 有碰撞的東西彼此至少留 2.2 公尺走道，英雄不會被夾住
     if (solid) return !out.some((o) => o.r > 0 && Math.hypot(p.x - o.x, p.y - o.y) < o.r + r + 2.2 + (o.half ?? 0));
     return !out.some((o) => Math.hypot(p.x - o.x, p.y - o.y) < Math.max(o.r, 0.6) + 0.6);
@@ -352,6 +371,8 @@ export const MAP_ROYAL_CITY: MapDef = {
   wallHalf: 0.7,
   gates: GATES,
   gateHalf: 3.2,
+  posterns: POSTERNS,
+  posternHalf: POSTERN_HALF,
   statue: STATUE,
   statueRadius: 2.2,
   spring: SPRING,
@@ -380,8 +401,25 @@ export function atGate(map: MapDef, x: number, y: number, extra = 0): boolean {
   return map.gates.some((g) => Math.hypot(g.x - x, g.y - y) < map.gateHalf + extra);
 }
 
-/** 從 (x,y) 要走到 (tx,ty)：如果中間隔著城牆，先走到最近的城門；不用繞就回傳 null */
-export function gateDetour(map: MapDef, x: number, y: number, tx: number, ty: number): Point | null {
+/**
+ * 小門開口是一條穿過牆的「通道」：離「女神→小門中心」這條線的垂直距離 < posternHalf 就算在開口裡
+ * （小門窄，用圓形判斷的話身體幾乎要正對中心才進得去）。回傳垂直距離，背對小門回傳 Infinity
+ */
+export function posternOffset(map: MapDef, q: Point, x: number, y: number): number {
+  const ux = q.x - map.wallC.x;
+  const uy = q.y - map.wallC.y;
+  const ul = Math.hypot(ux, uy) || 1;
+  const px = x - map.wallC.x;
+  const py = y - map.wallC.y;
+  if (px * ux + py * uy <= 0) return Infinity;
+  return Math.abs(px * uy - py * ux) / ul;
+}
+
+/**
+ * 從 (x,y) 要走到 (tx,ty)：如果中間隔著城牆，先走到最近的城門；不用繞就回傳 null。
+ * posterns：小門也算（英雄的自動移動用；敵人照舊只走三個城門，2026-12-08 使用者還沒決定敵人要不要走小門）
+ */
+export function gateDetour(map: MapDef, x: number, y: number, tx: number, ty: number, posterns = true): Point | null {
   if (insideWall(map, x, y) === insideWall(map, tx, ty)) return null;
   // 走到城門中心附近才算穿過（只碰到開口邊緣會被旁邊的牆擋住）
   if (map.gates.some((g) => Math.hypot(g.x - x, g.y - y) < 1)) return null;
@@ -392,6 +430,22 @@ export function gateDetour(map: MapDef, x: number, y: number, tx: number, ty: nu
     if (d < bestD) {
       bestD = d;
       best = g;
+    }
+  }
+  if (posterns) {
+    const side = insideWall(map, x, y) ? -1 : 1; // 自己在牆內（-1）或牆外（1）
+    const STEP = map.wallHalf + 1.1; // 小門前後的集合點離牆中線多遠
+    for (const q of map.posterns) {
+      const d = Math.hypot(q.x - x, q.y - y) + Math.hypot(q.x - tx, q.y - ty);
+      if (d >= bestD) continue;
+      bestD = d;
+      const ux = (q.x - map.wallC.x) / map.wallR;
+      const uy = (q.y - map.wallC.y) / map.wallR;
+      const rd = Math.hypot(x - map.wallC.x, y - map.wallC.y) - map.wallR;
+      // 已經對準通道、貼近牆：直接往另一側的出口走；否則先走到自己這一側的門口正前方
+      const aligned = posternOffset(map, q, x, y) < Math.max(0.3, map.posternHalf - 1.1) && Math.abs(rd) < STEP + 0.6;
+      const k = aligned ? -side * STEP : side * STEP;
+      best = { x: q.x + ux * k, y: q.y + uy * k };
     }
   }
   return best;
