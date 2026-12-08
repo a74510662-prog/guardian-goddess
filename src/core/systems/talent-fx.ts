@@ -263,9 +263,9 @@ function skillCrit(h: Hero, skill: string, e: Enemy, time: number): number {
 /** 天賦暴擊傷害（加在暴擊倍率上：0.5＝×1.5 變 ×2.0） */
 export function talentCritDmgBonus(h: Hero, skill: string, e?: Enemy, time = 0): number {
   // 精煉詠唱（學者之道）、神射之心（鷹眼）、藥水狂熱樹、翻滾射擊樹
-  const all = 0.06 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h) + brewCritDmg(h, time) + rollCritDmg(h, skill, e, time);
+  const all = 0.1 * tl(h, SCHOLAR, 'refined') + anySkillCritDmg(h) + brewCritDmg(h, time) + rollCritDmg(h, skill, e, time);
   switch (skill) {
-    case 'fireArrow': return all + 0.1 * tl(h, MAGE_ARROW, 'deadlyFlame');
+    case 'fireArrow': return all + 0.15 * tl(h, MAGE_ARROW, 'deadlyFlame');
     default: return all;
   }
 }
@@ -565,7 +565,7 @@ const ARCHER_EYE = 'archer.skill1';
 export const EYE_TALENT = {
   lethalN: 10, lethalMult: 1.5, rhythmPerLv: 1, strikePerLv: 0.15, killerDuration: 1,
   keenPerLv: 0.02, farPerLv: 0.3, clairPerLv: 0.5, instinctAbove: 0.8, instinctPerLv: 0.04,
-  gazePerLv: 0.03, gazeDuration: 3, visionPerLv: 0.02,
+  gazePerLv: 0.03, gazeDuration: 3, visionPerLv: 0.03,
 } as const;
 
 /** 弓箭手的物理命中（算致命層數）：普攻、翻滾的箭、索命箭每次追蹤 */
@@ -610,8 +610,8 @@ const ARCHER_BREW = 'archer.skill2';
 
 /** 藥水狂熱天賦數值（草案） */
 export const BREW_TALENT = {
-  hastePerLv: 0.08, windPerLv: 0.04, fiercePerLv: 0.08, longPerLv: 1, quickPerLv: 1,
-  bravePerLv: 0.2, braveCap: 5, afterglowPerLv: 0.1, afterglowDuration: 3, dosePerLv: 0.02, galePerLv: 0.005,
+  hastePerLv: 0.08, windPerLv: 0.04, fiercePerLv: 0.12, longPerLv: 1, quickPerLv: 1,
+  bravePerLv: 0.2, braveCap: 5, afterglowPerLv: 0.1, afterglowDuration: 3, dosePerLv: 0.03, galePerLv: 0.0075,
 } as const;
 
 /** 施放時用：攻速加成、持續秒數加成、冷卻秒數減少、藥效爆發 */
@@ -664,7 +664,7 @@ const ARCHER_ROLL = 'archer.skill3';
 /** 翻滾射擊天賦數值（草案；擊退距離換算成初速：敵人擊退每 tick ×0.7 衰減，總距離≈初速 ÷ 6；Boss 緩速 0.5 秒是暫定） */
 export const ROLL_TALENT = {
   swiftPerLv: 0.5, knockDist: [1, 1.5, 2], knockSpeedPerM: 6, bossSlow: 0.5, knockedDuration: 2,
-  precisePerLv: 0.08, snipePerLv: 0.08, snipeWindow: 2, focusPerLv: 0.04, lethalRollPerLv: 0.1, shockPerLv: 0.1,
+  precisePerLv: 0.08, snipePerLv: 0.12, snipeWindow: 2, focusPerLv: 0.04, lethalRollPerLv: 0.15, shockPerLv: 0.15,
   pierceHits: 2, pierceSeek: 5, chainPerLv: 0.1,
 } as const;
 
@@ -696,7 +696,7 @@ function rollCritDmg(h: Hero, skill: string, e: Enemy | undefined, time: number)
 // ---------- 弓箭手・絕招「索命箭」（ARCHER_ULT 宣告在普攻那段） ----------
 /** 索命箭天賦數值（草案） */
 export const DEATH_TALENT = {
-  chainPerLv: 0.06, huntPerLv: 2, relentlessPerLv: 0.6, entanglePerLv: 0.3, coldPerLv: 2.4,
+  chainPerLv: 0.04, huntPerLv: 2, relentlessPerLv: 0.6, entanglePerLv: 0.3, coldPerLv: 2.4,
   endlessCap: 3, markPerLv: 0.04, markDuration: 3,
 } as const;
 

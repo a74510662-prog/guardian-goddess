@@ -883,7 +883,7 @@ function shootArrow(ctx: Ctx, h: Hero, target: Enemy, skill: string, mult: numbe
   const len = Math.hypot(dx, dy) || 1;
   const sp = A.basic.projectileSpeed;
   const id = s.nextId++;
-  // 索命連環：每次追蹤倍率 +0.06／級；追魂：追蹤次數 +1／級；不死不休：找下一隻的範圍
+  // 索命連環：每次追蹤倍率 +0.04／級；追魂：追蹤次數 +1／級；不死不休：找下一隻的範圍
   const dt = deathArrowTalent(h);
   const dmg = death ? mult * (A.deathArrow.damageMult + dt.multAdd) * skillLevelMult(skillLv(h, 'deathArrow')) : mult;
   s.projectiles.push({
