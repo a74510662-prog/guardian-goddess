@@ -143,7 +143,7 @@ const SAMPLES: Record<string, Sample> = {
   'SFX-UI-08': { vol: 0.5, gap: 1, max: 1 },
   'SFX-UI-09': { vol: 0.65, gap: 2, max: 1 },
   'SFX-UI-10': { vol: 0.65, gap: 2, max: 1 },
-  'SFX-UI-11': { vol: 0.45, gap: 2, max: 1 }, // 章節開場號角（程式合成銅管，2026-12-08）
+  'SFX-UI-11': { vol: 0.6, gap: 2, max: 1 }, // 章節開場號角（程式合成銅管，2026-12-08）
   // 祭司（2026-12-08 Earshot 生成，無音高的氣流聲）
   'SFX-PRI-01': { vol: 0.3, gap: 0.06, max: 3, pos: true, jit: true },
   'SFX-PRI-02': { vol: 0.5, gap: 0.5, max: 1, pos: true },
