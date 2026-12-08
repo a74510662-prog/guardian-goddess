@@ -1278,10 +1278,13 @@ export class Hud {
     if (boss) {
       const br = boss.hp / boss.maxHp;
       this.bossFill.style.width = `${br * 100}%`;
-      this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${Math.round(boss.maxHp)}`;
-      // 半血以下：絕招「龍捲風」解放（血條變紅）
+      // 祖靈薩滿的魂盾（2026-12-08）：數字後面標護盾量
+      const sh = Math.ceil((boss.shield ?? 0) + (boss.shield2 ?? 0));
+      this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${Math.round(boss.maxHp)}${sh > 0 ? `　盾 ${sh}` : ''}`;
+      // 半血以下：絕招解放（血條變紅）——獸人戰士龍捲風、祖靈薩滿魂靈復甦、咒幻師永久夜影狼
       const enraged = br < 0.5;
-      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（龍捲風解放）' : ''}${bosses.length > 1 ? `　場上 ${bosses.length} 隻` : ''}`;
+      const ult = boss.kind === 'orcShaman' ? '（魂靈復甦）' : boss.kind === 'orcHexer' ? (boss.orcState?.wolf ? '（夜影狼）' : '') : '（龍捲風解放）';
+      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? ult : ''}${bosses.length > 1 ? `　場上 ${bosses.length} 隻` : ''}`;
       this.bossBar.classList.toggle('enraged', enraged);
     }
     this.statueFill.classList.toggle('danger', ratio < 0.3);

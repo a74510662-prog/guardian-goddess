@@ -5,7 +5,9 @@ import { FLASH_GAIN } from './fx-settings';
 
 /** 角色動作：待機、走路、攻擊、施法（之後可再加受擊、死亡……） */
 /** 'throw'～'death' 是 Boss 獸人戰士專用（批次006） */
-export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast' | 'roll' | 'throw' | 'chain' | 'jump' | 'spin' | 'pickup' | 'death' | 'spinStart' | 'walkBack' | 'idleBack' | 'ult';
+export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast' | 'roll' | 'throw' | 'chain' | 'jump' | 'spin' | 'pickup' | 'death' | 'spinStart' | 'walkBack' | 'idleBack' | 'ult'
+  /** 第二形態（咒幻師的夜影狼，2026-12-08） */
+  | 'form2';
 
 export interface LoadedSprite {
   asset: SpriteAsset;

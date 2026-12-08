@@ -1,16 +1,17 @@
 import { DT, ENEMY_AGGRO_RANGE, ENEMY_LEASH_RANGE, ENEMY_MARCH_HERO_RANGE, ENEMY_MARCH_MULT } from '../constants';
-import { ELITE, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, armorHpComp, enemyDefense } from '../data/enemies';
+import { ELITE, ENEMIES, ENEMY_ARMOR, ENEMY_ATTACK_CD_MULT, HEXER_BOSS, armorHpComp, enemyDefense } from '../data/enemies';
 import type { WaveDef } from '../data/waves';
 import type { MapDef } from '../data/map';
 import { dist } from '../math';
 import { randRange } from '../rng';
-import type { Enemy, Hero, SpawnEntry, Summon } from '../types';
+import type { Enemy, EnemyKind, GameState, Hero, SpawnEntry, Summon } from '../types';
 import { FIRE_MAGE } from '../data/heroes';
 import { damageSummon, findTargetableSummon, nearestTargetableSummon } from './summons';
 import { damageHero, damageStatue, findHero, rollDamage, type Ctx } from './combat';
 import { clampArena, resolveObstacles } from './physics';
 import { applyBleed, inSpringZone, keepOutOfSpring, newBossState, updateBossSkills } from './boss';
 import { gateDetour, insideArena, insideWall } from '../data/map';
+import { isOrcCaster, newOrcState, orcBossAttack, updateOrcBoss, updateOrcSummon, updateOrcWorld } from './boss-orc';
 
 export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: WaveDef): void {
   const s = ctx.s;
@@ -35,25 +36,44 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   const sp = map.spawns[lane];
   const x = sp.x + randRange(s, -map.spawnSpread, map.spawnSpread);
   const y = sp.y + randRange(s, -map.spawnSpread, map.spawnSpread);
-  const e: Enemy = {
-    id: s.nextId++, kind, armor, mdef, x, y, px: x, py: y,
-    facing: x > 0 ? -1 : 1, moving: true,
-    hp, maxHp: hp, atk, speed: def.speed * (boss ? 1 : randRange(s, 0.92, 1.08)),
-    radius: def.radius * (elite ? ELITE.radius : 1), range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
+  const e = makeEnemy(s, kind, x, y, {
+    armor, mdef, hp, maxHp: hp, atk, speed: def.speed * (boss ? 1 : randRange(s, 0.92, 1.08)),
+    radius: def.radius * (elite ? ELITE.radius : 1),
     attackReadyAt: s.time + randRange(s, 0, 0.5),
     knockResist: elite ? Math.max(def.knockResist, ELITE.knockResist) : def.knockResist,
     stunResist: elite ? Math.max(def.stunResist, ELITE.stunResist) : def.stunResist,
-    stunUntil: 0, kvx: 0, kvy: 0,
-    targetHeroId: null, targetSummonId: null, inside: false, sprinting: false, lane, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
-    elite, boss, baseAtk: atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
-    speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, shatterBonus: 0, hmStacks: 0, hmUntil: 0, hmPer: 0, hmMax: 0, hmBy: 0, judgeReadyAt: 0, gazeUntil: 0, gazeBy: 0, knockedUntil: 0, knockedBy: 0, markUntil: 0, markBy: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
-  };
-  e.speedBase = e.speed;
-  if (boss) e.bossState = newBossState(s.time);
+    lane, elite, boss,
+  });
+  // 祖靈薩滿／咒幻師（2026-12-08）用自己的招式狀態；其他 Boss（獸人戰士）照舊
+  if (boss && isOrcCaster(e)) e.orcState = newOrcState(s.time);
+  else if (boss) e.bossState = newBossState(s.time);
   if (bw) e.bossReward = { gold: bw.gold, exp: bw.exp, loot: bw.loot, wave: s.wave.index };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
   if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name, final: !!entry.final });
+}
+
+/**
+ * 建一隻敵人（共用的預設欄位）。over 蓋掉預設值；Boss 召喚物（幽魂狼、血魄圖騰）、魂靈復甦也用這個（2026-12-08）
+ */
+export function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, over: Partial<Enemy>): Enemy {
+  const def = ENEMIES[kind];
+  const e: Enemy = {
+    id: s.nextId++, kind, armor: 0, mdef: 0, x, y, px: x, py: y,
+    facing: x > 0 ? -1 : 1, moving: true,
+    hp: def.maxHp, maxHp: def.maxHp, atk: def.atk, speed: def.speed,
+    radius: def.radius, range: def.range, attackCd: def.attackCd * ENEMY_ATTACK_CD_MULT,
+    attackReadyAt: s.time,
+    knockResist: def.knockResist, stunResist: def.stunResist,
+    stunUntil: 0, kvx: 0, kvy: 0,
+    targetHeroId: null, targetSummonId: null, inside: false, sprinting: false, lane: 0, wp: 0, attackAnimUntil: 0, tauntUntil: 0, tauntBy: 0,
+    elite: false, boss: false, baseAtk: def.atk, spinReadyAt: s.time + 4, spinUntil: 0, spinTickAt: 0,
+    speedBase: 0, burnUntil: 0, burnNextAt: 0, burnDmg: 0, burnBy: 0, mburnUntil: 0, mburnNextAt: 0, mburnDmg: 0, mburnStacks: 0, mburnBy: 0, brkStacks: 0, brkUntil: 0, brkPer: 0, brkMax: 0, brkCrush: false, brkBy: 0, frozenUntil: 0, freezeReadyAt: 0, shatterBonus: 0, hmStacks: 0, hmUntil: 0, hmPer: 0, hmMax: 0, hmBy: 0, judgeReadyAt: 0, gazeUntil: 0, gazeBy: 0, knockedUntil: 0, knockedBy: 0, markUntil: 0, markBy: 0, slowUntil: 0, zoneSlow: 0, zoneSlowUntil: 0,
+    ...over,
+  };
+  e.baseAtk = e.atk;
+  e.speedBase = e.speed;
+  return e;
 }
 
 function nearestAliveHero(heroes: Hero[], x: number, y: number, range: number): Hero | undefined {
@@ -74,6 +94,8 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
   const s = ctx.s;
   const now = s.time;
   const st = s.statue;
+  // 祖靈薩滿／咒幻師：延遲落地的攻擊、護盾到期、連結斷線、狂熱扣血（2026-12-08）
+  updateOrcWorld(ctx);
 
   for (const e of s.enemies) {
     if (e.hp <= 0) continue;
@@ -93,7 +115,12 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
       e.moving = false;
       continue;
     }
-    if (e.boss && updateBossSkills(ctx, e, map)) {
+    // Boss 召喚物（幽魂狼、血魄圖騰）有自己的行為
+    if (e.bossSummon) {
+      updateOrcSummon(ctx, e, map);
+      continue;
+    }
+    if (e.boss && (e.orcState ? updateOrcBoss(ctx, e, map) : updateBossSkills(ctx, e, map))) {
       keepOutOfSpring(map, e);
       continue;
     }
@@ -165,6 +192,11 @@ export function updateEnemies(ctx: Ctx, map: MapDef): void {
   }
 
   separate(ctx, map);
+  // 血魄圖騰插在地上，不會被推走
+  for (const e of s.enemies) if (e.bossSummon?.kind === 'totem') {
+    e.x = e.bossSummon.ax;
+    e.y = e.bossSummon.ay;
+  }
   // Boss 遠離溫泉：所有移動（追人、行軍、被推擠）之後都推回禁區外
   for (const e of s.enemies) if (e.boss && e.hp > 0) keepOutOfSpring(map, e);
 }
@@ -214,7 +246,10 @@ function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined, summon?: Summon): vo
   const s = ctx.s;
   const now = s.time;
   const def = ENEMIES[e.kind];
-  e.attackReadyAt = now + e.attackCd;
+  // 祖靈薩滿／咒幻師的普攻（預警小圈、夜影狼爪）另外處理
+  if (e.orcState && orcBossAttack(ctx, e, hero, summon)) return;
+  // 咒幻師「熱血狂熱」：攻速 +30%
+  e.attackReadyAt = now + e.attackCd / (now < (e.frenzyUntil ?? 0) ? 1 + HEXER_BOSS.frenzyBonus : 1);
   e.attackAnimUntil = now + 0.25;
   if (def.ranged) {
     const tx = summon ? summon.x : hero ? hero.x : s.statue.x;
@@ -238,8 +273,8 @@ function attack(ctx: Ctx, e: Enemy, hero: Hero | undefined, summon?: Summon): vo
   else if (hero) {
     // 一般攻擊：可以被閃避（屬性點・敏捷）；躲掉就不會流血
     const hit = damageHero(ctx, hero, amount, now, e.kind, e.boss ? 'boss' : 'enemy', { basic: true, attacker: e });
-    // Boss 獸人戰士：普攻附加流血
-    if (e.boss && hit) applyBleed(ctx, e, hero);
+    // Boss 獸人戰士：普攻附加流血（其他 Boss 沒有）
+    if (e.boss && hit && e.kind === 'orcBerserker') applyBleed(ctx, e, hero);
   } else damageStatue(ctx, amount, now, e.kind);
 }
 

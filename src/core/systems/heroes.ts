@@ -1,5 +1,6 @@
 import { CDR_CAP, DT } from '../constants';
 import { tickBleed } from './boss';
+import { curseHealMult, curseSpeedMult, totemInRange } from './boss-orc';
 import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, KNIGHT_LEON, PRIEST, archerRange, fireArrowCount, frenzyBonus, skillCdMult, skillLevelMult, skillLv, tauntAt, type SkillLvHolder } from '../data/heroes';
 import { insideWall, type MapDef } from '../data/map';
 import { dist, normalizeInput } from '../math';
@@ -29,6 +30,8 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     if (h.kind !== 'archer' && now < h.frenzyUntil) h.atkSpeed += h.frenzyBonus;
     // 弓箭手天賦的移動速度（要地圖判斷城牆內外、隊友位置，所以放這裡）
     h.speed *= 1 + talentSpeedAdd(ctx, map, h);
+    // 咒幻師 Boss「奉獻詛咒」：移速 −20%（2026-12-08）
+    h.speed *= curseSpeedMult(h, now);
     if (h.regen > 0) {
       const before = h.hp;
       h.hp = Math.min(h.maxHp, h.hp + h.regen * DT);
@@ -43,7 +46,7 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     const sp = map.spring;
     if (dist(h.x, h.y, sp.x, sp.y) <= sp.r && h.hp < h.maxHp) {
       // 戰地療護：受到的治療提高（溫泉也算）
-      const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT * healTakenMult(h));
+      const amt = Math.min(h.maxHp - h.hp, h.maxHp * sp.healPerSec * DT * healTakenMult(h) * curseHealMult(h, now));
       h.hp += amt;
       h.springAcc += amt;
       recordHeal(h, 'spring', amt);
@@ -183,6 +186,12 @@ function enemiesInRange(ctx: Ctx, x: number, y: number, range: number): Enemy[] 
   return ctx.s.enemies.filter((e) => e.hp > 0 && e.inside && dist(x, y, e.x, e.y) - e.radius <= range);
 }
 
+/** 普攻目標（2026-12-08 使用者）：射程內有祖靈薩滿的血魄圖騰就優先打圖騰，否則最近的敵人 */
+function basicTarget(ctx: Ctx, h: Hero, range: number): Enemy | undefined {
+  const t = totemInRange(ctx.s, h.x, h.y, range);
+  return t ?? nearestEnemy(ctx, h.x, h.y, range);
+}
+
 function nearestEnemy(ctx: Ctx, x: number, y: number, range: number): Enemy | undefined {
   let best: Enemy | undefined;
   let bestD = Infinity;
@@ -259,7 +268,7 @@ function updateFireMage(ctx: Ctx, h: Hero): void {
 
   // 普攻：火球（詠唱中不普攻）
   if (!h.casting && now >= h.attackReadyAt) {
-    const target = nearestEnemy(ctx, h.x, h.y, def.basic.range);
+    const target = basicTarget(ctx, h, def.basic.range);
     if (target) {
       launchFireball(ctx, h, target);
       // 天賦「連珠火球」：每第 3 發多射幾顆打別隻（優先離法師近的；沒有別隻就打同一隻）
@@ -569,7 +578,7 @@ function updateKnight(ctx: Ctx, h: Hero): void {
   // 普攻：聖劍橫斬（朝最近的敵人揮出扇形，每第 3 下重擊）
   const sl = def.slash;
   if (now < h.attackReadyAt) return;
-  const target = nearestEnemy(ctx, h.x, h.y, sl.range + h.radius);
+  const target = basicTarget(ctx, h, sl.range + h.radius);
   if (!target) return;
   const dx = target.x - h.x;
   const dy = target.y - h.y;
@@ -853,7 +862,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
 
   // 普攻：元素箭矢（單體、追蹤）
   if (now < h.attackReadyAt) return;
-  const target = nearestEnemy(ctx, h.x, h.y, range);
+  const target = basicTarget(ctx, h, range);
   if (!target) return;
   shootArrow(ctx, h, target, 'arrow', A.basic.damageMult, range);
   const haste = now < h.frenzyUntil ? h.frenzyBonus : 0;
@@ -1022,7 +1031,7 @@ function updatePriest(ctx: Ctx, h: Hero): void {
 
   // 普攻・聖光彈
   if (now < h.attackReadyAt) return;
-  const target = nearestEnemy(ctx, h.x, h.y, range);
+  const target = basicTarget(ctx, h, range);
   if (!target) return;
   const dx = target.x - h.x;
   const dy = target.y - h.y;

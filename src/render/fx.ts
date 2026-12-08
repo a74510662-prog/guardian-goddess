@@ -747,6 +747,62 @@ export class WarnZone implements Effect {
   }
 }
 
+/** 扇形預警（2026-12-08 咒幻師夜影狼爪）：以 pos 為中心、朝 angle（地面角度，0＝+x）張開 arc 的扇形；
+ *  填色從中心長到外框，填滿就出手；可跟著角色移動 */
+export class WarnSector implements Effect {
+  private readonly group = new THREE.Group();
+  private readonly ringMat: THREE.MeshBasicMaterial;
+  private readonly fillMat: THREE.MeshBasicMaterial;
+  private readonly fill: THREE.Mesh;
+  private readonly start: number;
+  private readonly end: number;
+  private readonly follow?: () => THREE.Vector3 | null;
+
+  constructor(scene: THREE.Scene, pos: THREE.Vector3, radius: number, angle: number, arc: number, start: number, end: number,
+    color: THREE.ColorRepresentation, follow?: () => THREE.Vector3 | null) {
+    this.start = start;
+    this.end = end;
+    this.follow = follow;
+    this.ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.28 });
+    // 平面幾何轉到地面後，局部角度 θ 對應地面角度 −θ
+    const t0 = -angle - arc / 2;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.93, radius, 32, 1, t0, arc), this.ringMat);
+    this.fill = new THREE.Mesh(new THREE.CircleGeometry(radius, 32, t0, arc), this.fillMat);
+    for (const m of [ring, this.fill]) {
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 3;
+      this.group.add(m);
+    }
+    this.fill.position.y = -0.002;
+    this.group.position.set(pos.x, 0.045, pos.z);
+    scene.add(this.group);
+  }
+
+  update(vt: number): boolean {
+    if (vt >= this.end) return false;
+    if (this.follow) {
+      const p = this.follow();
+      if (p) this.group.position.set(p.x, 0.045, p.z);
+    }
+    const t = vt - this.start;
+    const k = Math.min(1, Math.max(0.02, t / Math.max(0.01, this.end - this.start)));
+    this.fill.scale.set(k, k, 1);
+    this.ringMat.opacity = (0.75 + Math.sin(t * 30) * 0.25) * Math.min(1, t * 8);
+    this.fillMat.opacity = 0.22 + 0.25 * k;
+    return true;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    this.ringMat.dispose();
+    this.fillMat.dispose();
+  }
+}
+
 /** 直線預警（2026-12-05 野豬王「野豬突擊」）：從 from 到 to、寬 width 的長方形外框，
  *  填色從起點往終點長，填滿的那一刻出手 */
 export class WarnLine implements Effect {

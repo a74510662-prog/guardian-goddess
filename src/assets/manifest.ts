@@ -92,6 +92,14 @@ export const SPRITES = {
   orcWarriorSpin: { url: packUrl('orc', 'heroes', 'orc_warrior_spin.webp'), height: 5.25, footY: 0.04, shadow: 0.9, frames: 4 },
   orcWarriorPickup: { url: packUrl('orc', 'heroes', 'orc_warrior_pickup.webp'), height: 6.73, footY: 0.04, shadow: 0.9, frames: 4 },
   orcWarriorDeath: { url: packUrl('orc', 'heroes', 'orc_warrior_death.webp'), height: 6.45, footY: 0.04, shadow: 0.9, frames: 4 },
+  // 第 10 波 Boss 祖靈薩滿、第 15 波 Boss 咒幻師（2026-12-08）：批次029 動作圖還沒出圖，先用立繪定稿 ORC-H02／ORC-H03／ORC-H03-W1
+  // 去背做成單張 billboard（scripts/orc-boss-temp.py）。批次029 定稿後：換成動作總表網址＋frames，再在 view.ts ENEMY_ANIMS 加 walk／attack／death
+  orcShaman: { url: packUrl('orc', 'heroes', 'orc_shaman_idle.webp'), height: 4.2, footY: 0.01, shadow: 0.9 },
+  orcHexer: { url: packUrl('orc', 'heroes', 'orc_hexer_idle.webp'), height: 4.0, footY: 0.01, shadow: 0.9 },
+  /** 咒幻師半血後永久的夜影狼形態（暫代：立繪單張） */
+  orcHexerWolf: { url: packUrl('orc', 'heroes', 'orc_hexer_wolf.webp'), height: 2.9, footY: 0.02, shadow: 1.3 },
+  /** 敵人版血魄圖騰（暫代：薩滿法杖頂面具＋程式畫木樁，染血紅） */
+  bloodTotem: { url: packUrl('orc', 'heroes', 'orc_blood_totem.webp'), height: 2.6, footY: 0.01, shadow: 0.5 },
   orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt_idle.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
   orcGruntWalk: { url: packUrl('orc', 'monsters', 'orc_grunt_walk.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },
   orcGruntAttack: { url: packUrl('orc', 'monsters', 'orc_grunt_attack.webp'), height: 2.4, footY: 0.04, shadow: 0.6, frames: 4 },

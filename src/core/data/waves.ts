@@ -105,13 +105,14 @@ function bossReward(nth: number): { gold: number; exp: number } {
 }
 
 /**
- * 第 1 章 Boss 波（七之三之一第 4、5 點）。祖靈薩滿、咒幻師、鐵皮酋長的 Boss 版還沒做 → 暫時用獸人戰士頂替，數值照那一波。
+ * 第 1 章 Boss 波（七之三之一第 4、5 點）。祖靈薩滿、咒幻師 Boss 版 2026-12-08 實作（systems/boss-orc.ts）；
+ * 鐵皮酋長的 Boss 版還沒做 → 第 20 波暫時用獸人戰士頂替，數值照那一波。
  * 掉落：每次 Boss 波合計 1 件、第 20 波 2 件。
  */
 export const BOSS_WAVES_CH1: Record<number, BossWaveDef> = {
   5: { planned: '獸人戰士', kind: 'orcBerserker', hp: 6000, atk: 25, armor: 40, ...bossReward(1), loot: 1, appear: BOSS_APPEAR },
-  10: { planned: '祖靈薩滿', kind: 'orcBerserker', hp: 9000, atk: 25, armor: 40, ...bossReward(2), loot: 1, appear: BOSS_APPEAR },
-  15: { planned: '咒幻師', kind: 'orcBerserker', hp: 14000, atk: 35, armor: 40, ...bossReward(3), loot: 1, appear: BOSS_APPEAR },
+  10: { planned: '祖靈薩滿', kind: 'orcShaman', hp: 9000, atk: 25, armor: 40, ...bossReward(2), loot: 1, appear: BOSS_APPEAR },
+  15: { planned: '咒幻師', kind: 'orcHexer', hp: 14000, atk: 35, armor: 40, ...bossReward(3), loot: 1, appear: BOSS_APPEAR },
   20: { planned: '鐵皮酋長', kind: 'orcBerserker', hp: 22000, atk: 45, armor: 60, ...bossReward(4), loot: 2, appear: BOSS_APPEAR, afterMinions: true },
 };
 

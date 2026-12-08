@@ -41,7 +41,8 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
     }
     case 'clearing': {
       if (timeUp(ctx, waves)) break;
-      const allClear = s.enemies.every((e) => e.hp <= 0 || e.camp);
+      // Boss 召喚物（幽魂狼、血魄圖騰）會自己消失，不擋清場（2026-12-08）
+      const allClear = s.enemies.every((e) => e.hp <= 0 || e.camp || e.bossSummon);
       // 2026-12-08 使用者：最後一波先出小怪，小怪全部清完、緩衝 FINAL_BOSS_DELAY 秒後三路同時出 Boss
       const fb = waves[w.index].boss;
       if (fb?.afterMinions && w.finalBoss !== 'spawned') {

@@ -1061,6 +1061,13 @@ html, body {
   -webkit-text-stroke: 3px #3a2000;
 }
 
+/* 英雄被咒幻師「奉獻詛咒」（2026-12-08，暫代：之後換成綠色骷髏圖） */
+.banner-curse {
+  font-size: 20px;
+  color: #7dff7a;
+  -webkit-text-stroke: 3px #0a2a10;
+}
+
 /* 掉落金幣倍率（2026-12-05） */
 
 

@@ -10,10 +10,11 @@ import { FIRE_MAGE, KNIGHT_LEON } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
 import type { Enemy, EnemyKind, GameEvent, GameState, Hero, HeroKind, ShopId } from '../core/types';
+import { HEXER_BOSS } from '../core/data/enemies';
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
-import { Decal, FireArrowStreak, FlowRibbon, GlowBurst, GroundSheetFx, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
+import { Decal, FireArrowStreak, FlowRibbon, GlowBurst, GroundSheetFx, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnSector, WarnZone, type Effect } from './fx';
 import { FX, HAZARD_FISSURE, itemIcon } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
@@ -43,6 +44,11 @@ export const heroAnimOverride: Partial<Record<HeroKind, Partial<Record<UnitAnim,
 const ACT_DUR = { attack: 0.32, cast: 0.42 };
 /** 女神施法動作長度（秒） */
 const STATUE_CAST_DUR = 0.5;
+/** 祖靈薩滿／咒幻師各招的預警顏色（2026-12-08） */
+const ORC_WARN_COLOR: Record<string, number> = {
+  soulFire: 0x5ab8ff, tide: 0x40ff80, link: 0x50e890, totem: 0xff3030, revive: 0xa080ff,
+  hexBolt: 0x70ff40, curse: 0x30c050, frenzy: 0xff3a1a, shift: 0x30a060, claw: 0xff3a1a, pounce: 0xb050ff, howl: 0x9a50ff, burst: 0x70ff50,
+};
 const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   orcGrunt: 'orcGrunt',
   orcAxe: 'orcAxe',
@@ -52,6 +58,12 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   crystalBoar: 'crystalBoar',
   mossWolf: 'mossWolf',
   boarKing: 'boarKing',
+  // 第 10／15 波 Boss（2026-12-08）：批次029 動作圖還沒出圖，先用立繪單張（manifest.ts）
+  orcShaman: 'orcShaman',
+  orcHexer: 'orcHexer',
+  // 敵方幽魂狼：暫代＝苔狼染暗綠半透明；血魄圖騰：暫代單張
+  ghostWolf: 'mossWolf',
+  bloodTotem: 'bloodTotem',
 };
 /** 怪物的動作圖（走路、攻擊） */
 const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
@@ -67,6 +79,11 @@ const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
   crystalBoar: { walk: 'crystalBoarWalk', attack: 'crystalBoarAttack', death: 'crystalBoarDeath', walkBack: 'crystalBoarBackWalk', idleBack: 'crystalBoarBackIdle' },
   mossWolf: { walk: 'mossWolfWalk', attack: 'mossWolfAttack', death: 'mossWolfDeath', walkBack: 'mossWolfBackWalk', idleBack: 'mossWolfBackIdle' },
   boarKing: { walk: 'boarKingWalk', attack: 'boarKingAttack', death: 'boarKingDeath', walkBack: 'boarKingBackWalk', idleBack: 'boarKingBackIdle' },
+  // 批次029 定稿後在這裡加 walk／attack／cast／death（咒幻師的夜影狼動作接到 form2 那組）
+  orcShaman: {},
+  orcHexer: { form2: 'orcHexerWolf' },
+  ghostWolf: { walk: 'mossWolfWalk', attack: 'mossWolfAttack', walkBack: 'mossWolfBackWalk', idleBack: 'mossWolfBackIdle' },
+  bloodTotem: {},
 };
 /** 待機呼吸循環：每格秒數 */
 const IDLE_FRAME_SEC = 0.4;
@@ -777,6 +794,206 @@ export class GameView {
   private readonly zAxis = new THREE.Vector3(0, 0, 1);
   private readonly tmpQ = new THREE.Quaternion();
 
+  /**
+   * 祖靈薩滿／咒幻師（2026-12-08）：目前只有單張暫代圖（批次029 動作圖未出），用程式做姿態：
+   * 夜影狼形態換 form2 圖；施法預警時身上冒該招顏色的光點；有護盾時身上藍光
+   */
+  private poseOrcBoss(v: UnitVis, e: Enemy, s: GameState, dt: number): void {
+    const o = e.orcState!;
+    const u = v.unit;
+    if (o.wolf) u.show('form2', 0);
+    const hh = u.height * v.scale;
+    const act = o.act;
+    if (act && act.kind !== 'retreat' && s.time < act.warnUntil && Math.random() < dt * 30) {
+      const col = ORC_WARN_COLOR[act.kind] ?? 0xffffff;
+      const a = Math.random() * Math.PI * 2;
+      this.additive.emit({
+        x: v.pos.x + Math.cos(a) * 0.9, y: 0.2 + Math.random() * hh * 0.6, z: v.pos.z + Math.sin(a) * 0.5,
+        vy: 1.4, life: 0.6, size: 0.4, sizeEnd: 0.05, color: col, colorEnd: col,
+      });
+    }
+    // 魂盾／魂靈復甦護盾：藍色光點（暫代，之後換霓虹的光罩圖）
+    const sh = (e.shield ?? 0) + (e.shield2 ?? 0);
+    if (sh > 0 && Math.random() < dt * (6 + 30 * Math.min(1, sh / (e.maxHp * 0.15)))) {
+      const a = Math.random() * Math.PI * 2;
+      this.additive.emit({
+        x: v.pos.x + Math.cos(a) * 1.1, y: 0.3 + Math.random() * hh * 0.8, z: v.pos.z + Math.sin(a) * 0.6,
+        vy: 0.5, life: 0.7, size: 0.35, sizeEnd: 0.08, color: 0x7ac8ff, colorEnd: 0x2050ff,
+      });
+    }
+  }
+
+  private readonly totemZones = new Map<number, WarnZone>();
+
+  /** 祖靈薩滿／咒幻師出手的畫面（2026-12-08）：全部是程式畫的暫代特效（光暈、法陣、粒子），之後換霓虹出的圖 */
+  private orcBossFx(ev: Extract<GameEvent, { type: 'orcBossFx' }>, vt: number): void {
+    const at = (y = 0.9) => new THREE.Vector3(ev.x, y, ev.y);
+    const glow = (col: number, size: number, dur = 0.35, p = at()) => this.effects.push(new GlowBurst(this.scene, this.tex.glow, col, p, size, vt, dur));
+    const ring = (col: number, r: number, dur: number, grow = 0.25) => this.effects.push(new MagicCircle(this.scene, this.tex.circle, col, at(0.05), r, vt, dur, grow));
+    const ve = this.enemyVis.get(ev.enemyId);
+    switch (ev.kind) {
+      case 'soulFire':
+        glow(0x6ac0ff, ev.r * 3.2);
+        this.burst(at(0.6), 10, 3.5, 0xb0e0ff, 0x2050ff, 0.5);
+        break;
+      case 'hexBolt':
+      case 'burst':
+        glow(0x70ff50, ev.r * 3);
+        this.burst(at(0.5), ev.kind === 'burst' ? 14 : 10, 4, 0xc0ff90, 0x10a030, 0.5);
+        if (ev.kind === 'burst') this.shake(0.06);
+        break;
+      case 'curse':
+        ring(0x30d060, ev.r, 0.7, 0.1);
+        glow(0x40ff60, ev.r * 2.5);
+        this.burst(at(0.4), 16, 3, 0x90ff90, 0x105020, 0.7);
+        break;
+      case 'tide':
+        ring(0x50ff90, ev.r, 0.9, 0.5);
+        for (const id of ev.ids ?? []) {
+          const v = this.enemyVis.get(id);
+          if (v) this.burst(new THREE.Vector3(v.pos.x, 1, v.pos.z), 5, 2, 0xb0ffb0, 0x20c050, 0.6);
+        }
+        break;
+      case 'tideMiss':
+        glow(0x9aa0a0, 3, 0.3);
+        if (ve) this.overlay.spawnBanner(ev.enemyId, '潮汐落空', 'banner-stun', this.vt, 1.2);
+        break;
+      case 'link':
+        glow(0x5dff9a, 4);
+        break;
+      case 'totem': {
+        glow(0xff3030, 4, 0.4, at(1.2));
+        this.burst(at(0.4), 14, 3, 0xff8080, 0x800000, 0.6, false);
+        const z = new WarnZone(this.scene, at(0), ev.r, vt, vt + ((ev.until ?? ev.time) - ev.time), 0xff2a2a, undefined, 'danger');
+        this.effects.push(z);
+        this.totemZones.set(ev.enemyId, z);
+        break;
+      }
+      case 'revive':
+        ring(0xa080ff, ev.r, 1.2, 0.3);
+        for (const id of ev.ids ?? []) {
+          const v = this.enemyVis.get(id);
+          const p = v ? new THREE.Vector3(v.pos.x, 0.8, v.pos.z) : at();
+          this.burst(p, 8, 2.5, 0xd0c0ff, 0x6040ff, 0.8);
+        }
+        this.shake(0.2);
+        break;
+      case 'reviveCut':
+        glow(0xffffff, 3, 0.25);
+        this.overlay.spawnBanner(ev.enemyId, '打斷！', 'banner-stun', this.vt, 1.2);
+        break;
+      case 'wolfSpawn':
+        this.burst(at(0.5), 10, 2, 0x60ff90, 0x103020, 0.6, false);
+        break;
+      case 'frenzy':
+        ring(0xff4020, ev.r, 0.8, 0.4);
+        glow(0xff5020, 5);
+        break;
+      case 'shift':
+        for (let i = 0; i < 26; i++) {
+          const a2 = (i / 26) * Math.PI * 2;
+          this.smoke.emit({
+            x: ev.x, y: 0.4, z: ev.y, vx: Math.cos(a2) * 4, vz: Math.sin(a2) * 4, vy: 1.2,
+            life: 1.1, size: 1.2, sizeEnd: 2.6, color: 0x1a3a26, colorEnd: 0x050a08, alpha: 0.75,
+          });
+        }
+        glow(0x40ff80, 7, 0.5, at(1.5));
+        this.fx('orcJumpImpact', at(0.9), ev.r * 2 * 1.8, 0.55);
+        this.shake(0.5);
+        if (ve) this.overlay.spawnBanner(ev.enemyId, '幻化獸身', 'banner-stun', this.vt, 1.6);
+        break;
+      case 'claw': {
+        const dx = (ev.tx ?? ev.x + 1) - ev.x;
+        const dz = (ev.ty ?? ev.y) - ev.y;
+        const p = new THREE.Vector3(ev.x + dx * ev.r * 0.6, 1, ev.y + dz * ev.r * 0.6);
+        glow(0xff4060, 3, 0.2, p);
+        this.burst(p, 8, 5, 0xffb0c0, 0xa01030, 0.3);
+        if (ve) this.playAct(ve, 'attack', 0.3, dx, dz);
+        break;
+      }
+      case 'pounce':
+        this.burst(at(0.3), 12, 4, 0xb8a888, 0x6a5a40, 0.6, false);
+        glow(0xa050ff, 3, 0.25);
+        this.shake(0.2);
+        break;
+      case 'howl':
+        ring(0x9a50ff, ev.r, 0.9, 0.5);
+        glow(0xc080ff, 6, 0.5, at(2.5));
+        this.shake(0.3);
+        break;
+      case 'breach':
+        if (ve) this.overlay.spawnBanner(ev.enemyId, '破綻！', 'banner-stun', this.vt, Math.max(1, (ev.until ?? ev.time) - ev.time));
+        break;
+      case 'bolt': {
+        const p = new THREE.Vector3(ev.tx ?? ev.x, 2, ev.ty ?? ev.y);
+        glow(0x80ff80, 3, 0.3, p);
+        if (ve) this.playAct(ve, 'attack', 0.3, (ev.tx ?? ev.x) - ev.x, (ev.ty ?? ev.y) - ev.y);
+        break;
+      }
+      case 'linkEnd':
+        break;
+    }
+  }
+
+  private linkLines: THREE.LineSegments | null = null;
+  private runeMesh: THREE.InstancedMesh | null = null;
+  private readonly tmpM = new THREE.Matrix4();
+
+  /** 每幀：靈魂連結綠色鎖鏈（薩滿 → 被連結的單位）、咒幻師奉獻印記（10 公尺內小兵腳下綠色符文）。程式畫暫代 */
+  private orcBossFrame(s: GameState): void {
+    const hexers = s.enemies.filter((e) => e.kind === 'orcHexer' && e.hp > 0);
+    const linked = s.enemies.filter((e) => e.hp > 0 && e.linkBy);
+    if (!this.linkLines && linked.length === 0 && hexers.length === 0) return;
+    // 鎖鏈
+    if (!this.linkLines) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 6), 3));
+      this.linkLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x5dff9a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.linkLines.frustumCulled = false;
+      this.linkLines.renderOrder = 4;
+      this.scene.add(this.linkLines);
+      const rg = new THREE.RingGeometry(0.55, 0.75, 6);
+      rg.rotateX(-Math.PI / 2);
+      this.runeMesh = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({ color: 0x40ff70, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), 256);
+      this.runeMesh.frustumCulled = false;
+      this.runeMesh.renderOrder = 3;
+      this.scene.add(this.runeMesh);
+    }
+    const pos = this.linkLines.geometry.getAttribute('position') as THREE.BufferAttribute;
+    let n = 0;
+    const wob = Math.sin(this.vt * 12) * 0.15;
+    for (const e of linked) {
+      if (n >= 64) break;
+      const a = this.enemyVis.get(e.id);
+      const b = this.enemyVis.get(e.linkBy!);
+      if (!a || !b) continue;
+      pos.setXYZ(n * 2, a.pos.x, a.pos.y + 1.1, a.pos.z);
+      pos.setXYZ(n * 2 + 1, b.pos.x, b.pos.y + 2.2 + wob, b.pos.z);
+      n++;
+    }
+    pos.needsUpdate = true;
+    this.linkLines.geometry.setDrawRange(0, n * 2);
+    // 奉獻符文
+    let k = 0;
+    if (hexers.length) {
+      const spin = this.vt * 1.5;
+      for (const m of s.enemies) {
+        if (k >= 256) break;
+        if (m.hp <= 0 || m.boss || m.camp || m.bossSummon) continue;
+        if (!hexers.some((h) => Math.hypot(h.x - m.x, h.y - m.y) <= HEXER_BOSS.markRadius)) continue;
+        const v = this.enemyVis.get(m.id);
+        if (!v || !v.unit.root.visible) continue;
+        this.tmpQ.setFromAxisAngle(this.yAxis, spin + m.id);
+        this.tmpM.compose(new THREE.Vector3(v.pos.x, (v.pos.y ?? 0) + 0.05, v.pos.z), this.tmpQ, new THREE.Vector3(1, 1, 1));
+        this.runeMesh!.setMatrixAt(k++, this.tmpM);
+      }
+    }
+    this.runeMesh!.count = k;
+    this.runeMesh!.instanceMatrix.needsUpdate = true;
+  }
+
+  private readonly yAxis = new THREE.Vector3(0, 1, 0);
+
   /** Boss 獸人戰士的動作圖：照規則層的招式狀態挑動作與格數（poseUnit 之後呼叫，蓋掉它選的圖） */
   private poseBoss(v: UnitVis, e: Enemy, s: GameState): void {
     const u = v.unit;
@@ -1219,6 +1436,10 @@ export class GameView {
         if (e.boss) {
           // 獸人戰士有專用圖了（批次006），不再放大染紅
           v.scale = 1;
+        } else if (e.kind === 'ghostWolf') {
+          // 敵方幽魂狼（暫代）：苔狼縮小、染暗綠
+          v.scale = 0.8;
+          v.baseTint.setRGB(0.35, 0.95, 0.6);
         } else if (e.camp) {
           // 野區：中間的菁英放大並發金光，兩旁的跟班小一點
           v.scale = e.elite ? 1.3 : 0.8;
@@ -1257,6 +1478,9 @@ export class GameView {
       if (s.time < e.frozenUntil) v.tint.setRGB(0.55, 0.85, 1.35);
       else if (s.time < e.slowUntil) v.tint.setRGB(v.baseTint.r * 0.75, v.baseTint.g * 0.9, v.baseTint.b * 1.2);
       else v.tint.copy(v.baseTint);
+      // 咒幻師「熱血狂熱」：身上紅光；月嚎破綻：紫色
+      if (s.time < (e.frenzyUntil ?? 0)) v.tint.setRGB(v.tint.r * 1.35, v.tint.g * 0.7, v.tint.b * 0.6);
+      if (e.orcState && s.time < e.orcState.breachUntil) v.tint.setRGB(1.05, 0.6, 1.45);
       // 燃燒、凍結（批次003 HUM-S09）
       this.statusFx(v, 'burn', (s.time < e.burnUntil || (e.mburnStacks > 0 && s.time < e.mburnUntil)), 1.3 * v.scale, 0.55 * v.scale, 12);
       this.statusFx(v, 'frozen', s.time < e.frozenUntil, 1.9 * v.scale, 0.85 * v.scale, 1, 0.12);
@@ -1268,6 +1492,8 @@ export class GameView {
       const act = e.bossState?.act;
       this.poseUnit(v, e.facing, e.moving && !stunned, dt, 0);
       if (e.boss && e.bossState) this.poseBoss(v, e, s);
+      if (e.orcState) this.poseOrcBoss(v, e, s, dt);
+      if (e.kind === 'ghostWolf') v.unit.material.uniforms.opacity.value = 0.78;
       if (act && act.kind === 'tornado' && s.time >= act.warnUntil && Math.random() < dt * 20) {
         this.smoke.emit({
           x: v.pos.x + (Math.random() - 0.5) * 4, y: 0.3, z: v.pos.z + (Math.random() - 0.5) * 4, vy: 1.5,
@@ -1275,6 +1501,7 @@ export class GameView {
         });
       }
     }
+    this.orcBossFrame(s);
     // 已從規則層移除的敵人：死亡事件播放前先停在原地，播放後倒下淡出
     for (const [id, v] of this.enemyVis) {
       if (alive.has(id) && v.deadAt < 0) continue;
@@ -1961,7 +2188,7 @@ export class GameView {
       if (e) {
         const [bx, by] = this.toScreen(v.pos.x, v.pos.y + top + 0.15, v.pos.z);
         // 2026-12-08 設定頁：怪物頭上狀態（預設菁英／Boss／野怪，「一般怪物也顯示」打開才全部）
-        const tags = cfg.enemyStatus && (cfg.enemyStatusAll || e.elite || e.boss || e.camp) ? enemyStatusTags(e, s.time) : '';
+        const tags = cfg.enemyStatus && (cfg.enemyStatusAll || e.elite || e.boss || e.camp || e.linkBy || e.frenzyUntil) ? enemyStatusTags(e, s.time) : '';
         ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level, tags);
         // 野豬突擊：衝刺時腳下揚起塵土
         if (this.vt < (this.chargeTrail.get(id) ?? 0) && Math.random() < 0.7) {
@@ -2735,14 +2962,27 @@ export class GameView {
         break;
       }
       case 'bossWarn': {
-        // Boss 出招預警：填滿的那一刻出手（鎖鏈斧是藍色，其他紅色）
+        // Boss 出招預警：填滿的那一刻出手（鎖鏈斧是藍色，其他紅色；祖靈薩滿／咒幻師各招見 ORC_WARN_COLOR）
         const ve = this.enemyVis.get(ev.enemyId);
-        const col = ev.skill === 'chain' ? 0x3a8aff : ev.skill === 'tornado' ? 0xffb030 : 0xff2a1a;
-        this.effects.push(new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, vt + (ev.until - ev.time), col,
-          ev.follow && ve ? () => ve.pos : undefined));
-        if (ve && ev.skill !== 'chain') this.playAct(ve, 'attack', Math.min(0.6, ev.until - ev.time), ev.x - ve.pos.x, ev.y - ve.pos.z);
+        const col = ORC_WARN_COLOR[ev.skill] ?? (ev.skill === 'chain' ? 0x3a8aff : ev.skill === 'tornado' ? 0xffb030 : 0xff2a1a);
+        const end = vt + (ev.until - ev.time);
+        if (ev.arc !== undefined && ev.angle !== undefined) {
+          this.effects.push(new WarnSector(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, ev.angle, ev.arc, vt, end, col, ve ? () => ve.pos : undefined));
+        } else if (ev.tx !== undefined && ev.ty !== undefined && ev.width !== undefined) {
+          this.effects.push(new WarnLine(this.scene, ev.x, ev.y, ev.tx, ev.ty, ev.width, vt, end, col));
+        } else {
+          this.effects.push(new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, end, col,
+            ev.follow && ve ? () => ve.pos : undefined));
+        }
+        if (ve && ev.skill !== 'chain' && ev.skill !== 'burst') this.playAct(ve, 'attack', Math.min(0.6, ev.until - ev.time), ev.x - ve.pos.x, ev.y - ve.pos.z);
         break;
       }
+      case 'orcBossFx':
+        this.orcBossFx(ev, vt);
+        break;
+      case 'heroCursed':
+        this.overlay.spawnBanner(ev.heroId, '詛咒', 'banner-curse', this.vt, Math.max(0.5, ev.until - ev.time));
+        break;
       case 'bossThrow': {
         // 紅斧（批次006 ORC-S01）：旋轉飛出 4 格，落地後換成插在地上的紅斧
         const st = this.bossAnim.get(ev.enemyId);
@@ -2878,6 +3118,9 @@ export class GameView {
         break;
       }
       case 'enemyDeath': {
+        // 血魄圖騰被打掉／到期：地上的危險圈一起收掉
+        this.totemZones.get(ev.enemyId)?.kill(vt);
+        this.totemZones.delete(ev.enemyId);
         if (ev.gold > 0) this.dropCoins(ev.x, ev.y, ev.killerId, ev.gold);
         const v = this.enemyVis.get(ev.enemyId);
         if (v) {
@@ -3158,5 +3401,12 @@ function enemyStatusTags(e: Enemy, t: number): string {
   if (t < e.markUntil) tag('mark', '索命');
   if (t < e.gazeUntil) tag('mark', '凝視');
   if (t < e.tauntUntil) tag('taunt', '嘲諷');
+  // 祖靈薩滿／咒幻師（2026-12-08）
+  const sh = (e.shield ?? 0) + (e.shield2 ?? 0);
+  if (sh > 0) tag('shield', `盾 ${Math.ceil(sh)}`);
+  if (e.linkBy && t < (e.linkUntil ?? 0)) tag('link', '連結');
+  if (t < (e.frenzyUntil ?? 0)) tag('frenzy', '狂熱');
+  if (e.orcState && t < e.orcState.breachUntil) tag('breach', '破綻');
+  if (e.orcState?.wolf && e.orcState.beast > 0) tag('frenzy', `獸狂熱 +${Math.round(e.orcState.beast * 100)}%`);
   return out.join('');
 }

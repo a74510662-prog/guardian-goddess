@@ -1,6 +1,7 @@
 import { provokeCamp, scheduleCampRespawn } from './camps';
 import { ARMOR_K, CRIT_CHANCE, CRIT_MULT, DAMAGE_RANDOM_MAX, DAMAGE_RANDOM_MIN, heroRespawnSeconds } from '../constants';
-import { ELITE, ENEMIES, CAMP } from '../data/enemies';
+import { ELITE, ENEMIES, CAMP, HEXER_BOSS } from '../data/enemies';
+import { curseHealMult, orcBossControlled, orcDamageHook, orcOnEnemyKilled } from './boss-orc';
 import { ELEMENT_STONE } from '../data/items';
 import { areaMultFor, elementStoneApplies, hasSkillTag, skillDamageBonus } from '../data/skill-tags';
 import { DT } from '../constants';
@@ -55,6 +56,8 @@ export interface HitOptions {
   /** 擊退方向（會自動正規化）與初速 */
   knock?: { dx: number; dy: number; speed: number };
   stun?: number;
+  /** 已經算好的傷害直接扣（祖靈薩滿「靈魂連結」轉過來的傷害，2026-12-08）：不再算暴擊、增傷、護甲、碎冰 */
+  raw?: boolean;
 }
 
 export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o: HitOptions): void {
@@ -65,8 +68,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   const E = ELEMENT_STONE;
   // 元素石：只對物理技能有效，每顆 +5 傷害（可累加）
   const src = findHero(ctx.s, o.sourceHeroId);
-  const phys = !!src && elementStoneApplies(src, o.skill);
-  if (src) {
+  const phys = !o.raw && !!src && elementStoneApplies(src, o.skill);
+  if (src && !o.raw) {
     // 裝備詞條（2026-12-06）：額外暴擊率（基礎暴擊率沒暴擊的那部分裡再擲一次，合計＝基礎 10%＋詞條）
     // 天賦暴擊率（2026-12-07）也在這裡一起擲
     const critExtra = src.critBonus + talentCritBonus(src, o.skill, e, o.time);
@@ -109,10 +112,10 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   // 元素石每顆 +5（天賦「元素灌注」放大）
   if (phys && src!.physBonus > 0) amount += src!.physBonus * elemStoneDmgMult(src!);
   // 天賦「熾焰之心」：站在有這個天賦的火風暴裡，受到全隊任何來源的傷害提高（多道風暴取最高）
-  const vuln = stormVuln(ctx, e);
+  const vuln = o.raw ? 0 : stormVuln(ctx, e);
   if (vuln > 0) amount = Math.max(1, Math.round(amount * (1 + vuln)));
   // 祭司天賦「聖痕」：每層受到的傷害提高（全隊任何來源）
-  if (isMarked(e, o.time)) amount = Math.max(1, Math.round(amount * (1 + e.hmPer * e.hmStacks)));
+  if (!o.raw && isMarked(e, o.time)) amount = Math.max(1, Math.round(amount * (1 + e.hmPer * e.hmStacks)));
   // 敵人護甲（2026-12-07）：和英雄同一個公式
   // 魔法防禦（2026-12-07 難度效果定案）：法術類傷害（技能標籤 spell／heal，判斷方式同 atkFor）改用魔法防禦；
   // 其他（物理、沒標籤的元素石燃燒、女神等）用護甲
@@ -126,11 +129,11 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     if (!magic) armor = crushed ? 0 : armor * Math.max(0, 1 - e.brkPer * e.brkStacks);
     if (crushed) amount = Math.max(1, Math.round(amount * (1 + ARMOR_BREAK.crushVuln)));
   }
-  if (armor > 0) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + armor)));
+  if (armor > 0 && !o.raw) amount = Math.max(1, Math.round((amount * ARMOR_K) / (ARMOR_K + armor)));
   // 凍結中再受到傷害（任何來源）：解凍，這一下 ×1.2
   let shattered = false;
   let shatterBonus = 0;
-  if (e.frozenUntil > o.time) {
+  if (e.frozenUntil > o.time && !o.raw) {
     const before = amount;
     // 碎冰倍率 1.2；凍結時的元素效果強度（弓箭手天賦）放大的是多出來的 0.2
     amount = Math.round(amount * (1 + (e.shatterBonus || E.shatterMult - 1)));
@@ -141,16 +144,24 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     shattered = true;
     ctx.events.push({ type: 'shatter', time: o.time, enemyId: e.id, x: e.x, y: e.y });
   }
+  // 祖靈薩滿／咒幻師（2026-12-08）：月嚎破綻增傷、靈魂連結轉 40% 給薩滿、護盾先吸收
+  let absorbed = 0;
+  if (e.orcState || e.linkBy || e.shield || e.shield2) {
+    const r = orcDamageHook(ctx, e, amount, o.time, (to, part) => damageEnemy(ctx, to, part, false, { time: o.time, sourceHeroId: o.sourceHeroId, skill: 'soulLink', raw: true }));
+    if (r.rest <= 0 && r.absorbed <= 0) return;
+    absorbed = r.absorbed;
+    amount = r.rest;
+  }
   // 結算統計：只算實際扣掉的生命（不含溢出）；碎裂多出來的那部分另外記在「冰原石・碎裂」
   if (src) {
-    const eff = Math.min(amount, e.hp);
+    const eff = Math.min(amount, e.hp) + absorbed;
     const shatterEff = shatterBonus > 0 ? Math.round((eff * shatterBonus) / amount) : 0;
     addDealt(src, e, statSkillKey(o.skill), eff - shatterEff);
     if (shatterEff > 0) addDealt(src, e, 'shatter', shatterEff);
   }
   e.hp -= amount;
   ctx.events.push({
-    type: 'damage', time: o.time, targetId: e.id, targetKind: 'enemy', amount, crit,
+    type: 'damage', time: o.time, targetId: e.id, targetKind: 'enemy', amount: amount + absorbed, crit,
     x: e.x, y: e.y, sourceTeam: 'hero', skill: o.skill,
   });
   let stun = 0;
@@ -165,6 +176,8 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
     e.stunUntil = Math.max(e.stunUntil, o.time + stun);
   }
   if (o.knock || stun > 0) ctx.events.push({ type: 'knock', time: o.time, targetId: e.id, stun });
+  // 控場命中 Boss：打斷魂靈復甦、獸－狂熱歸零、月嚎預警直接進破綻
+  if ((o.knock || stun > 0) && e.orcState) orcBossControlled(ctx, e, o.time);
   if (e.hp <= 0) {
     const burning = e.mburnStacks > 0 && e.mburnUntil > o.time;
     const broken = isBroken(e, o.time);
@@ -293,7 +306,8 @@ function restLight(ctx: Ctx, dead: Enemy, time: number): void {
 export function healHero(ctx: Ctx, caster: Hero | undefined, skill: string, h: Hero, amount: number, time = ctx.s.time): void {
   if (!h.alive) return;
   // 祭司天賦：治療量（施放者）、受到的治療（目標）
-  const full = Math.round(amount * (caster ? casterHealMult(caster, h, skill) : 1) * healTakenMult(h));
+  // 咒幻師「奉獻詛咒」：受到的治療 −50%
+  const full = Math.round(amount * (caster ? casterHealMult(caster, h, skill) : 1) * healTakenMult(h) * curseHealMult(h, time));
   const amt = Math.min(h.maxHp - h.hp, full);
   if (caster) {
     const fx = mercyHealFx(caster);
@@ -371,7 +385,8 @@ export function updateEnemyStatus(ctx: Ctx): void {
   const now = ctx.s.time;
   for (const e of ctx.s.enemies) {
     if (e.hp <= 0) continue;
-    e.speed = e.speedBase * (now < e.slowUntil ? ELEMENT_STONE.bossSlowMult : 1) * (now < e.zoneSlowUntil ? 1 - e.zoneSlow : 1);
+    e.speed = e.speedBase * (now < e.slowUntil ? ELEMENT_STONE.bossSlowMult : 1) * (now < e.zoneSlowUntil ? 1 - e.zoneSlow : 1)
+      * (now < (e.frenzyUntil ?? 0) ? 1 + HEXER_BOSS.frenzyBonus : 1);
     if (e.burnUntil > 0 && now >= e.burnNextAt && e.burnNextAt <= e.burnUntil + DT / 2) {
       e.burnNextAt += ELEMENT_STONE.burnTick;
       damageEnemy(ctx, e, e.burnDmg, false, { time: now, sourceHeroId: e.burnBy, skill: 'burn' });
@@ -390,6 +405,12 @@ export function updateEnemyStatus(ctx: Ctx): void {
 
 function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const def = ENEMIES[e.kind];
+  // Boss 召喚物（幽魂狼、血魄圖騰）：沒有金錢、經驗、掉落，也不算擊殺數
+  if (e.bossSummon) {
+    ctx.events.push({ type: 'enemyDeath', time, enemyId: e.id, kind: e.kind, x: e.x, y: e.y, gold: 0, exp: 0, killerId });
+    return;
+  }
+  orcOnEnemyKilled(ctx, e, time);
   // 野區的菁英不吃一般菁英的獎勵（照野怪自己的數值）
   // 野怪：每級獎勵 +10%
   const lvMult = e.camp ? 1 + CAMP.perLevelReward * (e.camp.level - 1) : 1;

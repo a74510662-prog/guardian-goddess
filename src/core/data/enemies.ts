@@ -114,6 +114,159 @@ export const BOSS = {
   springAvoid: 8,
 };
 
+/**
+ * 第 10 波 Boss 祖靈薩滿（2026-12-08 使用者定案照藍圖提案實作；數值是實作起點，之後由模擬調）。
+ * 「生命 %」都是她自己的生命上限。每招出手前地上先顯示預警範圍；範圍招式只打英雄（不傷女神）。
+ */
+export const SHAMAN_BOSS = {
+  /** 中距離站位：和最近的英雄保持 keepDist（從邊緣算，給 ENEMIES.range）；英雄貼到 retreatTrigger 內就後退一步（retreatTime 秒，冷卻 retreatCd） */
+  keepDist: 6,
+  retreatTrigger: 3.5,
+  retreatTime: 0.6,
+  retreatCd: 3,
+  /** 普攻・魂體轉換：射程 basicRange；預警小圈 basicRadius、basicWarn 秒（位置鎖定）後魂火落下 */
+  basicRange: 7,
+  basicCd: 1.4,
+  basicWarn: 0.5,
+  basicRadius: 1.0,
+  basicMult: 1.0,
+  /** 被動・魂盾：普攻命中英雄每下 +3% 生命，上限 15% */
+  shieldPerHit: 0.03,
+  shieldCap: 0.15,
+  /** 治療之潮：盾 ≥ 9% 才放；中心預警圈；消耗全部護盾 → 小兵回 盾×2、其他 Boss 回 盾×1（每次最多對方生命 10%）、自己回 盾×0.5 */
+  tideMinShield: 0.09,
+  tideCd: 10,
+  tideWarn: 1.2,
+  tideRadius: 8,
+  tideMinion: 2,
+  tideBoss: 1,
+  tideSelf: 0.5,
+  tideCap: 0.1,
+  /** 靈魂連結：圈內最多 linkMax 隻小兵與其他 Boss，linkTime 秒；被連結的少受 linkShare 傷害、轉給她；
+   *  她每吃到 linkAtkStep 生命的連結傷害攻擊 +linkAtkPer（最多 +linkAtkMax）；距離超過 linkBreak 斷線 */
+  linkCd: 18,
+  linkWarn: 0.8,
+  linkRadius: 7,
+  linkMax: 8,
+  linkTime: 8,
+  linkShare: 0.4,
+  linkBreak: 10,
+  linkAtkStep: 0.02,
+  linkAtkPer: 0.05,
+  linkAtkMax: 0.5,
+  /** 血魄圖騰（敵人版，2026-12-08 使用者：可以被打）：插在 totemRange 內最近英雄的位置；每 1 秒打圈內英雄 攻擊×0.4，
+   *  每打中一位英雄：插它的 Boss 回 1%、圈內小兵各回 2%。圖騰生命＝Boss 生命上限 5%、護甲 0、不吃控場、沒有獎勵 */
+  totemCd: 14,
+  totemMax: 2,
+  totemRange: 10,
+  totemWarn: 1.0,
+  totemRadius: 3.5,
+  totemTime: 12,
+  totemTick: 1,
+  totemMult: 0.4,
+  totemHp: 0.05,
+  totemBossHeal: 0.01,
+  totemMinionHeal: 0.02,
+  /** 絕招・魂靈復甦：半血以下第一次立刻放，之後冷卻 40 秒；圈內最近 10 秒死掉的獸人小兵復活（60% 生命、最多 12 隻），
+   *  她和圈內其他 Boss 得到 20% 護盾（10 秒）。預警期間被暈眩／擊退／僵直命中 → 打斷，冷卻改 20 秒 */
+  reviveHp: 0.5,
+  reviveCd: 40,
+  reviveWarn: 1.5,
+  reviveRadius: 8,
+  reviveWindow: 10,
+  reviveHpRatio: 0.6,
+  reviveMax: 12,
+  reviveShield: 0.2,
+  reviveShieldTime: 10,
+  reviveCutCd: 20,
+  firstSkillDelay: 3,
+};
+
+/**
+ * 第 15 波 Boss 咒幻師（2026-12-08 使用者定案照藍圖提案實作；獸化改「半血後永久變夜影狼」、
+ * 狼形弱點用「月嚎破綻」（不做護甲減半）、加入「夜影撲擊」。數值是實作起點）。
+ */
+export const HEXER_BOSS = {
+  keepDist: 7,
+  retreatTrigger: 4,
+  retreatTime: 0.6,
+  retreatCd: 3,
+  /** 普攻・靈魂奉獻 */
+  basicRange: 7,
+  basicCd: 1.3,
+  basicWarn: 0.6,
+  basicRadius: 1.5,
+  basicMult: 1.0,
+  /** 被動・奉獻印記：她身邊 markRadius 內的獸人小兵死亡 → 靈魂爆裂（只打英雄、不連鎖；同一位英雄 burstWindow 秒內最多 burstLimit 次）＋機率召喚幽魂狼 */
+  markRadius: 10,
+  burstWarn: 0.6,
+  burstRadius: 1.8,
+  burstMult: 0.6,
+  burstLimit: 3,
+  burstWindow: 0.5,
+  /** 敵方幽魂狼：生命＝她生命上限 3%、攻擊＝她攻擊 30%、移速 6、存在 6 秒；每隻 Boss 最多 6 隻；不打女神 */
+  wolfChance: 0.25,
+  wolfMax: 6,
+  wolfHp: 0.03,
+  wolfAtk: 0.3,
+  wolfSpeed: 6,
+  wolfTime: 6,
+  /** 奉獻詛咒：最近英雄（curseRange 內）腳下預警圈；命中 攻擊×1.5 並「被詛咒」5 秒：受到的治療 −50%、移速 −20% */
+  curseCd: 9,
+  curseRange: 12,
+  curseWarn: 1.0,
+  curseRadius: 3,
+  curseMult: 1.5,
+  curseTime: 5,
+  curseHeal: 0.5,
+  curseSlow: 0.2,
+  /** 熱血狂熱：中心紅色預警圈；圈內小兵、幽魂狼、其他 Boss 攻速／移速 +30% 6 秒；她 6 秒內共扣 6% 生命（不會扣死） */
+  frenzyCd: 15,
+  frenzyWarn: 0.8,
+  frenzyRadius: 8,
+  frenzyBonus: 0.3,
+  frenzyTime: 6,
+  frenzyCost: 0.06,
+  /** 絕招・幻化獸身：半血以下放一次（整場一次），預警後衝擊波 攻擊×1.0，之後永久夜影狼；變身時洗掉身上所有減益 */
+  shiftHp: 0.5,
+  shiftWarn: 1.2,
+  shiftRadius: 4,
+  shiftMult: 1.0,
+  /** 夜影狼：移速、近戰距離（從邊緣算） */
+  wolfFormSpeed: 5.0,
+  wolfFormRange: 0.6,
+  /** 普攻・夜影狼爪：前方 90° 扇形半徑 2.5 */
+  clawRadius: 2.5,
+  clawArc: Math.PI / 2,
+  clawWarn: 0.4,
+  clawMult: 1.2,
+  clawCd: 0.9,
+  /** 夜影撲擊：4～9 公尺內的英雄，直線預警（寬 1.5）後撲過去 */
+  pounceCd: 10,
+  pounceMin: 4,
+  pounceMax: 9,
+  pounceWidth: 1.5,
+  pounceWarn: 0.8,
+  pounceTime: 0.25,
+  pounceMult: 1.6,
+  /** 被動・獸－狂熱：每秒攻速 +3%（最多 +45%），被暈眩／擊退／僵直命中歸零 */
+  beastPerSec: 0.03,
+  beastMax: 0.45,
+  /** 月嚎破綻（取代原提案的獸化護甲減半；護甲／魔防維持 40）：每 15 秒（第一次變身後 8 秒）嚎叫，預警 1.0 秒，
+   *  半徑 5 內英雄 攻擊×0.8 並擊退；之後 3 秒破綻：不能動、不能攻擊、受到的傷害 +50%。預警中被控場 → 不出傷害、直接進破綻 */
+  howlCd: 15,
+  howlFirst: 8,
+  howlWarn: 1.0,
+  howlRadius: 5,
+  howlMult: 0.8,
+  howlKnock: 2.5,
+  breachTime: 3,
+  breachVuln: 0.5,
+  /** 舊提案的「獸化護甲／魔防 −50%」保留成常數（1＝不減；使用者 2026-12-08 改用月嚎破綻，不做減半） */
+  wolfDefMult: 1,
+  firstSkillDelay: 3,
+};
+
 /** 2026-12-04 使用者：怪物攻擊速度加快，逼玩家買裝備 → 所有敵人（含 Boss）的攻擊間隔 × 這個倍率 */
 export const ENEMY_ATTACK_CD_MULT = 0.7;
 
@@ -202,6 +355,26 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     armor: ENEMY_ARMOR.boss,
     gold: 300,
     exp: 0,
+  },
+  /** 第 10 波 Boss：祖靈薩滿（2026-12-08，招式見 SHAMAN_BOSS；生命／攻擊照 Boss 波表 waves.ts） */
+  orcShaman: {
+    name: '祖靈薩滿', maxHp: 9000, atk: 25, speed: 3.0, radius: 1.1, range: 6, attackCd: 1.4, ranged: false,
+    knockResist: 0.95, stunResist: 0.85, armor: ENEMY_ARMOR.boss, gold: 150, exp: 0,
+  },
+  /** 第 15 波 Boss：咒幻師（2026-12-08，招式見 HEXER_BOSS） */
+  orcHexer: {
+    name: '咒幻師', maxHp: 14000, atk: 35, speed: 3.2, radius: 1.1, range: 7, attackCd: 1.3, ranged: false,
+    knockResist: 0.95, stunResist: 0.85, armor: ENEMY_ARMOR.boss, gold: 225, exp: 0,
+  },
+  /** 咒幻師召喚的敵方幽魂狼（生命、攻擊照咒幻師換算；沒有獎勵） */
+  ghostWolf: {
+    name: '幽魂狼', maxHp: 100, atk: 5, speed: 6, radius: 0.6, range: 0.5, attackCd: 1.0, ranged: false,
+    knockResist: 0.2, stunResist: 0, armor: 0, gold: 0, exp: 0,
+  },
+  /** 祖靈薩滿的血魄圖騰（敵人版可以被打；生命＝Boss 5%、護甲 0、不吃控場、沒有獎勵） */
+  bloodTotem: {
+    name: '血魄圖騰', maxHp: 100, atk: 0, speed: 0, radius: 0.5, range: 0, attackCd: 99, ranged: false,
+    knockResist: 1, stunResist: 1, armor: 0, gold: 0, exp: 0,
   },
   // ---- 第 1 章野區野怪（2026-12-05，A、B 約第 3 波菁英，C 是 A 的 3 倍血；獎勵＝菁英 25 的 3 倍，野豬王再 ×2）
   //      2026-12-05 使用者：血量 ×5、傷害 ×2 ----

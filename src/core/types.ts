@@ -12,7 +12,9 @@ export interface ExtraSkillTags {
   item: Record<string, SkillTag[]>;
   talent: Record<string, SkillTag[]>;
 }
-export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker' | 'crystalBoar' | 'mossWolf' | 'boarKing';
+export type EnemyKind = 'orcGrunt' | 'orcAxe' | 'earthElemental' | 'orcBerserker' | 'crystalBoar' | 'mossWolf' | 'boarKing'
+  /** 2026-12-08 第 10 波 Boss 祖靈薩滿、第 15 波 Boss 咒幻師；敵方幽魂狼、敵人版血魄圖騰（Boss 召喚物） */
+  | 'orcShaman' | 'orcHexer' | 'ghostWolf' | 'bloodTotem';
 
 /** 野區野怪的狀態（2026-12-05）：不主動攻擊、被打才反擊，離開據點太遠就走回去並補滿血 */
 export interface CampMob {
@@ -168,6 +170,8 @@ export interface FireArrowCast {
 
 export interface Hero extends Positioned {
   kind: HeroKind;
+  /** 被咒幻師 Boss「奉獻詛咒」到這個時間（2026-12-08）：受到的治療 −50%、移速 −20% */
+  cursedUntil?: number;
   playerId: number;
   facing: 1 | -1;
   moving: boolean;
@@ -480,6 +484,58 @@ export interface Enemy extends Positioned {
   bossState?: BossState;
   /** 野區野怪才有 */
   camp?: CampMob;
+  /** 祖靈薩滿／咒幻師 Boss 的招式狀態（2026-12-08，systems/boss-orc.ts） */
+  orcState?: OrcBossState;
+  /** 祖靈薩滿：魂盾（永久，上限 15% 生命）、魂靈復甦的護盾（可超過上限、限時） */
+  shield?: number;
+  shield2?: number;
+  shield2Until?: number;
+  /** 被祖靈薩滿「靈魂連結」：受到的傷害部分轉給 linkBy（到 linkUntil 或距離太遠斷線） */
+  linkBy?: EntityId;
+  linkUntil?: number;
+  /** 咒幻師「熱血狂熱」：攻速、移速加成到這個時間 */
+  frenzyUntil?: number;
+  /** Boss 召喚物（敵方幽魂狼、血魄圖騰）：沒有獎勵、不擋清場；ax/ay＝圖騰插的位置（不會被推走） */
+  bossSummon?: { kind: 'wolf' | 'totem'; ownerId: EntityId; until: number; ax: number; ay: number; tickAt: number };
+}
+
+/** 祖靈薩滿／咒幻師 Boss 的出招（2026-12-08）：centered＝以她為中心的預警圈，她站著不動 */
+export type OrcBossAction =
+  | { kind: 'tide' | 'link' | 'revive' | 'frenzy' | 'shift' | 'howl'; warnUntil: number }
+  | { kind: 'claw'; warnUntil: number; dirX: number; dirY: number }
+  | { kind: 'pounce'; warnUntil: number; until: number; fx: number; fy: number; tx: number; ty: number; hit: EntityId[] }
+  | { kind: 'retreat'; until: number; dx: number; dy: number };
+export interface OrcBossState {
+  act: OrcBossAction | null;
+  /** 各招下次可用時間（basic 普攻以外） */
+  readyAt: Record<string, number>;
+  /** 半血絕招放過了沒（薩滿：魂靈復甦第一次；咒幻師：變狼） */
+  halfDone: boolean;
+  /** 靈魂連結：這次連結吃到的傷害、連結到期 */
+  linkTaken: number;
+  linkUntil: number;
+  /** 咒幻師：已永久變成夜影狼、獸－狂熱層數（每層 +3% 攻速）、下次加層時間、月嚎破綻到期 */
+  wolf: boolean;
+  beast: number;
+  beastNextAt: number;
+  breachUntil: number;
+  /** 熱血狂熱的自身扣血：到期時間、每秒扣多少 */
+  drainUntil: number;
+  drainPerSec: number;
+}
+
+/** Boss 延遲落地的範圍攻擊（普攻落點、爆裂、詛咒、圖騰升起）：at 時在 (x,y) 半徑 r 判定 */
+export interface OrcStrike {
+  at: number;
+  x: number;
+  y: number;
+  r: number;
+  ownerId: EntityId;
+  atk: number;
+  mult: number;
+  kind: 'soulFire' | 'hexBolt' | 'curse' | 'burst' | 'totem';
+  /** 普攻打的是召喚物（鳳凰）時，落地時也打它 */
+  summonId?: EntityId;
 }
 
 /** Boss 獸人戰士（2026-12-04 使用者設計）：每個招式先「預警」再出手 */
@@ -676,6 +732,8 @@ export interface GameState {
   diff: DiffEffects;
   /** 地獄環境傷害（systems/env-hazard.ts）：全隊共用的下次發動時間（0＝還沒開始計時）、預警中的落點 */
   hazard: { nextAt: number; strikes: HazardStrike[] };
+  /** 祖靈薩滿／咒幻師 Boss（2026-12-08）：延遲落地的攻擊、最近死掉的小兵（魂靈復甦用）、靈魂爆裂的每人次數紀錄 */
+  orcBoss?: { strikes: OrcStrike[]; dead: { e: Enemy; at: number }[]; burstHits: Record<number, number[]> };
 }
 
 /** 一個環境傷害落點（2026-12-07）：圓形（r，inner>0 是甜甜圈）或直線（x,y→tx,ty、寬 width） */
@@ -693,6 +751,13 @@ export interface HazardStrike {
   ty: number;
   width: number;
 }
+
+/** Boss 預警的招式名（畫面依此挑顏色） */
+export type BossWarnSkill = 'throw' | 'chain' | 'jump' | 'tornado'
+  | 'soulFire' | 'tide' | 'link' | 'totem' | 'revive'
+  | 'hexBolt' | 'curse' | 'frenzy' | 'shift' | 'claw' | 'pounce' | 'howl' | 'burst';
+export type OrcFxKind = 'soulFire' | 'tide' | 'tideMiss' | 'link' | 'linkEnd' | 'totem' | 'revive' | 'reviveCut'
+  | 'hexBolt' | 'curse' | 'burst' | 'wolfSpawn' | 'frenzy' | 'shift' | 'claw' | 'pounce' | 'howl' | 'breach' | 'bolt';
 
 // ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
 export type GameEvent =
@@ -726,7 +791,13 @@ export type GameEvent =
   | { type: 'finalBossIncoming'; time: number; at: number }
   | { type: 'bossSpin'; time: number; enemyId: EntityId; radius: number; duration: number }
   /** Boss 出招預警：地上顯示範圍（圓形），until 時出手 */
-  | { type: 'bossWarn'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number; follow: boolean; skill: 'throw' | 'chain' | 'jump' | 'tornado' }
+  | { type: 'bossWarn'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number; follow: boolean; skill: BossWarnSkill;
+      /** 扇形（夜影狼爪）：朝向角度（地面，0＝+x）與張角；直線（夜影撲擊）：終點 tx/ty、寬 width */
+      angle?: number; arc?: number; tx?: number; ty?: number; width?: number }
+  /** 祖靈薩滿／咒幻師（2026-12-08）的出手畫面事件：kind 決定特效；x,y,r 是範圍中心；ids 是相關單位（連結對象、復活的小兵） */
+  | { type: 'orcBossFx'; time: number; enemyId: EntityId; kind: OrcFxKind; x: number; y: number; r: number; until?: number; ids?: EntityId[]; tx?: number; ty?: number }
+  /** 英雄被咒幻師「奉獻詛咒」：治療 −50%、移速 −20% 到 until */
+  | { type: 'heroCursed'; time: number; heroId: EntityId; until: number }
   | { type: 'bossThrow'; time: number; enemyId: EntityId; fx: number; fy: number; tx: number; ty: number; landAt: number }
   | { type: 'bossAxeLand'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number }
   | { type: 'bossAxePick'; time: number; enemyId: EntityId; x: number; y: number }
