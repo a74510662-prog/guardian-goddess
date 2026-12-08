@@ -143,6 +143,13 @@ const SAMPLES: Record<string, Sample> = {
   'SFX-UI-08': { vol: 0.5, gap: 1, max: 1 },
   'SFX-UI-09': { vol: 0.65, gap: 2, max: 1 },
   'SFX-UI-10': { vol: 0.65, gap: 2, max: 1 },
+  // 祭司（2026-12-08 Earshot 生成，無音高的氣流聲）
+  'SFX-PRI-01': { vol: 0.3, gap: 0.06, max: 3, pos: true, jit: true },
+  'SFX-PRI-02': { vol: 0.5, gap: 0.5, max: 1, pos: true },
+  'SFX-PRI-03': { vol: 0.55, gap: 0.2, max: 2, pos: true },
+  'SFX-PRI-04': { vol: 0.5, gap: 0.5, max: 1, pos: true },
+  'SFX-PRI-05': { vol: 0.3, gap: 0.08, max: 2, pos: true, jit: true },
+  'SFX-PRI-06': { vol: 0.6, gap: 0.5, max: 1, pos: true },
 };
 const SAMPLE_URL = (id: string) => `${import.meta.env.BASE_URL}assets/audio/sfx/${id}.mp3`;
 
@@ -554,11 +561,13 @@ export class Sound {
       case 'arrowHit': this.sfx(ev.death ? 'SFX-ARC-08' : 'SFX-ARC-02', 'arrowHit', ev.x, ev.y); break;
       case 'frenzy': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-03', 'heal'); break;
       case 'deathMark': if (ev.heroId === localHeroId) this.sfx('SFX-ARC-06', 'deathArrow'); break;
-      // 祭司（暫用現有音效，之後再合成專屬音效）
-      case 'priestBolt': this.sfx('SFX-GOD-01', null, L.x, L.y, 0.7); break;
-      case 'holyBeam': case 'sanctuary': this.sfx('SFX-GOD-03', 'heal', L.x, L.y); break;
-      case 'healWindCast': this.sfx('SFX-ARC-03', 'heal', L.x, L.y, 0.8); break;
-      case 'smite': this.sfx('SFX-MAGE-03', 'boom', ev.x, ev.y); break;
+      // 祭司（2026-12-08 專屬音效 SFX-PRI-01～06）
+      case 'priestBolt': this.sfx('SFX-PRI-01', null, L.x, L.y); break;
+      case 'holyBeam': this.sfx('SFX-PRI-02', 'heal', L.x, L.y); break;
+      case 'smite': this.sfx('SFX-PRI-03', 'boom', ev.x, ev.y); break;
+      case 'healWindCast': this.sfx('SFX-PRI-04', 'heal', L.x, L.y); break;
+      case 'healWindHop': this.sfx('SFX-PRI-05', null, L.x, L.y); break;
+      case 'sanctuary': this.sfx('SFX-PRI-06', 'heal', L.x, L.y); break;
       // 元素石
       case 'freeze': this.sfx(ev.slow ? 'SFX-ELM-04' : 'SFX-ELM-02', 'ice', L.x, L.y, 0.8); break;
       case 'shatter': this.sfx('SFX-ELM-03', 'shatter', ev.x, ev.y); break;
