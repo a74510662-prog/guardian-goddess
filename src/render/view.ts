@@ -19,6 +19,7 @@ import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
 import { buildWorld, type WorldRefs } from './world';
 import { ForestScene } from './forest';
+import { PosternScene, posternGround } from './postern';
 
 export type PickTarget = 'goddess' | ShopId | null;
 
@@ -108,6 +109,8 @@ interface UnitVis {
   lastFacing?: number;
   /** 畫面上朝左（-1）或朝右（1） */
   screenFace?: number;
+  /** 腳下地面高度（小門平台與階梯；平滑過的，只影響畫面） */
+  gy?: number;
 }
 
 interface ProjVis {
@@ -300,6 +303,7 @@ export class GameView {
   /** 手繪溫泉（批次007） */
   private spring: SpringScene | null = null;
   private forest: ForestScene | null = null;
+  private postern: PosternScene | null = null;
   /** 英雄上一幀是不是在溫泉裡（走進去時濺水花） */
   private inSpring = new Map<number, boolean>();
   private fogOn = localStorage.getItem('gg-fog') !== '0';
@@ -539,6 +543,8 @@ export class GameView {
       this.scene.add(this.spring.root);
       this.forest = new ForestScene(sim.map);
       this.scene.add(this.forest.root);
+      this.postern = new PosternScene(sim.map);
+      this.scene.add(this.postern.root);
       this.fog = new FogOfWar(sim.map);
       this.fog.setEnabled(this.fogOn);
       this.scene.add(this.fog.mesh);
@@ -754,6 +760,16 @@ export class GameView {
     }
   }
 
+  /**
+   * 角色腳下的地面高度（2026-12-08 小門平台與階梯）：只改畫面，規則層一直是平地。
+   * 每階 0.1 公尺，直接跳上去會一頓一頓的，稍微平滑一下
+   */
+  private groundOf(v: UnitVis, dt: number): number {
+    const target = this.sim ? posternGround(this.sim.map, v.pos.x, v.pos.z) : 0;
+    v.gy = v.gy === undefined ? target : v.gy + (target - v.gy) * Math.min(1, dt * 18);
+    return v.gy;
+  }
+
   private poseUnit(v: UnitVis, facing: number, moving: boolean, dt: number, lie: number): void {
     const u = v.unit;
     u.root.position.copy(v.pos);
@@ -919,7 +935,10 @@ export class GameView {
 
   private syncHeroes(s: GameState, a: number, dt: number): void {
     // 英雄走到樹後面時樹變半透明（批次009 森林）
-    this.forest?.update(dt, this.yaw, s.heroes.filter((h) => h.hp > 0).map((h) => ({ x: h.x, z: h.y })));
+    const live = s.heroes.filter((h) => h.hp > 0).map((h) => ({ x: h.x, z: h.y }));
+    this.forest?.update(dt, this.yaw, live);
+    // 英雄走到小門的拱後面時拱變半透明（2026-12-08）
+    this.postern?.update(dt, this.yaw, live);
     for (const h of s.heroes) {
       let v = this.heroVis.get(h.id);
       if (!v) {
@@ -935,6 +954,7 @@ export class GameView {
         this.heroVis.set(h.id, v);
       }
       v.pos.set(h.px + (h.x - h.px) * a, 0, h.py + (h.y - h.py) * a);
+      v.pos.y = this.groundOf(v, dt);
       const m = v.unit.material.uniforms;
       m.grey.value = h.alive ? 0 : 0.85;
       m.opacity.value = h.alive ? 1 : 0.65;
@@ -1066,6 +1086,7 @@ export class GameView {
       }
       if (v.deadAt >= 0) continue;
       v.pos.set(e.px + (e.x - e.px) * a, 0, e.py + (e.y - e.py) * a);
+      v.pos.y = this.groundOf(v, dt);
       // 地圖迷霧：霧裡的敵人看不到（2026-12-04）
       const inFog = !!this.fog && !this.fog.isVisible(v.pos.x, v.pos.z);
       v.unit.root.visible = !inFog;
@@ -1128,7 +1149,7 @@ export class GameView {
         const kk = Math.max(0, Math.min(1, (t - 3.6) / 1));
         m.opacity.value = 1 - kk;
         m.flash.value = t < 0.07 ? 1 : 0;
-        v.unit.root.position.y = 0;
+        v.unit.root.position.y = v.pos.y;
         v.unit.setShadowScale(1 - kk);
         v.unit.face(this.camera);
         if (kk >= 1) {
@@ -1144,7 +1165,7 @@ export class GameView {
       m.flash.value = t < 0.07 ? 1 : 0;
       v.tint.setRGB(v.baseTint.r * (1 - k * 0.6), v.baseTint.g * (1 - k * 0.7), v.baseTint.b * (1 - k * 0.7));
       m.tint.value.copy(v.tint);
-      v.unit.root.position.y = -k * 0.4;
+      v.unit.root.position.y = v.pos.y - k * 0.4;
       v.unit.setShadowScale(1 - k);
       v.unit.face(this.camera);
       this.tmpQ.setFromAxisAngle(this.zAxis, -Math.sign(m.flip.value - 0.5) * k * 0.9);
@@ -1360,6 +1381,7 @@ export class GameView {
       const x = sm.px + (sm.x - sm.px) * a;
       const z = sm.py + (sm.y - sm.py) * a;
       const egg = sm.phase === 'egg';
+      const gy = this.sim ? posternGround(this.sim.map, x, z) : 0;
       v.bird.root.visible = !egg;
       v.egg.root.visible = egg;
       v.flash = Math.max(0, v.flash - dt * 6);
@@ -1367,7 +1389,7 @@ export class GameView {
         // 鳳凰蛋：落在地上，越接近孵化抖得越厲害、越亮
         const left = Math.max(0, sm.phaseEndsAt - s.time);
         const k = 1 - left / FIRE_MAGE.phoenix.eggTime;
-        v.egg.root.position.set(x + Math.sin(this.vt * (10 + k * 30)) * 0.04 * k, 0, z);
+        v.egg.root.position.set(x + Math.sin(this.vt * (10 + k * 30)) * 0.04 * k, gy, z);
         v.egg.face(this.camera);
         v.egg.show('idle', Math.min(3, Math.floor(k * 4)));
         // 被打時閃白（2026-12-04 起敵人會打蛋）
@@ -1381,9 +1403,9 @@ export class GameView {
         continue;
       }
       // 飛行：上下起伏、拍翅（垂直壓扁）、拖著火焰尾巴
-      const y = 2.1 + Math.sin(this.vt * 3) * 0.2;
+      const y = 2.1 + Math.sin(this.vt * 3) * 0.2 + gy;
       v.bird.root.position.set(x, y, z);
-      v.bird.shadow.position.y = 0.02 - y;
+      v.bird.shadow.position.y = 0.02 + gy - y;
       v.bird.setShadowScale(0.8);
       v.bird.face(this.camera);
       // 拍翅 4 格循環
@@ -1767,14 +1789,14 @@ export class GameView {
     const cfg = settings();
     const heroById = new Map(s.heroes.map((h) => [h.id, h]));
     for (const [id, v] of this.heroVis) {
-      const [sx, sy, vis] = this.toScreen(v.pos.x, v.unit.height * 0.75, v.pos.z);
+      const [sx, sy, vis] = this.toScreen(v.pos.x, v.pos.y + v.unit.height * 0.75, v.pos.z);
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
       // 2026-12-08 使用者：關卡內每位英雄頭上顯示血量（HP）；倒地時隱藏
       const h = heroById.get(id);
       const showBar = !!h && h.alive && (cfg.heroBar || cfg.heroName);
       if (showBar && h) {
-        const [bx, by, bv] = this.toScreen(v.pos.x, v.unit.height + 0.12, v.pos.z);
+        const [bx, by, bv] = this.toScreen(v.pos.x, v.pos.y + v.unit.height + 0.12, v.pos.z);
         ov.setHeroBar(id, bx, by, h.hp / h.maxHp, Math.ceil(h.hp), Math.round(h.maxHp), cfg.heroBar, cfg.heroBarNum,
           cfg.heroName ? this.heroLabel(h.kind, h.playerId) : '', id === this.localHeroId, bv && v.unit.root.visible);
       } else ov.hideHeroBar(id);
@@ -1782,13 +1804,13 @@ export class GameView {
     const byId = new Map(s.enemies.map((en) => [en.id, en]));
     for (const [id, v] of this.enemyVis) {
       const top = v.unit.height * 0.92 * v.scale;
-      const [sx, sy, onScreen] = this.toScreen(v.pos.x, top * 0.75, v.pos.z);
+      const [sx, sy, onScreen] = this.toScreen(v.pos.x, v.pos.y + top * 0.75, v.pos.z);
       const vis = onScreen && v.unit.root.visible;
       ov.setAnchor(id, sx, sy, vis);
       ov.markLive(id);
       const e = v.deadAt < 0 ? byId.get(id) : undefined;
       if (e) {
-        const [bx, by] = this.toScreen(v.pos.x, top + 0.15, v.pos.z);
+        const [bx, by] = this.toScreen(v.pos.x, v.pos.y + top + 0.15, v.pos.z);
         // 2026-12-08 設定頁：怪物頭上狀態（預設菁英／Boss／野怪，「一般怪物也顯示」打開才全部）
         const tags = cfg.enemyStatus && (cfg.enemyStatusAll || e.elite || e.boss || e.camp) ? enemyStatusTags(e, s.time) : '';
         ov.setBar(id, bx, by, e.hp / e.maxHp, this.vt < v.stunUntil, vis, e.camp?.level, tags);
@@ -2689,7 +2711,7 @@ export class GameView {
         const v = this.enemyVis.get(ev.enemyId);
         if (v) {
           v.deadAt = vt;
-          v.pos.set(ev.x, 0, ev.y);
+          v.pos.set(ev.x, this.sim ? posternGround(this.sim.map, ev.x, ev.y) : 0, ev.y);
         }
         const p = new THREE.Vector3(ev.x, 0.6, ev.y);
         if (ev.kind === 'earthElemental') this.burst(p, 18, 4, 0x9a7a55, 0x4a3420, 0.7, false, 9);

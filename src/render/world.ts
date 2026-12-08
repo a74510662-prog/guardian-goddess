@@ -18,12 +18,14 @@ function tile(name: string): THREE.Texture {
   }
   return t;
 }
-function tiled(name: string, rx: number, ry: number): THREE.Texture {
+export function tiled(name: string, rx: number, ry: number): THREE.Texture {
   const t = tile(name).clone();
   t.repeat.set(rx, ry);
   t.needsUpdate = true;
   return t;
 }
+/** 小門方墩的寬（沿牆方向）；render/postern.ts 蓋方墩、這裡決定牆段要空出多少 */
+export const POSTERN_PIER_W = 1.0;
 export interface WorldRefs {
   root: THREE.Group;
   statueBase: THREE.Group;
@@ -124,8 +126,9 @@ export function buildWorld(map: MapDef): WorldRefs {
   const APRON = 3.2;
   const apronHalf = map.gateHalf + 2.2;
   const posternAngles = map.posterns.map((q) => Math.atan2(q.x - WC.x, WC.y - q.y));
-  const P_APRON = 1.6;
-  const pApronHalf = map.posternHalf + 1.2;
+  // 城外階梯伸出牆中線 1.75、最下一階半寬 2.2＋側擋石 → 石板多鋪一點當階梯下的落腳處
+  const P_APRON = 2.5;
+  const pApronHalf = map.posternHalf + 1.6;
   for (let i = 0; i <= 256; i++) {
     const a = map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 256;
     let r = map.wallR;
@@ -292,7 +295,8 @@ export function buildWorld(map: MapDef): WorldRefs {
     const a = map.wallA0 + ((i + 0.5) / ARC_SEGS) * arcSpan;
     const p = fromWall(map.wallR, a);
     if (map.gates.some((g) => Math.hypot(g.x - p.x, g.y - p.z) < map.gateHalf + segLen / 2)) continue;
-    if (map.posterns.some((q) => Math.hypot(q.x - p.x, q.y - p.z) < map.posternHalf + segLen / 2)) continue;
+    // 小門：開口＋兩側方墩的範圍都不放牆段（方墩會變半透明，牆段留在方墩裡面會照樣擋住英雄）
+    if (map.posterns.some((q) => Math.hypot(q.x - p.x, q.y - p.z) < map.posternHalf + POSTERN_PIER_W + segLen / 2)) continue;
     // 朝北（上方）的牆矮、朝東的高、朝南（擋住城內）的再變矮
     const h = a <= Math.PI / 2 ? 0.45 + 0.55 * Math.max(0, Math.sin(a)) : 0.3 + 0.7 * Math.sin(a);
     wallSeg(p.x, p.z, -a, segLen * 1.04, h);
@@ -333,24 +337,7 @@ export function buildWorld(map: MapDef): WorldRefs {
     }
   }
 
-  // 小門兩側：方形石柱＋門楣（比城門的塔小，一看就是小出口）
-  for (const q of map.posterns) {
-    const a = Math.atan2(q.x - WC.x, WC.y - q.y);
-    const da = (map.posternHalf + 0.35) / map.wallR;
-    for (const sgn of [-1, 1]) {
-      const p = fromWall(map.wallR, a + sgn * da);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.9, map.wallHalf * 2 + 0.3), stoneDark);
-      post.position.set(p.x, 1.45, p.z);
-      post.rotation.y = -a;
-      shadowAll(post);
-      root.add(post);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.7, 4), roofBlue);
-      cap.position.set(p.x, 3.25, p.z);
-      cap.rotation.y = -a + Math.PI / 4;
-      shadowAll(cap);
-      root.add(cap);
-    }
-  }
+  // 小門（方墩、拱、門檻平台與階梯）：2026-12-08 改版，在 render/postern.ts
 
   // ---- 敵營：每條路的出生處後方（帳篷、圖騰、火堆）----
   const hide = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
