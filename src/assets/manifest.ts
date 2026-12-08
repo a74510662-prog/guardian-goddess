@@ -258,7 +258,8 @@ export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   fireMage: [
     { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
     // 2026-12-08 使用者：拿掉火焰（3D）、秘法（3D）、簡易替代圖三個舊外觀（舊存檔選到的會自動回到手繪插畫）；新增 3D 模型外觀（暫代模型）
-    { id: 'model3d', name: '3D 模型（暫代）', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', model: 'fireMageLowpoly', thumb: packUrl('human', 'models', 'fire_mage_lowpoly_thumb.webp'), portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
+    // 2026-12-09 上傳時先藏起來：暫代模型來源不明，等立繪轉的正式模型做好再開放
+    // { id: 'model3d', name: '3D 模型（暫代）', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', model: 'fireMageLowpoly', thumb: packUrl('human', 'models', 'fire_mage_lowpoly_thumb.webp'), portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
   ],
   knightLeon: [
     { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', walkBack: 'knightLeonBackWalk', idleBack: 'knightLeonBackIdle', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },
