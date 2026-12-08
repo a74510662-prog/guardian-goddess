@@ -9,26 +9,29 @@ import * as THREE from 'three';
 import type { MapDef, Point } from '../core/data/map';
 import { packUrl } from '../assets/packs';
 import { POSTERN_PIER_W, tiled } from './world';
+import ornInfo from '../assets/postern-art.json';
 
+type OrnKey = keyof typeof ornInfo;
 /**
- * 小門用到的圖（集中在這裡，GPT 圖定稿後只要改這裡）。
- * - cutStone：拱石、腰線、底座、平台、階梯、側擋石用的「切石」貼圖。
- *   HUM-E16 王都切石還沒來 → 先用牆磚 tile_wall_stone 調亮代替；定稿後 file 改 'tile_cut_stone'、tint 改 1
- * - ornaments：HUM-E17 小門裝飾物件總表（洋紅底，去背後放 scene/）。null＝徽記、提燈、拱心石金飾、圓石球全部用程式替代；
- *   定稿後填檔名與每件在圖上的位置（u, v, 寬, 高，0～1，v 從下往上算），程式就改貼圖
+ * 小門用到的圖（集中在這裡；重畫時覆蓋同名檔、重跑 scripts/postern-art.py 即可）。
+ * - cutStone：拱石、腰線、底座、平台、階梯、側擋石用的「切石」貼圖（批次025 HUM-E16 → tile_cut_stone.webp）。
+ *   原圖比牆磚亮約 17%（規格只要亮一成）→ tint 0.93（霓虹 2026-12-08 建議 0.92～0.95）。
+ *   改回 'tile_wall_stone'、tint 1.16 就是 HUM-E16 來之前的替代
+ * - ornaments：批次025 HUM-E17 小門裝飾物件總表，scripts/postern-art.py 去洋紅底切成 5 張（scene/ 底下的檔名），
+ *   寬高比在 src/assets/postern-art.json。改成 null＝徽記、提燈、拱心石金飾、圓石球全部用程式替代
  */
 export const POSTERN_ART: {
   cutStone: { file: string; tint: number; metersPerTile: number };
-  ornaments: null | {
-    file: string;
-    crest: [number, number, number, number];
-    lanternFront: [number, number, number, number];
-    keystone: [number, number, number, number];
-    ball: [number, number, number, number];
-  };
+  ornaments: null | { crest: OrnKey; lanternFront: OrnKey; lanternSide: OrnKey; keystone: OrnKey; ball: OrnKey };
 } = {
-  cutStone: { file: 'tile_wall_stone', tint: 1.16, metersPerTile: 1.3 },
-  ornaments: null,
+  cutStone: { file: 'tile_cut_stone', tint: 0.93, metersPerTile: 1.4 },
+  ornaments: {
+    crest: 'postern_crest',
+    lanternFront: 'postern_lantern_front',
+    lanternSide: 'postern_lantern_side',
+    keystone: 'postern_keystone',
+    ball: 'postern_ball',
+  },
 };
 
 /** 尺寸（公尺）。平台＝牆厚 1.4＋前後各 0.15 */
@@ -42,6 +45,7 @@ const PIER_W = POSTERN_PIER_W; // 方墩寬（沿牆方向；牆段在 world.ts 
 const PIER_D = 1.7; // 方墩厚（穿牆方向，比牆厚 1.4 多一點）
 const VOUSSOIRS = 9; // 拱石塊數
 const ARCH_T = 0.42; // 拱石厚（拱圈寬）
+const KEY_T = 0.62; // 拱心石厚（比其他拱石突出；HUM-E17 拱心石金飾的倒梯形剛好貼滿）
 const ARCH_DEPTH = 1.5; // 拱的厚度（穿牆方向）
 
 /** 每個小門的高度：A 段牆矮（牆頂約 1.5）、B 段牆全高（約 2.55）；拱要配合牆、也不能比城門（塔 4.2＋屋頂）華麗 */
@@ -175,14 +179,19 @@ function crestTexture(): THREE.Texture {
   return t;
 }
 
-/** HUM-E17 總表裡的一件（定稿後才會用到） */
-function ornamentTexture(file: string, uv: [number, number, number, number]): THREE.Texture {
+/** HUM-E17 切出來的一件；flip＝左右鏡像 */
+function ornamentTexture(file: OrnKey, flip = false): THREE.Texture {
   const t = new THREE.TextureLoader().load(packUrl('human', 'scene', `${file}.webp`));
   t.colorSpace = THREE.SRGBColorSpace;
-  t.offset.set(uv[0], uv[1]);
-  t.repeat.set(uv[2], uv[3]);
+  t.anisotropy = 4;
+  if (flip) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.repeat.x = -1;
+    t.offset.x = 1;
+  }
   return t;
 }
+const ornAspect = (k: OrnKey) => ornInfo[k].aspect;
 
 /** 會擋住角色、要變半透明的一組東西（拱、每根方墩） */
 interface Fader {
@@ -217,7 +226,7 @@ export class PosternScene {
     const glassBase = new THREE.MeshLambertMaterial({ color: 0xffd27a, emissive: 0x8a5a10 });
     const pebble = new THREE.MeshLambertMaterial({ color: 0xb8ab94 });
     const orn = POSTERN_ART.ornaments;
-    const crestTex = orn ? ornamentTexture(orn.file, orn.crest) : crestTexture();
+    const crestTex = orn ? ornamentTexture(orn.crest) : crestTexture();
 
     const half = map.posternHalf;
     const box = (w: number, h: number, d: number, mat: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D) => {
@@ -234,6 +243,8 @@ export class PosternScene {
     for (const q of map.posterns) {
       const f = frameOf(map, q);
       const d = dimsFor(wallTopAt(f.a));
+      // 城內那面的朝向（往城內）跟預設鏡頭方向（正南）夠接近＝正面看得到
+      const faceOn = Math.cos(f.a) > 0.7;
       // 小門自己的座標：x＝沿牆、z＝往城內（world.ts 城牆段同一個轉法）、y＝高
       const g = new THREE.Group();
       g.position.set(q.x, 0, q.y);
@@ -257,11 +268,20 @@ export class PosternScene {
       const curbX = half + FAN * (STEPS - 1) + 0.17;
       for (const sgn of [-1, 1]) {
         box(0.34, 0.4, curbLen, cut, sgn * curbX, 0.2, -(PLAT_HALF + curbLen / 2), g);
-        const ballMat = orn ? new THREE.MeshLambertMaterial({ map: ornamentTexture(orn.file, orn.ball) }) : cut;
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), ballMat);
-        ball.position.set(sgn * curbX, 0.56, -(PLAT_HALF + curbLen - 0.17));
-        ball.castShadow = true;
-        g.add(ball);
+        if (orn) {
+          // HUM-E17 石球連石座：面向鏡頭的貼片（同森林的樹），立在側擋石尾端
+          const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: ornamentTexture(orn.ball), alphaTest: 0.4 }));
+          const h = 0.46;
+          spr.center.set(0.5, 0.02);
+          spr.scale.set(h * ornAspect(orn.ball), h, 1);
+          spr.position.set(sgn * curbX, 0.4, -(PLAT_HALF + curbLen - 0.17));
+          g.add(spr);
+        } else {
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), cut);
+          ball.position.set(sgn * curbX, 0.56, -(PLAT_HALF + curbLen - 0.17));
+          ball.castShadow = true;
+          g.add(ball);
+        }
       }
       // 最下一階旁散幾顆小圓石，讓階梯「長進」泥土路
       for (const [px, pz, s] of [[-2.0, -2.05, 0.13], [-1.3, -2.15, 0.08], [1.6, -2.1, 0.11], [2.25, -1.95, 0.07], [0.4, -2.2, 0.06]]) {
@@ -308,9 +328,16 @@ export class PosternScene {
         const ly = Math.min(d.pierH - 0.45, 1.75);
         const lz = PIER_D / 2;
         if (orn) {
-          const lt = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.5), pf(new THREE.MeshLambertMaterial({ map: ornamentTexture(orn.file, orn.lanternFront), alphaTest: 0.3 })));
-          lt.position.set(x, ly, lz + 0.2);
-          g.add(lt);
+          // HUM-E17 提燈：面向鏡頭的貼片，壁板貼在方墩城內那面、吊臂伸向門口。
+          // 城內那面正對預設鏡頭（A 門）用「正面」；側面斜看（B 門）用「正側面」（吊臂長，看得出從牆面伸出來）
+          const key = faceOn ? orn.lanternFront : orn.lanternSide;
+          const flip = sgn > 0; // 右邊那根鏡像，吊臂一樣朝門口
+          const lh = faceOn ? 0.72 : 0.56;
+          const spr = new THREE.Sprite(pf(new THREE.SpriteMaterial({ map: ornamentTexture(key, flip), alphaTest: 0.3 })));
+          spr.center.set(flip ? 0.92 : 0.08, 0.62);
+          spr.scale.set(lh * ornAspect(key), lh, 1);
+          spr.position.set(x - sgn * 0.12, ly, lz + 0.08);
+          g.add(spr);
         } else {
           box(0.05, 0.05, 0.26, iron, x, ly + 0.2, lz + 0.13, g); // 壁架
           box(0.03, 0.12, 0.03, iron, x, ly + 0.14, lz + 0.24, g); // 吊鉤
@@ -342,7 +369,7 @@ export class PosternScene {
       const GAP = 0.012; // 拱石之間的細縫（弧度）
       for (let i = 0; i < VOUSSOIRS; i++) {
         const key = i === (VOUSSOIRS - 1) / 2;
-        const T = key ? ARCH_T + 0.12 : ARCH_T;
+        const T = key ? KEY_T : ARCH_T;
         const depth = key ? ARCH_DEPTH + 0.12 : ARCH_DEPTH;
         const t0 = Math.PI - (i / VOUSSOIRS) * Math.PI - GAP;
         const t1 = Math.PI - ((i + 1) / VOUSSOIRS) * Math.PI + GAP;
@@ -362,16 +389,35 @@ export class PosternScene {
         arch.add(m);
       }
       const apex = d.springH + d.rise;
-      // 拱心石金飾（兩面都有；城內那面上面再掛徽記小盾）
-      for (const sgn of [-1, 1]) {
-        const deco = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16), archGold);
-        deco.rotation.x = Math.PI / 2;
-        deco.position.set(0, apex + (ARCH_T + 0.12) * 0.72, sgn * ((ARCH_DEPTH + 0.12) / 2 + 0.015));
-        arch.add(deco);
+      const keyFace = (ARCH_DEPTH + 0.12) / 2;
+      if (orn) {
+        // HUM-E17 拱心石金飾（倒梯形石面＋金色太陽圓章）：貼在拱心石城內、城外兩面，倒梯形剛好對上楔形拱心石
+        const kTex = ornamentTexture(orn.keystone);
+        const kw = 0.8;
+        const kh = kw / ornAspect(orn.keystone);
+        for (const sgn of [-1, 1]) {
+          const kp = new THREE.Mesh(new THREE.PlaneGeometry(kw, kh), fm(new THREE.MeshLambertMaterial({ map: kTex, alphaTest: 0.4 })));
+          kp.position.set(0, apex + KEY_T / 2 + 0.01, sgn * (keyFace + 0.012));
+          if (sgn < 0) kp.rotation.y = Math.PI;
+          arch.add(kp);
+        }
+        // 王都徽記小盾：掛在拱心石下方（城內那面）
+        const ch = 0.46;
+        const crest = new THREE.Mesh(new THREE.PlaneGeometry(ch * ornAspect(orn.crest), ch), archCrest);
+        crest.position.set(0, apex - ch / 2 + 0.04, keyFace + 0.03);
+        arch.add(crest);
+      } else {
+        // 程式替代：拱心石金色圓飾（兩面）＋徽記小盾
+        for (const sgn of [-1, 1]) {
+          const deco = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16), archGold);
+          deco.rotation.x = Math.PI / 2;
+          deco.position.set(0, apex + KEY_T * 0.72, sgn * (keyFace + 0.015));
+          arch.add(deco);
+        }
+        const crest = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), archCrest);
+        crest.position.set(0, apex + 0.08, keyFace + 0.03);
+        arch.add(crest);
       }
-      const crest = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), archCrest);
-      crest.position.set(0, apex + 0.08, (ARCH_DEPTH + 0.12) / 2 + 0.03);
-      arch.add(crest);
       // 拱上牆（拱外緣比墩頂低的地方補牆磚，不然拱和方墩之間會空一塊）
       {
         const R = half + ARCH_T;

@@ -1,0 +1,17 @@
+{
+ "postern_crest": {
+  "aspect": 0.8483
+ },
+ "postern_lantern_front": {
+  "aspect": 0.6351
+ },
+ "postern_lantern_side": {
+  "aspect": 1.0026
+ },
+ "postern_keystone": {
+  "aspect": 1.1074
+ },
+ "postern_ball": {
+  "aspect": 0.7297
+ }
+}
