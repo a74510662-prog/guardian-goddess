@@ -1258,7 +1258,12 @@ export class Hud {
     const st = s.statue;
     const ratio = st.hp / st.maxHp;
     this.statueFill.style.width = `${ratio * 100}%`;
-    const boss = s.enemies.find((e) => e.boss && e.hp > 0);
+    // 2026-12-08 起 Boss 波三路各一隻：血條顯示離自己最近的那隻，名字後面標場上還有幾隻
+    const bosses = s.enemies.filter((e) => e.boss && e.hp > 0);
+    const me = s.heroes.find((x) => x.id === localHeroId);
+    const boss = me && bosses.length > 1
+      ? bosses.reduce((a, b) => (Math.hypot(a.x - me.x, a.y - me.y) <= Math.hypot(b.x - me.x, b.y - me.y) ? a : b))
+      : bosses[0];
     this.bossBar.style.display = boss ? '' : 'none';
     if (boss) {
       const br = boss.hp / boss.maxHp;
@@ -1266,7 +1271,7 @@ export class Hud {
       this.bossText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${Math.round(boss.maxHp)}`;
       // 半血以下：絕招「龍捲風」解放（血條變紅）
       const enraged = br < 0.5;
-      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（龍捲風解放）' : ''}`;
+      this.bossName.textContent = `${ENEMIES[boss.kind].name}${enraged ? '（龍捲風解放）' : ''}${bosses.length > 1 ? `　場上 ${bosses.length} 隻` : ''}`;
       this.bossBar.classList.toggle('enraged', enraged);
     }
     this.statueFill.classList.toggle('danger', ratio < 0.3);
@@ -1278,7 +1283,8 @@ export class Hud {
     // 下一波倒數：休息中看 phaseEndsAt；打怪中看「這波開始＋60 秒」（最後一波沒有下一波）
     const fighting = w.phase === 'spawning' || w.phase === 'clearing';
     const nextIdx = fighting ? w.index + 1 : w.index;
-    const nextAt = fighting ? (w.index < w.total - 1 ? w.waveStartTime + WAVE_TIME_LIMIT : NaN) : w.phaseEndsAt;
+    // 2026-12-08：Boss 在場時限時暫停（limitPaused 累計暫停秒數）
+    const nextAt = fighting ? (w.index < w.total - 1 ? w.waveStartTime + (w.limitPaused ?? 0) + WAVE_TIME_LIMIT : NaN) : w.phaseEndsAt;
     // 2026-12-04 使用者：「第 N / 10 波」後面顯示下一波倒數（打怪中 1 分鐘、提前清完 10 秒）
     if (Number.isFinite(nextAt) && w.phase !== 'victory' && w.phase !== 'defeat') {
       const sec = Math.max(0, Math.ceil(nextAt - s.time));
@@ -1289,11 +1295,11 @@ export class Hud {
       this.waveTimer.style.display = 'none';
     }
     if (fighting && Number.isFinite(nextAt)) {
-      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}`;
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}${bosses.length ? '（Boss 在場，倒數暫停）' : ''}`;
     }
     if (w.phase === 'prepare' || w.phase === 'break' || (fighting && Number.isFinite(nextAt))) {
       const left = Math.max(0, Math.ceil(nextAt - s.time));
-      if (!fighting) this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : '休息'}中，${left} 秒後敵軍來襲`;
+      if (!fighting) this.waveSub.textContent = `${w.phase === 'prepare' ? '準備' : w.prepBreak ? '整備' : '休息'}中，${left} 秒後敵軍來襲`;
       // 最後 5 秒：畫面中央大字倒數 5 4 3 2 1，倒數完由 waveStart 顯示「第 N 波」
       if (left > 5) this.lastCount = 0;
       if (left >= 1 && left <= 5 && left !== this.lastCount) {

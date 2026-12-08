@@ -61,9 +61,20 @@ function scaleCount(ctx: Ctx, n: number): number {
   return whole + (v > whole && random(ctx.s) < v - whole ? 1 : 0);
 }
 
+/** Boss 波（2026-12-08）：這次 Boss 波合計掉 bossReward.loot 件，由最後一隻倒下的 Boss 掉；
+ *  同一波還有別隻 Boss 活著、或還沒出場，就不掉。回傳 null＝不是 Boss 波的 Boss，照一般四層判定 */
+function bossWaveCount(ctx: Ctx, e: Enemy): number | null {
+  const br = e.bossReward;
+  if (!br) return null;
+  const s = ctx.s;
+  const others = s.enemies.some((o) => o !== e && o.boss && o.hp > 0 && o.bossReward?.wave === br.wave);
+  const pending = s.wave.index === br.wave && s.wave.queue.some((q) => q.boss);
+  return others || pending ? 0 : br.loot;
+}
+
 export function rollLoot(ctx: Ctx, e: Enemy, killer: Hero, time: number): void {
   const src = lootSource(e);
-  const n = scaleCount(ctx, dropCount(ctx, src, killer));
+  const n = scaleCount(ctx, bossWaveCount(ctx, e) ?? dropCount(ctx, src, killer));
   const rnd = () => random(ctx.s);
   // 困難起掉落特殊材料（強化、合成用）：系統未做，先預留（ctx.s.diff.specialMaterials）
   for (let i = 0; i < n; i++) {

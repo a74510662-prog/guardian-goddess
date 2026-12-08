@@ -597,7 +597,10 @@ export class Sound {
       // 介面與戰況
       case 'trade': if (ev.heroId === localHeroId) this.sfx(ev.ok ? 'SFX-UI-03' : 'SFX-UI-04', ev.ok ? 'buy' : 'deny'); break;
       // 第一波＝章節開場號角（2026-12-08），之後每波照舊
-      case 'waveStart': if (ev.index === 0) this.sfx('SFX-UI-11', 'wave'); else this.sfx('SFX-UI-07', 'wave'); break;
+      case 'waveStart':
+        // 2026-12-08 起 Boss 波不一定是最後一波：Boss 全倒後，下一波開始時換回一般戰鬥音樂（不在 Boss 倒下當下換，避免最後一波勝利時閃一下）
+        if (this.bossIds.size === 0 && this.mode === 'boss') this.setMusic('battle');
+        if (ev.index === 0) this.sfx('SFX-UI-11', 'wave'); else this.sfx('SFX-UI-07', 'wave'); break;
       case 'waveClear': this.sfx('SFX-UI-08', null); break;
       case 'victory': this.setMusic(null); this.sfx('SFX-UI-09', 'victory'); break;
       case 'defeat': this.setMusic(null); this.sfx('SFX-UI-10', 'defeat'); break;

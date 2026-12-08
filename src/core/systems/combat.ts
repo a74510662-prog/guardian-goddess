@@ -395,8 +395,10 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const lvMult = e.camp ? 1 + CAMP.perLevelReward * (e.camp.level - 1) : 1;
   // 難度獎勵（2026-12-07）：EXP、金幣乘難度倍率（普通 1＝×1）
   const dd = ctx.s.diff;
-  const baseGold = e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
-  const exp = Math.round((e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult)) * dd.expMult);
+  // Boss 波的 Boss（2026-12-08）：每隻照那一波的獎勵（waves.ts BOSS_WAVES_CH1）
+  const br = e.bossReward;
+  const baseGold = br ? br.gold : e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
+  const exp = Math.round((br ? br.exp : e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult)) * dd.expMult);
   const killer = findHero(ctx.s, killerId);
   // 掉落金幣倍率（場外金幣決定）×難度
   const gold = Math.round(baseGold * (killer?.goldMult ?? 1) * dd.goldMult);

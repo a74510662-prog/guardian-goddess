@@ -423,8 +423,10 @@ export interface Enemy extends Positioned {
   tauntBy: EntityId;
   /** 菁英：體型大、血多、打得痛 */
   elite: boolean;
-  /** Boss（每章最後一波的敵方英雄） */
+  /** Boss（Boss 波的敵方英雄；2026-12-08 起第 1 章第 5／10／15／20 波，三路各一隻） */
   boss: boolean;
+  /** Boss 波的 Boss：這隻的金錢、經驗，這一波合計掉幾件，屬於第幾波（0 起算；測試召喚的 Boss 沒有這欄，照 ENEMIES 舊數值） */
+  bossReward?: { gold: number; exp: number; loot: number; wave: number };
   /** 未受狂暴影響的攻擊力（Boss 用） */
   baseAtk: number;
   /** Boss 技能：旋風斧 */
@@ -636,6 +638,10 @@ export interface WaveState {
   phase: WavePhase;
   phaseEndsAt: number;
   waveStartTime: number;
+  /** 本波限時累計暫停了幾秒（2026-12-08 使用者：場上還有 Boss 時 70 秒限時暫停）；限時到＝waveStartTime＋limitPaused＋WAVE_TIME_LIMIT */
+  limitPaused?: number;
+  /** 目前的休息是 Boss 波後的固定整備時間（畫面顯示「整備中」用） */
+  prepBreak?: boolean;
   queue: SpawnEntry[];
   /** 測試模式：暫停出怪（不出新敵人、波次倒數停住） */
   spawnPaused?: boolean;

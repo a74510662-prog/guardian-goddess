@@ -390,12 +390,13 @@ export class MinimapPainter {
     g.stroke();
 
     // 敵人：紅點（菁英大一點、橘色）；野怪已經用據點縮圖表示，Boss 另外畫
-    let boss: (typeof s.enemies)[number] | undefined;
+    // 2026-12-08 起 Boss 波三路各一隻 → 每隻都畫
+    const bosses: (typeof s.enemies)[number][] = [];
     for (const e of s.enemies) {
       if (e.camp || e.hp <= 0) continue;
       if (!view.isFogVisible(e.x, e.y)) continue; // 地圖迷霧：霧裡的敵人不顯示
       if (e.boss) {
-        boss = e;
+        bosses.push(e);
         continue;
       }
       const big = e.elite || e.kind === 'earthElemental';
@@ -407,7 +408,7 @@ export class MinimapPainter {
       g.fill();
       g.stroke();
     }
-    if (boss) {
+    for (const boss of bosses) {
       const r = 10 * u + pulse * 1.2 * u;
       g.fillStyle = `rgba(255,40,20,${0.25 + pulse * 0.25})`;
       g.beginPath();

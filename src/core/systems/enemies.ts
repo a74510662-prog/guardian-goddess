@@ -18,11 +18,12 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   const def = ENEMIES[kind];
   const elite = !!entry.elite;
   const boss = !!entry.boss;
-  // Boss 的數值是直接設計給最後一波的，不再乘波次倍率
-  const hpMult = boss ? 1 : (wave?.hpMult ?? 1) * (elite ? ELITE.hp : 1);
-  const atkMult = boss ? 1 : (wave?.atkMult ?? 1) * (elite ? ELITE.atk : 1);
+  // Boss 的數值不乘波次倍率：Boss 波照那一波的 Boss 表（waves.ts BOSS_WAVES_CH1）；測試召喚的 Boss 照 ENEMIES 舊數值
+  const bw = boss && wave?.boss && wave.boss.kind === kind ? wave.boss : undefined;
+  const hpMult = boss ? (bw ? bw.hp / def.maxHp : 1) : (wave?.hpMult ?? 1) * (elite ? ELITE.hp : 1);
+  const atkMult = boss ? (bw ? bw.atk / def.atk : 1) : (wave?.atkMult ?? 1) * (elite ? ELITE.atk : 1);
   // 護甲：Boss／菁英／一般；生命上限乘護甲補償，沒破甲時難度不變
-  const baseArmor = boss ? (def.armor ?? ENEMY_ARMOR.boss) : elite ? Math.max(def.armor ?? 0, ELITE.armor) : (def.armor ?? ENEMY_ARMOR.normal);
+  const baseArmor = boss ? (bw?.armor ?? def.armor ?? ENEMY_ARMOR.boss) : elite ? Math.max(def.armor ?? 0, ELITE.armor) : (def.armor ?? ENEMY_ARMOR.normal);
   // 難度（2026-12-07）：生命上限、攻擊、護甲、魔法防禦同一倍率；護甲補償用基礎護甲算（難度加的防禦是真的變硬）。
   // 魔法防禦基礎值＝護甲，所以法術方也被同一個補償抵銷（見 data/enemies.ts enemyDefense）
   const dm = s.diff.enemyMult;
@@ -49,6 +50,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   };
   e.speedBase = e.speed;
   if (boss) e.bossState = newBossState(s.time);
+  if (bw) e.bossReward = { gold: bw.gold, exp: bw.exp, loot: bw.loot, wave: s.wave.index };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
   if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name });
