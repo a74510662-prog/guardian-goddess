@@ -630,6 +630,8 @@ export interface SpawnEntry {
   gate: number;
   elite?: boolean;
   boss?: boolean;
+  /** 最後一波小怪清完才出場的 Boss（最終決戰） */
+  final?: boolean;
 }
 
 export interface WaveState {
@@ -645,6 +647,9 @@ export interface WaveState {
   queue: SpawnEntry[];
   /** 測試模式：暫停出怪（不出新敵人、波次倒數停住） */
   spawnPaused?: boolean;
+  /** 最後一波（小怪清完才出 Boss）：'waiting'＝等小怪清完；'pending'＝小怪已清完、finalBossAt 時出 Boss；'spawned'＝Boss 已出場 */
+  finalBoss?: 'waiting' | 'pending' | 'spawned';
+  finalBossAt?: number;
   /** 測試模式：等著召喚的 Boss 數量（下一步由波次系統生出來，因為要用到地圖） */
   testBosses?: number;
 }
@@ -715,7 +720,9 @@ export type GameEvent =
   | { type: 'shieldTaunt'; time: number; heroId: EntityId; x: number; y: number; radius: number; duration: number; count: number }
   | { type: 'guardianAttack'; time: number; projectileId: EntityId; targetId: EntityId }
   | { type: 'explode'; time: number; x: number; y: number; kind: ProjectileKind; /** 發射者（畫面用：祭司的聖光彈與女神的分開畫） */ ownerId?: EntityId }
-  | { type: 'bossSpawn'; time: number; enemyId: EntityId; name: string }
+  | { type: 'bossSpawn'; time: number; enemyId: EntityId; name: string; final?: boolean }
+  /** 最後一波小怪清完，at 秒後 Boss 出場（最終決戰預告） */
+  | { type: 'finalBossIncoming'; time: number; at: number }
   | { type: 'bossSpin'; time: number; enemyId: EntityId; radius: number; duration: number }
   /** Boss 出招預警：地上顯示範圍（圓形），until 時出手 */
   | { type: 'bossWarn'; time: number; enemyId: EntityId; x: number; y: number; radius: number; until: number; follow: boolean; skill: 'throw' | 'chain' | 'jump' | 'tornado' }

@@ -1,6 +1,6 @@
 import type { MapDef } from '../data/map';
 import { DT } from '../constants';
-import { BREAK_SECONDS, LANE_MID, WAVE_TIME_LIMIT, buildSpawnQueue, type WaveDef } from '../data/waves';
+import { BREAK_SECONDS, FINAL_BOSS_DELAY, LANE_MID, WAVE_TIME_LIMIT, buildSpawnQueue, type WaveDef } from '../data/waves';
 import type { Ctx } from './combat';
 import { spawnEnemy } from './enemies';
 
@@ -39,9 +39,25 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
       if (w.queue.length === 0) w.phase = 'clearing';
       break;
     }
-    case 'clearing':
+    case 'clearing': {
       if (timeUp(ctx, waves)) break;
-      if (s.enemies.every((e) => e.hp <= 0 || e.camp)) {
+      const allClear = s.enemies.every((e) => e.hp <= 0 || e.camp);
+      // 2026-12-08 使用者：最後一波先出小怪，小怪全部清完、緩衝 FINAL_BOSS_DELAY 秒後三路同時出 Boss
+      const fb = waves[w.index].boss;
+      if (fb?.afterMinions && w.finalBoss !== 'spawned') {
+        if (w.finalBoss !== 'pending') {
+          if (allClear) {
+            w.finalBoss = 'pending';
+            w.finalBossAt = now + FINAL_BOSS_DELAY;
+            ctx.events.push({ type: 'finalBossIncoming', time: now, at: w.finalBossAt });
+          }
+        } else if (now >= (w.finalBossAt ?? now)) {
+          w.finalBoss = 'spawned';
+          for (const a of fb.appear) spawnEnemy(ctx, map, { at: 0, kind: fb.kind, gate: a.gate, boss: true, final: true }, waves[w.index]);
+        }
+        break;
+      }
+      if (allClear) {
         ctx.events.push({ type: 'waveClear', time: now, index: w.index });
         if (w.index >= w.total - 1) {
           w.phase = 'victory';
@@ -56,6 +72,7 @@ export function updateWaves(ctx: Ctx, map: MapDef, waves: WaveDef[]): void {
         }
       }
       break;
+    }
     default:
       break;
   }
@@ -84,6 +101,8 @@ function startWave(ctx: Ctx, waves: WaveDef[]): void {
   w.waveStartTime = ctx.s.time;
   w.limitPaused = 0;
   w.prepBreak = false;
+  w.finalBoss = waves[w.index].boss?.afterMinions ? 'waiting' : undefined;
+  w.finalBossAt = undefined;
   w.queue = buildSpawnQueue(waves[w.index]);
   ctx.events.push({ type: 'waveStart', time: ctx.s.time, index: w.index, total: w.total });
 }

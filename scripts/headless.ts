@@ -273,6 +273,7 @@ while (tick < 20 * 60 * 45) {
     if (ev.type === 'heroStun') bossStat.stun = (bossStat.stun ?? 0) + 1;
     if (ev.type === 'heroDown' && s.enemies.some((e) => e.boss)) bossStat.downs = (bossStat.downs ?? 0) + 1;
     if (ev.type === 'damage' && ev.targetKind === 'hero' && /^boss|bleed|orcBerserker/.test(ev.skill)) bossDmg[ev.skill] = (bossDmg[ev.skill] ?? 0) + ev.amount;
+    if (ev.type === 'finalBossIncoming') waveLog.push(`t=${ev.time.toFixed(1)} 最後一波小怪清完，t=${ev.at.toFixed(1)} 出 Boss 神像=${s.statue.hp}`);
     if (ev.type === 'bossSpawn') {
       const b = s.enemies.find((e) => e.id === ev.enemyId);
       waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現（${['上', '中', '下'][b?.lane ?? 1]}路 血${b?.maxHp} 攻${b?.atk}） 神像=${s.statue.hp}`);

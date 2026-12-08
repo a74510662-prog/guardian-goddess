@@ -27,6 +27,8 @@ export interface BossWaveDef {
   loot: number;
   /** 三路依序出場 */
   appear: BossAppear[];
+  /** 2026-12-08 使用者：最後一波改成先出小怪、小怪全部清完（等 FINAL_BOSS_DELAY 秒）才三路同時出 Boss；appear 的時間比例不用 */
+  afterMinions?: boolean;
 }
 
 export interface WaveDef {
@@ -55,6 +57,8 @@ export const BREAK_SECONDS = 20;
 export const WAVE_TIME_LIMIT = 70;
 /** 2026-12-08 使用者：第 5／10／15 波（Boss 波）打完固定 30 秒整備時間 */
 export const BOSS_PREP_SECONDS = 30;
+/** 2026-12-08 使用者：第 20 波小怪清完後，緩衝幾秒才出 Boss（2～3 秒） */
+export const FINAL_BOSS_DELAY = 2.5;
 
 /** 路的索引（map.lanes）：0 上路、1 中路、2 下路。測試召喚的 Boss 走中路 */
 export const GATE_TOP = 0;
@@ -108,7 +112,7 @@ export const BOSS_WAVES_CH1: Record<number, BossWaveDef> = {
   5: { planned: '獸人戰士', kind: 'orcBerserker', hp: 6000, atk: 25, armor: 40, ...bossReward(1), loot: 1, appear: BOSS_APPEAR },
   10: { planned: '祖靈薩滿', kind: 'orcBerserker', hp: 9000, atk: 25, armor: 40, ...bossReward(2), loot: 1, appear: BOSS_APPEAR },
   15: { planned: '咒幻師', kind: 'orcBerserker', hp: 14000, atk: 35, armor: 40, ...bossReward(3), loot: 1, appear: BOSS_APPEAR },
-  20: { planned: '鐵皮酋長', kind: 'orcBerserker', hp: 22000, atk: 45, armor: 60, ...bossReward(4), loot: 2, appear: BOSS_APPEAR },
+  20: { planned: '鐵皮酋長', kind: 'orcBerserker', hp: 22000, atk: 45, armor: 60, ...bossReward(4), loot: 2, appear: BOSS_APPEAR, afterMinions: true },
 };
 
 /** 第 n 波（1 起算）的敵人組成 */
@@ -182,7 +186,7 @@ export function buildSpawnQueue(def: WaveDef): SpawnEntry[] {
     const base = def.spawnDuration * (ne === 1 ? 0.5 : 0.2 + (0.6 * k) / (ne - 1));
     def.gates.forEach((gate, gi) => out.push({ at: base + gi * 1.5, kind: 'orcGrunt', gate, elite: true }));
   }
-  // Boss：三路依序出場（上 15%、中 40%、下 65%）
-  if (def.boss) for (const a of def.boss.appear) out.push({ at: def.spawnDuration * a.frac, kind: def.boss.kind, gate: a.gate, boss: true });
+  // Boss：三路依序出場（上 15%、中 40%、下 65%）；最後一波（afterMinions）改由 systems/waves.ts 在小怪清完後出
+  if (def.boss && !def.boss.afterMinions) for (const a of def.boss.appear) out.push({ at: def.spawnDuration * a.frac, kind: def.boss.kind, gate: a.gate, boss: true });
   return out.sort((x, y) => x.at - y.at);
 }

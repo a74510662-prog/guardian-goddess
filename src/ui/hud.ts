@@ -409,6 +409,8 @@ export class Hud {
   private mapWrap!: HTMLDivElement;
   private readonly statueAlarm: HTMLDivElement;
   private bannerUntil = 0;
+  /** 最後一波三隻 Boss 同時出場，「最終決戰」字樣只播一次 */
+  private finalBannerAt = -99;
   /** 波次倒數：大數字與上一次顯示的秒數 */
   private countdown!: HTMLDivElement;
   private lastCount = 0;
@@ -1243,7 +1245,14 @@ export class Hud {
         if (ev.heroId === localHeroId) this.showBanner('<div class="b-big down">你倒下了</div>', now, 1.6);
         break;
       case 'bossSpawn':
-        this.showBanner(`<div class="b-small">敵方英雄出現</div><div class="b-big boss">${ev.name}</div>`, now, 2.6);
+        // 最後一波三路同時出場：只顯示一次「最終決戰」（三隻同一 tick，後兩隻不重播動畫）
+        if (ev.final) {
+          if (now - this.finalBannerAt > 1) this.showBanner(`<div class="b-small">最終決戰</div><div class="b-big boss">${ev.name} ×3</div><div class="b-small">三路同時來襲！</div>`, now, 3.2);
+          this.finalBannerAt = now;
+        } else this.showBanner(`<div class="b-small">敵方英雄出現</div><div class="b-big boss">${ev.name}</div>`, now, 2.6);
+        break;
+      case 'finalBossIncoming':
+        this.showBanner(`<div class="b-big">小怪全滅！</div><div class="b-small">最終決戰即將開始</div>`, now, Math.max(1.5, ev.at - ev.time));
         break;
       case 'levelUp':
         if (ev.heroId === localHeroId) this.showBanner(`<div class="b-big levelup">升級！Lv ${ev.level}</div><div class="b-small">獲得 1 技能點，按 K 或點配點按鈕分配</div>`, now, 1.6);
@@ -1315,7 +1324,12 @@ export class Hud {
       this.countdown.classList.remove('tick');
     }
     if (fighting && !Number.isFinite(nextAt)) {
-      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}`;
+      // 最後一波：小怪清完才出 Boss（2026-12-08）
+      const fb = w.finalBoss;
+      const left = s.enemies.filter((e) => !e.camp).length + w.queue.length;
+      this.waveSub.textContent = fb === 'pending' ? `最終決戰 ${Math.max(0, Math.ceil((w.finalBossAt ?? s.time) - s.time))} 秒後開始`
+        : fb === 'spawned' ? `最終決戰　剩餘敵人 ${left}`
+        : `剩餘敵人 ${left}${fb === 'waiting' ? '（清完後 Boss 出場）' : ''}`;
     } else if (!fighting && w.phase !== 'prepare' && w.phase !== 'break') {
       this.waveSub.textContent = '';
     }

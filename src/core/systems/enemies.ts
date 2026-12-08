@@ -53,7 +53,7 @@ export function spawnEnemy(ctx: Ctx, map: MapDef, entry: SpawnEntry, wave?: Wave
   if (bw) e.bossReward = { gold: bw.gold, exp: bw.exp, loot: bw.loot, wave: s.wave.index };
   s.enemies.push(e);
   ctx.events.push({ type: 'enemySpawn', time: s.time, enemyId: e.id });
-  if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name });
+  if (boss) ctx.events.push({ type: 'bossSpawn', time: s.time, enemyId: e.id, name: def.name, final: !!entry.final });
 }
 
 function nearestAliveHero(heroes: Hero[], x: number, y: number, range: number): Hero | undefined {

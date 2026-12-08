@@ -577,6 +577,8 @@ export class Sound {
       case 'statueRepair': case 'bless': case 'statueRegenUp': this.sfx('SFX-GOD-03', 'heal'); break;
       // Boss
       case 'bossSpawn': this.bossIds.add(ev.enemyId); this.sfx('SFX-BOSS-01', 'bossSpawn'); this.setMusic('boss'); break;
+      // 最後一波小怪清完：號角預告最終決戰，接著 bossSpawn 換 Boss 音樂（2026-12-08）
+      case 'finalBossIncoming': this.sfx('SFX-UI-11', 'wave'); break;
       case 'bossWarn': this.sfx('SFX-BOSS-02', 'bossWarn'); break;
       case 'bossThrow': this.sfx('SFX-BOSS-04', 'swing', ev.fx, ev.fy); break;
       case 'bossAxeLand': this.sfx('SFX-BOSS-05', 'thud', L.x, L.y); break;

@@ -2970,6 +2970,7 @@ export class GameView {
         break;
       case 'waveStart':
       case 'waveClear':
+      case 'finalBossIncoming':
       case 'victory':
       case 'defeat':
       case 'heroDown':

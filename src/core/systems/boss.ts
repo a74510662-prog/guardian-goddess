@@ -11,7 +11,7 @@ import { dist } from '../math';
 import { random } from '../rng';
 import type { MapDef } from '../data/map';
 import type { BossState, Enemy, Hero } from '../types';
-import { damageHero, damageStatue, rollDamage, statusDuration, type Ctx } from './combat';
+import { damageHero, rollDamage, statusDuration, type Ctx } from './combat';
 import { whirlUnstoppable } from './talent-fx';
 
 export function newBossState(now: number): BossState {
@@ -65,16 +65,18 @@ function moveToward(e: Enemy, tx: number, ty: number, speed: number): boolean {
   return step >= d - 1e-6;
 }
 
-/** 圓形範圍內的英雄（與女神）各受一次傷害 */
-function hitArea(ctx: Ctx, e: Enemy, x: number, y: number, r: number, mult: number, skill: string, hitStatue = true): Hero[] {
+/**
+ * 圓形範圍內的英雄各受一次傷害。
+ * 2026-12-08 使用者：Boss 的範圍招式（鎖鏈斧、跳砍、龍捲風、丟斧落地區）不傷女神；
+ * 英雄都倒下後 Boss 不放招、直接鎖定女神普攻（enemies.ts），那時照常可以打女神。
+ */
+function hitArea(ctx: Ctx, e: Enemy, x: number, y: number, r: number, mult: number, skill: string): Hero[] {
   const now = ctx.s.time;
   const hit: Hero[] = [];
   for (const h of ctx.s.heroes) {
     if (!h.alive || dist(x, y, h.x, h.y) - h.radius > r) continue;
     if (damageHero(ctx, h, rollDamage(ctx, e.atk, mult, false).amount, now, skill, 'boss')) hit.push(h);
   }
-  const st = ctx.s.statue;
-  if (hitStatue && dist(x, y, st.x, st.y) - st.radius <= r) damageStatue(ctx, rollDamage(ctx, e.atk, mult, false).amount, now, skill);
   return hit;
 }
 
@@ -115,11 +117,11 @@ function updateAxe(ctx: Ctx, e: Enemy, b: BossState): void {
   if (!a.landed && now >= a.landAt) {
     a.landed = true;
     ctx.events.push({ type: 'bossAxeLand', time: now, enemyId: e.id, x: a.x, y: a.y, radius: BOSS.axeRadius, until: a.until });
-    hitArea(ctx, e, a.x, a.y, BOSS.throwHitRadius, BOSS.throwMult, 'bossThrow', false);
+    hitArea(ctx, e, a.x, a.y, BOSS.throwHitRadius, BOSS.throwMult, 'bossThrow');
   }
   if (now >= a.landAt && now >= a.tickAt) {
     a.tickAt = now + BOSS.axeTick;
-    hitArea(ctx, e, a.x, a.y, BOSS.axeRadius, BOSS.axeMult, 'bossAxeZone', false);
+    hitArea(ctx, e, a.x, a.y, BOSS.axeRadius, BOSS.axeMult, 'bossAxeZone');
   }
 }
 
