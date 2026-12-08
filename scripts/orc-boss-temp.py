@@ -1,8 +1,5 @@
-# 第 10／15 波 Boss（祖靈薩滿、咒幻師）暫代圖（2026-12-08）：python scripts/orc-boss-temp.py
-# 批次029 動作圖還沒出圖 → 先用立繪定稿做單張 billboard，定稿後換成動作圖（manifest.ts 換網址＋格數即可）。
-#   ORC-H02     祖靈薩滿立繪（白底）       → packs/orc/heroes/orc_shaman_idle.webp
-#   ORC-H03     咒幻師立繪（白底）         → packs/orc/heroes/orc_hexer_idle.webp
-#   ORC-H03-W1  夜影狼立繪（白底）         → packs/orc/heroes/orc_hexer_wolf.webp
+# 第 10 波 Boss 祖靈薩滿的血魄圖騰暫代圖（2026-12-08）：python scripts/orc-boss-temp.py
+# （薩滿、咒幻師、夜影狼本體已換成批次029 動作圖，見 scripts/batch029-031.py；這裡只剩圖騰）
 #   血魄圖騰（敵人版）：ORC-H02 法杖頂的面具＋程式畫的木樁、紅色染色 → packs/orc/heroes/orc_blood_totem.webp
 # 印出的比例要抄進 manifest.ts。
 import os
@@ -42,10 +39,6 @@ def save(im, name, height=560):
     im.save(os.path.join(DST, name), 'WEBP', quality=90)
     print(f'{name}: {w}x{height} 寬高比 {w / height:.3f}')
 
-
-save(crop(cutout('獸人/英雄/祖靈薩滿/ORC-H02.png')), 'orc_shaman_idle.webp')
-save(crop(cutout('獸人/英雄/咒幻師/ORC-H03.png')), 'orc_hexer_idle.webp')
-save(crop(cutout('獸人/英雄/咒幻師/ORC-H03-W1.png')), 'orc_hexer_wolf.webp', 400)
 
 # 血魄圖騰：取薩滿法杖頂端的面具（x 815～1080、y 20～470），下面程式畫木樁，整體偏血紅
 sh = cutout('獸人/英雄/祖靈薩滿/ORC-H02.png')

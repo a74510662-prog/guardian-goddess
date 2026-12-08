@@ -6,8 +6,8 @@ import { FLASH_GAIN } from './fx-settings';
 /** 角色動作：待機、走路、攻擊、施法（之後可再加受擊、死亡……） */
 /** 'throw'～'death' 是 Boss 獸人戰士專用（批次006） */
 export type UnitAnim = 'idle' | 'walk' | 'attack' | 'cast' | 'roll' | 'throw' | 'chain' | 'jump' | 'spin' | 'pickup' | 'death' | 'spinStart' | 'walkBack' | 'idleBack' | 'ult'
-  /** 第二形態（咒幻師的夜影狼，2026-12-08） */
-  | 'form2';
+  /** 祖靈薩滿／咒幻師／夜影狼的招式動作（批次029，2026-12-08） */
+  | 'tide' | 'link' | 'totem' | 'revive' | 'frenzy' | 'shift' | 'howl';
 
 export interface LoadedSprite {
   asset: SpriteAsset;
@@ -125,10 +125,12 @@ export class BillboardUnit {
   readonly sprite: LoadedSprite;
   /** 動作圖（橫向多格）：走路、攻擊、施法…… */
   private readonly sheets: Partial<Record<UnitAnim, LoadedSprite>> = {};
-  private showing: UnitAnim = 'idle';
+  /** 目前顯示的那張圖（換圖時才重設幾何與貼圖） */
+  private showing: LoadedSprite;
 
   constructor(key: SpriteKey, shadowTex: THREE.Texture) {
     this.sprite = getSprite(key);
+    this.showing = this.sprite;
     this.material = createBillboardMaterial(this.sprite.texture);
     this.material.uniforms.frames.value = this.sprite.asset.frames ?? 1;
     this.body = new THREE.Mesh(this.sprite.geometry, this.material);
@@ -172,11 +174,11 @@ export class BillboardUnit {
 
   /** 換成某個動作圖的第 frame 格；沒有那張圖就顯示待機圖 */
   show(anim: UnitAnim, frame: number): void {
-    const want = anim !== 'idle' && this.sheets[anim] ? anim : 'idle';
-    const s = want === 'idle' ? this.sprite : this.sheets[want]!;
+    // 待機也可以被 setSheets({ idle }) 換掉（咒幻師變成夜影狼後整組動作都換，2026-12-08）
+    const s = (anim !== 'idle' && this.sheets[anim]) || this.sheets.idle || this.sprite;
     const m = this.material.uniforms;
-    if (want !== this.showing) {
-      this.showing = want;
+    if (s !== this.showing) {
+      this.showing = s;
       this.body.geometry = s.geometry;
       m.map.value = s.texture;
       m.frames.value = s.asset.frames ?? 1;
@@ -208,7 +210,7 @@ export class BillboardUnit {
 
   /** 實際會顯示的那張圖的格數（沒有該動作圖就是待機圖的格數） */
   private framesOf(anim: UnitAnim): number {
-    const s = anim !== 'idle' && this.sheets[anim] ? this.sheets[anim]! : this.sprite;
+    const s = (anim !== 'idle' && this.sheets[anim]) || this.sheets.idle || this.sprite;
     return s.asset.frames ?? 1;
   }
 

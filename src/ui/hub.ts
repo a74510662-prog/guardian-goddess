@@ -30,6 +30,7 @@ import { qClass, stackTooltip } from './item-text';
 import type { SettingsPanel } from './settings-panel';
 import { autoSkillPanel, loadAutoSkill } from './auto-skill-panel';
 import { MENU_ICON, cmdIcon, lockIcon } from './ui-icons';
+import { idleAnimAttrs, startIdleAnims } from './idle-anim';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
@@ -287,6 +288,7 @@ export class Hub {
     page.className = `hub-page hub-${this.page}`;
     page.innerHTML = this.pageHtml(this.page, hero);
     this.body.appendChild(page);
+    startIdleAnims();
   }
 
   private pageHtml(p: HubPage, hero: HeroKind): string {
@@ -308,7 +310,7 @@ export class Hub {
     return list.map((k, i) => `
       <button type="button" class="hub-card${k === sel ? ' on' : ''}" data-hero="${k}" title="${i + 1}">
         <span class="hub-badge">${outerBadge(save, k)}</span>
-        <span class="hub-card-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></span>
+        <span class="hub-card-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"${idleAnimAttrs(heroSkin(k, save.skins[k]).sprite, i * 1.7)}></span>
         <span class="hub-card-name">${esc(heroName(save, k))}</span>
         <span class="hub-card-job">${HEROES[k].name}</span>
       </button>`).join('');
@@ -413,7 +415,7 @@ export class Hub {
     return `
       <div class="hub-ov">
         <div class="hub-box hub-ov-left">
-          <div class="hub-ov-img" style="${spriteThumbCss(heroSkin(hero, save.skins[hero]).sprite)}"></div>
+          <div class="hub-ov-img" style="${spriteThumbCss(heroSkin(hero, save.skins[hero]).sprite)}"${idleAnimAttrs(heroSkin(hero, save.skins[hero]).sprite)}></div>
           <div class="hub-ov-name">${esc(heroName(save, hero))}</div>
           <div class="hub-ov-job">${def.name}・${def.title}</div>
           <div class="hub-ov-lv">場外等級 <b>${outer.lv}</b><small> / ${OUTER_MAX_LEVEL}</small></div>

@@ -23,8 +23,10 @@ export const SPRITES = {
   // 人類模組包
   fireMage: { url: packUrl('human', 'heroes', 'fire_mage.svg'), height: 2.0, footY: 0.06, shadow: 0.55 },
   // AI 畫圖（GPT）去背版：目前的預設外觀
-  fireMagePainted: { url: packUrl('human', 'heroes', 'fire_mage_painted.webp'), height: 2.4, footY: 0.04, shadow: 0.6 },
-  knightLeon: { url: packUrl('human', 'heroes', 'knight_leon.webp'), height: 2.6, footY: 0.04, shadow: 0.75 },
+  // 正面待機 6 格（批次031 HUM-H01-A6／HUM-H02-A9，scripts/batch029-031.py 切；選角縮圖＝第 1 格 *_thumb.webp）。
+  // 舊的單張立繪 fire_mage_painted.webp／knight_leon.webp 留作備用
+  fireMagePainted: { url: packUrl('human', 'heroes', 'fire_mage_idle.webp'), height: 2.439, footY: 0.04, shadow: 0.6, frames: 6 },
+  knightLeon: { url: packUrl('human', 'heroes', 'knight_leon_idle.webp'), height: 2.694, footY: 0.04, shadow: 0.75, frames: 6 },
   // 走路 4 格（AI 畫圖，scripts/walk-sheet.py 切格對齊）；height 依角色在圖中佔的比例換算，和待機圖一樣大
   fireMagePaintedWalk: { url: packUrl('human', 'heroes', 'fire_mage_painted_walk.webp'), height: 2.4, footY: 0.04, shadow: 0.6, frames: 4 },
   knightLeonWalk: { url: packUrl('human', 'heroes', 'knight_leon_walk.webp'), height: 3.22, footY: 0.04, shadow: 0.75, frames: 4 },
@@ -37,8 +39,8 @@ export const SPRITES = {
   knightLeonWwSpin: { url: packUrl('human', 'heroes', 'knight_leon_ww_spin.webp'), height: 4.0, footY: 0.04, shadow: 0.75, frames: 8 },
   knightLeonCast: { url: packUrl('human', 'heroes', 'knight_leon_cast.webp'), height: 3.0, footY: 0.04, shadow: 0.75, frames: 4 },
   // 弓箭手（GPT 黑底 6 格長條，scripts/action-sheet.py 黑底模式切；身體約 2.2 公尺，各動作同比例）
-  /** 弓箭手待機 4 格（批次003 HUM-H03-A1）；喝藥水、翻滾各 4 格 */
-  archer: { url: packUrl('human', 'heroes', 'archer_idle.webp'), height: 2.46, footY: 0.04, shadow: 0.6, frames: 4 },
+  /** 弓箭手正面待機 6 格（批次031 HUM-H03-A3，取代批次003 的 4 格＝archer_idle_old4.webp）；喝藥水、翻滾各 4 格 */
+  archer: { url: packUrl('human', 'heroes', 'archer_idle.webp'), height: 2.439, footY: 0.04, shadow: 0.6, frames: 6 },
   archerPotion: { url: packUrl('human', 'heroes', 'archer_potion.webp'), height: 2.45, footY: 0.04, shadow: 0.6, frames: 4 },
   archerRoll: { url: packUrl('human', 'heroes', 'archer_roll.webp'), height: 2.78, footY: 0.04, shadow: 0.6, frames: 4 },
   archerWalk: { url: packUrl('human', 'heroes', 'archer_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 6 },
@@ -46,8 +48,8 @@ export const SPRITES = {
   archerDeath: { url: packUrl('human', 'heroes', 'archer_death.webp'), height: 2.43, footY: 0.04, shadow: 0.6, frames: 6 },
   // 祭司・米拉（批次015 HUM-H04-A1～A3，洋紅底 action-sheet.py 切，見 scripts/priest-sheets.sh）
   // height 以「頭頂到腳底」和待機圖一樣高換算（約 2.1 公尺，含法杖頂 2.2，和其他英雄相近）
-  /** 待機 4 格；選角縮圖 priest_thumb.webp 是待機第 1 格（同其他英雄） */
-  priest: { url: packUrl('human', 'heroes', 'priest_idle.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 4 },
+  /** 正面待機 6 格（批次031 HUM-H04-A4，取代批次015 的 4 格＝priest_idle_old4.webp）；選角縮圖 priest_thumb.webp 是待機第 1 格 */
+  priest: { url: packUrl('human', 'heroes', 'priest_idle.webp'), height: 2.383, footY: 0.04, shadow: 0.55, frames: 6 },
   priestWalk: { url: packUrl('human', 'heroes', 'priest_walk.webp'), height: 2.4, footY: 0.04, shadow: 0.55, frames: 6 },
   /** 普攻・聖光彈 6 格 */
   priestAttack: { url: packUrl('human', 'heroes', 'priest_attack.webp'), height: 2.43, footY: 0.04, shadow: 0.55, frames: 6 },
@@ -92,12 +94,37 @@ export const SPRITES = {
   orcWarriorSpin: { url: packUrl('orc', 'heroes', 'orc_warrior_spin.webp'), height: 5.25, footY: 0.04, shadow: 0.9, frames: 4 },
   orcWarriorPickup: { url: packUrl('orc', 'heroes', 'orc_warrior_pickup.webp'), height: 6.73, footY: 0.04, shadow: 0.9, frames: 4 },
   orcWarriorDeath: { url: packUrl('orc', 'heroes', 'orc_warrior_death.webp'), height: 6.45, footY: 0.04, shadow: 0.9, frames: 4 },
-  // 第 10 波 Boss 祖靈薩滿、第 15 波 Boss 咒幻師（2026-12-08）：批次029 動作圖還沒出圖，先用立繪定稿 ORC-H02／ORC-H03／ORC-H03-W1
-  // 去背做成單張 billboard（scripts/orc-boss-temp.py）。批次029 定稿後：換成動作總表網址＋frames，再在 view.ts ENEMY_ANIMS 加 walk／attack／death
-  orcShaman: { url: packUrl('orc', 'heroes', 'orc_shaman_idle.webp'), height: 4.2, footY: 0.01, shadow: 0.9 },
-  orcHexer: { url: packUrl('orc', 'heroes', 'orc_hexer_idle.webp'), height: 4.0, footY: 0.01, shadow: 0.9 },
-  /** 咒幻師半血後永久的夜影狼形態（暫代：立繪單張） */
-  orcHexerWolf: { url: packUrl('orc', 'heroes', 'orc_hexer_wolf.webp'), height: 2.9, footY: 0.02, shadow: 1.3 },
+  // 第 10 波 Boss 祖靈薩滿、第 15 波 Boss 咒幻師（批次029 ORC-H02-A1～A4、ORC-H03-A1～A3、ORC-H03-W1-A1～A2，
+  // scripts/batch029-031.py 切；height＝每格世界高度，同一角色各動作同比例：薩滿站姿約 4.1、咒幻師駝背約 3.6、夜影狼約 2.9 公尺）
+  orcShaman: { url: packUrl('orc', 'heroes', 'orc_shaman_idle.webp'), height: 4.473, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcShamanWalk: { url: packUrl('orc', 'heroes', 'orc_shaman_walk.webp'), height: 4.293, footY: 0.04, shadow: 0.9, frames: 6 },
+  /** 普攻・魂體轉換 6 格 */
+  orcShamanAttack: { url: packUrl('orc', 'heroes', 'orc_shaman_attack.webp'), height: 4.611, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcShamanTide: { url: packUrl('orc', 'heroes', 'orc_shaman_tide.webp'), height: 4.79, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanLink: { url: packUrl('orc', 'heroes', 'orc_shaman_link.webp'), height: 4.638, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanTotem: { url: packUrl('orc', 'heroes', 'orc_shaman_totem.webp'), height: 4.638, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanRevive: { url: packUrl('orc', 'heroes', 'orc_shaman_revive.webp'), height: 5.288, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanDeath: { url: packUrl('orc', 'heroes', 'orc_shaman_death.webp'), height: 4.166, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanBackWalk: { url: packUrl('orc', 'heroes', 'orc_shaman_back_walk.webp'), height: 4.584, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcShamanBackIdle: { url: packUrl('orc', 'heroes', 'orc_shaman_back_idle.webp'), height: 4.509, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcHexer: { url: packUrl('orc', 'heroes', 'orc_hexer_idle.webp'), height: 4.008, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcHexerWalk: { url: packUrl('orc', 'heroes', 'orc_hexer_walk.webp'), height: 3.984, footY: 0.04, shadow: 0.9, frames: 6 },
+  /** 普攻・靈魂奉獻 6 格（詛咒也用這張） */
+  orcHexerAttack: { url: packUrl('orc', 'heroes', 'orc_hexer_attack.webp'), height: 3.996, footY: 0.04, shadow: 0.9, frames: 6 },
+  orcHexerFrenzy: { url: packUrl('orc', 'heroes', 'orc_hexer_frenzy.webp'), height: 5.136, footY: 0.04, shadow: 0.9, frames: 4 },
+  /** 變身前段 4 格（人形 → 開始獸化），播完接變身煙霧、換成夜影狼 */
+  orcHexerShift: { url: packUrl('orc', 'heroes', 'orc_hexer_shift.webp'), height: 4.716, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcHexerDeath: { url: packUrl('orc', 'heroes', 'orc_hexer_death.webp'), height: 4.812, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcHexerBackWalk: { url: packUrl('orc', 'heroes', 'orc_hexer_back_walk.webp'), height: 4.191, footY: 0.04, shadow: 0.9, frames: 4 },
+  orcHexerBackIdle: { url: packUrl('orc', 'heroes', 'orc_hexer_back_idle.webp'), height: 3.927, footY: 0.04, shadow: 0.9, frames: 4 },
+  /** 咒幻師半血後永久的夜影狼形態（整組動作換掉；view.ts WOLF_ANIMS） */
+  orcWolfIdle: { url: packUrl('orc', 'heroes', 'orc_wolf_idle.webp'), height: 5.286, footY: 0.04, shadow: 1.3, frames: 4 },
+  orcWolfRun: { url: packUrl('orc', 'heroes', 'orc_wolf_run.webp'), height: 8.293, footY: 0.04, shadow: 1.3, frames: 6 },
+  orcWolfClaw: { url: packUrl('orc', 'heroes', 'orc_wolf_claw.webp'), height: 7.551, footY: 0.04, shadow: 1.3, frames: 6 },
+  /** 倒地 4 格；第 1 格是仰頭長嚎，月嚎也用這格 */
+  orcWolfDeath: { url: packUrl('orc', 'heroes', 'orc_wolf_death.webp'), height: 5.106, footY: 0.04, shadow: 1.3, frames: 4 },
+  orcWolfBackRun: { url: packUrl('orc', 'heroes', 'orc_wolf_back_run.webp'), height: 6.777, footY: 0.04, shadow: 1.3, frames: 4 },
+  orcWolfBackIdle: { url: packUrl('orc', 'heroes', 'orc_wolf_back_idle.webp'), height: 5.401, footY: 0.04, shadow: 1.3, frames: 4 },
   /** 敵人版血魄圖騰（暫代：薩滿法杖頂面具＋程式畫木樁，染血紅） */
   bloodTotem: { url: packUrl('orc', 'heroes', 'orc_blood_totem.webp'), height: 2.6, footY: 0.01, shadow: 0.5 },
   orcGrunt: { url: packUrl('orc', 'monsters', 'orc_grunt_idle.webp'), height: 2.13, footY: 0.04, shadow: 0.6, frames: 4 },

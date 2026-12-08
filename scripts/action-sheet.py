@@ -53,8 +53,16 @@ def background_mask(im):
     lab, n = ndimage.label(cand & ~bg)
     if n:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+        # 白底：環境變數 WHITE_HOLE_MIN＝被圍住的小塊「無彩色」白也挖掉（2026-12-08 夜影狼尾巴與身體之間的縫）；
+        # 牙齒、骨頭、白毛偏暖色（紅比藍高），不會被挖
+        hole_min = int(__import__('os').environ.get('WHITE_HOLE_MIN', 0)) if corner.min() > 200 else 0
+        if hole_min:
+            chroma = ndimage.mean(mx - mn, lab, range(1, n + 1))
+            warm = ndimage.mean(im[..., 0] - im[..., 2], lab, range(1, n + 1))
         for i, sz in enumerate(sizes):
             if sz > (30 if __import__('os').environ.get('MAGENTA_EDGE_ONLY') else 400):
+                bg |= lab == i + 1
+            elif hole_min and sz > hole_min and chroma[i] < 6 and warm[i] < 4:
                 bg |= lab == i + 1
     return bg
 

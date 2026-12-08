@@ -58,7 +58,7 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
   crystalBoar: 'crystalBoar',
   mossWolf: 'mossWolf',
   boarKing: 'boarKing',
-  // 第 10／15 波 Boss（2026-12-08）：批次029 動作圖還沒出圖，先用立繪單張（manifest.ts）
+  // 第 10／15 波 Boss（2026-12-08；批次029 動作圖）
   orcShaman: 'orcShaman',
   orcHexer: 'orcHexer',
   // 敵方幽魂狼：暫代＝苔狼染暗綠半透明；血魄圖騰：暫代單張
@@ -79,11 +79,28 @@ const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
   crystalBoar: { walk: 'crystalBoarWalk', attack: 'crystalBoarAttack', death: 'crystalBoarDeath', walkBack: 'crystalBoarBackWalk', idleBack: 'crystalBoarBackIdle' },
   mossWolf: { walk: 'mossWolfWalk', attack: 'mossWolfAttack', death: 'mossWolfDeath', walkBack: 'mossWolfBackWalk', idleBack: 'mossWolfBackIdle' },
   boarKing: { walk: 'boarKingWalk', attack: 'boarKingAttack', death: 'boarKingDeath', walkBack: 'boarKingBackWalk', idleBack: 'boarKingBackIdle' },
-  // 批次029 定稿後在這裡加 walk／attack／cast／death（咒幻師的夜影狼動作接到 form2 那組）
-  orcShaman: {},
-  orcHexer: { form2: 'orcHexerWolf' },
+  // 祖靈薩滿／咒幻師（批次029）：招式動作 tide／link／totem／revive／frenzy／shift 由 poseOrcBoss 依出招預警播放
+  orcShaman: {
+    walk: 'orcShamanWalk', attack: 'orcShamanAttack', death: 'orcShamanDeath', walkBack: 'orcShamanBackWalk', idleBack: 'orcShamanBackIdle',
+    tide: 'orcShamanTide', link: 'orcShamanLink', totem: 'orcShamanTotem', revive: 'orcShamanRevive',
+  },
+  orcHexer: {
+    walk: 'orcHexerWalk', attack: 'orcHexerAttack', death: 'orcHexerDeath', walkBack: 'orcHexerBackWalk', idleBack: 'orcHexerBackIdle',
+    frenzy: 'orcHexerFrenzy', shift: 'orcHexerShift',
+  },
   ghostWolf: { walk: 'mossWolfWalk', attack: 'mossWolfAttack', walkBack: 'mossWolfBackWalk', idleBack: 'mossWolfBackIdle' },
   bloodTotem: {},
+};
+/** 咒幻師變成夜影狼後整組動作換掉（批次029 ORC-H03-W1-A1～A2）；月嚎用倒地第 1 格（仰頭長嚎） */
+const WOLF_ANIMS: Partial<Record<UnitAnim, SpriteKey>> = {
+  idle: 'orcWolfIdle', walk: 'orcWolfRun', attack: 'orcWolfClaw', death: 'orcWolfDeath',
+  walkBack: 'orcWolfBackRun', idleBack: 'orcWolfBackIdle', howl: 'orcWolfDeath',
+};
+/** 祖靈薩滿／咒幻師：哪些招式預警時播自己的動作圖（其餘招式照舊播普攻動作）；hold＝出手後停在最後一格多久 */
+const ORC_SKILL_ANIM: Record<string, { anim: UnitAnim; hold: number }> = {
+  tide: { anim: 'tide', hold: 0.3 }, link: { anim: 'link', hold: 0.3 }, totem: { anim: 'totem', hold: 0.25 },
+  revive: { anim: 'revive', hold: 0.4 }, frenzy: { anim: 'frenzy', hold: 0.3 }, shift: { anim: 'shift', hold: 0 },
+  howl: { anim: 'howl', hold: 0.3 },
 };
 /** 待機呼吸循環：每格秒數 */
 const IDLE_FRAME_SEC = 0.4;
@@ -112,6 +129,8 @@ interface UnitVis {
   deadAt: number; // -1 = 活著
   /** 一般小怪（非 Boss、非野怪）：倒地 4 格播得快（2026-12-08 批次027） */
   smallDeath?: boolean;
+  /** 咒幻師已換成夜影狼整組動作（批次029） */
+  wolfForm?: boolean;
   /** 從規則層消失、但還沒收到死亡事件的時間（-1 = 沒有消失） */
   missingSince: number;
   isHero: boolean;
@@ -794,14 +813,37 @@ export class GameView {
   private readonly zAxis = new THREE.Vector3(0, 0, 1);
   private readonly tmpQ = new THREE.Quaternion();
 
+  /** 祖靈薩滿／咒幻師正在播的招式動作（出招預警時記下）：起點、長度（預警秒數）、出手後停在最後一格的秒數 */
+  private orcAnim = new Map<number, { anim: UnitAnim; start: number; dur: number; hold: number }>();
+
   /**
-   * 祖靈薩滿／咒幻師（2026-12-08）：目前只有單張暫代圖（批次029 動作圖未出），用程式做姿態：
-   * 夜影狼形態換 form2 圖；施法預警時身上冒該招顏色的光點；有護盾時身上藍光
+   * 祖靈薩滿／咒幻師（批次029 動作圖，2026-12-08）：poseUnit 之後呼叫，蓋掉它選的圖。
+   * 招式預警期間把該招 4 格依進度播完；夜影狼形態整組動作換成狼；撲擊預警伏低、衝刺用奔跑的騰空格。
+   * 施法預警時身上冒該招顏色的光點；有護盾時身上藍光
    */
   private poseOrcBoss(v: UnitVis, e: Enemy, s: GameState, dt: number): void {
     const o = e.orcState!;
     const u = v.unit;
-    if (o.wolf) u.show('form2', 0);
+    if (o.wolf && !v.wolfForm) {
+      v.wolfForm = true;
+      u.setSheets(WOLF_ANIMS);
+      this.orcAnim.delete(e.id);
+      u.show('idle', 0);
+    }
+    const rec = this.orcAnim.get(e.id);
+    if (rec) {
+      const el = this.vt - rec.start;
+      if (el >= rec.dur + rec.hold || (rec.anim === 'totem' && e.moving)) this.orcAnim.delete(e.id);
+      else if (u.hasSheet(rec.anim)) {
+        const n = u.sheetFrames(rec.anim);
+        u.show(rec.anim, rec.anim === 'howl' ? 0 : Math.min(n - 1, Math.floor((el / Math.max(0.01, rec.dur)) * n)));
+      }
+    }
+    if (o.act?.kind === 'pounce') {
+      // 夜影撲擊：預警伏低（爪擊第 1 格）→ 衝刺時用奔跑的騰空格
+      if (s.time < o.act.warnUntil) u.show('attack', 0);
+      else u.show('walk', 3);
+    }
     const hh = u.height * v.scale;
     const act = o.act;
     if (act && act.kind !== 'retreat' && s.time < act.warnUntil && Math.random() < dt * 30) {
@@ -908,7 +950,6 @@ export class GameView {
         const p = new THREE.Vector3(ev.x + dx * ev.r * 0.6, 1, ev.y + dz * ev.r * 0.6);
         glow(0xff4060, 3, 0.2, p);
         this.burst(p, 8, 5, 0xffb0c0, 0xa01030, 0.3);
-        if (ve) this.playAct(ve, 'attack', 0.3, dx, dz);
         break;
       }
       case 'pounce':
@@ -1533,6 +1574,7 @@ export class GameView {
           this.enemyVis.delete(id);
           this.overlay.removeBar(id);
           this.bossAnim.delete(id);
+          this.orcAnim.delete(id);
         }
         continue;
       }
@@ -2974,7 +3016,15 @@ export class GameView {
           this.effects.push(new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, end, col,
             ev.follow && ve ? () => ve.pos : undefined));
         }
-        if (ve && ev.skill !== 'chain' && ev.skill !== 'burst') this.playAct(ve, 'attack', Math.min(0.6, ev.until - ev.time), ev.x - ve.pos.x, ev.y - ve.pos.z);
+        const own = ORC_SKILL_ANIM[ev.skill];
+        if (ve && own) {
+          this.orcAnim.set(ev.enemyId, { anim: own.anim, start: vt, dur: ev.until - ev.time, hold: own.hold });
+        } else if (ve && ev.skill === 'claw') {
+          // 狼爪：預警期間播爪擊 6 格，出手落在中段（傷害在預警結束時判定）
+          this.playAct(ve, 'attack', (ev.until - ev.time) * 1.5, ev.x - ve.pos.x, ev.y - ve.pos.z);
+        } else if (ve && ev.skill !== 'chain' && ev.skill !== 'burst' && ev.skill !== 'pounce') {
+          this.playAct(ve, 'attack', Math.min(0.6, ev.until - ev.time), ev.x - ve.pos.x, ev.y - ve.pos.z);
+        }
         break;
       }
       case 'orcBossFx':

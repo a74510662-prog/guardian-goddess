@@ -14,8 +14,8 @@
 | monsters/orc_grunt_idle.webp | 獸人戰士 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 1 列（scripts/batch026-027.py） |
 | monsters/orc_axe_idle.webp | 獸人投斧手 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 2 列 |
 | monsters/throw_axe.webp | 投擲斧（投射物） | ✅ 已有替代圖 | AI 畫圖：批次026 ORC-S04 洋紅去背（scripts/batch026-027.py），旋轉由程式做；舊 throw_axe.svg 已下架 |
-| monsters/orc_shaman_idle.webp | 祖靈薩滿（第 10 波 Boss，放 heroes/） | ✅ 已有替代圖 | 暫代：ORC-H02 立繪去背單張（scripts/orc-boss-temp.py），批次029 動作圖定稿後換 |
-| monsters/orc_hexer_idle.webp | 咒幻師（第 15 波 Boss，放 heroes/） | ✅ 已有替代圖 | 暫代：ORC-H03 立繪去背單張；夜影狼 orc_hexer_wolf.webp＝ORC-H03-W1；批次029 定稿後換 |
+| monsters/orc_shaman_idle.webp | 祖靈薩滿（第 10 波 Boss，放 heroes/） | ✅ 已有替代圖 | AI 畫圖（GPT）批次029 ORC-H02-A1～A4，scripts/batch029-031.py 切成 orc_shaman_{idle,walk,attack,tide,link,totem,revive,death,back_walk,back_idle}.webp |
+| monsters/orc_hexer_idle.webp | 咒幻師（第 15 波 Boss，放 heroes/） | ✅ 已有替代圖 | AI 畫圖（GPT）批次029 ORC-H03-A1～A3 → orc_hexer_{idle,walk,attack,frenzy,shift,death,back_walk,back_idle}.webp；夜影狼 ORC-H03-W1-A1～A2 → orc_wolf_{idle,run,claw,death,back_run,back_idle}.webp（scripts/batch029-031.py） |
 | monsters/orc_blood_totem.webp | 血魄圖騰・敵人版（放 heroes/） | ✅ 已有替代圖 | 暫代：ORC-H02 法杖頂面具＋程式畫木樁、染血紅；之後請霓虹出圖 |
 
 技能圖示放在 skills/，檔名等技能設計確定後再列出。
