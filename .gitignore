@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python 快取（2026-12-08）
+__pycache__/
+*.pyc

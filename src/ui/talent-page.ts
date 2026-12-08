@@ -88,6 +88,13 @@ export class TalentPage {
       if (to === from) return;
       this.hideTip();
     });
+    // 2026-12-08 掃描回報：點節點後整頁重畫，舊節點被移除，滑鼠移開時 mouseout 傳不到 → 提示卡住。
+    // 改成整份文件監聽：滑鼠移到任何不是天賦節點的地方（含面板外）就收起提示
+    document.addEventListener('mouseover', (e) => {
+      if (!this.tip.classList.contains('show') || this.lastPointer !== 'mouse') return;
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest?.('[data-node]') || !this.el.contains(t)) this.hideTip();
+    });
     this.el.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     this.el.addEventListener('pointermove', (e) => {
       if (this.press && e.pointerId === this.press.id && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > 10) this.cancelPress();
@@ -422,7 +429,8 @@ export class TalentPage {
     this.el.appendChild(this.tip);
     const n = this.hoverNode && this.lastPointer === 'mouse'
       ? this.el.querySelector<HTMLElement>(`[data-node="${this.hoverNode}"]`) : null;
-    if (n) this.showTip(n); else this.hideTip();
+    // 滑鼠已經不在那個節點上（重畫期間移開）就不要再顯示
+    if (n && n.matches(':hover')) this.showTip(n); else this.hideTip();
   }
 
   private routeTabHtml(t: TalentTree, alloc: TalentAlloc): string {
@@ -436,9 +444,9 @@ export class TalentPage {
       : t.slot === 'common'
       ? `<span class="tl-route-ic emo">${COMMON_ICON[t.hero] ?? '✦'}</span>`
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
-    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（${lent} 位角色當副職專精天賦使用中）` : ''}">
+    return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${need !== null && isMastered(alloc, t) ? `・已精通（投入 ${pts} 點，門檻 ${need} 點）` : ''}${lent ? `（${lent} 位角色當副職專精天賦使用中）` : ''}">
       ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${lent ? ' ⇄' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
-      <em>${need === null ? `${pts} 點` : isMastered(alloc, t) ? `${pts} 點・<i class="tl-mastered">★精通</i>` : `${pts}／${need} 點`}</em></span></button>`;
+      <em>${need === null ? `${pts} 點` : isMastered(alloc, t) ? `<i class="tl-mastered">★</i>${pts} 點` : `${pts}／${need} 點`}</em></span></button>`;
   }
 
   private treeHtml(tree: TalentTree, alloc: TalentAlloc, points: number): string {
