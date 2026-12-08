@@ -5,7 +5,7 @@ import type { GameEvent } from '../core/types';
 
 /** 正式背景音樂檔（ACE-Step 生成，2026-12-05 使用者選定）；沒有檔案的模式用程式演奏 */
 const MUSIC_FILES: Partial<Record<MusicMode, string>> = {
-  battle: `${import.meta.env.BASE_URL}assets/audio/human_stage.mp3`, // 一般關卡B 候選2
+  battle: `${import.meta.env.BASE_URL}assets/audio/human_stage.mp3`, // 森林散步A（2026-12-08 換掉一般關卡B 候選2）
   boss: `${import.meta.env.BASE_URL}assets/audio/human_boss.mp3`, // BOSS戰B 候選2
 };
 /** 循環接縫的交叉淡入淡出秒數 */
@@ -143,6 +143,7 @@ const SAMPLES: Record<string, Sample> = {
   'SFX-UI-08': { vol: 0.5, gap: 1, max: 1 },
   'SFX-UI-09': { vol: 0.65, gap: 2, max: 1 },
   'SFX-UI-10': { vol: 0.65, gap: 2, max: 1 },
+  'SFX-UI-11': { vol: 0.45, gap: 2, max: 1 }, // 章節開場號角（程式合成銅管，2026-12-08）
   // 祭司（2026-12-08 Earshot 生成，無音高的氣流聲）
   'SFX-PRI-01': { vol: 0.3, gap: 0.06, max: 3, pos: true, jit: true },
   'SFX-PRI-02': { vol: 0.5, gap: 0.5, max: 1, pos: true },
@@ -595,7 +596,8 @@ export class Sound {
       case 'heal': if (ev.heroId === localHeroId && ev.source === 'potion') this.sfx('SFX-HERO-05', 'heal'); break;
       // 介面與戰況
       case 'trade': if (ev.heroId === localHeroId) this.sfx(ev.ok ? 'SFX-UI-03' : 'SFX-UI-04', ev.ok ? 'buy' : 'deny'); break;
-      case 'waveStart': this.sfx('SFX-UI-07', 'wave'); break;
+      // 第一波＝章節開場號角（2026-12-08），之後每波照舊
+      case 'waveStart': if (ev.index === 0) this.sfx('SFX-UI-11', 'wave'); else this.sfx('SFX-UI-07', 'wave'); break;
       case 'waveClear': this.sfx('SFX-UI-08', null); break;
       case 'victory': this.setMusic(null); this.sfx('SFX-UI-09', 'victory'); break;
       case 'defeat': this.setMusic(null); this.sfx('SFX-UI-10', 'defeat'); break;
