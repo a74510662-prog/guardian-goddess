@@ -105,6 +105,10 @@
 /* ---------- 設定套用到遊戲畫面 ---------- */
 /* 介面大小：操作台用 em 縮放（寫在 style.css .console）；其他面板用 zoom */
 .hub-frame, .hud-top, .end-card { zoom: var(--ui-zoom, 1); }
+/* 交易框、包包（2026-12-08 使用者：介面大小也要一起縮放）：bottom 由程式依操作台高度算 px，用 zoom 會連 bottom 一起縮、
+   跑到操作台後面 → 改用 scale，以貼操作台的那個角為原點縮放（交易框靠右、包包靠左） */
+.trade { scale: var(--ui-zoom, 1); transform-origin: right bottom; }
+.bag-panel { scale: var(--ui-zoom, 1); transform-origin: left bottom; }
 /* 文字大小 */
 .c-tooltip { font-size: calc(13px * var(--txt, 1)); }
 .toast { font-size: calc(15px * var(--txt, 1)); }

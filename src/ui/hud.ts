@@ -14,7 +14,7 @@ import { CAMP } from '../core/data/enemies';
 import { ARCHER, FIRE_MAGE, HEAL_WIND_HOP_RANGE, HEROES, KNIGHT_LEON, PRIEST, HERO_SKILLS, archerRange, frenzyBonus, ULT_UNLOCK_LEVEL, SKILL_MAX_LEVEL, ULT_MAX_LEVEL, SKILL_POINT_CAP, expForLevel, fireArrowCount, levelNeededFor, skillCdMult, skillLevelMult, tauntAt } from '../core/data/heroes';
 import { MAP_ROYAL_CITY } from '../core/data/map';
 import { MinimapPainter } from './minimap';
-import { fmtGold, fmtMult } from './format';
+import { fmtGold } from './format';
 import type { GameEvent, GameState, Hero, HeroKind } from '../core/types';
 import type { GameView } from '../render/view';
 import { getRebirths, heroName, loadSave } from '../save/storage';
@@ -707,7 +707,7 @@ export class Hud {
       return val;
     };
     this.statAtk = stat(SVG.atk, '攻擊力', '<b>攻擊力</b><div class="tip-desc">技能傷害＝攻擊力 × 技能倍率 × 0.9～1.1</div>');
-    this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>右邊的 <b>×倍率</b>＝怪物掉落金幣倍率，由倉庫金幣決定（倉庫金幣越多倍率越高）。<br>本場打怪拿到的金幣，結算後會存進倉庫金幣。</div>');
+    this.statGold = stat(SVG.gold, '金錢', '<b>金錢（場內）</b><div class="tip-desc">擊敗敵人獲得，可在商人處購買裝備，或請女神服務。每場從 0 開始。<br>本場打怪拿到的金幣，結算後會存進倉庫金幣。</div>');
     this.statSpeed = stat(SVG.speed, '移動速度', '<b>移動速度</b><div class="tip-desc">每秒移動的距離（公尺）</div>');
     this.statExp = stat(SVG.exp, '技能點', `<b>技能點</b><div class="tip-desc">每升 1 級得到 1 點，按 K 或點技能欄的配點按鈕，用來學習或升級技能。技能最高 ${SKILL_MAX_LEVEL} 級、絕招最高 ${ULT_MAX_LEVEL} 級。<br>一場最多拿到 ${SKILL_POINT_CAP} 點（含已花掉的），三個技能點不滿、要取捨；拿滿後升級只加素質。</div>`);
     this.statArmor = stat(SVG.armor, '護甲', '<b>護甲</b><div class="tip-desc">受到的傷害 × 60 ÷ (60 + 護甲)<br>例如護甲 40 時，受到的傷害減少 40%</div>');
@@ -1385,7 +1385,8 @@ export class Hud {
     this.statSpeed.innerHTML = `${+hero.speed.toFixed(1)}${bonus(hero.speed, base.speed, 1)}`;
     this.statArmor.innerHTML = hero.armor > 0 ? `${+hero.armor.toFixed(1)} <em class="bonus">-${Math.round((1 - 60 / (60 + hero.armor)) * 100)}%</em>` : '0';
     this.updateInventory(hero);
-    const gtxt = `${fmtGold(hero.gold)} <em class="gold-mult">${fmtMult(hero.goldMult)}</em>`;
+    // 金錢旁的掉落倍率（×2.50）2026-12-08 使用者：拿掉；倍率機制不變
+    const gtxt = fmtGold(hero.gold);
     if (this.statGold.innerHTML !== gtxt) this.statGold.innerHTML = gtxt;
     const expCur = expForLevel(hero.level);
     const expNext = expForLevel(hero.level + 1);

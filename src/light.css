@@ -97,7 +97,7 @@ html, body { background: var(--t-bg); }
 .status-none { color: var(--t-good); }
 .status-icon em { color: var(--t-warn); }
 .sp-has, .sp-lvnum { color: var(--t-warn); }
-.gold-mult { color: var(--t-money); border-color: var(--t-line); background: var(--t-hi); }
+
 .slot { background-color: #2a2430; border-color: var(--t-line); }
 .slot.empty { background: var(--t-panel); border-color: var(--t-line); }
 .slot.talent { background: var(--t-panel); }

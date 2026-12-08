@@ -1058,7 +1058,7 @@ html, body {
 }
 
 /* 掉落金幣倍率（2026-12-05） */
-.gold-mult { font-style: normal; font-size: 0.78em; color: #ffd84a; margin-left: 0.35em; padding: 0 0.3em; border: 1px solid rgba(255, 216, 74, 0.5); border-radius: 0.3em; background: rgba(80, 60, 0, 0.35); }
+
 
 /* ===== 2026-12-05 使用者：手機 UI 太大擋住畫面 → 手機版操作台重新排版 ===== */
 /* 手機橫向（矮螢幕）：拿掉左右裝飾、側邊按鈕排兩欄、整條操作台固定高度（約佔畫面 28%） */

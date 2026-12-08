@@ -130,7 +130,7 @@ export class SettingsPanel {
       row('隊友特效透明度', '連線組隊開放後生效（目前是單人）', range('allyFxAlpha', st.allyFxAlpha, 20, 100), true),
     ]) + card('介面', [
       row('亮度', '整個遊戲畫面的亮度（不影響介面）', range('brightness', st.brightness, 70, 130)),
-      row('介面大小', '操作台、主選單、暫停與結算視窗的大小', seg('uiScale', [[1, '100%'], [0.9, '90%'], [0.8, '80%']])),
+      row('介面大小', '操作台、主選單、交易框、包包、暫停與結算視窗的大小', seg('uiScale', [[1, '100%'], [0.9, '90%'], [0.8, '80%']])),
       row('文字大小', '說明框、NPC 名牌、頭上名字與提示訊息的字', seg('textSize', [['normal', '一般'], ['large', '大'], ['xl', '特大']])),
     ]) + `<section class="set-card"><div class="set-card-title">介面配色 <small>固定一套會立刻套用；輪流／隨機在回到主畫面時換</small></div>
       <div class="hub-themes">
