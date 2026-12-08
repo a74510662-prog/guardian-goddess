@@ -87,7 +87,7 @@ export function isMastered(alloc: TalentAlloc, tree: TalentTree): boolean {
 export function nodeLockReason(alloc: TalentAlloc, tree: TalentTree, node: TalentNode): string | null {
   const gate = TALENT_ROW_GATES[node.row] ?? 0;
   const above = pointsAboveRow(alloc, tree, node.row);
-  if (above < gate) return `第 ${node.row + 1} 排要在上面幾排投入 ${gate} 點（目前 ${above}）`;
+  if (above < gate) return `${tree.name} 投入 ${above}／${gate} 點`;
   if (node.req) {
     const pre = tree.nodes.find((n) => n.id === node.req)!;
     if (nodeLevel(alloc, tree, pre.id) < pre.max) return `要先點滿「${pre.name}」`;

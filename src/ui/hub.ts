@@ -329,7 +329,6 @@ export class Hub {
         <label class="hub-race-wrap">種族
           <select class="hub-race">${RACES.map((r) => `<option value="${r.id}"${r.id === race ? ' selected' : ''}>${r.name}（${count(r.id) || '製作中'}）</option>`).join('')}</select>
         </label>
-        <span class="hub-steps"><b>① 選擇英雄</b> › ② 選擇關卡</span>
       </div>
       <div class="hub-cards">${this.cardsHtml(hero)}</div>${this.heroList().length ? `
       <div class="hub-sortie-row">
@@ -370,7 +369,6 @@ export class Hub {
     return `
       <div class="hub-sortie-top">
         <button type="button" class="hub-btn small" data-step="hero">‹ 換英雄</button>
-        <span class="hub-steps">① ${esc(heroName(save, hero))}（${raceName(HERO_RACE[hero])}） › <b>② 選擇關卡</b></span>
       </div>
       <div class="hub-mapwrap">
         <div class="hub-map">

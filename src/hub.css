@@ -183,8 +183,6 @@
 .hub-race-wrap { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--t-head-ink); }
 .hub-race { font: inherit; font-weight: 700; padding: 5px 10px; border-radius: 8px; border: 2px solid var(--t-line); background: var(--t-panel); color: var(--t-ink); cursor: pointer; }
 .hub-race:focus { outline: none; border-color: var(--t-accent); }
-.hub-steps { margin-left: auto; color: var(--t-sub); font-size: 14px; }
-.hub-steps b { color: var(--t-accent-d); }
 .hub-btn.small { padding: 4px 12px; font-size: 14px; }
 .hub-start:disabled { filter: grayscale(0.8); opacity: 0.55; cursor: not-allowed; }
 .hub-empty.small { padding: 30px 0; }
@@ -254,7 +252,6 @@
   .hub-mapwrap { flex-direction: column; }
   .hub-map { min-height: 260px; }
   .hub-stage { width: auto; }
-  .hub-steps { display: none; }
 }
 
 /* 2026-12-07 使用者：倉庫獨立分頁；裝備頁右邊留給轉生素質 */

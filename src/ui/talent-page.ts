@@ -99,6 +99,14 @@ export class TalentPage {
       if (e.key === 'Enter') this.commitRename(inp.value);
       else if (e.key === 'Escape') { this.renaming = false; this.render(); }
     });
+    this.el.addEventListener('change', (e) => {
+      const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('.tl-preset-sel');
+      if (!sel) return;
+      const i = Number(sel.value);
+      this.switchPreset(i);
+      // 取消切換（不確認洗點）時，下拉要跳回目前的方案
+      if (this.state().active !== i) this.render();
+    });
     this.el.addEventListener('focusout', (e) => {
       const inp = (e.target as HTMLElement).closest<HTMLInputElement>('.tl-rename');
       if (inp && this.renaming) this.commitRename(inp.value);
@@ -258,7 +266,6 @@ export class TalentPage {
       this.focus = null; this.msg = ''; this.popNode = null;
       return this.render();
     }
-    if ((b = d('[data-preset]'))) return this.switchPreset(Number(b.dataset.preset));
     if (d('.tl-rename-btn')) { this.renaming = true; this.render(); this.el.querySelector<HTMLInputElement>('.tl-rename')?.focus(); return; }
     if ((b = d('[data-plus]'))) return this.addPoint(b.dataset.plus!);
     if ((b = d('[data-minus]'))) return this.removePoint(b.dataset.minus!);
@@ -369,9 +376,11 @@ export class TalentPage {
     const outerLv = getOuter(save, hero).lv;
     const points = talentPoints(save, hero);
     const tree = this.tree()!;
-    const presets = st.presets.map((pr, i) => i === st.active && this.renaming
-      ? `<input class="tl-rename" maxlength="8" value="${esc(pr.name)}" placeholder="方案 ${i + 1}">`
-      : `<button type="button" class="tl-preset${i === st.active ? ' on' : ''}" data-preset="${i}">${esc(presetName(pr, i))}</button>`).join('');
+    // 天賦方案：下拉選單（2026-12-08 使用者要求）；改名時換成輸入框
+    const presets = this.renaming
+      ? `<input class="tl-rename" maxlength="8" value="${esc(p.name)}" placeholder="方案 ${st.active + 1}">`
+      : `<select class="tl-preset-sel" aria-label="天賦方案">${st.presets.map((pr, i) =>
+        `<option value="${i}"${i === st.active ? ' selected' : ''}>${esc(presetName(pr, i))}</option>`).join('')}</select>`;
 
     this.el.innerHTML = `
       <div class="tl-top">
@@ -563,8 +572,8 @@ export class TalentPage {
       <div class="hub-box-title">${esc(f.node.name)} <small>${esc(f.node.kind)}</small>${withClose ? '<button type="button" class="tl-pop-close" aria-label="關閉">✕</button>' : ''}</div>
       <div class="tl-d-lv">等級 <b>${lv}</b> / ${f.node.max}${f.node.ultimate ? '<span class="tl-tag">第 4 排</span>' : ''}</div>
       <p class="tl-desc">${esc(f.node.desc)}</p>
-      ${pre ? `<div class="tl-d-req">前置：${esc(pre.name)}（要點滿 ${pre.max} 級）</div>` : ''}
-      ${f.node.row > 0 ? `<div class="tl-d-req">第 ${f.node.row + 1} 排：上面幾排投入 ${TALENT_ROW_GATES[f.node.row]} 點</div>` : ''}
+      ${pre ? `<div class="tl-d-req">前置：${esc(pre.name)} ${pre.max} 級</div>` : ''}
+      ${f.node.row > 0 ? `<div class="tl-d-req">${esc(f.tree.name)} 投入 ${TALENT_ROW_GATES[f.node.row]} 點</div>` : ''}
       ${lock ? `<div class="tl-d-lock">🔒 ${esc(lock)}</div>` : ''}
       ${mode === 'tip' ? this.tipFootHtml(lv, f.node.max, lock, addWhy, subWhy) : `<div class="tl-d-btns">
         <button type="button" class="hub-btn small" data-minus="${id}"${subWhy ? ` disabled title="${esc(subWhy)}"` : ''}>− 退一點</button>

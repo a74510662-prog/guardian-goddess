@@ -22,11 +22,14 @@
 .tl-chip small { display: block; font-size: 11px; color: var(--t-sub); }
 .tl-presets { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .tl-label { font-size: 13px; color: var(--t-sub); margin-right: 2px; }
-.tl-preset, .tl-rename-btn {
+.tl-rename-btn {
   font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; cursor: pointer;
   border: 1.5px solid var(--t-line); background: var(--t-panel); color: var(--t-ink);
 }
-.tl-preset.on { border-color: var(--t-accent-d); background: var(--t-accent); color: #fff; font-weight: 700; }
+.tl-preset-sel {
+  font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; cursor: pointer; min-width: 8em;
+  border: 1.5px solid var(--t-accent-d); background: var(--t-panel); color: var(--t-ink); font-weight: 700;
+}
 .tl-rename-btn { padding: 4px 8px; color: var(--t-sub); }
 .tl-rename { font: inherit; font-size: 13px; width: 7.5em; padding: 3px 8px; border-radius: 8px; border: 2px solid var(--t-accent); background: var(--t-panel); color: var(--t-ink); }
 
