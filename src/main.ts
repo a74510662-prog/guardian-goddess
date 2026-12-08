@@ -686,7 +686,8 @@ async function boot(): Promise<void> {
 
   // 切到背景（換分頁、手機回桌面）時自動暫停
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && canPause()) setPaused(true);
+    if (document.hidden && canPause() && !settings().backgroundPlay) setPaused(true);
+    setBackgroundTicker(document.hidden && settings().backgroundPlay);
     last = performance.now();
     acc = 0;
   });
@@ -823,6 +824,63 @@ async function boot(): Promise<void> {
     return goTo(target.x, target.y, stopAt);
   }
 
+  /** 推進規則層 dt 秒（最多 maxSteps 步）；畫面更新與背景計時器共用。前景才看滑鼠方向 */
+  function advance(dt: number, maxSteps: number, fg: boolean): void {
+    if (!sim) return;
+    const mouseDir = fg ? mouseDirection() : null;
+    if (fg) {
+      if (!mouseDir) view.setMoveMarker(autoTarget?.marker ? [autoTarget.x, autoTarget.y] : null);
+      hud.minimapTarget = autoTarget?.detour ? [autoTarget.x, autoTarget.y] : null;
+    }
+    acc += dt * gameSpeed;
+    let steps = 0;
+    while (acc >= DT && steps < maxSteps) {
+      let [dx, dy] = input.direction();
+      if (dx === 0 && dy === 0 && input.enabled) [dx, dy] = pad.direction();
+      // 方向鍵／搖桿是「畫面上」的方向，視角轉動後換算成地圖方向
+      if (dx !== 0 || dy !== 0) {
+        const yw = view.cameraYaw();
+        const c = Math.cos(yw);
+        const s = Math.sin(yw);
+        [dx, dy] = [dx * c + dy * s, -dx * s + dy * c];
+      }
+      // 鍵盤／搖桿沒有輸入時，才用滑鼠方向
+      if (dx === 0 && dy === 0 && mouseDir) [dx, dy] = mouseDir;
+      // 有手動操作就取消自動走向商人；沒有的話往目標走
+      if (dx !== 0 || dy !== 0) autoTarget = null;
+      else if (autoTarget) [dx, dy] = autoDirection(autoTarget);
+      // 沒有任何手動操作或指定目標時，自動尋敵
+      else if ((autoHunt || guardAnchor) && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = guardAnchor ? guardDirection(guardAnchor) : huntDirection();
+      // 玩家輸入 → 指令 → 規則層
+      const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
+      pendingCmds = [];
+      view.pushEvents(sim.step(cmds));
+      acc -= DT;
+      steps++;
+    }
+    if (steps === maxSteps) acc = 0;
+  }
+
+  // 背景遊玩（2026-12-08 使用者）：分頁藏起來（切分頁、最小化、被其他視窗完全蓋住）時瀏覽器會停掉畫面更新，
+  // 改用計時器繼續推進規則層；瀏覽器在背景可能把計時器放慢到每秒一次，所以照實際經過時間補步數
+  let bgTimer = 0;
+  let bgLast = 0;
+  function setBackgroundTicker(on: boolean): void {
+    if (on === (bgTimer !== 0)) return;
+    if (on) {
+      bgLast = performance.now();
+      bgTimer = window.setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min(120, (now - bgLast) / 1000);
+        bgLast = now;
+        if (sim && running && !paused) advance(dt, Math.ceil(dt / DT + 1) * gameSpeed, false);
+      }, 100);
+    } else {
+      window.clearInterval(bgTimer);
+      bgTimer = 0;
+    }
+  }
+
   // FPS 上限與顯示（2026-12-08 設定頁）
   let lastDraw = 0;
   let fpsCount = 0;
@@ -846,38 +904,8 @@ async function boot(): Promise<void> {
       view.renderStatic();
       return;
     }
-    if (running) {
-      const mouseDir = mouseDirection();
-      if (!mouseDir) view.setMoveMarker(autoTarget?.marker ? [autoTarget.x, autoTarget.y] : null);
-      hud.minimapTarget = autoTarget?.detour ? [autoTarget.x, autoTarget.y] : null;
-      acc += dt * gameSpeed;
-      let steps = 0;
-      while (acc >= DT && steps < MAX_STEPS_PER_FRAME * gameSpeed) {
-        let [dx, dy] = input.direction();
-        if (dx === 0 && dy === 0 && input.enabled) [dx, dy] = pad.direction();
-        // 方向鍵／搖桿是「畫面上」的方向，視角轉動後換算成地圖方向
-        if (dx !== 0 || dy !== 0) {
-          const yw = view.cameraYaw();
-          const c = Math.cos(yw);
-          const s = Math.sin(yw);
-          [dx, dy] = [dx * c + dy * s, -dx * s + dy * c];
-        }
-        // 鍵盤／搖桿沒有輸入時，才用滑鼠方向
-        if (dx === 0 && dy === 0 && mouseDir) [dx, dy] = mouseDir;
-        // 有手動操作就取消自動走向商人；沒有的話往目標走
-        if (dx !== 0 || dy !== 0) autoTarget = null;
-        else if (autoTarget) [dx, dy] = autoDirection(autoTarget);
-        // 沒有任何手動操作或指定目標時，自動尋敵
-        else if ((autoHunt || guardAnchor) && !clickTarget && !dialog?.isOpen && !bag.isOpen) [dx, dy] = guardAnchor ? guardDirection(guardAnchor) : huntDirection();
-        // 玩家輸入 → 指令 → 規則層
-        const cmds: Command[] = [{ type: 'move', tick: sim.state.tick + 1, playerId: LOCAL_PLAYER, dx, dy }, ...pendingCmds];
-        pendingCmds = [];
-        view.pushEvents(sim.step(cmds));
-        acc -= DT;
-        steps++;
-      }
-      if (steps === MAX_STEPS_PER_FRAME * gameSpeed) acc = 0;
-    }
+    // 背景計時器在跑時由它推進（避免瀏覽器在背景仍更新畫面時推進兩次）
+    if (running && !bgTimer) advance(dt, MAX_STEPS_PER_FRAME * gameSpeed, true);
     // 底部操作台蓋住的高度 → 鏡頭中心上移
     view.setBottomInset(running ? hud.consoleHeight() : 0);
     // 游標移到商人／女神上：發亮＋游標變成「…」對話框

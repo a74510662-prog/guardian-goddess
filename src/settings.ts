@@ -73,6 +73,8 @@ export interface Settings {
   uiScale: number;
   textSize: TextSize;
   // ---- 遊戲 ----
+  /** 背景遊玩：切到其他視窗、分頁或最小化時不暫停，遊戲繼續跑（2026-12-08 使用者） */
+  backgroundPlay: boolean;
   dmgNumbers: DmgNumbers;
   /** 數字透明度 0.2～1 */
   dmgAlpha: number;
@@ -98,7 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   muteUnfocused: false,
   quality: 'high', fpsCap: 0, showFps: false, shake: true, noFlash: false, fxLevel: 'all', fxAlpha: 1, allyFxAlpha: 1,
   brightness: 1, uiScale: 1, textSize: 'normal',
-  dmgNumbers: 'all', dmgAlpha: 1, heroBar: true, heroBarNum: true, heroName: true, enemyStatus: true, enemyStatusAll: false,
+  backgroundPlay: false, dmgNumbers: 'all', dmgAlpha: 1, heroBar: true, heroBarNum: true, heroName: true, enemyStatus: true, enemyStatusAll: false,
   showMinimap: true, showCombo: true, showStatueArrow: true,
   keys: { ...DEFAULT_KEYS },
 };

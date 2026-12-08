@@ -428,7 +428,7 @@ export class TalentPage {
       : `<span class="tl-route-ic" style="background-image:url(${SKILLS[t.hero].find((s) => s.key === t.skill)?.icon ?? ''})"></span>`;
     return `<button type="button" class="tl-route tl-c-${t.slot}${t.slot === this.route ? ' on' : ''}" data-route="${t.slot}" title="${ROUTE_SLOT_NAMES[t.slot]}：${t.name}${lent ? `（${lent} 位角色當副職專精天賦使用中）` : ''}">
       ${icon}<span class="tl-route-txt"><small>${ROUTE_SLOT_NAMES[t.slot]}${lent ? ' ⇄' : ''}</small><b${t.name.length >= 5 ? ' class="long"' : ''}>${t.name}</b>
-      <em>${pts} 點${need === null ? '' : isMastered(alloc, t) ? '・<i class="tl-mastered">★精通</i>' : `／精通 ${need}`}</em></span></button>`;
+      <em>${need === null ? `${pts} 點` : isMastered(alloc, t) ? `${pts} 點・<i class="tl-mastered">★精通</i>` : `${pts}／${need} 點`}</em></span></button>`;
   }
 
   private treeHtml(tree: TalentTree, alloc: TalentAlloc, points: number): string {

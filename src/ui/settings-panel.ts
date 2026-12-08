@@ -160,7 +160,9 @@ export class SettingsPanel {
       ];
     }
     if (this.saveMsg) saveRows.push(`<div class="set-msg">${this.saveMsg}</div>`);
-    return card('戰鬥數字', [
+    return card('背景', [
+      row('背景遊玩', '切到其他視窗、分頁或最小化時不自動暫停，遊戲繼續進行（自動戰鬥照常運作）', toggleSet('backgroundPlay')),
+    ]) + card('戰鬥數字', [
       row('傷害數字', '減少：一般命中不顯示，只顯示暴擊、受傷、治療與閃避', seg('dmgNumbers', [['all', '全部'], ['less', '減少'], ['none', '無']])),
       row('數字透明度', '傷害與治療數字的不透明度', range('dmgAlpha', st.dmgAlpha, 20, 100)),
     ]) + card('頭上資訊', [
