@@ -4,6 +4,7 @@
 // 機器人在休息／整備時間（phase＝break）會去買東西；另外記錄「場上存活敵人最多幾隻」（不含野怪）
 // 2026-12-08 Boss／倒地統計：每隻 Boss 的出場／擊敗時間、英雄技能對 Boss 與對小怪分開的傷害、Boss 依招式對英雄的傷害、
 // 每次倒地的致命一擊與前 5 秒受傷來源；BOSSKITE=1 機器人對 Boss 邊退邊打＋躲範圍（A/B 對照用）；JSONOUT=1 多印一行 STATS_JSON
+// 2026-12-08 刻度：每隻 Boss 自身回復（生命＋護盾，盾約略值）、對 Boss 召喚物（血魄圖騰、幽魂狼）的傷害另外分類（只加輸出，不改遊戲規則）
 import { HERO_SKILLS, levelNeededFor } from '../src/core/data/heroes';
 import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
 import { gateDetour } from '../src/core/data/map';
@@ -148,10 +149,16 @@ const KITE_KEEP: Record<string, number> = { fireMage: 4.2, archer: 6.8, priest: 
 interface BossRec {
   id: number; kind: string; name: string; wave: number; spawn: number; death: number | null; maxHp: number; hpLeft: number;
   heroDmg: Record<string, number>; toHero: Record<string, number>; downs: number;
+  /** 2026-12-08 刻度：Boss 自己回復的量（生命＋護盾增加，含治療之潮、圖騰吸血、魂盾、魂靈復甦護盾） */
+  regen: number;
+  /** 其中護盾增加的部分（每一步護盾淨增加量，約略值；剩下的是回血） */
+  regenShield: number;
 }
 const bosses = new Map<number, BossRec>();
 /** 英雄技能傷害分開記：對 Boss／對小怪（一般、菁英）／對野怪 */
-const dmgTo = { boss: {} as Record<string, number>, minion: {} as Record<string, number>, camp: {} as Record<string, number> };
+const dmgTo = { boss: {} as Record<string, number>, minion: {} as Record<string, number>, camp: {} as Record<string, number>, summon: {} as Record<string, number> };
+/** 2026-12-08 刻度：Boss 召喚物（血魄圖騰、幽魂狼）另外記，不混進小怪 */
+const summonDmg: Record<string, number> = {};
 /** 英雄受到的傷害：來源分類:招式（Boss 普攻記成 boss:普攻(種類)） */
 const heroTaken: Record<string, number> = {};
 /** 英雄最近 5 秒受到的傷害（倒地時列出「血量被誰打掉」） */
@@ -184,7 +191,7 @@ function trackBoss(id: number): BossRec | null {
   if (!e || !e.boss) return null;
   let r = bosses.get(id);
   if (!r) {
-    r = { id, kind: e.kind, name: ENEMIES[e.kind]?.name ?? e.kind, wave: lastStarted, spawn: sim.state.time, death: null, maxHp: e.maxHp, hpLeft: e.hp, heroDmg: {}, toHero: {}, downs: 0 };
+    r = { id, kind: e.kind, name: ENEMIES[e.kind]?.name ?? e.kind, wave: lastStarted, spawn: sim.state.time, death: null, maxHp: e.maxHp, hpLeft: e.hp, heroDmg: {}, toHero: {}, downs: 0, regen: 0, regenShield: 0 };
     bosses.set(id, r);
   }
   return r;
@@ -352,9 +359,28 @@ while (tick < 20 * 60 * 45) {
     if (first) opts.sort((a, b) => (b.key === first ? 1 : 0) - (a.key === first ? 1 : 0));
     if (opts[0]) cmds.push({ type: 'learnSkill', tick, playerId: 1, skill: opts[0].key });
   }
-  const cls = new Map(s.enemies.map((e) => [e.id, e.boss ? 'boss' : e.kind === 'boarKing' ? 'boarKing' : e.camp ? 'camp' : e.elite ? 'elite' : 'normal']));
+  const cls = new Map(s.enemies.map((e) => [e.id, e.boss ? 'boss' : e.bossSummon ? e.bossSummon.kind : e.kind === 'boarKing' ? 'boarKing' : e.camp ? 'camp' : e.elite ? 'elite' : 'normal']));
   for (const e of s.enemies) if (e.boss && !bosses.has(e.id)) trackBoss(e.id);
+  // Boss 回復量：step 前後（生命＋護盾）差額＋這一步受到的傷害
+  const bossPool = new Map<number, number>();
+  const bossSh = new Map<number, number>();
+  for (const e of s.enemies) if (e.boss && e.hp > 0) { bossPool.set(e.id, e.hp + (e.shield ?? 0) + (e.shield2 ?? 0)); bossSh.set(e.id, (e.shield ?? 0) + (e.shield2 ?? 0)); }
   const events: GameEvent[] = sim.step(cmds);
+  {
+    const taken = new Map<number, number>();
+    for (const ev of events) if (ev.type === 'damage' && ev.targetKind === 'enemy' && bossPool.has(ev.targetId)) taken.set(ev.targetId, (taken.get(ev.targetId) ?? 0) + ev.amount);
+    for (const [id, before] of bossPool) {
+      const e = s.enemies.find((x) => x.id === id);
+      const br = bosses.get(id);
+      if (!e || !br || e.hp <= 0) continue;
+      const g = e.hp + (e.shield ?? 0) + (e.shield2 ?? 0) - before + (taken.get(id) ?? 0);
+      if (g > 0.5) {
+        br.regen += g;
+        const sd = (e.shield ?? 0) + (e.shield2 ?? 0) - (bossSh.get(id) ?? 0);
+        if (sd > 0) br.regenShield += Math.min(sd, g);
+      }
+    }
+  }
   if (process.env.DBG && tick % 900 === 0 && s.time > Number(process.env.DBG)) console.log(`t=${s.time.toFixed(0)} hero=(${h.x.toFixed(1)},${h.y.toFixed(1)}) alive=${h.alive} statue=${s.statue.hp} near=${s.enemies.filter((e) => Math.hypot(e.x - s.statue.x, e.y - s.statue.y) < 5).length} inside=${s.enemies.filter((e) => e.inside).length} total=${s.enemies.length} ${s.enemies.slice(0, 4).map((e) => `${e.kind}(${e.x.toFixed(1)},${e.y.toFixed(1)}) wp${e.wp} lane${e.lane}`).join(" ")}`);
   tick++;
   for (const ev of events) {
@@ -363,7 +389,9 @@ while (tick < 20 * 60 * 45) {
     if (ev.type === 'damage' && ev.targetKind === 'enemy') {
       const br = bosses.get(ev.targetId) ?? (cls.get(ev.targetId) === 'boss' ? trackBoss(ev.targetId) : null);
       if (br) br.heroDmg[ev.skill] = (br.heroDmg[ev.skill] ?? 0) + ev.amount;
-      const bucket = br ? dmgTo.boss : cls.get(ev.targetId) === 'camp' || cls.get(ev.targetId) === 'boarKing' ? dmgTo.camp : dmgTo.minion;
+      const c0 = cls.get(ev.targetId) ?? (s.enemies.find((x) => x.id === ev.targetId)?.bossSummon?.kind);
+      if (c0 === 'totem' || c0 === 'wolf') summonDmg[c0] = (summonDmg[c0] ?? 0) + ev.amount;
+      const bucket = br ? dmgTo.boss : c0 === 'totem' || c0 === 'wolf' ? dmgTo.summon : c0 === 'camp' || c0 === 'boarKing' ? dmgTo.camp : dmgTo.minion;
       bucket[ev.skill] = (bucket[ev.skill] ?? 0) + ev.amount;
     }
     if (ev.type === 'damage' && ev.targetKind === 'hero') {
@@ -480,12 +508,13 @@ const sorted = (t: Record<string, number>) => Object.entries(t).sort((a, b) => b
 for (const b of bosses.values()) {
   if (b.death === null) b.hpLeft = Math.max(0, Math.round(s.enemies.find((e) => e.id === b.id)?.hp ?? 0));
 }
+for (const b of bosses.values()) { b.regen = Math.round(b.regen); b.regenShield = Math.round(b.regenShield); }
 const bossList = [...bosses.values()].sort((a, b) => a.spawn - b.spawn);
 bossList.forEach((b, i) => {
   const life = (b.death ?? s.time) - b.spawn;
   const hd = sumOf(b.heroDmg);
   const th = sumOf(b.toHero);
-  console.log(`Boss${i + 1} W${b.wave} ${b.kind}(${b.name}) 血=${b.maxHp} 出場=${b.spawn.toFixed(1)}s ${b.death !== null ? `擊敗=${b.death.toFixed(1)}s 存活=${life.toFixed(1)}s` : `未擊敗 已存活=${life.toFixed(1)}s 剩血=${b.hpLeft}`} DPS=${(hd / Math.max(1, life)).toFixed(0)} 英雄倒地=${b.downs}`);
+  console.log(`Boss${i + 1} W${b.wave} ${b.kind}(${b.name}) 血=${b.maxHp} 出場=${b.spawn.toFixed(1)}s ${b.death !== null ? `擊敗=${b.death.toFixed(1)}s 存活=${life.toFixed(1)}s` : `未擊敗 已存活=${life.toFixed(1)}s 剩血=${b.hpLeft}`} DPS=${(hd / Math.max(1, life)).toFixed(0)} 英雄倒地=${b.downs} 自身回復(血+盾)=${Math.round(b.regen)}（盾約${Math.round(b.regenShield)}）`);
   console.log(`  英雄對它的傷害=${Math.round(hd)}:`, sorted(b.heroDmg).map(([k, v]) => `${k} ${Math.round(v)}(${pct(v, hd)})`).join('  ') || '無');
   console.log(`  它對英雄的傷害=${Math.round(th)}:`, sorted(b.toHero).map(([k, v]) => `${k} ${Math.round(v)}(${pct(v, th)})`).join('  ') || '無');
 });
@@ -497,6 +526,7 @@ bossList.forEach((b, i) => {
     .sort((a, b) => (dmgTo.boss[b] ?? 0) - (dmgTo.boss[a] ?? 0) || (dmgTo.minion[b] ?? 0) - (dmgTo.minion[a] ?? 0));
   console.log(`技能傷害（對Boss ${Math.round(tb)}／對小怪 ${Math.round(tm)}／對野怪 ${Math.round(tc)}）:`, keys.map((k) => `${k} B${pct(dmgTo.boss[k] ?? 0, tb)}/M${pct(dmgTo.minion[k] ?? 0, tm)}`).join('  '));
   const tt = sumOf(heroTaken);
+  if (Object.keys(summonDmg).length) console.log(`對Boss召喚物傷害（不算在小怪）: 圖騰 ${Math.round(summonDmg.totem ?? 0)}  幽魂狼 ${Math.round(summonDmg.wolf ?? 0)}`);
   console.log(`英雄受傷來源=${Math.round(tt)}:`, sorted(heroTaken).map(([k, v]) => `${k} ${Math.round(v)}(${pct(v, tt)})`).join('  ') || '無');
 }
 downs.forEach((d, i) => {
@@ -507,7 +537,7 @@ if (KITE) console.log(`BOSSKITE：對 Boss 站位 ${(kite.ticks / 20).toFixed(0)
 const bossSum = bossList.map((b) => `W${b.wave}:${b.death !== null ? `${(b.death - b.spawn).toFixed(0)}s` : `未擊敗(剩${b.hpLeft})`}`).join(',') || '-';
 const bossDowns = downs.filter((d) => d.boss).length;
 const topKiller = sorted(downs.reduce((m, d) => ({ ...m, [d.killer]: (m[d.killer] ?? 0) + 1 }), {} as Record<string, number>))[0];
-const dmgAll = sumOf(dmgTo.boss) + sumOf(dmgTo.minion) + sumOf(dmgTo.camp);
+const dmgAll = sumOf(dmgTo.boss) + sumOf(dmgTo.minion) + sumOf(dmgTo.camp) + sumOf(dmgTo.summon);
 console.log(`摘要 hero=${heroKind} seed=${seed} 結果=${s.wave.phase} 波=${s.wave.phase === 'victory' ? s.wave.total : lastStarted}/${s.wave.total} 時間=${(s.time / 60).toFixed(1)}分 最大存活=${alive.max}@W${alive.wave} 等級=${s.heroes[0].level} 神像=${s.statue.hp} kite=${KITE ? 1 : 0} Boss擊敗=${bossList.filter((b) => b.death !== null).length}/${bossList.length} Boss存活=${bossSum} 對Boss傷害=${Math.round(sumOf(dmgTo.boss))}(${pct(sumOf(dmgTo.boss), dmgAll)}) Boss對英雄=${Math.round(bossList.reduce((a, b) => a + sumOf(b.toHero), 0))} 倒地=${downs.length}(Boss在場${bossDowns}) 倒地主因=${topKiller ? `${topKiller[0]}x${topKiller[1]}` : '-'}`);
 // JSONOUT=1：多印一行完整統計（STATS_JSON 開頭），給批次分析用
 if (process.env.JSONOUT) {
@@ -517,6 +547,7 @@ if (process.env.JSONOUT) {
     dmgToBoss: Object.fromEntries(sorted(dmgTo.boss).map(([k, v]) => [k, Math.round(v)])),
     dmgToMinion: Object.fromEntries(sorted(dmgTo.minion).map(([k, v]) => [k, Math.round(v)])),
     dmgToCamp: Object.fromEntries(sorted(dmgTo.camp).map(([k, v]) => [k, Math.round(v)])),
+    dmgToSummon: Object.fromEntries(sorted(dmgTo.summon).map(([k, v]) => [k, Math.round(v)])), summonDmg: Object.fromEntries(Object.entries(summonDmg).map(([k, v]) => [k, Math.round(v)])),
     heroTaken: Object.fromEntries(sorted(heroTaken).map(([k, v]) => [k, Math.round(v)])),
     downs: downs.map((d) => ({ ...d, t: +d.t.toFixed(1), recent: Object.fromEntries(sorted(d.recent).map(([k, v]) => [k, Math.round(v)])) })),
   })}`);
