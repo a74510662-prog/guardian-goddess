@@ -22,6 +22,7 @@ import {
 import { REBIRTH_TALENT_POINTS } from '../core/data/outer-level';
 import { SKILLS } from './hero-skills';
 import { lockIcon } from './ui-icons';
+import { devTestHtml } from './dev-test';
 
 // ---------- 暫定做法（主 Claude 2026-12-07 暫定，使用者還沒最終決定；要改就改這裡） ----------
 /** 觸控：長按節點多久打開說明框（說明框裡有＋／−，取代右鍵退點） */
@@ -408,12 +409,12 @@ export class TalentPage {
             <div class="hub-bar"><i style="width:${points ? (used / points) * 100 : 0}%"></i></div>
             <div class="tl-src">＝場外等級 ${outerLv}＋${REBIRTH_TALENT_POINTS}×轉生 ${rebirths} 次${st.points ? `＋測試 ${st.points}` : ''}${outerLv + REBIRTH_TALENT_POINTS * rebirths + st.points > TALENT_POINT_CAP ? `（上限 ${TALENT_POINT_CAP}）` : ''}</div>
             <button type="button" class="hub-btn small tl-reset${this.confirmReset ? ' confirm' : ''}">${this.confirmReset ? '確定全部重置？' : '全部重置'}</button>
-            <div class="tl-test" title="測試用：不用打關卡就能加點、改轉生次數"><span>測試用加點${st.points ? ` ${st.points}` : ''}</span>
+            ${devTestHtml('talent', `<div class="tl-test" title="測試用：不用打關卡就能加點、改轉生次數"><span>加點${st.points ? ` ${st.points}` : ''}</span>
               <button type="button" class="tl-test-add"${points >= TALENT_POINT_CAP ? ' disabled' : ''}>＋${TEST_POINT_STEP} 點</button>
               <button type="button" class="tl-test-zero"${st.points ? '' : ' disabled'}>歸零</button>
-              <i class="tl-br"></i><span class="tl-test-rb" title="測試用：直接改轉生次數（不給素質藥水），測副職專精天賦格解鎖與突破">測試用轉生 <b>${rebirths}</b> 次</span>
+              <i class="tl-br"></i><span class="tl-test-rb" title="測試用：直接改轉生次數（不給素質藥水），測副職專精天賦格解鎖與突破">轉生 <b>${rebirths}</b> 次</span>
               <button type="button" class="tl-rb-sub"${rebirths <= 0 ? ' disabled' : ''}>－1</button>
-              <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>
+              <button type="button" class="tl-rb-add"${rebirths >= REBIRTH_TEST_MAX ? ' disabled' : ''}>＋1</button></div>`)}
           </div>
           <div class="hub-box tl-borrow-box">
             <div class="hub-box-title">副職專精天賦 <small>放其他職業已精通的路線</small></div>
@@ -422,7 +423,7 @@ export class TalentPage {
         </div>
       </div>
       ${this.msg ? `<div class="tl-msg">${esc(this.msg)}</div>` : ''}
-      <div class="hub-hint">自己的路線有點就生效・滑鼠移到節點上看說明・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）</div>
+      <div class="hub-hint" title="自己的路線有點就生效・滑鼠移到節點上看說明・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）">自己的路線有點就生效・滑鼠移到節點上看說明・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）</div>
       ${this.popHtml()}`;
     this.markFocus();
     // 提示小視窗：重畫後掛回去；滑鼠還停在節點上就跟著更新內容（例如加點後等級變了）
@@ -524,7 +525,7 @@ export class TalentPage {
     const rebirths = getRebirths(save, hero);
     const lv = borrowSkillLevel(rebirths);
     const cells = borrowSlots(hero, save.talents, rebirths).map((b, i) => {
-      const label = `<small>副職專精天賦格 ${i + 1}</small>`;
+      const label = `<small title="副職專精天賦格 ${i + 1}">第 ${i + 1} 格</small>`; // 右欄 220px，框標題已寫「副職專精天賦」，格子只寫第幾格
       if (b.locked) return `<div class="tl-slot locked">${label}<span>${lockIcon()} ${b.locked}</span></div>`;
       const on = this.picking === i ? ' picking' : '';
       if (!b.tree) {

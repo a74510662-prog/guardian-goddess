@@ -34,9 +34,13 @@
 .tl-rename { font: inherit; font-size: 13px; width: 7.5em; padding: 3px 8px; border-radius: 8px; border: 2px solid var(--t-accent); background: var(--t-panel); color: var(--t-ink); }
 
 /* 主區：左樹右側欄 */
-.tl-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; flex: 1; min-height: 0; }
+/* 右欄 2026-12-08 使用者：說明框拿掉後右欄變空，300px → 220px，空間讓給天賦樹 */
+.tl-main { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; flex: 1; min-height: 0; }
 .tl-left { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.tl-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.tl-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; }
+.tl-right .hub-box { padding: 10px 10px; }
+.tl-right .hub-box-title { flex-wrap: wrap; row-gap: 0; }
+.tl-src { font-size: 12px; color: var(--t-sub); }
 .tl-main > * { min-height: 0; }
 
 /* 6 條路線分頁 */
@@ -178,6 +182,24 @@ button.tl-slot { cursor: pointer; }
 .hub-talent.on { border-style: solid; border-color: var(--t-accent); color: var(--t-ink); }
 .hub-talent b { font-size: 13px; }
 
+/* 矮畫面（例：1000×600 小視窗）：2026-12-08 使用者要修第 4 排節點蓋到底部文字 → 節點縮小、樹不設最小高度、
+   底部操作說明縮成一行（完整內容放 title） */
+@media (min-width: 901px) and (max-height: 760px) {
+  .hub-talent-page { gap: 6px; }
+  .tl-tree { min-height: 0; }
+  .tl-tree-box { gap: 4px; }
+  .tl-tree-head > b { font-size: 14px; }
+  .tl-lend { margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-grid { grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .tl-gate { font-size: 11px; line-height: 1.2; }
+  .tl-ic { width: 40px; height: 40px; border-radius: 10px; font-size: 14px; border-width: 2px; }
+  .tl-lv { top: 28px; right: -12px; font-size: 10px; }
+  .tl-name { font-size: 11px; line-height: 1.3; }
+  .tl-route { padding: 2px 4px; }
+  .tl-route-ic { width: 24px; height: 24px; }
+  .hub-talent-page .hub-hint { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
 /* 窄畫面（手機直向／橫向）：不爆版就好 */
 @media (max-width: 900px), (max-height: 520px) {
   .hub-talent-page { height: auto; }
@@ -195,3 +217,7 @@ button.tl-slot { cursor: pointer; }
   .tl-chip { padding-right: 8px; }
   .tl-chip-img { width: 28px; height: 28px; }
 }
+
+/* 右欄 220px：鎖住的副職專精天賦格「轉生 N 次解鎖」不換行 */
+.tl-right .tl-slot { padding: 4px 2px; }
+.tl-right .tl-slot.locked > span { font-size: 10.5px; white-space: nowrap; letter-spacing: -0.2px; }

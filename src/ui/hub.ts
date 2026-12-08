@@ -25,6 +25,7 @@ import { respecConflicts } from '../core/systems/talents';
 import { CharacterScreen } from './character';
 import { attrPointsHtml } from './attr-text';
 import { fmtGold } from './format';
+import { devTestHtml } from './dev-test';
 import { qClass, stackTooltip } from './item-text';
 import type { SettingsPanel } from './settings-panel';
 import { autoSkillPanel, loadAutoSkill } from './auto-skill-panel';
@@ -421,9 +422,9 @@ export class Hub {
           <button type="button" class="hub-btn small${outer.lv >= OUTER_MAX_LEVEL ? ' primary' : ''} hub-rebirth"${outer.lv >= OUTER_MAX_LEVEL ? '' : ` disabled title="場外 ${OUTER_MAX_LEVEL} 級才能轉生"`}>轉生</button>
           <div class="hub-ov-note">${outer.lv >= OUTER_MAX_LEVEL ? '已達 50 級，可以轉生' : `場外 ${OUTER_MAX_LEVEL} 級可轉生`}・進關卡時有場外等級的素質</div>
           ${this.rebirthMsg ? `<div class="hub-ov-note ok">${esc(this.rebirthMsg)}</div>` : ''}
-          <div class="hub-test" title="測試用：直接改場外等級，不用打關卡">測試用場外等級
+          ${devTestHtml('overview', `<div class="hub-test" title="測試用：直接改場外等級，不用打關卡">場外等級
             <button type="button" data-outer-test="-10">−10</button><button type="button" data-outer-test="-1">−1</button>
-            <button type="button" data-outer-test="1">＋1</button><button type="button" data-outer-test="10">＋10</button></div>
+            <button type="button" data-outer-test="1">＋1</button><button type="button" data-outer-test="10">＋10</button></div>`)}
         </div>
         <div class="hub-ov-mid">
           <div class="hub-box">
