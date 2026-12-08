@@ -40,7 +40,7 @@ const PLAT_H = 0.3; // 門檻平台高
 const STEP_H = 0.1; // 每階高
 const STEP_D = 0.45; // 每階踏面深
 const STEPS = 3; // 每側往下幾階（3 個 0.1 的落差：平台 0.3 → 0.2 → 0.1 → 地面）
-const FAN = 0.3; // 城外每往下一階，單側多寬（最下一階 4.4 公尺）
+const FAN = 0.3; // 城外每往下一階，單側多寬（開口半寬 2.2 時最下一階寬 5.6 公尺）
 const PIER_W = POSTERN_PIER_W; // 方墩寬（沿牆方向；牆段在 world.ts 空出開口＋方墩的範圍）
 const PIER_D = 1.7; // 方墩厚（穿牆方向，比牆厚 1.4 多一點）
 const VOUSSOIRS = 9; // 拱石塊數
@@ -55,11 +55,15 @@ interface PosternDims {
   rise: number; // 拱內緣從拱腳往上多高（橢圓拱，寬固定是開口半寬）
   capH: number;
 }
-function dimsFor(wallTop: number): PosternDims {
+/**
+ * 2026-12-08 開口半寬 1.6 → 2.2（使用者實玩後加寬）：拱高照開口半寬等比例算（高寬比維持原本的樣子），
+ * 不然拱會被壓扁成一條橫樑；拱腳稍微降一點，拱頂不會比城門塔高出太多
+ */
+function dimsFor(wallTop: number, half: number): PosternDims {
   const low = wallTop < 2;
   return low
-    ? { pierH: wallTop + 0.35, springH: 1.5, rise: 0.95, capH: 0.7 } // 拱內頂 2.45（離平台 2.15，英雄約 2.0 過得去）
-    : { pierH: wallTop + 0.35, springH: 1.6, rise: 1.2, capH: 0.8 }; // 拱內頂 2.8
+    ? { pierH: wallTop + 0.35, springH: 1.4, rise: half * 0.57, capH: 0.7 } // 半寬 2.2：拱內頂 2.65（離平台 2.35）
+    : { pierH: wallTop + 0.35, springH: 1.5, rise: half * 0.7, capH: 0.8 }; // 半寬 2.2：拱內頂 3.04
 }
 
 /** 與 world.ts 城牆段同一套高度公式（朝北矮、朝東高），算出小門所在那段牆的牆頂 */
@@ -242,7 +246,7 @@ export class PosternScene {
 
     for (const q of map.posterns) {
       const f = frameOf(map, q);
-      const d = dimsFor(wallTopAt(f.a));
+      const d = dimsFor(wallTopAt(f.a), half);
       // 城內那面的朝向（往城內）跟預設鏡頭方向（正南）夠接近＝正面看得到
       const faceOn = Math.cos(f.a) > 0.7;
       // 小門自己的座標：x＝沿牆、z＝往城內（world.ts 城牆段同一個轉法）、y＝高
@@ -283,8 +287,11 @@ export class PosternScene {
           g.add(ball);
         }
       }
-      // 最下一階旁散幾顆小圓石，讓階梯「長進」泥土路
-      for (const [px, pz, s] of [[-2.0, -2.05, 0.13], [-1.3, -2.15, 0.08], [1.6, -2.1, 0.11], [2.25, -1.95, 0.07], [0.4, -2.2, 0.06]]) {
+      // 最下一階旁散幾顆小圓石，讓階梯「長進」泥土路。
+      // 左右位置用「最下一階半寬的幾成」表示（2026-12-08 開口加寬後跟著外張，不會擠在中間）；都在階梯外（r 2.05～2.2 > 1.75）
+      const lowHalf = half + FAN * (STEPS - 1);
+      for (const [fx, pz, s] of [[-0.91, -2.05, 0.13], [-0.59, -2.15, 0.08], [0.73, -2.1, 0.11], [1.02, -1.95, 0.07], [0.18, -2.2, 0.06]]) {
+        const px = fx * lowHalf;
         const p = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), pebble);
         p.position.set(px, s * 0.5, pz);
         p.rotation.set(px, pz, s * 10);

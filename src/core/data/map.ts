@@ -243,9 +243,10 @@ const CAMPS: CampDef[] = [
 /**
  * 小門（2026-12-08 使用者：「兩道城牆的地方再開個小出口讓玩家可以直接前往野區」）
  * 上路～中路那段牆開一個對著野區 A、中路～下路那段牆開一個對著野區 B：開在牆上離據點最近的點（女神→據點方向），
- * 走出去一直線就到空地。半寬 1.6＝城門（3.2）的一半，英雄（半徑 0.45～0.55）可通過。
+ * 走出去一直線就到空地。英雄（半徑 0.45～0.55）可通過。
+ * 半寬 2.2：2026-12-08 使用者實玩後說「太窄，要加寬」（原本 1.6＝城門 3.2 的一半）
  */
-const POSTERN_HALF = 1.6;
+const POSTERN_HALF = 2.2;
 const POSTERNS = CAMPS.filter((c) => c.id === 'A' || c.id === 'B').map((c) => {
   const d = Math.hypot(c.x - W.x, c.y - W.y);
   return { x: W.x + ((c.x - W.x) / d) * WALL_R, y: W.y + ((c.y - W.y) / d) * WALL_R, toward: { x: c.x, y: c.y } };

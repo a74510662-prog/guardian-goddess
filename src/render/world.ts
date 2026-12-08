@@ -126,9 +126,10 @@ export function buildWorld(map: MapDef): WorldRefs {
   const APRON = 3.2;
   const apronHalf = map.gateHalf + 2.2;
   const posternAngles = map.posterns.map((q) => Math.atan2(q.x - WC.x, WC.y - q.y));
-  // 城外階梯伸出牆中線 1.75、最下一階半寬 2.2＋側擋石 → 石板多鋪一點當階梯下的落腳處
-  const P_APRON = 2.5;
-  const pApronHalf = map.posternHalf + 1.6;
+  // 城外階梯伸出牆中線 1.75、最下一階半寬＝開口半寬＋0.6（開口 2.2 時 2.8）＋側擋石 → 石板多鋪一點當階梯下的落腳處
+  // （2026-12-08 小門加寬到半寬 2.2 後，石板跟著放寬、往外多鋪 0.2，側擋石尾端不會懸在草地上）
+  const P_APRON = 2.7;
+  const pApronHalf = map.posternHalf + 2.0;
   for (let i = 0; i <= 256; i++) {
     const a = map.wallA0 + ((map.wallA1 - map.wallA0) * i) / 256;
     let r = map.wallR;
@@ -291,16 +292,36 @@ export function buildWorld(map: MapDef): WorldRefs {
   const ARC_SEGS = 90;
   const arcSpan = map.wallA1 - map.wallA0;
   const segLen = (arcSpan * map.wallR) / ARC_SEGS;
+  // 朝北（上方）的牆矮、朝東的高、朝南（擋住城內）的再變矮
+  const wallH = (a: number) => (a <= Math.PI / 2 ? 0.45 + 0.55 * Math.max(0, Math.sin(a)) : 0.3 + 0.7 * Math.sin(a));
+  const posternAng = map.posterns.map((q) => Math.atan2(q.x - WC.x, WC.y - q.y));
+  const pierOuter = map.posternHalf + POSTERN_PIER_W; // 方墩外側離小門中心多遠（沿牆）
+  /** 每個小門左右兩側，最靠近的牆段內緣（角度）；用來補方墩和牆段之間的縫 */
+  const keptEdge = posternAng.map(() => [-Infinity, Infinity]);
   for (let i = 0; i < ARC_SEGS; i++) {
     const a = map.wallA0 + ((i + 0.5) / ARC_SEGS) * arcSpan;
     const p = fromWall(map.wallR, a);
     if (map.gates.some((g) => Math.hypot(g.x - p.x, g.y - p.z) < map.gateHalf + segLen / 2)) continue;
     // 小門：開口＋兩側方墩的範圍都不放牆段（方墩會變半透明，牆段留在方墩裡面會照樣擋住英雄）
-    if (map.posterns.some((q) => Math.hypot(q.x - p.x, q.y - p.z) < map.posternHalf + POSTERN_PIER_W + segLen / 2)) continue;
-    // 朝北（上方）的牆矮、朝東的高、朝南（擋住城內）的再變矮
-    const h = a <= Math.PI / 2 ? 0.45 + 0.55 * Math.max(0, Math.sin(a)) : 0.3 + 0.7 * Math.sin(a);
-    wallSeg(p.x, p.z, -a, segLen * 1.04, h);
+    if (map.posterns.some((q) => Math.hypot(q.x - p.x, q.y - p.z) < pierOuter + segLen / 2)) continue;
+    const half = (segLen * 1.04) / 2 / map.wallR;
+    posternAng.forEach((pa, k) => {
+      if (a < pa) keptEdge[k][0] = Math.max(keptEdge[k][0], a + half);
+      else keptEdge[k][1] = Math.min(keptEdge[k][1], a - half);
+    });
+    wallSeg(p.x, p.z, -a, segLen * 1.04, wallH(a));
   }
+  // 方墩外側到最近牆段之間的縫（牆段是一段一段擺的，跳過的範圍不會剛好對齊方墩）→ 補一小段牆，兩頭各吃進 0.05
+  posternAng.forEach((pa, k) => {
+    const pe = pierOuter / map.wallR;
+    for (const [from, to] of [[pa - pe, keptEdge[k][0]], [pa + pe, keptEdge[k][1]]]) {
+      const gap = Math.abs(from - to) * map.wallR;
+      if (!Number.isFinite(to) || gap < 0.01 || gap > segLen * 2) continue;
+      const a = (from + to) / 2;
+      const p = fromWall(map.wallR, a);
+      wallSeg(p.x, p.z, -a, gap + 0.1, wallH(a));
+    }
+  });
   // 王都的左牆與下牆（地圖邊緣，從左下角到弧的兩端）：下牆矮，避免擋到溫泉
   const leftLen = C.y - fromWall(map.wallR, map.wallA0).z;
   const botLen = fromWall(map.wallR, map.wallA1).x - C.x;
