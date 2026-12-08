@@ -70,3 +70,8 @@
 /* 總覽技能框標題旁的設定鈕 */
 .hub-auto-skill { margin-left: auto; font-size: 12px; padding: 2px 8px; }
 .hub-auto-skill.on { border-color: var(--t-good); color: var(--t-good); font-weight: 700; }
+/* 2026-12-08 批次026 UI-I03 自動配點徽章：視窗標題、總覽「自動配點」按鈕前面 */
+.ui-cmd { display: inline-block; width: 1.5em; height: 1.5em; vertical-align: middle; border-radius: 0.2em; background: center / cover no-repeat; flex: none; }
+.hub-auto-skill .ui-cmd { width: 1.4em; height: 1.4em; margin: -0.2em 0.3em -0.2em -0.2em; }
+.hub-auto-skill:not(.on) .ui-cmd { filter: grayscale(0.6) brightness(0.85); }
+.as-head .ui-cmd { width: 26px; height: 26px; }

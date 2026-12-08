@@ -98,11 +98,16 @@ export const SPRITES = {
   orcAxe: { url: packUrl('orc', 'monsters', 'orc_axe_idle.webp'), height: 2.0, footY: 0.04, shadow: 0.5, frames: 4 },
   orcAxeWalk: { url: packUrl('orc', 'monsters', 'orc_axe_walk.webp'), height: 2.03, footY: 0.04, shadow: 0.5, frames: 4 },
   orcAxeAttack: { url: packUrl('orc', 'monsters', 'orc_axe_attack.webp'), height: 2.43, footY: 0.04, shadow: 0.5, frames: 4 },
-  throwAxe: { url: packUrl('orc', 'monsters', 'throw_axe.svg'), height: 0.7, footY: 0.5, shadow: 0.2 },
+  // 投斧手的飛斧（批次026 ORC-S04，scripts/batch026-027.py 去背；旋轉由程式做）
+  throwAxe: { url: packUrl('orc', 'monsters', 'throw_axe.webp'), height: 0.7, footY: 0.5, shadow: 0.2 },
+  // 一般敵人倒地（批次027 ORC-M01-A2，scripts/batch026-027.py 切；4 格、高度對齊各自待機圖的身高）
+  orcGruntDeath: { url: packUrl('orc', 'monsters', 'orc_grunt_death.webp'), height: 2.015, footY: 0.04, shadow: 0.6, frames: 4 },
+  orcAxeDeath: { url: packUrl('orc', 'monsters', 'orc_axe_death.webp'), height: 1.949, footY: 0.04, shadow: 0.5, frames: 4 },
   // 元素精靈模組包（第 1 章的敵人）
   earthElemental: { url: packUrl('elemental', 'monsters', 'earth_elemental_idle.webp'), height: 3.71, footY: 0.04, shadow: 1.1, frames: 4 },
   earthElementalWalk: { url: packUrl('elemental', 'monsters', 'earth_elemental_walk.webp'), height: 3.38, footY: 0.04, shadow: 1.1, frames: 4 },
   earthElementalAttack: { url: packUrl('elemental', 'monsters', 'earth_elemental_attack.webp'), height: 3.82, footY: 0.04, shadow: 1.1, frames: 4 },
+  earthElementalDeath: { url: packUrl('elemental', 'monsters', 'earth_elemental_death.webp'), height: 2.893, footY: 0.04, shadow: 1.1, frames: 4 },
   // 背面走路、背面待機（批次010，2026-12-04；高度對齊側面走路的身高）
   fireMageBackWalk: { url: packUrl('human', 'heroes', 'fire_mage_back_walk.webp'), height: 2.44, footY: 0.04, shadow: 0.6, frames: 4 },
   fireMageBackIdle: { url: packUrl('human', 'heroes', 'fire_mage_back_idle.webp'), height: 2.42, footY: 0.04, shadow: 0.6, frames: 4 },
@@ -256,6 +261,10 @@ export const FX = {
   /** 天賦「流星」（批次016 HUM-S15 4 格循環，頭在左下）、落地爆炸 6 格（HUM-S16，地面橢圓中心約在下方 80%） */
   meteor: { url: packUrl('human', 'skills', 'fx_meteor.webp'), aspect: 1, frames: 4 },
   meteorImpact: { url: packUrl('human', 'skills', 'fx_meteor_impact.webp'), aspect: 1, frames: 6, ax: 0.5, ay: 0.8 },
+  // 地獄環境傷害（批次027 HUM-S47，scripts/batch026-027.py 切）：落石本體 4 格翻滾（石頭約佔格子 70%）、
+  // 落地碎裂 6 格（地面橢圓中心 ax／ay，橢圓寬＝格寬 × ringW → 對到落石半徑）
+  hazardRock: { url: packUrl('human', 'skills', 'fx_hazard_rock.webp'), aspect: 1, frames: 4, bodyW: 0.703 },
+  hazardRockImpact: { url: packUrl('human', 'skills', 'fx_hazard_rock_impact.webp'), aspect: 1.5198, frames: 6, ax: 0.496, ay: 0.666, ringW: 0.848 },
   /** 火鳳凰火焰吐息 4 格（從左邊嘴巴往右下噴） */
   phoenixBreath: { url: packUrl('human', 'skills', 'fx_phoenix_breath.webp'), aspect: 1, frames: 4 },
   /** 地面火海（斜 45 度畫的）：平貼地面，橢圓中心在圖片由上往下 61.3% 處，寬占 91.3% */
@@ -350,3 +359,7 @@ export function spriteThumbCss(key: SpriteKey): string {
   const url = (a.frames ?? 1) > 1 ? a.url.replace(/(_idle)?\.webp$/, '_thumb.webp') : a.url;
   return `background-image:url(${url})`;
 }
+
+/** 地獄環境傷害「地裂」（批次027 HUM-S48，scripts/batch026-027.py 切）：俯視橫向裂縫 4 格，**直向**疊放（第 1 格在最上面），
+ *  程式平貼在地面。aspect＝每格寬÷高（含兩側翻起的碎土），長度對到地裂長度時寬度剛好約等於判定寬 */
+export const HAZARD_FISSURE = { url: packUrl('human', 'skills', 'fx_hazard_fissure.webp'), aspect: 6.971, frames: 4 };

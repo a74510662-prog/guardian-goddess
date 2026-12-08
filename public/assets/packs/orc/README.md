@@ -11,9 +11,9 @@
 | portraits/berserker.svg | 狂戰士頭像 | ⬜ 待製作 |  |
 | portraits/beastmaster.svg | 馴獸師頭像 | ⬜ 待製作 |  |
 | guardian/ancestor_spirit.svg | 先祖之魂的巨靈化身（守護神，活體） | ⬜ 待製作 |  |
-| monsters/orc_grunt_idle.webp | 獸人戰士 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格 |
-| monsters/orc_axe_idle.webp | 獸人投斧手 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格 |
-| monsters/throw_axe.svg | 投擲斧（投射物） | ✅ 已有替代圖 |  |
+| monsters/orc_grunt_idle.webp | 獸人戰士 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 1 列（scripts/batch026-027.py） |
+| monsters/orc_axe_idle.webp | 獸人投斧手 | ✅ 已有替代圖 | 第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 2 列 |
+| monsters/throw_axe.webp | 投擲斧（投射物） | ✅ 已有替代圖 | AI 畫圖：批次026 ORC-S04 洋紅去背（scripts/batch026-027.py），旋轉由程式做；舊 throw_axe.svg 已下架 |
 
 技能圖示放在 skills/，檔名等技能設計確定後再列出。
 

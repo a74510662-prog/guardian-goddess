@@ -805,3 +805,61 @@ export class WarnLine implements Effect {
     this.fillMat.dispose();
   }
 }
+
+/**
+ * 平貼地面的多格貼圖（2026-12-08 地獄地裂 HUM-S48）：格子「直向」疊放（第 0 格在最上面），
+ * 以 (x,z) 為中心、沿 angle 方向（地面角度，0＝+x）鋪 len × wid；frameEnd[i]＝第 i 格播到整段時間的幾成，最後 fade 比例淡出
+ */
+export class GroundSheetFx implements Effect {
+  private readonly mesh: THREE.Mesh;
+  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly tex: THREE.Texture;
+  private readonly frames: number;
+  private readonly start: number;
+  private readonly dur: number;
+  private readonly frameEnd: number[];
+  private readonly fade: number;
+  constructor(
+    scene: THREE.Scene, sheet: THREE.Texture, frames: number,
+    x: number, z: number, angle: number, len: number, wid: number,
+    start: number, dur: number, frameEnd: number[], fade = 0.3,
+  ) {
+    this.frames = frames;
+    this.start = start;
+    this.dur = dur;
+    this.frameEnd = frameEnd;
+    this.fade = fade;
+    this.tex = sheet.clone();
+    this.tex.repeat.set(1, 1 / frames);
+    this.mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false });
+    const g = new THREE.PlaneGeometry(len, wid);
+    g.rotateX(-Math.PI / 2);
+    this.mesh = new THREE.Mesh(g, this.mat);
+    this.mesh.position.set(x, 0.05, z);
+    this.mesh.rotation.y = -angle;
+    // 在預警框（3）之上、角色（2.5D 單位）的影子附近
+    this.mesh.renderOrder = 3;
+    fadeWithSetting(this.mesh);
+    this.setFrame(0);
+    scene.add(this.mesh);
+  }
+  private setFrame(f: number): void {
+    // 貼圖 v 由下往上：第 0 格在最上面 → offset.y＝(frames−1−f)/frames
+    this.tex.offset.y = (this.frames - 1 - f) / this.frames;
+  }
+  update(vt: number): boolean {
+    const k = (vt - this.start) / this.dur;
+    if (k >= 1) return false;
+    let f = 0;
+    while (f < this.frames - 1 && k >= this.frameEnd[f]) f++;
+    this.setFrame(f);
+    this.mat.opacity = Math.min(1, (1 - k) / this.fade);
+    return true;
+  }
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
+    this.tex.dispose();
+  }
+}

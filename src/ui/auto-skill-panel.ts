@@ -8,6 +8,7 @@ import { autoTarget, normalizeAutoSkill, type AutoSkillConfig } from '../core/sy
 import type { Hero, HeroKind } from '../core/types';
 import { SKILLS } from './hero-skills';
 import { loadSave, writeSave } from '../save/storage';
+import { cmdIcon } from './ui-icons';
 
 /** 舊版存放位置（2026-12-08 前） */
 const oldKey = (kind: HeroKind) => `gg-auto-skill-${kind}`;
@@ -161,7 +162,7 @@ export class AutoSkillPanel {
         </div>`;
     }).join('');
     this.el.innerHTML = `
-      <div class="as-head"><b>自動配點</b><small>${hero ? '升級拿到技能點時自動升級技能' : '設定會帶進關卡，每位英雄分開存'}</small>
+      <div class="as-head">${cmdIcon('auto_skill')}<b>自動配點</b><small>${hero ? '升級拿到技能點時自動升級技能' : '設定會帶進關卡，每位英雄分開存'}</small>
         <button type="button" class="as-close" aria-label="關閉">×</button></div>
       <button type="button" class="as-switch${c.on ? ' on' : ''}"><span class="as-knob"></span>${c.on ? '自動配點：開' : '自動配點：關'}</button>
       <div class="as-modes">

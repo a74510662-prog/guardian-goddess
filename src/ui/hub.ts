@@ -29,7 +29,7 @@ import { devTestHtml } from './dev-test';
 import { qClass, stackTooltip } from './item-text';
 import type { SettingsPanel } from './settings-panel';
 import { autoSkillPanel, loadAutoSkill } from './auto-skill-panel';
-import { MENU_ICON, lockIcon } from './ui-icons';
+import { MENU_ICON, cmdIcon, lockIcon } from './ui-icons';
 
 export type HubPage = 'guild' | 'sortie' | 'overview' | 'talent' | 'equip' | 'storage' | 'codex' | 'settings';
 
@@ -439,7 +439,7 @@ export class Hub {
             <div class="attr-pts">${attrPointsHtml(getAttrs(save, hero).alloc)}</div>
           </div>
           <div class="hub-box">
-            <div class="hub-box-title">技能<button type="button" class="hub-btn small hub-auto-skill${loadAutoSkill(hero).on ? ' on' : ''}" title="升級拿到技能點時自動升級技能">自動配點：${loadAutoSkill(hero).on ? '開' : '關'}</button></div>
+            <div class="hub-box-title">技能<button type="button" class="hub-btn small hub-auto-skill${loadAutoSkill(hero).on ? ' on' : ''}" title="升級拿到技能點時自動升級技能">${cmdIcon('auto_skill')}自動配點：${loadAutoSkill(hero).on ? '開' : '關'}</button></div>
             ${SKILLS[hero].map((s, i) => `
               <div class="hub-skill"><span class="hub-skill-ic" style="background-image:url(${s.icon})"></span>
                 <span class="hub-skill-slot">${SKILL_SLOT[i]}</span><b>${s.name}</b>${skillTagBadges(holder, s.key)}</div>`).join('')}

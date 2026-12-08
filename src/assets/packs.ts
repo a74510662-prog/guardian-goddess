@@ -85,9 +85,9 @@ export const RACE_PACKS: RacePack[] = [
     ],
     guardian: { file: 'ancestor_spirit.svg', name: '先祖之魂的巨靈化身', status: 'planned' },
     monsters: [
-      { file: 'orc_grunt_idle.webp', name: '獸人戰士', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
-      { file: 'orc_axe_idle.webp', name: '獸人投斧手', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
-      { file: 'throw_axe.svg', name: '投擲斧（投射物）', status: 'done' },
+      { file: 'orc_grunt_idle.webp', name: '獸人戰士', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 1 列（scripts/batch026-027.py）' },
+      { file: 'orc_axe_idle.webp', name: '獸人投斧手', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；倒地（_death）4 格＝批次027 ORC-M01-A2 第 2 列' },
+      { file: 'throw_axe.webp', name: '投擲斧（投射物）', status: 'done', note: 'AI 畫圖：批次026 ORC-S04 洋紅去背（scripts/batch026-027.py），旋轉由程式做；舊 throw_axe.svg 已下架' },
     ],
     npcs: [],
   },
@@ -116,7 +116,7 @@ export const RACE_PACKS: RacePack[] = [
     ],
     guardian: { file: 'earth_will.svg', name: '大地意志（女神本體）', status: 'planned' },
     monsters: [
-      { file: 'earth_elemental_idle.webp', name: '土元素（敵人）', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格' },
+      { file: 'earth_elemental_idle.webp', name: '土元素（敵人）', status: 'done', note: '第 1 章敵人；AI 畫圖：待機／走路（_walk）／攻擊（_attack）各 4 格；崩解倒地（_death）4 格＝批次027 ORC-M01-A2 第 3 列（scripts/batch026-027.py）' },
       { file: 'wind_elemental.svg', name: '風元素（敵人）', status: 'planned', note: '第 3 章敵人' },
       { file: 'fire_elemental.svg', name: '火元素（敵人）', status: 'planned', note: '第 4 章敵人' },
     ],

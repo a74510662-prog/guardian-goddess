@@ -107,6 +107,8 @@ html, body { background: var(--t-bg); }
 .slot.inv.empty .slot-key { color: var(--t-sub); text-shadow: none; }
 .slot.mode { background: var(--t-panel); border-color: var(--t-line); }
 .slot.mode svg { filter: brightness(0.45) sepia(0.4); }
+.slot.mode img { filter: grayscale(0.55) brightness(0.75); }
+.slot.mode.on img { filter: none; }
 .status-chip { background: var(--t-hi); }
 
 /* 左上女神血量 */

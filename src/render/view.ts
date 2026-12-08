@@ -13,8 +13,8 @@ import type { Enemy, EnemyKind, GameEvent, GameState, Hero, HeroKind, ShopId } f
 import { BillboardUnit, type UnitAnim } from './billboard';
 import { FogOfWar } from './fog';
 import { SpringScene } from './spring';
-import { Decal, FireArrowStreak, FlowRibbon, GlowBurst, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
-import { FX, itemIcon } from '../assets/manifest';
+import { Decal, FireArrowStreak, FlowRibbon, GlowBurst, GroundSheetFx, LightPool, LiquidStream, MagicCircle, SheetFx, WarnLine, WarnZone, type Effect } from './fx';
+import { FX, HAZARD_FISSURE, itemIcon } from '../assets/manifest';
 import { Overlay } from './overlay';
 import { ParticleSystem } from './particles';
 import { glowTexture, magicCircleTexture, scorchTexture, shadowTexture } from './textures';
@@ -55,9 +55,10 @@ const SPRITE_OF_ENEMY: Record<EnemyKind, SpriteKey> = {
 };
 /** 怪物的動作圖（走路、攻擊） */
 const ENEMY_ANIMS: Record<EnemyKind, Partial<Record<UnitAnim, SpriteKey>>> = {
-  orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack', walkBack: 'orcGruntBackWalk', idleBack: 'orcGruntBackIdle' },
-  orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack', walkBack: 'orcAxeBackWalk', idleBack: 'orcAxeBackIdle' },
-  earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack', walkBack: 'earthElementalBackWalk', idleBack: 'earthElementalBackIdle' },
+  // 倒地 death：批次027 ORC-M01-A2（2026-12-08，取代程式傾倒淡出）
+  orcGrunt: { walk: 'orcGruntWalk', attack: 'orcGruntAttack', death: 'orcGruntDeath', walkBack: 'orcGruntBackWalk', idleBack: 'orcGruntBackIdle' },
+  orcAxe: { walk: 'orcAxeWalk', attack: 'orcAxeAttack', death: 'orcAxeDeath', walkBack: 'orcAxeBackWalk', idleBack: 'orcAxeBackIdle' },
+  earthElemental: { walk: 'earthElementalWalk', attack: 'earthElementalAttack', death: 'earthElementalDeath', walkBack: 'earthElementalBackWalk', idleBack: 'earthElementalBackIdle' },
   orcBerserker: {
     walk: 'orcWarriorRun', attack: 'orcWarriorAttack', throw: 'orcWarriorThrow', chain: 'orcWarriorChain',
     walkBack: 'orcWarriorBackWalk', idleBack: 'orcWarriorBackIdle',
@@ -92,6 +93,8 @@ interface UnitVis {
   idlePhase: number;
   stunUntil: number;
   deadAt: number; // -1 = 活著
+  /** 一般小怪（非 Boss、非野怪）：倒地 4 格播得快（2026-12-08 批次027） */
+  smallDeath?: boolean;
   /** 從規則層消失、但還沒收到死亡事件的時間（-1 = 沒有消失） */
   missingSince: number;
   isHero: boolean;
@@ -1211,6 +1214,7 @@ export class GameView {
       if (!v) {
         v = this.makeUnit(SPRITE_OF_ENEMY[e.kind], false);
         v.unit.setSheets(ENEMY_ANIMS[e.kind]);
+        v.smallDeath = !e.boss && !e.camp;
         // 菁英放大＋金紅色；Boss 更大＋深紅色
         if (e.boss) {
           // 獸人戰士有專用圖了（批次006），不再放大染紅
@@ -1287,9 +1291,11 @@ export class GameView {
       const m = v.unit.material.uniforms;
       if (v.unit.hasSheet('death')) {
         // Boss 獸人戰士（批次006）：4 格倒地 1.6 秒，躺 2 秒，再 1 秒淡出；野怪 6 格（每格 0.27 秒）
+        // 一般小怪（批次027）：4 格每格 0.12 秒、最後一格躺 0.3 秒、0.4 秒淡出（一次死很多隻，要乾脆）
         const df = v.unit.sheetFrames('death');
-        v.unit.show('death', Math.min(df - 1, Math.floor(t / (df > 4 ? 0.27 : 0.4))));
-        const kk = Math.max(0, Math.min(1, (t - 3.6) / 1));
+        const small = !!v.smallDeath;
+        v.unit.show('death', Math.min(df - 1, Math.floor(t / (small ? 0.12 : df > 4 ? 0.27 : 0.4))));
+        const kk = small ? Math.max(0, Math.min(1, (t - 0.78) / 0.4)) : Math.max(0, Math.min(1, (t - 3.6) / 1));
         m.opacity.value = 1 - kk;
         m.flash.value = t < 0.07 ? 1 : 0;
         v.unit.root.position.y = v.pos.y;
@@ -2547,6 +2553,8 @@ export class GameView {
         const end = vt + (st.hitAt - ev.time);
         if (st.kind === 'line') this.effects.push(new WarnLine(this.scene, st.x, st.y, st.tx, st.ty, st.width, vt, end, 0xff2a1a));
         else this.effects.push(new WarnZone(this.scene, new THREE.Vector3(st.x, 0, st.y), st.r, vt, end, 0xff2a1a, undefined, 'warn', st.inner));
+        // 落石／連環落石（批次027 HUM-S47）：落下前 0.5 秒石頭從高處翻滾砸下
+        if (st.shape === 'rock' || st.shape === 'chain') this.later(Math.max(vt, end - GameView.ROCK_FALL), () => this.dropHazardRock(st.x, st.y, st.r, end));
         break;
       }
       case 'hazardHit': {
@@ -2566,6 +2574,17 @@ export class GameView {
         }
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff5020, new THREE.Vector3(st.x, 0.8, st.y), big ? st.r * 2.4 : 3, vt, 0.3));
         if (st.shape !== 'chain' || ev.hit.length) this.shake(ev.hit.includes(this.localHeroId) ? 0.35 : 0.15);
+        // 手繪落地（批次027）：落石碎裂 6 格（地面橢圓對到半徑）、地裂俯視 4 格平貼、震波環沿用 Boss 跳砍衝擊圈（ORC-S02）
+        if (st.shape === 'rock' || st.shape === 'chain') {
+          this.anchoredFx('hazardRockImpact', new THREE.Vector3(st.x, 0.02, st.y + 0.05), (st.r * 2) / FX.hazardRockImpact.ringW, 0.9);
+        } else if (st.shape === 'fissure') {
+          const len = Math.hypot(st.tx - st.x, st.ty - st.y) * 1.04;
+          this.effects.push(new GroundSheetFx(this.scene, this.hazardFissureTex(), HAZARD_FISSURE.frames,
+            (st.x + st.tx) / 2, (st.y + st.ty) / 2, Math.atan2(st.ty - st.y, st.tx - st.x), len, len / HAZARD_FISSURE.aspect,
+            vt, 1.8, [0.08, 0.4, 0.62], 0.3));
+        } else if (st.shape === 'ring') {
+          this.fx('orcJumpImpact', new THREE.Vector3(st.x, 0.9, st.y), st.r * 2 * 1.6, 0.55);
+        }
         break;
       }
       case 'campChargeWarn': {
@@ -3001,6 +3020,32 @@ export class GameView {
   }
 
   /** 排一個延遲執行的特效 */
+  /** 地獄落石：石頭從天上掉下來的秒數（畫面） */
+  private static readonly ROCK_FALL = 0.5;
+  private fissureTex: THREE.Texture | null = null;
+  private hazardFissureTex(): THREE.Texture {
+    return (this.fissureTex ??= loadFxTexture(HAZARD_FISSURE.url));
+  }
+  /** 地獄落石本體（HUM-S47 第 1 列 4 格翻滾）：從右上高處斜斜砸到 (x,z)，hitAt（畫面時間）落地；直徑約半徑 1.6 → 1.5 公尺 */
+  private dropHazardRock(x: number, z: number, r: number, hitAt: number): void {
+    const vt = this.vt;
+    const flight = Math.max(0.05, hitAt - vt);
+    const size = ((1.5 * r) / 1.6) / FX.hazardRock.bodyW;
+    const start = new THREE.Vector3(x + 1.2, 11, z - 0.6);
+    const last = new THREE.Vector3(x, size * FX.hazardRock.bodyW * 0.45, z);
+    const sheet = new SheetFx(this.scene, this.fxt('hazardRock'), FX.hazardRock.frames, start, size, size, vt, flight + 0.03, 0.28);
+    const cur = new THREE.Vector3();
+    this.effects.push({
+      update: (t: number) => {
+        const k = Math.min(1, Math.max(0, (t - vt) / flight));
+        cur.copy(start).lerp(last, k * k);
+        sheet.mesh.position.copy(cur);
+        sheet.mesh.quaternion.copy(this.camera.quaternion);
+        return sheet.update(t);
+      },
+      dispose: () => sheet.dispose(),
+    });
+  }
   private later(at: number, fn: () => void): void {
     this.timed.push({ at, fn });
   }

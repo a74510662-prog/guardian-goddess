@@ -1001,6 +1001,10 @@ html, body {
 .slot.mode:hover { border-color: var(--gold); }
 .slot.mode.on { border-color: #ffd84a; box-shadow: 0 0 0.6em #ffb020; animation: auto-pulse 1.6s ease-in-out infinite; }
 .slot.mode.on svg { opacity: 1; filter: none; }
+/* 2026-12-08 批次026 UI-I03：自動戰鬥／原地警戒改成滿版金屬徽章圖；關閉時壓暗去色，開啟時原色＋金框 */
+.slot.mode img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0.1em; pointer-events: none; filter: grayscale(0.55) brightness(0.62); }
+.slot.mode:hover img { filter: grayscale(0.3) brightness(0.85); }
+.slot.mode.on img { filter: none; }
 .slot.mode.on::after {
   content: attr(data-label);
   position: absolute; right: 0.15em; bottom: 0.1em;

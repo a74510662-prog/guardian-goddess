@@ -27,7 +27,7 @@ import { skillTagBadges } from '../core/data/skill-tags';
 import { atkFor } from '../core/data/attributes';
 import { attrPointsHtml, derivedHtml } from './attr-text';
 import { keyOf, settings, type KeyAction } from '../settings';
-import { lockIcon } from './ui-icons';
+import { CMD_ICON, lockIcon } from './ui-icons';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -39,8 +39,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: 
 
 // 介面用的小圖示（原創）
 const SVG = {
-  guard: '<svg viewBox="0 0 32 32"><circle cx="16" cy="24" rx="10" r="0"/><ellipse cx="16" cy="25" rx="11" ry="4" fill="none" stroke="#ffd84a" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M11 25V5" stroke="#d8dce4" stroke-width="2.4" stroke-linecap="round"/><path d="M12 6h13l-3.5 4.5L25 15H12z" fill="#d84a3a" stroke="#222" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-  auto: '<svg viewBox="0 0 32 32"><path d="M6 25L22 9l3 3L9 28z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><path d="M26 25L10 9l-3 3 16 16z" fill="#d8dce4" stroke="#222" stroke-width="1.3"/><circle cx="16" cy="18.5" r="3" fill="#ffd84a" stroke="#222" stroke-width="1.2"/></svg>',
+  // 2026-12-08 批次026 UI-I03 戰鬥指令圖示（金屬徽章、不發光；開關亮暗由 CSS 處理）
+  guard: `<img src="${CMD_ICON('guard')}" alt="" draggable="false">`,
+  auto: `<img src="${CMD_ICON('auto_hunt')}" alt="" draggable="false">`,
   atk: '<svg viewBox="0 0 32 32"><path d="M26 3l3 3-15 15-3-3z" fill="#d8dce4" stroke="#222" stroke-width="1.5"/><path d="M8 17l7 7-3 3-2-2-4 4-2-2 4-4-2-2z" fill="#c9962e" stroke="#222" stroke-width="1.5"/></svg>',
   speed: '<svg viewBox="0 0 32 32"><path d="M8 4h9l-1 12 9 5v6H6l2-6z" fill="#8a5a2e" stroke="#222" stroke-width="1.5"/><path d="M6 27h19" stroke="#c9962e" stroke-width="3"/></svg>',
   // 2026-12-06：改用 HUM-I04 王國星紋金幣圖示（coin_icon.webp，見 style.css .coin-ic）
@@ -175,7 +176,7 @@ const ALLOCATE_SLOT = 7;
 const SKILL_KEY_ACTIONS: KeyAction[] = ['skill1', 'skill2', 'skill3', 'skill4'];
 /** 天賦欄（副職專精天賦格）4 格的快捷鍵動作（2026-12-08） */
 const TALENT_KEY_ACTIONS: KeyAction[] = ['talent1', 'talent2', 'talent3', 'talent4'];
-const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
+const ALLOCATE_ICON = CMD_ICON('allocate');
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
   // 2026-12-03 使用者：說明簡化，最上面標示目前傷害與冷卻
