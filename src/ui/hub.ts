@@ -13,7 +13,7 @@ import type { HeroKind } from '../core/types';
 import { ENV_HAZARD } from '../core/data/hazards';
 import { diffEffects, diffLabel, diffSummary, diffTier, type DiffId } from '../core/data/difficulty';
 import { DIFFICULTIES, DIFF_LEVELS, HERO_RACE, RACES, STAGES, raceName, stageUnlocked, type RaceId, type Stage } from '../core/data/campaign';
-import { heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
+import { heroSkin, itemIcon, skinThumbCss } from '../assets/manifest';
 import {
   bestWaveAt, doRebirth, getAttrs, getLoadout, getOuter, getRebirths, getTalents, heroName, loadSave, rebirthPreview, setOuterLevelTest,
   talentPoints, writeSave, type SaveData,
@@ -310,7 +310,7 @@ export class Hub {
     return list.map((k, i) => `
       <button type="button" class="hub-card${k === sel ? ' on' : ''}" data-hero="${k}" title="${i + 1}">
         <span class="hub-badge">${outerBadge(save, k)}</span>
-        <span class="hub-card-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"${idleAnimAttrs(heroSkin(k, save.skins[k]).sprite, i * 1.7)}></span>
+        <span class="hub-card-img" style="${skinThumbCss(heroSkin(k, save.skins[k]))}"${idleAnimAttrs(heroSkin(k, save.skins[k]), i * 1.7)}></span>
         <span class="hub-card-name">${esc(heroName(save, k))}</span>
         <span class="hub-card-job">${HEROES[k].name}</span>
       </button>`).join('');
@@ -415,7 +415,7 @@ export class Hub {
     return `
       <div class="hub-ov">
         <div class="hub-box hub-ov-left">
-          <div class="hub-ov-img" style="${spriteThumbCss(heroSkin(hero, save.skins[hero]).sprite)}"${idleAnimAttrs(heroSkin(hero, save.skins[hero]).sprite)}></div>
+          <div class="hub-ov-img" style="${skinThumbCss(heroSkin(hero, save.skins[hero]))}"${idleAnimAttrs(heroSkin(hero, save.skins[hero]))}></div>
           <div class="hub-ov-name">${esc(heroName(save, hero))}</div>
           <div class="hub-ov-job">${def.name}・${def.title}</div>
           <div class="hub-ov-lv">場外等級 <b>${outer.lv}</b><small> / ${OUTER_MAX_LEVEL}</small></div>

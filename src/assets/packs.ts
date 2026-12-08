@@ -41,10 +41,7 @@ export const RACE_PACKS: RacePack[] = [
     heroes: [
       { file: 'knight_leon_idle.webp', name: '騎士團長・雷歐恩', role: '坦', status: 'done', note: 'AI 畫圖（GPT）；正面待機 6 格＝批次031 HUM-H02-A9（scripts/batch029-031.py，縮圖 knight_leon_thumb.webp；舊單張 knight_leon.webp 留作備用）；舉盾動作 knight_leon_shield.webp（4 格）；技能：聖劍橫斬、堅守之盾、飛盾投擲、盾牌衝鋒、大招旋風迴旋斬' },
       { file: 'priest_idle.webp', name: '祭司・米拉', role: '補', status: 'done', note: 'AI 畫圖（GPT）批次015 HUM-H04-A1～A3，scripts/priest-sheets.sh 切成 priest_{walk,attack,cast,ult,death,back_walk,back_idle}.webp；正面待機 6 格 priest_idle.webp＝批次031 HUM-H04-A4（scripts/batch029-031.py；舊 4 格改名 priest_idle_old4.webp）；選角縮圖 priest_thumb.webp＝待機第 1 格；立繪 HUM-H04 去背成頭像 portraits/priest.webp（2026-12-07 替代圖 priest.svg 下架）。技能圖示與特效：批次017 HUM-S17～S22（2026-12-07），scripts/skill-sheet-priest.py 切成 skills/{priest_bolt,holy_beam,smite,heal_wind,sanctuary}_icon.webp 與 fx_priest_bolt*／fx_holy_beam_*／fx_smite_*／fx_heal_wind_*／fx_sanctuary_*.webp（5 個 svg 替代圖下架）。技能：聖光彈｜聖光束、懲戒術、治癒之風｜神聖祝福' },
-      { file: 'fire_mage.svg', name: '火焰法師・艾琳', role: '打', status: 'done' },
-      { file: 'fire_mage_idle.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；正面待機 6 格＝批次031 HUM-H01-A6（scripts/batch029-031.py，縮圖 fire_mage_thumb.webp；舊單張 fire_mage_painted.webp 留作備用）；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切）' },
-      { file: 'fire_mage_flame.webp', name: '火焰法師・艾琳（3D 火焰外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
-      { file: 'fire_mage_arcane.webp', name: '火焰法師・艾琳（3D 秘法外觀）', role: '打', status: 'done', note: 'Blender 渲染：tools/blender/models/mage.py' },
+      { file: 'fire_mage_idle.webp', name: '火焰法師・艾琳（手繪插畫，預設）', role: '打', status: 'done', note: 'AI 畫圖（GPT），已去背對齊；3D 模型外觀（2026-12-08）＝models/fire_mage_lowpoly.glb（暫代，tools/blender/export_mage_glb.py 自製）＋縮圖 models/fire_mage_lowpoly_thumb.webp；正面待機 6 格＝批次031 HUM-H01-A6（scripts/batch029-031.py，縮圖 fire_mage_thumb.webp；舊單張 fire_mage_painted.webp 留作備用）；技能特效與圖示在 skills/（scripts/skill-sheet-mage.py 切）' },
       { file: 'archer.webp', name: '弓箭手', role: '打', status: 'done', note: 'AI 畫圖（GPT），定稿圖/英雄/弓箭手/archer_{walk,draw_attack,death}.png（黑底 6 格）經 scripts/action-sheet.py 切成 archer*.webp；正面待機 6 格 archer_idle.webp＝批次031 HUM-H03-A3（scripts/batch029-031.py；舊 4 格改名 archer_idle_old4.webp），縮圖 archer_thumb.webp＝第 1 格。技能：元素箭矢｜鷹眼、藥水狂熱、翻滾射擊｜索命箭' },
     ],
     guardian: { file: 'radiance_goddess_idle.webp', name: '光輝女神的化身', status: 'done', note: 'AI 畫圖（GPT）：待機＋施法（_cast）各 4 格；舊的 radiance_goddess.svg 留作備用' },
@@ -144,6 +141,6 @@ export const RACE_PACKS: RacePack[] = [
 const base = import.meta.env?.BASE_URL ?? '/';
 
 /** 模組包裡某個檔案的網址 */
-export function packUrl(race: RaceId, sub: 'heroes' | 'portraits' | 'skills' | 'monsters' | 'guardian' | 'npcs' | 'scene', file: string): string {
+export function packUrl(race: RaceId, sub: 'heroes' | 'portraits' | 'skills' | 'monsters' | 'guardian' | 'npcs' | 'scene' | 'models', file: string): string {
   return `${base}assets/packs/${race}/${sub}/${file}`;
 }

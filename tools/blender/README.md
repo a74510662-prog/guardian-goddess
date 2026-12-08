@@ -36,3 +36,19 @@
 ## 建議解析度
 - 英雄、Boss、守護神：512
 - 一般小怪、NPC：`--size 256`（畫面上看不出差別，記憶體只要四分之一）
+
+## 3D 模型外觀（glTF，2026-12-08）
+英雄外觀可以直接用 3D 模型（只用在英雄，小怪仍是 2D 圖）。程式在 `src/render/hero-model.ts`，模型清單在 `src/assets/manifest.ts` 的 `HERO_MODELS`。
+
+暫代模型（火焰法師，工作室自製）：
+```bash
+"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P tools/blender/export_mage_glb.py -- ^
+  --out public/assets/packs/human/models/fire_mage_lowpoly.glb
+```
+
+正式模型規格：
+- 格式：glTF 2.0 二進位 `.glb`（網格＋骨架＋全部動作在同一個檔），貼圖內嵌，建議 1024 以下
+- 方向：正面朝 +Z（Blender 正面朝 -Y、匯出勾 +Y Up 即可）、腳底在原點；大小不限（遊戲依 `height` 自動縮放）
+- 骨架：一般人形骨架即可（骨頭名稱不限），每個頂點最多 4 根骨頭影響
+- 動作名稱：在 `HERO_MODELS.clips` 對照（idle、walk 循環；attack、cast、ult、roll、death 播一次，death 停在最後一格）。缺的動作會退回程式動作
+- 面數：英雄最多 4 隻同時出現，建議 5,000～15,000 三角面、材質 1～3 個

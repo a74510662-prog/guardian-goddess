@@ -11,7 +11,7 @@ import { GODDESS_RANGE, SHOP_RANGE } from './core/data/items';
 import type { Command, GameEvent, HeroKind } from './core/types';
 import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
-import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
+import { GameView, heroSpriteOverride, heroAnimOverride, heroModelOverride, type PickTarget } from './render/view';
 import { addGold, bestWaveAt, claimLoot, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, recordResult, storageCap } from './save/storage';
 import { borrowedSkills, effectiveTalents } from './core/systems/talents';
 import { collectLoot, type LootEntry } from './core/systems/loot';
@@ -155,6 +155,7 @@ async function boot(): Promise<void> {
     for (const k of PLAYABLE_HEROES) {
       const sk = heroSkin(k, save.skins[k]);
       heroSpriteOverride[k] = sk.sprite;
+      heroModelOverride[k] = sk.model;
       heroAnimOverride[k] = { walk: sk.walk, attack: sk.attack, cast: sk.cast, roll: sk.roll, walkBack: sk.walkBack, idleBack: sk.idleBack, ult: sk.ult, death: sk.death };
     }
     const skin = heroSkin(save.hero, save.skins[save.hero]);

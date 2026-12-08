@@ -21,7 +21,6 @@ const base = import.meta.env.BASE_URL;
 
 export const SPRITES = {
   // 人類模組包
-  fireMage: { url: packUrl('human', 'heroes', 'fire_mage.svg'), height: 2.0, footY: 0.06, shadow: 0.55 },
   // AI 畫圖（GPT）去背版：目前的預設外觀
   // 正面待機 6 格（批次031 HUM-H01-A6／HUM-H02-A9，scripts/batch029-031.py 切；選角縮圖＝第 1 格 *_thumb.webp）。
   // 舊的單張立繪 fire_mage_painted.webp／knight_leon.webp 留作備用
@@ -61,9 +60,6 @@ export const SPRITES = {
   priestBackWalk: { url: packUrl('human', 'heroes', 'priest_back_walk.webp'), height: 2.5, footY: 0.04, shadow: 0.55, frames: 4 },
   priestBackIdle: { url: packUrl('human', 'heroes', 'priest_back_idle.webp'), height: 2.44, footY: 0.04, shadow: 0.55, frames: 4 },
   fireMagePaintedCast: { url: packUrl('human', 'heroes', 'fire_mage_painted_cast.webp'), height: 2.65, footY: 0.04, shadow: 0.6, frames: 4 },
-  // Blender 渲染的 3D 版本（tools/blender/）
-  fireMageFlame: { url: packUrl('human', 'heroes', 'fire_mage_flame.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
-  fireMageArcane: { url: packUrl('human', 'heroes', 'fire_mage_arcane.webp'), height: 2.3, footY: 0.04, shadow: 0.6 },
   /** 守護對象：光輝女神的化身（活體） */
   // 待機 4 格（呼吸循環）＋施法 4 格（AI 畫圖，一張總表用 scripts/action-sheet.py 切格）；舊的 SVG 留著當備用
   statueRadiance: { url: packUrl('human', 'guardian', 'radiance_goddess_idle.webp'), height: 5.48, footY: 0.04, shadow: 0, frames: 4 },
@@ -223,14 +219,46 @@ export interface HeroSkin {
   /** 倒地動作（播一次後換成墓碑；沒有就用程式把待機圖放倒） */
   death?: SpriteKey;
   portrait: string;
+  /** 3D 模型外觀（2026-12-08）：有填就在戰鬥中改顯示 glTF 模型；sprite／動作圖仍當模型載入前與失敗時的後備，
+   *  也用來決定頭上血條、特效的高度 */
+  model?: HeroModelKey;
+  /** 選角卡、外觀選擇格、總覽大圖用的縮圖（3D 模型外觀用；沒有就拿 sprite 的第 1 格） */
+  thumb?: string;
+}
+
+/**
+ * 英雄 3D 模型（2026-12-08 使用者：「3D 模型」外觀管線）。檔案放 public/assets/packs/<種族>/models/。
+ * - 格式 glTF 2.0 二進位（.glb），一個檔含網格＋骨架＋全部動作；正面朝 +Z（Blender 正面朝 -Y、匯出 +Y up 即可）、腳底在原點
+ * - height：遊戲裡整個模型（含武器）框起來的高度（公尺）；載入時自動縮放到這個高度，和同一英雄的 2D 圖一樣大
+ * - clips：遊戲動作 → 檔案裡的動畫名稱。沒有對照到的動作會退回程式動作（傾身、前衝）
+ *   idle／walk 循環；attack／cast／ult／roll 播一次（時間會拉到和遊戲動作一樣長）；death 播一次停在最後一格
+ * 換正式模型：換檔案、改 height 與 clips 的名稱就好
+ */
+export interface HeroModelDef {
+  url: string;
+  height: number;
+  clips: Partial<Record<'idle' | 'walk' | 'attack' | 'cast' | 'ult' | 'roll' | 'death', string>>;
+}
+export const HERO_MODELS = {
+  /** 暫代：tools/blender/export_mage_glb.py（工作室程式建模 models/mage.py＋簡易骨架，自製、可商用） */
+  fireMageLowpoly: {
+    url: packUrl('human', 'models', 'fire_mage_lowpoly.glb'), height: 2.25,
+    clips: { idle: 'Idle', walk: 'Walk', attack: 'Attack', cast: 'Cast', death: 'Death' },
+  },
+} satisfies Record<string, HeroModelDef>;
+export type HeroModelKey = keyof typeof HERO_MODELS;
+for (const m of Object.values(HERO_MODELS) as HeroModelDef[]) m.height *= CHARACTER_SCALE;
+
+/** 外觀縮圖的 CSS：有 thumb 用 thumb，否則用角色圖第 1 格 */
+export function skinThumbCss(sk: HeroSkin): string {
+  return sk.thumb ? `background-image:url(${sk.thumb})` : spriteThumbCss(sk.sprite);
 }
 
 export const HERO_SKINS: Record<HeroKind, HeroSkin[]> = {
   fireMage: [
     { id: 'painted', name: '手繪插畫', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
-    { id: 'flame', name: '火焰（3D）', sprite: 'fireMageFlame', portrait: packUrl('human', 'portraits', 'fire_mage_flame.webp') },
-    { id: 'arcane', name: '秘法（3D）', sprite: 'fireMageArcane', portrait: packUrl('human', 'portraits', 'fire_mage_arcane.webp') },
-    { id: 'classic', name: '簡易替代圖', sprite: 'fireMage', portrait: packUrl('human', 'portraits', 'fire_mage.svg') },
+    // 2026-12-08 使用者：拿掉火焰（3D）、秘法（3D）、簡易替代圖三個舊外觀（舊存檔選到的會自動回到手繪插畫）；新增 3D 模型外觀（暫代模型）
+    { id: 'model3d', name: '3D 模型（暫代）', sprite: 'fireMagePainted', walk: 'fireMagePaintedWalk', walkBack: 'fireMageBackWalk', idleBack: 'fireMageBackIdle', cast: 'fireMagePaintedCast', model: 'fireMageLowpoly', thumb: packUrl('human', 'models', 'fire_mage_lowpoly_thumb.webp'), portrait: packUrl('human', 'portraits', 'fire_mage_painted.webp') },
   ],
   knightLeon: [
     { id: 'painted', name: '手繪插畫', sprite: 'knightLeon', walk: 'knightLeonWalk', walkBack: 'knightLeonBackWalk', idleBack: 'knightLeonBackIdle', attack: 'knightLeonAttack', cast: 'knightLeonShield', portrait: packUrl('human', 'portraits', 'knight_leon.webp') },

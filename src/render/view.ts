@@ -34,9 +34,13 @@ const BASE_DISTANCE = 20; // 2026-12-03 使用者：視角不要拉太遠（原 
 /** 祭司（批次017）的特效貼圖：祭司出場時先載入 */
 const PRIEST_FX = ['priestBolt', 'priestBoltHit', 'holyBeamCast', 'holyBeamRain', 'smiteFall', 'smiteImpact', 'healWindFlow',
   'healWindCast', 'healWindSplash', 'sanctuaryDescend', 'sanctuaryEnd', 'sanctuaryWings', 'sanctuaryDome'] as const;
-const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMage', knightLeon: 'knightLeon', archer: 'archer', priest: 'priest' };
+import { HeroModel, loadModel, type ModelAnim } from './hero-model';
+import { HERO_MODELS, type HeroModelKey } from '../assets/manifest';
+const SPRITE_OF_HERO: Record<HeroKind, SpriteKey> = { fireMage: 'fireMagePainted', knightLeon: 'knightLeon', archer: 'archer', priest: 'priest' };
 /** 各英雄目前使用的外觀圖（純外觀，由主程式依存檔設定） */
 export const heroSpriteOverride: Partial<Record<HeroKind, SpriteKey>> = {};
+/** 英雄外觀的 3D 模型（2026-12-08；main.ts applySkin 設定，沒有＝用 2D 圖） */
+export const heroModelOverride: Partial<Record<HeroKind, HeroModelKey | undefined>> = {};
 /** 英雄外觀的動作圖（走路、攻擊、施法） */
 export const heroAnimOverride: Partial<Record<HeroKind, Partial<Record<UnitAnim, SpriteKey | undefined>>>> = {};
 
@@ -131,6 +135,8 @@ interface UnitVis {
   smallDeath?: boolean;
   /** 咒幻師已換成夜影狼整組動作（批次029） */
   wolfForm?: boolean;
+  /** 英雄 3D 模型外觀（載入完成後才有；null＝載入失敗，繼續用 2D 圖） */
+  model?: HeroModel | null;
   /** 從規則層消失、但還沒收到死亡事件的時間（-1 = 沒有消失） */
   missingSince: number;
   isHero: boolean;
@@ -801,6 +807,8 @@ export class GameView {
   }
 
   private disposeUnit(v: UnitVis): void {
+    v.model?.dispose();
+    v.model = null;
     for (const spr of Object.values(v.status ?? {})) {
       spr.removeFromParent();
       spr.material.dispose();
@@ -1312,6 +1320,36 @@ export class GameView {
     m.tint.value.copy(v.tint);
   }
 
+  /**
+   * 英雄 3D 模型（2026-12-08）：動作沿用 poseUnit 算好的狀態（走路、攻擊／施法進度、面向），
+   * 位置跟著 billboard 的 root（含小門階梯高度）；倒地播 Death 後照常換墓碑
+   */
+  private poseModel(v: UnitVis, h: Hero, dt: number): void {
+    const md = v.model!;
+    let anim: ModelAnim = 'idle';
+    let progress = -1;
+    if (!h.alive) {
+      anim = 'death';
+      progress = Math.min(1, (this.vt - v.deadAt) / 0.9);
+    } else if (v.act && this.vt < v.actStart + v.actDur) {
+      anim = v.act;
+      progress = (this.vt - v.actStart) / Math.max(0.01, v.actDur);
+    } else if (h.moving) anim = 'walk';
+    // 面向：走路時是移動方向，出手時是攻擊方向
+    let fx = v.faceX ?? h.facing;
+    let fz = v.faceZ ?? 0;
+    if (v.act && (v.actX || v.actZ)) {
+      fx = v.actX;
+      fz = v.actZ;
+    }
+    const frozen = this.vt < (v.freezeUntil ?? 0);
+    md.update(anim, progress, fx, fz, frozen ? 0 : dt);
+    const m = v.unit.material.uniforms;
+    md.setLook(m.grey.value, m.opacity.value, m.flash.value);
+    // billboard 身體的上下彈跳、傾身不套到模型（模型有自己的動作）；跟著地面高度
+    v.unit.body.visible = false;
+  }
+
   /** 倒地後先播倒下（約 0.9 秒），再把角色換成墓碑；復活時墓碑消失 */
   private syncTomb(h: Hero, v: UnitVis): void {
     let t = this.tombs.get(h.id);
@@ -1363,6 +1401,18 @@ export class GameView {
         v.smooth = smoothAnim(h.kind) && !(import.meta.env.DEV && new URLSearchParams(location.search).get('anim') === 'old');
         // 騎士旋風迴旋斬的轉圈動作（批次008）
         if (h.kind === 'knightLeon') v.unit.setSheets({ spinStart: 'knightLeonWwStart', spin: 'knightLeonWwSpin' });
+        // 3D 模型外觀：非同步載入，載好才換掉 2D 身體（期間照常顯示 2D 圖）
+        const mk = heroModelOverride[h.kind];
+        if (mk) {
+          const vv = v;
+          const def = HERO_MODELS[mk];
+          void loadModel(def.url).then((g) => {
+            if (!g || this.heroVis.get(h.id) !== vv) return;
+            vv.model = new HeroModel(def, g);
+            vv.unit.root.add(vv.model.root);
+            vv.unit.body.visible = false;
+          });
+        }
         // 祭司的特效圖先載好（第一次放技能時才載會有一兩幀是空的）
         if (h.kind === 'priest') {
           for (const k of PRIEST_FX) this.fxt(k);
@@ -1392,6 +1442,7 @@ export class GameView {
         m.opacity.value = 1 - 0.35 * k;
       }
       this.syncTomb(h, v);
+      if (v.model) this.poseModel(v, h, dt);
       // 藥水狂熱（批次003 HUM-S10）、光輝祝福（批次002 HUM-S06）：腳下持續光環
       this.statusFx(v, 'frenzyAura', h.alive && s.time < h.frenzyUntil, 2.2, 1.0, 10, -0.05);
       this.statusFx(v, 'blessAura', h.alive && s.time < h.blessUntil, 2.3, 1.05, 8, -0.06);

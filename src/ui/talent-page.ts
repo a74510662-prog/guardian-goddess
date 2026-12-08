@@ -15,7 +15,7 @@ import {
   borrowSlots, canAddPoint, canEquip, canRemovePoint, isMastered, masteryAt, nodeLevel, nodeLockReason, pointsAboveRow, presetName,
   activeAlloc, respecConflicts, routePoints, unlockedSlots, usedPoints, withLevel, type HeroTalentState, type TalentAlloc,
 } from '../core/systems/talents';
-import { heroSkin, spriteThumbCss } from '../assets/manifest';
+import { heroSkin, skinThumbCss } from '../assets/manifest';
 import {
   REBIRTH_TEST_MAX, clampTalentAllocs, cleanName, getOuter, getRebirths, getTalents, heroName, loadSave, talentPoints, writeSave,
 } from '../save/storage';
@@ -368,7 +368,7 @@ export class TalentPage {
     const chips = PLAYABLE_HEROES.map((k) => {
       const has = heroTrees(k).length > 0;
       return `<button type="button" class="tl-chip${k === hero ? ' on' : ''}" data-tl-hero="${k}">
-        <span class="tl-chip-img" style="${spriteThumbCss(heroSkin(k, save.skins[k]).sprite)}"></span>
+        <span class="tl-chip-img" style="${skinThumbCss(heroSkin(k, save.skins[k]))}"></span>
         <span><b>${esc(heroName(save, k))}</b><small>${has ? HEROES[k].name : '天賦設計中'}</small></span></button>`;
     }).join('');
     if (!trees.length) {

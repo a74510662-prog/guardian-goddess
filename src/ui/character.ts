@@ -1,7 +1,7 @@
 import { CRIT_CHANCE, CRIT_MULT } from '../core/constants';
 // 角色介面（標題畫面開啟）：查看能力值、整理裝備。
 // 裝備欄（6 格物品＋1 格武器）上的東西才會生效；倉庫（帳號共用）裡的只是放著。
-import { HERO_SKINS, heroSkin, itemIcon, spriteThumbCss } from '../assets/manifest';
+import { HERO_SKINS, heroSkin, itemIcon, skinThumbCss } from '../assets/manifest';
 import { ARCHER, FIRE_MAGE, HEROES, KNIGHT_LEON, ULT_UNLOCK_LEVEL, ULT_MAX_LEVEL, SKILL_MAX_LEVEL, PRIEST } from '../core/data/heroes';
 import {
   BAG_SIZE, ITEMS, STORAGE, computeStats, sellPrice, describeItem, isConsumable,
@@ -326,7 +326,7 @@ export class CharacterScreen {
             <div class="cs-head cs-gap">外觀 <small>純外觀，不影響數值</small></div>
             <div class="cs-skins">${HERO_SKINS[this.hero].map((sk) => `
               <div class="cs-skin${heroSkin(this.hero, save.skins[this.hero]).id === sk.id ? ' on' : ''}" data-skin="${sk.id}" title="${sk.name}">
-                <div class="cs-skin-img" style="${spriteThumbCss(sk.sprite)}"></div><span>${sk.name}</span></div>`).join('')}
+                <div class="cs-skin-img" style="${skinThumbCss(sk)}"></div><span>${sk.name}</span></div>`).join('')}
             </div>
             </div>
             <div class="cs-head cs-gap">能力值（場外等級＋裝備欄）</div>

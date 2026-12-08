@@ -2,14 +2,15 @@
 // 用法：元素加上 idleAnimAttrs(角色圖, 起始格)，畫好 DOM 後呼叫 startIdleAnims()。
 // 每格 0.4 秒＋交叉淡化（兩層疊圖，每格最後 35% 的時間淡到下一格）；圖以「contain、靠底置中」縮放，和原本縮圖一樣。
 // 沒有多格待機圖的角色不會加屬性（維持原本的靜態縮圖）。
-import { SPRITES, type SpriteKey } from '../assets/manifest';
+import { SPRITES, type HeroSkin } from '../assets/manifest';
 
 const FRAME_MS = 400;
 const BLEND = 0.35;
 
-/** 給元素的屬性字串；單張圖回傳空字串 */
-export function idleAnimAttrs(key: SpriteKey, phase = 0): string {
-  const a = SPRITES[key] as { url: string; frames?: number };
+/** 給元素的屬性字串；單張圖、3D 模型外觀（用靜態縮圖）回傳空字串 */
+export function idleAnimAttrs(skin: HeroSkin, phase = 0): string {
+  if (skin.thumb) return '';
+  const a = SPRITES[skin.sprite] as { url: string; frames?: number };
   const n = a.frames ?? 1;
   if (n <= 1) return '';
   return ` data-idle="${a.url}" data-frames="${n}" data-phase="${phase}"`;
