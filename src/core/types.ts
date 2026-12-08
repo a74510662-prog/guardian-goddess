@@ -696,7 +696,8 @@ export interface HazardStrike {
 
 // ---- 事件：規則層輸出給畫面層（只用來播特效／顯示，不回寫狀態） ----
 export type GameEvent =
-  | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue' | 'summon'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string }
+  /** from：英雄受傷時的來源分類（只有 targetKind＝'hero' 有，模擬統計用，2026-12-08） */
+  | { type: 'damage'; time: number; targetId: EntityId; targetKind: 'enemy' | 'hero' | 'statue' | 'summon'; amount: number; crit: boolean; x: number; y: number; sourceTeam: Team; skill: string; from?: DamageFrom }
   | { type: 'knock'; time: number; targetId: EntityId; stun: number }
   | { type: 'castStart'; time: number; heroId: EntityId; skill: 'fireArrow'; targetId: EntityId; tx: number; ty: number; castTime: number; count: number }
   | { type: 'fireArrowLaunch'; time: number; heroId: EntityId; targetId: EntityId; index: number; hitTime: number; fromX: number; fromY: number; /** 天賦「流星」 */ meteor?: boolean }

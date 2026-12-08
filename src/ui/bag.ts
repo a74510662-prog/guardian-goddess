@@ -9,12 +9,16 @@ import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget } from './dnd';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 
+/** 格子內容 key 不可能出現的值（強制下一次 update 重畫） */
+const NEVER_KEY = '\u0000';
+
 export class BagPanel {
   readonly el: HTMLDivElement;
   private readonly grid: HTMLDivElement;
   private readonly detail: HTMLDivElement;
   private hero: Hero | null = null;
-  private lastKey = '';
+  /** 上次畫格子時的內容 key。初值與 toggle 用不可能出現的值：空包包的 key 是 ''，這樣打開空包包才會重畫出「包包是空的」 */
+  private lastKey = NEVER_KEY;
   private detailKey = '';
   /** 目前選取的格子（-1＝沒選） */
   private sel = -1;
@@ -78,7 +82,7 @@ export class BagPanel {
   toggle(open = !this.isOpen): void {
     this.el.style.display = open ? '' : 'none';
     this.sel = -1;
-    this.lastKey = '';
+    this.lastKey = NEVER_KEY;
     this.detailKey = '';
   }
 

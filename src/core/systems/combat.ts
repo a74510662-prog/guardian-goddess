@@ -488,7 +488,7 @@ export function damageHero(ctx: Ctx, h: Hero, raw: number, time: number, skill: 
   }
   ctx.events.push({
     type: 'damage', time, targetId: h.id, targetKind: 'hero', amount, crit: false,
-    x: h.x, y: h.y, sourceTeam: 'enemy', skill,
+    x: h.x, y: h.y, sourceTeam: 'enemy', skill, from,
   });
   // 不倒誓言：受到致命傷害時保留 1 點血量並無敵 2 秒（冷卻 90 秒）
   if (h.hp <= 0 && hasNeverFall(h) && time >= h.neverFallAt) {
