@@ -100,6 +100,12 @@
 .cs-page:hover { border-color: #c8a050; }
 .cs-page.on { color: #2a1400; background: linear-gradient(#ffe9a0, #e0a830); border-color: #fff2c0; }
 .cs-upbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+/* 2026-12-08 裝備頁底部：最佳紀錄依難度切換 */
+.cs-best { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.cs-best-label { margin-right: 2px; }
+.cs-best-list { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; margin-left: 6px; }
+.cs-best-item b { margin-left: 4px; }
+.cs-best-none { opacity: 0.7; }
 .cs-upgrade { display: inline-flex; align-items: center; gap: 8px; }
 .cs-upgrade small { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 400; }
 .cs-upgrade.confirm { background: linear-gradient(#ffd0b0, #e07040); }

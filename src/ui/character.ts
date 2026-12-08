@@ -8,11 +8,12 @@ import {
 } from '../core/data/items';
 import { equipGear, moveGear, unequipGear, type Gear } from '../core/systems/trade';
 import type { HeroKind, ItemStack } from '../core/types';
-import { NAME_MAX, cleanName, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
+import { NAME_MAX, bestWaveAt, cleanName, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, storageCap, upgradeStorage, writeSave, type SaveData } from '../save/storage';
 import { fmtGold } from './format';
 import { makeDraggable, makeDropTarget, type DragSrc } from './dnd';
 import { affixHtml, qClass, stackNameHtml, stackTooltip } from './item-text';
 import { skillTagBadges } from '../core/data/skill-tags';
+import { DIFF_PER_ROW, DIFF_ROWS, DIFF_ROW_NAMES, diffTier, type DiffId } from '../core/data/difficulty';
 import {
   ATTR_INFO, ATTR_KEYS, ATTR_MAX_EACH, ATTR_MAX_TOTAL, ATTR_PER_REBIRTH, attrAddBlock, attrTotal, emptyAttrs, type AttrKey, type Attrs,
 } from '../core/data/attributes';
@@ -36,6 +37,8 @@ export class CharacterScreen {
   /** 屬性分配區的提示（成功／失敗） */
   private attrMsg = '';
   private attrMsgBad = false;
+  /** 最佳紀錄看哪一排難度（null＝自動：有紀錄的最高一排） */
+  private bestRow: DiffId | null = null;
   onClose: () => void = () => {};
   /** 外觀改變（標題畫面要更新角色圖） */
   onSkinChange: () => void = () => {};
@@ -68,6 +71,11 @@ export class CharacterScreen {
       if (pageBtn) {
         this.page = Number(pageBtn.dataset.page);
         this.confirmUpgrade = false;
+        return this.render();
+      }
+      const rowBtn = t.closest<HTMLElement>('[data-best-row]');
+      if (rowBtn) {
+        this.bestRow = rowBtn.dataset.bestRow as DiffId;
         return this.render();
       }
       if (t.closest('[data-upgrade]')) return this.upgrade();
@@ -386,7 +394,7 @@ export class CharacterScreen {
         <div class="char-foot">
           <span class="t-gold"><i></i>${fmtGold(save.gold)}</span>
           <span>每場結算後，金錢、裝備欄與倉庫都會保留到下一場</span>
-          <span>遊玩 ${save.plays} 次・最佳第 ${save.bestWave[1] ?? 0} 波</span>
+          <span>遊玩 ${save.plays} 次</span>${this.bestHtml(save)}
         </div>
       </div>`;
 
@@ -400,6 +408,21 @@ export class CharacterScreen {
     });
     const bagArea = this.el.querySelector<HTMLElement>('.cs-bag');
     if (bagArea) makeDropTarget(bagArea, (s) => s.from === 'slot', (s) => this.onDrop(s, { from: 'bag', index: -1 }));
+  }
+
+  /**
+   * 最佳紀錄依難度分開顯示（2026-12-08 使用者；存檔本來就是每章×每難度 bestByDiff）：
+   * 普通／困難／地獄三個切換鈕，列出這一排有紀錄的格子（第 1 章；之後有更多章再加章節切換）
+   */
+  private bestHtml(save: SaveData): string {
+    const chapter = 1;
+    const lvs = Array.from({ length: DIFF_PER_ROW }, (_, i) => i + 1);
+    const hasRow = (r: DiffId) => lvs.some((lv) => bestWaveAt(save, chapter, diffTier(r, lv)) > 0);
+    const row = this.bestRow ?? [...DIFF_ROWS].reverse().find(hasRow) ?? 'normal';
+    const tabs = DIFF_ROWS.map((r) => `<button type="button" class="cs-page cs-best-row${r === row ? ' on' : ''}" data-best-row="${r}"${hasRow(r) ? '' : ' title="這一排還沒有紀錄"'}>${DIFF_ROW_NAMES[r]}</button>`).join('');
+    const items = lvs.map((lv) => [lv, bestWaveAt(save, chapter, diffTier(row, lv))] as const).filter(([, w]) => w > 0)
+      .map(([lv, w]) => `<span class="cs-best-item">${DIFF_ROW_NAMES[row]} ${lv}<b>第 ${w} 波</b></span>`).join('');
+    return `<span class="cs-best"><span class="cs-best-label">最佳紀錄</span>${tabs}<span class="cs-best-list">${items || '<span class="cs-best-none">尚無紀錄</span>'}</span></span>`;
   }
 
   /** 裝備頁右側：轉生素質（屬性點分配） */

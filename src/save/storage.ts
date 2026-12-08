@@ -33,7 +33,7 @@ export interface SaveData {
   bestWave: Record<number, number>;
   /**
    * 各地點×各難度的最佳紀錄（2026-12-08 使用者：每個難度分開記）：key＝「章:難度階數」（例如 '1:13'＝第 1 章困難 3），值＝撐到第幾波。
-   * 舊存檔沒有這欄時，原本不分難度的 bestWave 歸到普通 1。bestWave 仍保留＝不分難度的最高（裝備頁顯示用）。
+   * 舊存檔沒有這欄時，原本不分難度的 bestWave 歸到普通 1。bestWave 仍保留＝不分難度的最高（2026-12-08 起裝備頁改用 bestByDiff 分難度顯示）。
    */
   bestByDiff: Record<string, number>;
   plays: number;
