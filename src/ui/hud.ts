@@ -173,6 +173,8 @@ export interface SkillDef {
 const ALLOCATE_SLOT = 7;
 /** 第一列技能的快捷鍵（2026-12-03 取消 WASD 移動後改成 QWER；2026-12-08 可在設定頁改鍵） */
 const SKILL_KEY_ACTIONS: KeyAction[] = ['skill1', 'skill2', 'skill3', 'skill4'];
+/** 天賦欄（副職專精天賦格）4 格的快捷鍵動作（2026-12-08） */
+const TALENT_KEY_ACTIONS: KeyAction[] = ['talent1', 'talent2', 'talent3', 'talent4'];
 const ALLOCATE_ICON = `${import.meta.env.BASE_URL}assets/shared/ui/allocate.svg`;
 
 export function skillDefs(kind: HeroKind): SkillDef[] {
@@ -180,7 +182,7 @@ export function skillDefs(kind: HeroKind): SkillDef[] {
   const n = (hero: Hero, mult: number, lv: number) => Math.round(hero.atk * mult * skillLevelMult(Math.max(1, lv)));
   const cdOf = (base: number) => (hero: Hero, lv: number) => +(base * (1 - hero.cdr) * skillCdMult(Math.max(1, lv))).toFixed(1);
   const ready = (key: string, base: number) => (hero: Hero, now: number): [number, number] =>
-    [Math.max(0, (hero.skillReadyAt[key] ?? 0) - now), base * (1 - hero.cdr) * skillCdMult(hero.skillLevels[key] ?? 1)];
+    [Math.max(0, (hero.skillReadyAt[key] ?? 0) - now), base * (1 - hero.cdr) * skillCdMult(hero.skillLevels[key] ?? hero.borrowed?.[key] ?? 1)];
   if (kind === 'knightLeon') {
     const K = KNIGHT_LEON;
     return [
@@ -831,11 +833,11 @@ export class Hud {
     h('div', 'c-title', talentSec, '天賦');
     const talentGrid = h('div', 'talent-grid', talentSec);
     // 2026-12-07 使用者改版：4 格都是借用格（放其他職業已精通的路線），轉生 1／2／3 次解鎖第 2／3／4 格。
-    // 關卡內使用借來的技能還沒做：先顯示天賦頁設定的內容與鎖定狀態
+    // 2026-12-08 關卡內副職專精天賦：放技能 1～3 路線的格子＝那招技能（點＝施放、右鍵／長按＝自動／手動、快捷鍵 talent1～4）
     for (let i = 0; i < 4; i++) {
       const t = h('div', 'slot empty talent', talentGrid);
       this.talentEls.push(t);
-      this.bindTip(t, () => this.talentTip(i));
+      this.bindTalentSlot(t, i);
     }
     h('div', 'c-deco right', body, DECO_SVG);
     this.setHero('fireMage');
@@ -947,6 +949,67 @@ export class Hud {
   /** 切換操作台顯示的英雄（名稱、稱號、技能格） */
   /** 操作台天賦欄（副職專精天賦格）4 格 */
   private readonly talentEls: HTMLElement[] = [];
+  /** 每格放的副職技能（技能 1～3 路線才有；共用路線、空格＝null）與它的技能說明 */
+  private readonly talentSkill: ({ def: SkillDef; cd: HTMLElement; text: HTMLElement; tag: HTMLElement } | null)[] = [null, null, null, null];
+
+  /** 副職技能這一場能不能用（借出角色洗點等＝失效，關卡開始時就不會放進 hero.borrowed） */
+  private talentUsable(i: number): boolean {
+    const t = this.talentSkill[i];
+    return !!t && !!this.curHero && t.def.key in this.curHero.borrowed;
+  }
+
+  /** 天賦欄第 i 格的操作：點＝施放、右鍵／長按＝切換自動／手動；配點模式不能升級（固定等級） */
+  private bindTalentSlot(el: HTMLElement, i: number): void {
+    const tip = () => this.talentTip(i);
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches) this.showTip(el, tip);
+    });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') this.hideTip();
+    });
+    let pressTimer = 0;
+    let longPressed = false;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      longPressed = false;
+      pressTimer = window.setTimeout(() => {
+        longPressed = true;
+        if (this.talentUsable(i) && this.talentSkill[i]!.def.key !== 'eagleEye') this.toggleAuto(this.talentSkill[i]!.def.key);
+        this.showTip(el, tip);
+      }, 450);
+    });
+    const cancel = () => window.clearTimeout(pressTimer);
+    el.addEventListener('pointerup', cancel);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.learnMode || !this.talentUsable(i) || this.talentSkill[i]!.def.key === 'eagleEye') return;
+      this.toggleAuto(this.talentSkill[i]!.def.key);
+      this.showTip(el, tip);
+    });
+    el.addEventListener('click', (e) => {
+      if (longPressed) {
+        longPressed = false;
+        return;
+      }
+      // 觸控：沒有技能的格子點一下看說明
+      if ((e as PointerEvent).pointerType !== 'mouse' && !this.talentUsable(i)) {
+        if (this.tipOwner === el) this.hideTip();
+        else this.showTip(el, tip);
+        return;
+      }
+      this.castTalent(i);
+    });
+  }
+
+  /** 快捷鍵 talent1～4：施放天賦欄第 i 格的副職技能（配點模式不動作：副職技能固定等級不能升） */
+  castTalent(i: number): void {
+    if (this.learnMode || !this.talentUsable(i)) return;
+    const key = this.talentSkill[i]!.def.key;
+    if (key === 'eagleEye') return;
+    this.hideTip();
+    this.onCast(key);
+  }
 
   private talentTip(i: number): string {
     const save = loadSave();
@@ -954,10 +1017,23 @@ export class Hud {
     if (!kind) return '';
     const b = borrowSlots(kind, save.talents, getRebirths(save, kind))[i];
     const lv = borrowSkillLevel(getRebirths(save, kind));
-    const rule = `<div class="tip-desc">副職專精天賦格：放其他職業已精通的技能 1～3 或共用路線（在主選單「天賦」設定）。副職技能固定 ${lv} 級。<br>關卡內使用副職技能整招還沒做。</div>`;
+    const rule = `<div class="tip-desc">副職專精天賦格：放其他職業已精通的技能 1～3 或共用路線（在主選單「天賦」設定）。副職技能固定 ${lv} 級、用自己的攻擊力、保留原本的標籤。</div>`;
     if (b.locked) return `<b>副職專精天賦格 ${i + 1}</b><span class="tip-tag">${b.locked}</span>${rule}`;
     if (!b.tree) return `<b>副職專精天賦格 ${i + 1}</b><span class="tip-tag">空</span>${rule}`;
-    return `<b>${b.tree.name}</b><span class="tip-tag">${heroName(save, b.tree.hero)}${b.inactive ? '・失效' : ''}</span>${b.inactive ? `<div class="tip-desc">${b.inactive}</div>` : ''}${rule}`;
+    const sk = this.talentSkill[i];
+    const cur = this.curHero;
+    if (sk && cur && !b.inactive && sk.def.key in cur.borrowed) {
+      // 副職技能：跟技能欄一樣的說明（數值用自己的攻擊力、固定等級）
+      const key = sk.def.key;
+      const flv = cur.borrowed[key];
+      const hero: Hero = { ...cur, atk: atkFor(cur, key) };
+      const passive = key === 'eagleEye';
+      const auto = hero.autoCast[key] !== false;
+      const how = passive ? '<div class="tip-key">被動：借用後提高自己用到弓箭手射程的技能範圍</div>'
+        : `<div class="tip-key">${auto ? '自動施放中' : `手動施放：點這格或按 ${keyOf(TALENT_KEY_ACTIONS[i])}`}｜右鍵／長按切換${auto ? '手動' : '自動'}</div>`;
+      return `<b>${sk.def.name}</b><span class="tip-tag">副職專精・${heroName(save, b.tree.hero)}・固定 Lv ${flv}</span>${skillTagBadges(hero, key)}<div class="tip-now">${sk.def.stats(hero, flv)}</div><div class="tip-desc">${sk.def.desc()}</div>${how}`;
+    }
+    return `<b>${b.tree.name}</b><span class="tip-tag">${heroName(save, b.tree.hero)}${b.inactive ? '・失效' : ''}</span>${b.inactive ? `<div class="tip-desc">${b.inactive}</div>` : b.tree.slot === 'common' ? '<div class="tip-desc">共用路線：天賦效果在關卡裡直接生效（沒有可施放的技能）。</div>' : ''}${rule}`;
   }
 
   /** 依存檔更新天賦欄（副職專精天賦格）的顯示 */
@@ -968,6 +1044,24 @@ export class Hud {
       const b = list[i];
       el.classList.toggle('locked', !!b.locked);
       el.classList.toggle('empty', !b.tree);
+      el.style.backgroundImage = '';
+      el.classList.remove('skill', 'ready', 'disabled', 'manual', 'inactive');
+      this.talentSkill[i] = null;
+      // 技能 1～3 路線且生效：顯示成技能格（圖示、冷卻、自動／手動、快捷鍵），特效與邏輯沿用原技能
+      const def = b.tree && !b.locked && !b.inactive && b.tree.skill && b.tree.slot !== 'common'
+        ? skillDefs(b.tree.hero).find((d) => d.key === b.tree!.skill) : undefined;
+      if (def) {
+        el.innerHTML = '';
+        el.classList.add('skill');
+        el.style.backgroundImage = `url(${def.icon})`;
+        const cd = h('div', 'slot-cd', el);
+        const text = h('span', 'slot-cd-text', el);
+        const tag = h('span', 'slot-tag', el);
+        if (def.key !== 'eagleEye') h('span', 'slot-key', el, keyOf(TALENT_KEY_ACTIONS[i]));
+        this.talentSkill[i] = { def, cd, text, tag };
+        return;
+      }
+      el.classList.toggle('inactive', !!b.inactive);
       el.innerHTML = b.locked ? '<span class="talent-lock">🔒</span>' : b.tree ? `<span class="talent-name">${b.tree.name}</span>` : '';
     });
   }
@@ -1336,6 +1430,23 @@ export class Hud {
       s.btn.classList.toggle('learnable', canLearn);
       s.btn.classList.toggle('maxed', maxed);
     }
+    // 天賦欄的副職技能：冷卻、自動／手動、固定等級
+    this.talentSkill.forEach((sk, i) => {
+      if (!sk) return;
+      const el = this.talentEls[i];
+      const usable = sk.def.key in hero.borrowed;
+      const passive = sk.def.key === 'eagleEye';
+      const [left, total] = usable && !passive ? sk.def.cooldown(hero, t) : [0, 1];
+      const k = total > 0 ? left / total : 0;
+      sk.cd.style.background = left > 0 ? `conic-gradient(rgba(0,0,0,0.7) ${k * 360}deg, transparent 0deg)` : 'transparent';
+      sk.text.textContent = left > 0.15 && total >= 2 ? left.toFixed(1) : '';
+      const manual = usable && !passive && hero.autoCast[sk.def.key] === false;
+      el.classList.toggle('ready', usable && !passive && left <= 0 && hero.alive);
+      el.classList.toggle('disabled', !usable || !hero.alive || this.learnMode);
+      el.classList.toggle('manual', manual);
+      const tagText = !usable ? '失效' : passive ? `被動 ${hero.borrowed[sk.def.key]}` : `${manual ? '手動' : '自動'} ${hero.borrowed[sk.def.key]}`;
+      if (sk.tag.textContent !== tagText) sk.tag.textContent = tagText;
+    });
     if (this.learnMode && hero.skillPoints <= 0) this.toggleLearn(false);
     const canSpend = HERO_SKILLS[hero.kind].some((sd) => {
       const l = hero.skillLevels[sd.key] ?? 0;

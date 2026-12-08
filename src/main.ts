@@ -13,7 +13,7 @@ import { InputManager } from './input/input';
 import { loadSprites } from './render/billboard';
 import { GameView, heroSpriteOverride, heroAnimOverride, type PickTarget } from './render/view';
 import { addGold, bestWaveAt, claimLoot, getAttrs, getLoadout, getOuter, getRebirths, heroName, loadSave, recordResult, storageCap } from './save/storage';
-import { effectiveTalents } from './core/systems/talents';
+import { borrowedSkills, effectiveTalents } from './core/systems/talents';
 import { collectLoot, type LootEntry } from './core/systems/loot';
 import { LOOT, lootBuybackPrice, lootSellPrice } from './core/data/loot';
 import { QUALITY_NAMES } from './core/data/affixes';
@@ -202,6 +202,8 @@ async function boot(): Promise<void> {
       players: [{
         id: LOCAL_PLAYER, hero: heroKind, gold: 0, goldMult: goldDropMult(save.gold), items: lo.items, bag: [], attrs: getAttrs(save, heroKind).alloc,
         talents: effectiveTalents(heroKind, save.talents, getRebirths(save, heroKind)),
+        // 2026-12-08：副職專精天賦格裡的副職技能（固定 5 級，轉生 10 次突破 10 級）
+        borrowed: borrowedSkills(heroKind, save.talents, getRebirths(save, heroKind)),
         // 2026-12-08：場外等級 1:1 加在起始素質上（關卡內等級仍從 1 開始）
         outerLevel: getOuter(save, heroKind).lv,
       },
@@ -557,6 +559,11 @@ async function boot(): Promise<void> {
     if (act === 'autoHunt' && play) return setAutoHunt(!autoHunt);
     if (act === 'learn' && play) return hud.toggleLearn();
     if (act === 'attrs' && play) return hud.toggleAttrs();
+    // 副職專精天賦 1～4：施放天賦欄裡借來的副職技能（2026-12-08）
+    if (act && act.startsWith('talent')) {
+      if (play) hud.castTalent(Number(act.slice(6)) - 1);
+      return;
+    }
     // 技能 1～4：手動施放第一列的技能
     if (act && act.startsWith('skill')) {
       if (play) hud.castSlot(Number(act.slice(5)) - 1);

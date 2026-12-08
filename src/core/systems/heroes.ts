@@ -24,6 +24,8 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     }
     // 祝福到期等狀態變化，每 tick 重算數值；並套用每秒回血
     recomputeStats(ctx, h);
+    // 副職專精借來的藥水狂熱（非弓箭手）：攻速加成併進攻擊速度（弓箭手自己在普攻間隔另外乘）
+    if (h.kind !== 'archer' && now < h.frenzyUntil) h.atkSpeed += h.frenzyBonus;
     // 弓箭手天賦的移動速度（要地圖判斷城牆內外、隊友位置，所以放這裡）
     h.speed *= 1 + talentSpeedAdd(ctx, map, h);
     if (h.regen > 0) {
@@ -81,10 +83,18 @@ export function updateHeroes(ctx: Ctx, map: MapDef): void {
     resolveObstacles(s, map, h, h.radius, 0, { x: mx * h.speed * DT, y: my * h.speed * DT });
     clampArena(map, h, h.radius);
 
+    // 副職專精借來的火焰箭（非法師）：詠唱中跟法師一樣不普攻、不放其他技能
+    if (h.kind !== 'fireMage' && h.casting) endFireArrowCast(h, now);
+    if (h.kind !== 'fireMage' && h.casting) {
+      guardDown(ctx, h);
+      resolveCastQueue(ctx, h);
+      continue;
+    }
     if (h.kind === 'knightLeon') updateKnight(ctx, h);
     else if (h.kind === 'archer') updateArcher(ctx, h, map);
     else if (h.kind === 'priest') updatePriest(ctx, h);
     else updateFireMage(ctx, h);
+    updateBorrowed(ctx, h, map);
     resolveCastQueue(ctx, h);
   }
 }
@@ -100,6 +110,37 @@ function talentSpeedAdd(ctx: Ctx, map: MapDef, h: Hero): number {
     if (v > van && dist(o.x, o.y, h.x, h.y) <= PIONEER_TALENT.vanguardRadius) van = v;
   }
   return brewSpeedAdd(h, now) + pioneerSpeedAdd(h, now, !insideWall(map, h.x, h.y)) + van;
+}
+
+/**
+ * 副職專精天賦（2026-12-08）：借來的副職技能在本職動作之後施放，邏輯、特效、天賦效果都沿用原技能
+ * （用借用者自己的攻擊力 atkFor、保留原標籤、固定等級見 skillLv）。規則同本職技能：冷卻好＋範圍內有敵人就放，
+ * 自動／手動共用 autoCast／castQueue。借來的技能之間、和本職技能之間都不套法術間隔 spellGap。
+ * 正在衝鋒／翻滾／詠唱火焰箭／旋風斬時不放（同本職：這些動作期間不放其他技能）。
+ */
+function updateBorrowed(ctx: Ctx, h: Hero, map: MapDef): void {
+  const keys = Object.keys(h.borrowed);
+  if (keys.length === 0) return;
+  const now = ctx.s.time;
+  if (h.kind !== 'knightLeon' && 'taunt' in h.borrowed) guardDown(ctx, h);
+  for (const key of keys) {
+    if (h.charge || h.roll || h.casting || now < h.spinUntil) return;
+    switch (key) {
+      case 'fireArrow': castFireArrow(ctx, h); break;
+      case 'fireStorm': castFireStorm(ctx, h); break;
+      case 'fireNova': castFireNova(ctx, h); break;
+      case 'taunt': castGuard(ctx, h); break;
+      case 'shieldThrow': castShieldThrow(ctx, h); break;
+      case 'shieldCharge': castShieldCharge(ctx, h); break;
+      // 鷹眼是被動（射程）：借來只影響用弓箭手射程的技能（翻滾射擊、藥水狂熱的判定範圍）
+      case 'eagleEye': break;
+      case 'frenzy': castFrenzy(ctx, h, archerRangeOf(h)); break;
+      case 'tumble': castTumble(ctx, h, map, archerRangeOf(h)); break;
+      case 'holyBeam': castHolyBeam(ctx, h, enemiesInRange(ctx, h.x, h.y, PRIEST.basic.range).length > 0); break;
+      case 'smite': castSmite(ctx, h); break;
+      case 'healWind': castHealWind(ctx, h, enemiesInRange(ctx, h.x, h.y, PRIEST.basic.range).length > 0); break;
+    }
+  }
 }
 
 /** 這個技能現在可以放嗎：自動施放，或玩家剛按了它 */
@@ -151,46 +192,62 @@ function nearestEnemy(ctx: Ctx, x: number, y: number, range: number): Enemy | un
   return best;
 }
 
+/** 手動佇列裡是自己的技能（不是副職專精借來的）：手動施放才略過法術間隔 */
+function ownQueue(h: Hero): boolean {
+  return h.castQueue !== null && !(h.castQueue in h.borrowed);
+}
+
+/** 火焰箭詠唱＋全部射出後結束施法 */
+function endFireArrowCast(h: Hero, now: number): void {
+  const fa = FIRE_MAGE.fireArrow;
+  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow') + fireArrowExtra(h);
+  if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
+}
+
+/** 火焰箭：冷卻好＋範圍內有敵人就詠唱（目標＝範圍內血量最多的敵人）；回傳 true＝開始詠唱 */
+function castFireArrow(ctx: Ctx, h: Hero): boolean {
+  const now = ctx.s.time;
+  const fa = FIRE_MAGE.fireArrow;
+  if ((skillLv(h, 'fireArrow')) <= 0 || !wants(h, 'fireArrow') || now < (h.skillReadyAt.fireArrow ?? 0)) return false;
+  const candidates = enemiesInRange(ctx, h.x, h.y, fa.range);
+  if (candidates.length === 0) return false;
+  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow') + fireArrowExtra(h);
+  let target = candidates[0];
+  for (const e of candidates) if (e.hp > target.hp) target = e;
+  h.casting = { startTime: now, targetId: target.id, tx: target.x, ty: target.y };
+  h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireArrow'));
+  h.facing = target.x >= h.x ? 1 : -1;
+  ctx.events.push({
+    type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
+    targetId: target.id, tx: target.x, ty: target.y, castTime: fa.castTime, count: arrows,
+  });
+  // 天賦「第二輪」：1 秒後再落一輪（傷害 50%，不佔施法時間）
+  const volleys = fireArrowSecondVolley(h) ? 2 : 1;
+  for (let v = 0; v < volleys; v++) {
+    for (let i = 0; i < arrows; i++) {
+      schedule(ctx, {
+        type: 'fireArrowLaunch', at: now + fa.castTime + i * fa.interval + v * FIRE_ARROW_TALENT.secondDelay,
+        heroId: h.id, targetId: target.id, index: i, volley: v,
+      });
+    }
+  }
+  return true;
+}
+
 function updateFireMage(ctx: Ctx, h: Hero): void {
   const s = ctx.s;
   const now = s.time;
   const def = FIRE_MAGE;
-  const fa = def.fireArrow;
 
   // 詠唱＋五發全部射出後才結束施法（期間不普攻）
-  const arrows = fireArrowCount(skillLv(h, 'fireArrow')) + countExtraFor(h, 'fireArrow') + fireArrowExtra(h);
-  if (h.casting && now >= h.casting.startTime + fa.castTime + (arrows - 1) * fa.interval) h.casting = null;
+  endFireArrowCast(h, now);
 
   // 招牌技能：火焰箭（自動施放，目標＝範圍內血量最多的敵人）
-  if (!h.casting && (skillLv(h, 'fireArrow')) > 0 && wants(h, 'fireArrow') && now >= (h.skillReadyAt.fireArrow ?? 0)) {
-    const candidates = enemiesInRange(ctx, h.x, h.y, fa.range);
-    if (candidates.length > 0) {
-      let target = candidates[0];
-      for (const e of candidates) if (e.hp > target.hp) target = e;
-      h.casting = { startTime: now, targetId: target.id, tx: target.x, ty: target.y };
-      h.skillReadyAt.fireArrow = now + fa.cooldown * (1 - cdrOf(h)) * skillCdMult(skillLv(h, 'fireArrow'));
-      h.facing = target.x >= h.x ? 1 : -1;
-      ctx.events.push({
-        type: 'castStart', time: now, heroId: h.id, skill: 'fireArrow',
-        targetId: target.id, tx: target.x, ty: target.y, castTime: fa.castTime, count: arrows,
-      });
-      // 天賦「第二輪」：1 秒後再落一輪（傷害 50%，不佔施法時間）
-      const volleys = fireArrowSecondVolley(h) ? 2 : 1;
-      for (let v = 0; v < volleys; v++) {
-        for (let i = 0; i < arrows; i++) {
-          schedule(ctx, {
-            type: 'fireArrowLaunch', at: now + fa.castTime + i * fa.interval + v * FIRE_ARROW_TALENT.secondDelay,
-            heroId: h.id, targetId: target.id, index: i, volley: v,
-          });
-        }
-      }
-      return;
-    }
-  }
+  if (!h.casting && castFireArrow(ctx, h)) return;
 
   // 火風暴、大招火鳳凰：瞬發，兩個法術之間至少隔 spellGap 秒
-  // 手動按下的法術不受 spellGap 限制
-  if (!h.casting && (now >= (h.skillReadyAt.spell ?? 0) || h.castQueue !== null)) {
+  // 手動按下的法術不受 spellGap 限制（手動按的是副職技能時不算）
+  if (!h.casting && (now >= (h.skillReadyAt.spell ?? 0) || ownQueue(h))) {
     if (castFireNova(ctx, h) || castPhoenix(ctx, h) || castFireStorm(ctx, h)) {
       h.skillReadyAt.spell = now + def.spellGap;
     }
@@ -428,17 +485,10 @@ export function castFireBomb(ctx: Ctx, h: Hero): boolean {
   return true;
 }
 
-function updateKnight(ctx: Ctx, h: Hero): void {
-  const s = ctx.s;
-  const now = s.time;
-  const def = KNIGHT_LEON;
-
-  // 堅守之盾：附近有敵人就自動舉盾減傷（嘲諷要天賦才有，tauntEnemies）
-  const tt = def.taunt;
-  const tlv = skillLv(h, 'taunt');
-  const ta = tauntAt(tlv);
+/** 堅守之盾放下：不動如山爆發、守護者之怒待用（借用堅守之盾的副職也要跑） */
+function guardDown(ctx: Ctx, h: Hero): void {
+  const now = ctx.s.time;
   const gt = guardTalent(h);
-  // 盾放下：不動如山爆發、守護者之怒待用
   if (h.guardOn && now >= h.guardUntil) {
     h.guardOn = false;
     if (gt.immovable && h.guardAbsorb > 0) {
@@ -452,6 +502,15 @@ function updateKnight(ctx: Ctx, h: Hero): void {
     h.guardAbsorb = 0;
     if (gt.wrath > 0) h.wrathFlat = h.maxHp * gt.wrath;
   }
+}
+
+/** 堅守之盾：冷卻好＋周圍有敵人就舉盾減傷 */
+function castGuard(ctx: Ctx, h: Hero): void {
+  const now = ctx.s.time;
+  const tt = KNIGHT_LEON.taunt;
+  const tlv = skillLv(h, 'taunt');
+  const ta = tauntAt(tlv);
+  const gt = guardTalent(h);
   if (tlv > 0 && wants(h, 'taunt') && now >= (h.skillReadyAt.taunt ?? 0)) {
     const near = enemiesInRange(ctx, h.x, h.y, tt.radius);
     if (near.length > 0) {
@@ -484,6 +543,17 @@ function updateKnight(ctx: Ctx, h: Hero): void {
       }
     }
   }
+
+}
+
+function updateKnight(ctx: Ctx, h: Hero): void {
+  const s = ctx.s;
+  const now = s.time;
+  const def = KNIGHT_LEON;
+
+  // 堅守之盾：附近有敵人就自動舉盾減傷（嘲諷要天賦才有，tauntEnemies）
+  guardDown(ctx, h);
+  castGuard(ctx, h);
 
   // 大招・旋風迴旋斬：旋轉中不普攻，每 tick 打周圍所有敵人
   if (updateWhirlwind(ctx, h)) return;
@@ -762,17 +832,7 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   const near = () => enemiesInRange(ctx, h.x, h.y, range);
 
   // 藥水狂熱：範圍內有敵人就喝，攻速提升
-  const flv = skillLv(h, 'frenzy');
-  if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && near().length > 0) {
-    // 天賦：狂熱藥劑（攻速）、藥效延長、快速調配、藥效爆發（翻滾射擊冷卻重置）
-    const ft = frenzyTalent(h);
-    h.frenzyUntil = now + (A.frenzy.duration + ft.extraDuration) * durMult(h);
-    h.frenzyBonus = frenzyBonus(flv) + ft.hasteAdd;
-    h.frenzyExt = 0;
-    h.skillReadyAt.frenzy = now + (A.frenzy.cooldown - ft.cdCut) * (1 - cdrOf(h));
-    if (ft.resetTumble) h.skillReadyAt.tumble = now;
-    ctx.events.push({ type: 'frenzy', time: now, heroId: h.id, until: h.frenzyUntil, bonus: h.frenzyBonus });
-  }
+  castFrenzy(ctx, h, range);
 
   // 大招・索命箭：範圍內有敵人就開啟，期間射出的箭都會追蹤、各打 3 次
   const dlv = skillLv(h, 'deathArrow');
@@ -794,6 +854,22 @@ function updateArcher(ctx: Ctx, h: Hero, map: MapDef): void {
   shootArrow(ctx, h, target, 'arrow', A.basic.damageMult, range);
   const haste = now < h.frenzyUntil ? h.frenzyBonus : 0;
   h.attackReadyAt = now + A.basic.interval / (1 + haste) / (1 + h.atkSpeed);
+}
+
+/** 藥水狂熱：冷卻好＋射程內有敵人就喝，攻速提升（天賦：狂熱藥劑、藥效延長、快速調配、藥效爆發） */
+function castFrenzy(ctx: Ctx, h: Hero, range: number): void {
+  const now = ctx.s.time;
+  const A = ARCHER;
+  const flv = skillLv(h, 'frenzy');
+  if (flv > 0 && wants(h, 'frenzy') && now >= (h.skillReadyAt.frenzy ?? 0) && enemiesInRange(ctx, h.x, h.y, range).length > 0) {
+    const ft = frenzyTalent(h);
+    h.frenzyUntil = now + (A.frenzy.duration + ft.extraDuration) * durMult(h);
+    h.frenzyBonus = frenzyBonus(flv) + ft.hasteAdd;
+    h.frenzyExt = 0;
+    h.skillReadyAt.frenzy = now + (A.frenzy.cooldown - ft.cdCut) * (1 - cdrOf(h));
+    if (ft.resetTumble) h.skillReadyAt.tumble = now;
+    ctx.events.push({ type: 'frenzy', time: now, heroId: h.id, until: h.frenzyUntil, bonus: h.frenzyBonus });
+  }
 }
 
 /** 射出一支箭（索命箭期間會變成追蹤 3 次的索命箭） */
@@ -934,7 +1010,7 @@ function updatePriest(ctx: Ctx, h: Hero): void {
   const enemyNear = enemiesInRange(ctx, h.x, h.y, range).length > 0;
 
   // 技能（含絕招）：冷卻好＋範圍內有敵人就放；兩個法術之間至少隔 spellGap 秒（手動按的不受限）
-  if (now >= (h.skillReadyAt.spell ?? 0) || h.castQueue !== null) {
+  if (now >= (h.skillReadyAt.spell ?? 0) || ownQueue(h)) {
     if (castSanctuary(ctx, h, enemyNear) || castHolyBeam(ctx, h, enemyNear) || castHealWind(ctx, h, enemyNear) || castSmite(ctx, h)) {
       h.skillReadyAt.spell = now + FIRE_MAGE.spellGap;
     }

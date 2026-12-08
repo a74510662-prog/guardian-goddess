@@ -530,8 +530,8 @@ export class TalentPage {
         <button type="button" class="tl-slot-x" data-unequip="${i}" title="卸下">✕</button></div>`;
     }).join('');
     const full = `自己的 6 條路線不用戴，有點就生效。副職專精天賦格放其他職業已精通的技能 1～3 路線（技能 30 點）或共用路線（20 點）；普攻、絕招不能放。`
-      + `第 2／3／4 格在轉生 ${TALENT_SLOT_UNLOCK_REBIRTHS.slice(1).join('／')} 次解鎖。副職專精天賦的技能固定 ${borrowSkillLevel(0)} 級，轉生 ${BREAKTHROUGH_REBIRTHS} 次獲得「突破」後固定 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級；不用技能點、不能升級。關卡內使用副職技能還沒做。`;
-    const rule = `<div class="tl-borrow-rule" title="${esc(full)}">副職技能固定 <b>${lv} 級</b>${rebirths >= BREAKTHROUGH_REBIRTHS ? '（已突破）' : `（轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`}，不用技能點・<i>關卡內使用整招還沒做</i> ⓘ</div>`;
+      + `第 2／3／4 格在轉生 ${TALENT_SLOT_UNLOCK_REBIRTHS.slice(1).join('／')} 次解鎖。副職專精天賦的技能固定 ${borrowSkillLevel(0)} 級，轉生 ${BREAKTHROUGH_REBIRTHS} 次獲得「突破」後固定 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級；不用技能點、不能升級。關卡內放在操作台天賦欄：用自己的攻擊力、保留原本標籤，可切換自動／手動，快捷鍵預設 T／Y／G／H（設定頁可改）。`;
+    const rule = `<div class="tl-borrow-rule" title="${esc(full)}">副職技能固定 <b>${lv} 級</b>${rebirths >= BREAKTHROUGH_REBIRTHS ? '（已突破）' : `（轉生 ${BREAKTHROUGH_REBIRTHS} 次突破後 ${borrowSkillLevel(BREAKTHROUGH_REBIRTHS)} 級）`}，不用技能點・關卡內在天賦欄施放 ⓘ</div>`;
     return `<div class="tl-slots">${cells}</div>${this.picking === null ? rule : this.pickerHtml()}`;
   }
 

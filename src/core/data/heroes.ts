@@ -37,17 +37,19 @@ export function expForLevel(level: number): number {
 }
 
 /** 算戰鬥技能等級需要的欄位 */
-export type SkillLvHolder = { skillLevels: Record<string, number>; skillLvBonus?: number };
+export type SkillLvHolder = { skillLevels: Record<string, number>; skillLvBonus?: number; borrowed?: Record<string, number> };
 
 /**
  * 戰鬥用的技能等級：配點的等級＋天賦「技能等級 +N」（法師博學多聞，h.skillLvBonus）。
  * 還沒學（0 級）的技能不會因為加成變成會用。加成可以突破上限（技能 16、絕招 7；2026-12-07 使用者定）。
  * 2026-12-07：skillLvBonus 由 recomputeStats 依天賦（博學多聞）設定。
- * 借用技能（天賦格）固定 5 級、不吃這個加成（之後做關卡內借用時另外算，不要走這裡）。
+ * 借用技能（副職專精天賦格，h.borrowed）固定 5／10 級、不吃這個加成（2026-12-08 接進關卡）。
+ * 自己的技能和借來的技能代號不會重複（不同職業的技能代號都不同）。
  */
 export function skillLv(h: SkillLvHolder, key: string): number {
   const lv = h.skillLevels[key] ?? 0;
-  return lv > 0 ? lv + (h.skillLvBonus ?? 0) : 0;
+  if (lv > 0) return lv + (h.skillLvBonus ?? 0);
+  return h.borrowed?.[key] ?? 0;
 }
 
 /** 同 skillLv，英雄可能不存在（投射物找不到主人）時回傳 1 */

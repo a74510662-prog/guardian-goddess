@@ -13,7 +13,7 @@ import type {
 } from '../types';
 import type { Ctx } from './combat';
 import { checkLevelUp, learnSkill } from './leveling';
-import { expForLevel } from '../data/heroes';
+import { expForLevel, skillLv } from '../data/heroes';
 import { recordHeal } from './stats';
 
 /** 依裝備欄與祝福重新計算英雄數值（倉庫裡的東西不算）；生命上限提高時，多出來的部分直接補血 */
@@ -136,7 +136,8 @@ export function applyTradeCommand(ctx: Ctx, map: MapDef, c: Command): void {
   // 手動施放：沒學、冷卻中直接提示；其餘排進佇列，0.6 秒內能放就放
   if (c.type === 'castSkill') {
     if (!h.alive) return fail('倒地時無法施放');
-    if ((h.skillLevels[c.skill] ?? 0) <= 0) return fail('還沒學這個技能');
+    // 副職專精借來的技能也算（skillLv 會回傳固定等級）
+    if (skillLv(h, c.skill) <= 0) return fail('還沒學這個技能');
     const left = (h.skillReadyAt[c.skill] ?? 0) - s.time;
     if (left > 0) return fail(`冷卻中（${left.toFixed(1)} 秒）`);
     h.castQueue = c.skill;

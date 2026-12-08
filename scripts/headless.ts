@@ -36,7 +36,12 @@ for (const spec of (process.env.TALENTS ?? '').split(',').filter(Boolean)) {
 const difficulty = parseDiff(process.env.DIFF);
 // 場外等級（2026-12-08）：OUTLV=30 ＝進關卡時有 30 級素質（不填＝1 級，和沒有場外等級時一樣）
 const outerLevel = Number(process.env.OUTLV) || 1;
-const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents, outerLevel }], difficulty });
+// 副職專精天賦（2026-12-08）：BORROW=fireStorm,smite（固定 5 級）或 BORROW=fireStorm:10；借來路線的天賦另用 TALENTS 帶
+const borrowed = Object.fromEntries((process.env.BORROW ?? '').split(',').filter(Boolean).map((kv) => {
+  const [k, v] = kv.split(':');
+  return [k, Number(v) || 5];
+}));
+const sim = new Simulation({ seed, players: [{ id: 1, hero: heroKind, attrs, talents, outerLevel, ...(process.env.BORROW ? { borrowed } : {}) }], difficulty });
 const evades = { dodge: 0, evade: 0 };
 /** 地獄環境傷害：落下次數、打中次數（機器人不會躲） */
 const hazard = { n: 0, hit: 0 };
@@ -266,6 +271,7 @@ while (tick < 20 * 60 * 30) {
 const s = sim.state;
 // 有指定難度才印（普通 1 時輸出和以前一樣）
 if (process.env.OUTLV) console.log(`場外等級=${outerLevel}`);
+if (process.env.BORROW) console.log(`副職專精=${JSON.stringify(s.heroes[0].borrowed)}`);
 if (process.env.DIFF) console.log(`難度=${diffLabel(difficulty)}（第 ${difficulty} 階）${JSON.stringify(s.diff)}${s.diff.envDamage ? ` 環境傷害 落下${hazard.n} 打中${hazard.hit}（機器人不會躲）` : ''}`);
 console.log(waveLog.join('\n'));
 const bossLeft = s.enemies.find((e) => e.boss);

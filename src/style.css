@@ -589,6 +589,11 @@ html, body {
 /* 天賦欄（借用格，2026-12-07）：鎖住顯示鎖頭、有放東西顯示路線名 */
 .slot.talent { display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
 .slot.talent.locked { opacity: 0.55; }
+/* 2026-12-08 副職專精天賦：放了副職技能的格子顯示成技能格（實線框、可點） */
+.c-main > .c-talent .slot.talent.skill { border-style: solid; border-color: #6a5a3a; cursor: pointer; background-size: cover; background-position: center; }
+.c-main > .c-talent .slot.talent.skill.ready { border-color: var(--gold); }
+.c-main > .c-talent .slot.talent.skill.manual { border-color: #6ab8ff; }
+.slot.talent.inactive .talent-name { color: #a08080; text-decoration: line-through; }
 .slot.talent .talent-lock { font-size: 1.1em; }
 .slot.talent .talent-name { font-size: 0.7em; line-height: 1.15; padding: 2px; font-weight: 700; }
 /* 左右裝飾面板 */

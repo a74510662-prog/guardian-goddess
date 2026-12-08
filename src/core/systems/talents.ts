@@ -4,7 +4,7 @@
 import type { HeroKind, SkillTag } from '../types';
 import {
   BORROWABLE_ROUTES, TALENT_MASTERY, TALENT_POINT_CAP, TALENT_PRESETS, TALENT_ROW_GATES, TALENT_SLOT_COUNT,
-  TALENT_SLOT_UNLOCK_REBIRTHS, TALENT_TREE_BY_ID, heroTrees, type TalentNode, type TalentTree,
+  TALENT_SLOT_UNLOCK_REBIRTHS, TALENT_TREE_BY_ID, borrowSkillLevel, heroTrees, type TalentNode, type TalentTree,
 } from '../data/talents';
 
 /** 配點：樹代號 → 節點代號 → 級數 */
@@ -274,6 +274,20 @@ export function effectiveTalents(hero: HeroKind, all: AllTalents, rebirths: numb
     if (!b.tree || b.inactive) continue;
     const src = activeAlloc(all, b.tree.hero)[b.tree.id];
     if (src) out[b.tree.id] = { ...src };
+  }
+  return out;
+}
+
+/**
+ * 關卡內可用的副職技能（2026-12-08）：借用格裡「目前生效」的技能 1～3 路線 → 該路線的技能，固定等級
+ * （borrowSkillLevel：5 級，轉生 10 次突破 10 級）。共用路線沒有技能（效果走 effectiveTalents）。順序＝格子順序。
+ */
+export function borrowedSkills(hero: HeroKind, all: AllTalents, rebirths: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  const lv = borrowSkillLevel(rebirths);
+  for (const b of borrowSlots(hero, all, rebirths)) {
+    if (!b.tree || b.inactive || !b.tree.skill || b.tree.slot === 'common') continue;
+    out[b.tree.skill] = lv;
   }
   return out;
 }

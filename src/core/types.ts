@@ -280,6 +280,11 @@ export interface Hero extends Positioned {
   skillLevels: Record<string, number>;
   /** 天賦給的「所有技能等級 +N」（法師博學多聞；可突破上限）。recomputeStats 依天賦設定 */
   skillLvBonus: number;
+  /**
+   * 副職專精天賦（2026-12-08 關卡內借用技能）：借來的副職技能代號 → 固定等級（5，突破後 10）。
+   * 順序＝天賦格順序。不用技能點、不能升級、不吃 skillLvBonus；沒借＝空物件。見 systems/heroes.ts updateBorrowed
+   */
+  borrowed: Record<string, number>;
   /** 手動施放指向型技能時的目標點（翻滾射擊往滑鼠方向） */
   castTx: number | null;
   castTy: number | null;

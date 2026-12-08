@@ -19,6 +19,10 @@ export const KEY_ACTIONS = [
   { id: 'skill2', name: '技能 2（第一列第 2 格）', group: '技能' },
   { id: 'skill3', name: '技能 3（第一列第 3 格）', group: '技能' },
   { id: 'skill4', name: '技能 4（第一列第 4 格）', group: '技能' },
+  { id: 'talent1', name: '副職專精天賦 1（天賦欄左上）', group: '副職專精天賦' },
+  { id: 'talent2', name: '副職專精天賦 2（天賦欄右上）', group: '副職專精天賦' },
+  { id: 'talent3', name: '副職專精天賦 3（天賦欄左下）', group: '副職專精天賦' },
+  { id: 'talent4', name: '副職專精天賦 4（天賦欄右下）', group: '副職專精天賦' },
   { id: 'item1', name: '物品欄 1', group: '物品' },
   { id: 'item2', name: '物品欄 2', group: '物品' },
   { id: 'item3', name: '物品欄 3', group: '物品' },
@@ -40,6 +44,8 @@ export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
   moveUp: 'ArrowUp', moveDown: 'ArrowDown', moveLeft: 'ArrowLeft', moveRight: 'ArrowRight',
   skill1: 'KeyQ', skill2: 'KeyW', skill3: 'KeyE', skill4: 'KeyR',
+  // 2026-12-08 副職專精天賦：天賦欄 2×2 對應 T Y／G H（暫定，可在設定頁改）
+  talent1: 'KeyT', talent2: 'KeyY', talent3: 'KeyG', talent4: 'KeyH',
   item1: 'Digit1', item2: 'Digit2', item3: 'Digit3', item4: 'Digit4', item5: 'Digit5', item6: 'Digit6',
   autoHunt: 'KeyA', bag: 'KeyB', learn: 'KeyK', attrs: 'KeyC', pause: 'KeyP', mute: 'KeyM', fullscreen: 'KeyF', camHome: 'F1',
 };
