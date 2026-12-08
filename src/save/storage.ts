@@ -19,7 +19,10 @@ export interface HeroAttrState {
 }
 
 const KEY = 'guardian-goddess-save';
-const VERSION = 3;
+/** 存檔版本：4＝2026-12-08 第 1 章改 20 波（舊 10 波的最佳紀錄清空，見 loadSave） */
+const VERSION = 4;
+/** 2026-12-08 使用者：第 1 章改 20 波，舊 10 波最佳紀錄不能比 → 讀到版本 4 以前的存檔時清掉第 1 章的紀錄（通關紀錄 clearedChapters 保留） */
+const CH1_20_WAVES_VERSION = 4;
 
 export interface Loadout {
   /** 裝備欄 6 格（道具、防具、武器共用） */
@@ -174,8 +177,7 @@ export function loadSave(): SaveData {
       ...defaults(),
       ...data,
       clearedChapters: Array.isArray(data.clearedChapters) ? data.clearedChapters : [],
-      bestWave: typeof data.bestWave === 'object' && data.bestWave ? data.bestWave : {},
-      bestByDiff: cleanBestByDiff(data.bestByDiff, data.bestWave),
+      ...cleanBest(data),
       gold: Math.max(0, Math.floor(Number(data.gold) || 0)),
       loadouts,
       storage,
@@ -214,6 +216,17 @@ function cleanTalents(v: unknown, rebirths: SaveData['rebirths'], outer: SaveDat
     out[k as HeroKind] = sanitizeHeroTalents(t, k as HeroKind, rb, (bonus) => talentPointsFor(outer[k as HeroKind]?.lv ?? 1, rb, bonus));
   }
   return out;
+}
+
+/** 最佳紀錄＋舊版遷移：版本 4 以前（第 1 章還是 10 波）的第 1 章紀錄清空 */
+function cleanBest(data: Partial<SaveData>): Pick<SaveData, 'bestWave' | 'bestByDiff'> {
+  const bestWave: SaveData['bestWave'] = typeof data.bestWave === 'object' && data.bestWave ? { ...data.bestWave } : {};
+  const bestByDiff = cleanBestByDiff(data.bestByDiff, data.bestWave);
+  if ((Number(data.version) || 0) < CH1_20_WAVES_VERSION) {
+    delete bestWave[1];
+    for (const k of Object.keys(bestByDiff)) if (k.startsWith('1:')) delete bestByDiff[k];
+  }
+  return { bestWave, bestByDiff };
 }
 
 function cleanBestByDiff(v: unknown, oldBest: unknown): SaveData['bestByDiff'] {
@@ -435,7 +448,7 @@ export function recordResult(
 ): { save: SaveData; overflow: { count: number; gold: number }; outer: OuterGainResult } {
   const data = loadSave();
   data.plays += 1;
-  // 場外經驗（2026-12-08）：打贏帶回 0.1%、打輸 0.001%（顯示放大 100 倍）
+  // 場外經驗（2026-12-08）：打贏帶回 0.13%、打輸 0.001%（顯示放大 100 倍；比例在 outer-level.ts）
   const before = { ...getOuter(data, hero) };
   const gain = outerExpGain(inGameExp, cleared);
   const { next, levels } = addOuterExp(before, gain);

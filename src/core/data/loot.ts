@@ -7,9 +7,11 @@ import { ITEMS, SHOP_STOCK } from './items';
 export const LOOT = {
   /** 第 1 層：掉落率（2026-12-06 掉落四層判定，暫時定案；不設保底）。掉寶增益不再影響這一層 */
   normal: 0.003,
-  elite: 0.2,
+  /** 2026-12-08 使用者：第 1 章改 20 波，一場掉落目標 15～20 件 → 菁英 25%（程式原為 20%）改 10% */
+  elite: 0.1,
   camp: 0.04,
   boarKing: 0.3,
+  /** 測試召喚的 Boss 才用；Boss 波的 Boss 改成整波合計掉幾件（data/waves.ts BossWaveDef.loot） */
   boss: 1,
   /** 第 2 層：掉落數量的機率（索引＝件數；暫時定案） */
   countWeights: {
