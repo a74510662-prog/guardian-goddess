@@ -1,5 +1,7 @@
 // 無畫面跑規則層：驗證規則層完全不依賴畫面，並用簡單 AI 測試數值平衡。
-// 用法：npx tsx scripts/headless.ts [bot|idle] [seed]
+// 用法：npx tsx scripts/headless.ts [bot|idle] [seed] [hero] [noshop|stack]
+// 2026-12-08 第 1 章改 20 波：波數、Boss 波都讀 data/waves.ts（WAVES_CH1）；Boss 在場時限時暫停、Boss 波後 30 秒整備都在規則層，
+// 機器人在休息／整備時間（phase＝break）會去買東西；另外記錄「場上存活敵人最多幾隻」（不含野怪）
 import { HERO_SKILLS, levelNeededFor } from '../src/core/data/heroes';
 import { GODDESS, ITEMS, SHOP_STOCK, weaponSlot } from '../src/core/data/items';
 import { gateDetour } from '../src/core/data/map';
@@ -47,6 +49,10 @@ const evades = { dodge: 0, evade: 0 };
 const hazard = { n: 0, hit: 0 };
 
 let tick = 0;
+/** 場上存活敵人（不含野怪）最多幾隻、發生在第幾波、時間；每波開始時（＝上一波剩下的）場上幾隻 */
+const alive = { max: 0, wave: 0, at: 0 };
+const aliveAtWaveStart: string[] = [];
+let lastStarted = 0;
 const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
 const bySkill: Record<string, number> = {};
 const waveLog: string[] = [];
@@ -129,7 +135,8 @@ function planShopping(): void {
 /** 機器人脫困狀態：at＝上次檢查的 tick、x/y＝當時位置、until＝側移到哪個 tick、side＝往左(1)或右(-1)繞 */
 const unstuck = { at: 0, x: 0, y: 0, wanted: false, until: -1, side: 1, lastEscape: -1 };
 
-while (tick < 20 * 60 * 30) {
+// 20 波約 25～28 分鐘，上限放寬到 45 分鐘
+while (tick < 20 * 60 * 45) {
   const s = sim.state;
   const h = s.heroes[0];
   let dx = 0;
@@ -253,15 +260,32 @@ while (tick < 20 * 60 * 30) {
     if (ev.type === 'heroStun') bossStat.stun = (bossStat.stun ?? 0) + 1;
     if (ev.type === 'heroDown' && s.enemies.some((e) => e.boss)) bossStat.downs = (bossStat.downs ?? 0) + 1;
     if (ev.type === 'damage' && ev.targetKind === 'hero' && /^boss|bleed|orcBerserker/.test(ev.skill)) bossDmg[ev.skill] = (bossDmg[ev.skill] ?? 0) + ev.amount;
-    if (ev.type === 'bossSpawn') waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現 神像=${s.statue.hp}`);
-    if (ev.type === 'enemyDeath' && ev.kind === 'orcBerserker') waveLog.push(`t=${ev.time.toFixed(1)} Boss 被擊敗 神像=${s.statue.hp}`);
+    if (ev.type === 'bossSpawn') {
+      const b = s.enemies.find((e) => e.id === ev.enemyId);
+      waveLog.push(`t=${ev.time.toFixed(1)} Boss 出現（${['上', '中', '下'][b?.lane ?? 1]}路 血${b?.maxHp} 攻${b?.atk}） 神像=${s.statue.hp}`);
+    }
+    if (ev.type === 'enemyDeath' && cls.get(ev.enemyId) === 'boss') waveLog.push(`t=${ev.time.toFixed(1)} Boss 被擊敗 神像=${s.statue.hp}`);
     if (ev.type === 'enemyDeath') { stats.kills++; const c = cls.get(ev.enemyId) ?? '?'; killBy[c] = (killBy[c] ?? 0) + 1; }
-    if (ev.type === 'waveStart') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波開始 神像=${s.statue.hp}`);
+    if (ev.type === 'waveStart') {
+      lastStarted = ev.index + 1;
+      const n = s.enemies.filter((e) => !e.camp && e.hp > 0).length;
+      aliveAtWaveStart.push(`${ev.index + 1}:${n}`);
+      waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波開始 神像=${s.statue.hp} 場上殘留=${n} 英雄Lv${h.level}`);
+    }
     if (ev.type === 'waveClear') waveLog.push(`t=${ev.time.toFixed(1)} 第${ev.index + 1}波清除 神像=${s.statue.hp} 英雄HP=${h.hp}`);
     if (ev.type === 'castStart' && !fireArrowChecked) {
       fireArrowChecked = true;
       const hits = s.scheduled.map((a) => (a.at - ev.time).toFixed(2));
       console.log('火焰箭排程（相對施法秒數）:', hits.join(', '));
+    }
+  }
+  {
+    let n = 0;
+    for (const e of s.enemies) if (!e.camp && e.hp > 0) n++;
+    if (n > alive.max) {
+      alive.max = n;
+      alive.wave = lastStarted;
+      alive.at = s.time;
     }
   }
   const ph = s.wave.phase;
@@ -274,8 +298,11 @@ if (process.env.OUTLV) console.log(`場外等級=${outerLevel}`);
 if (process.env.BORROW) console.log(`副職專精=${JSON.stringify(s.heroes[0].borrowed)}`);
 if (process.env.DIFF) console.log(`難度=${diffLabel(difficulty)}（第 ${difficulty} 階）${JSON.stringify(s.diff)}${s.diff.envDamage ? ` 環境傷害 落下${hazard.n} 打中${hazard.hit}（機器人不會躲）` : ''}`);
 console.log(waveLog.join('\n'));
-const bossLeft = s.enemies.find((e) => e.boss);
-if (bossLeft) console.log(`Boss 剩餘血量=${bossLeft.hp}/${bossLeft.maxHp} 場上敵人=${s.enemies.length}`);
+const bossLeft = s.enemies.filter((e) => e.boss && e.hp > 0);
+if (bossLeft.length) console.log(`Boss 剩餘血量=${bossLeft.map((b) => `${Math.round(b.hp)}/${b.maxHp}`).join('、')} 場上敵人=${s.enemies.length}`);
+console.log(`場上存活敵人最多=${alive.max}（第 ${alive.wave} 波 t=${alive.at.toFixed(0)}s） 每波開始時殘留=${aliveAtWaveStart.join(' ')}`);
+// 一行摘要（批次模擬用）：撐到第幾波＝最後開始的那一波；打贏＝全部波數
+console.log(`摘要 hero=${heroKind} seed=${seed} 結果=${s.wave.phase} 波=${s.wave.phase === 'victory' ? s.wave.total : lastStarted}/${s.wave.total} 時間=${(s.time / 60).toFixed(1)}分 最大存活=${alive.max}@W${alive.wave} 等級=${s.heroes[0].level} 神像=${s.statue.hp}`);
 console.log(`結果=${s.wave.phase} 時間=${s.time.toFixed(1)}s 神像=${s.statue.hp}/${s.statue.maxHp}`);
 console.log(`裝備=${s.heroes[0].items.map((i) => i?.id ?? '-').join(',')}`);
 console.log(`擊殺=${stats.kills} 命中=${stats.hits} 暴擊率=${(stats.crit / stats.hits * 100).toFixed(1)}% 英雄倒地=${stats.heroDowns} 金錢=${s.heroes[0].gold} 經驗=${s.heroes[0].exp}`);
