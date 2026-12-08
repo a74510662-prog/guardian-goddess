@@ -21,6 +21,7 @@ import {
 } from '../save/storage';
 import { REBIRTH_TALENT_POINTS } from '../core/data/outer-level';
 import { SKILLS } from './hero-skills';
+import { lockIcon } from './ui-icons';
 
 // ---------- 暫定做法（主 Claude 2026-12-07 暫定，使用者還沒最終決定；要改就改這裡） ----------
 /** 觸控：長按節點多久打開說明框（說明框裡有＋／−，取代右鍵退點） */
@@ -465,7 +466,7 @@ export class TalentPage {
     }).join('');
     const gates = TALENT_ROW_GATES.map((g, r) => {
       const ok = pointsAboveRow(alloc, tree, r) >= g;
-      return `<div class="tl-gate${ok ? ' ok' : ''}">${r === 0 ? '第 1 排' : `第 ${r + 1} 排<small>${ok ? '✓' : '🔒'} ${g} 點</small>`}</div>`;
+      return `<div class="tl-gate${ok ? ' ok' : ''}">${r === 0 ? '第 1 排' : `第 ${r + 1} 排<small>${ok ? '✓' : lockIcon()} ${g} 點</small>`}</div>`;
     }).join('');
     const nodes = tree.nodes.map((n) => {
       const lv = nodeLevel(alloc, tree, n.id);
@@ -516,7 +517,7 @@ export class TalentPage {
     const lv = borrowSkillLevel(rebirths);
     const cells = borrowSlots(hero, save.talents, rebirths).map((b, i) => {
       const label = `<small>副職專精天賦格 ${i + 1}</small>`;
-      if (b.locked) return `<div class="tl-slot locked">${label}<span>🔒 ${b.locked}</span></div>`;
+      if (b.locked) return `<div class="tl-slot locked">${label}<span>${lockIcon()} ${b.locked}</span></div>`;
       const on = this.picking === i ? ' picking' : '';
       if (!b.tree) {
         return `<button type="button" class="tl-slot empty${on}" data-slot="${i}" title="點一下選要放的副職路線">${label}<span>＋ 放入</span></button>`;
@@ -574,7 +575,7 @@ export class TalentPage {
       <p class="tl-desc">${esc(f.node.desc)}</p>
       ${pre ? `<div class="tl-d-req">前置：${esc(pre.name)} ${pre.max} 級</div>` : ''}
       ${f.node.row > 0 ? `<div class="tl-d-req">${esc(f.tree.name)} 投入 ${TALENT_ROW_GATES[f.node.row]} 點</div>` : ''}
-      ${lock ? `<div class="tl-d-lock">🔒 ${esc(lock)}</div>` : ''}
+      ${lock ? `<div class="tl-d-lock">${lockIcon()} ${esc(lock)}</div>` : ''}
       ${mode === 'tip' ? this.tipFootHtml(lv, f.node.max, lock, addWhy, subWhy) : `<div class="tl-d-btns">
         <button type="button" class="hub-btn small" data-minus="${id}"${subWhy ? ` disabled title="${esc(subWhy)}"` : ''}>− 退一點</button>
         <button type="button" class="hub-btn small primary" data-plus="${id}"${addWhy ? ` disabled title="${esc(addWhy)}"` : ''}>＋ 加一點</button>

@@ -27,6 +27,7 @@ import { skillTagBadges } from '../core/data/skill-tags';
 import { atkFor } from '../core/data/attributes';
 import { attrPointsHtml, derivedHtml } from './attr-text';
 import { keyOf, settings, type KeyAction } from '../settings';
+import { lockIcon } from './ui-icons';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -57,7 +58,6 @@ const SVG = {
   fullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V6h6M26 12V6h-6M6 20v6h6M26 20v6h-6"/></svg>',
   exitFullscreen: '<svg viewBox="0 0 32 32" fill="none" stroke="#f2c25a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v6H6M20 6v6h6M12 26v-6H6M20 26v-6h6"/></svg>',
   cast: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff8a30" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ffd060"/></svg>',
-  bless: '<svg viewBox="0 0 32 32"><path d="M16 2l3 10 10 4-10 4-3 10-3-10-10-4 10-4z" fill="#ffe680" stroke="#a07010" stroke-width="1.5"/></svg>',
   down: '<svg viewBox="0 0 32 32"><path d="M16 4v24M8 12h16" stroke="#aaa" stroke-width="4"/></svg>',
 };
 
@@ -120,9 +120,9 @@ function collectStatuses(hero: Hero, t: number): StatusEntry[] {
   timed('invuln', 'buff', ICONS.sanctuary, '神聖祝福', '不受任何傷害', hero.invulnUntil);
   // 增益
   const bless = GODDESS.bless;
-  timed('bless', 'buff', SVG.bless, bless.name, `攻擊力 +${pct(bless.atkMult - 1)}（女神服務）`, hero.blessUntil);
-  timed('haste', 'buff', SVG.speed, BUFFS.haste.name, `${BUFFS.haste.text}（疾風藥劑）`, hero.hasteUntil);
-  timed('fury', 'buff', SVG.atk, BUFFS.fury.name, `${BUFFS.fury.text}（狂怒藥劑）`, hero.furyUntil);
+  timed('bless', 'buff', itemIcon('svcBless'), bless.name, `攻擊力 +${pct(bless.atkMult - 1)}（女神服務）`, hero.blessUntil);
+  timed('haste', 'buff', itemIcon('elixirHaste'), BUFFS.haste.name, `${BUFFS.haste.text}（疾風藥劑）`, hero.hasteUntil);
+  timed('fury', 'buff', itemIcon('elixirFury'), BUFFS.fury.name, `${BUFFS.fury.text}（狂怒藥劑）`, hero.furyUntil);
   // 被動
   const eagle = hero.skillLevels.eagleEye ?? 0;
   if (hero.kind === 'archer' && eagle > 0) {
@@ -1062,7 +1062,7 @@ export class Hud {
         return;
       }
       el.classList.toggle('inactive', !!b.inactive);
-      el.innerHTML = b.locked ? '<span class="talent-lock">🔒</span>' : b.tree ? `<span class="talent-name">${b.tree.name}</span>` : '';
+      el.innerHTML = b.locked ? `<span class="talent-lock">${lockIcon()}</span>` : b.tree ? `<span class="talent-name">${b.tree.name}</span>` : '';
     });
   }
 

@@ -586,6 +586,8 @@ html, body {
   /* --s 用到 cqw/cqh，要在格子上換算才會以 grid 為容器 */
   .c-main > .c-inv .slot, .c-main > .c-cmd .slot, .c-main > .c-talent .slot { width: var(--s); height: var(--s); }
 }
+/* 2026-12-08 共用鎖頭圖（UI-I01 lock.webp，取代 emoji 🔒；src/ui/ui-icons.ts lockIcon） */
+.ui-lock { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.18em; background: center / contain no-repeat; font-style: normal; }
 /* 天賦欄（借用格，2026-12-07）：鎖住顯示鎖頭、有放東西顯示路線名 */
 .slot.talent { display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
 .slot.talent.locked { opacity: 0.55; }
@@ -594,7 +596,7 @@ html, body {
 .c-main > .c-talent .slot.talent.skill.ready { border-color: var(--gold); }
 .c-main > .c-talent .slot.talent.skill.manual { border-color: #6ab8ff; }
 .slot.talent.inactive .talent-name { color: #a08080; text-decoration: line-through; }
-.slot.talent .talent-lock { font-size: 1.1em; }
+.slot.talent .talent-lock { font-size: 1.5em; line-height: 1; }
 .slot.talent .talent-name { font-size: 0.7em; line-height: 1.15; padding: 2px; font-weight: 700; }
 /* 左右裝飾面板 */
 .c-deco {

@@ -141,6 +141,7 @@
 /* ---------- 空白頁（未開放） ---------- */
 .hub-empty { margin: auto; text-align: center; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .hub-empty-ic { font-size: 54px; }
+.hub-empty-ic.img { width: 112px; height: 112px; background: center / contain no-repeat; }
 .hub-empty b { font-size: 20px; color: var(--t-head-ink); }
 .hub-empty p { color: var(--t-sub); line-height: 1.7; margin: 0 0 6px; }
 
