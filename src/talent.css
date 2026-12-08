@@ -142,7 +142,6 @@ button.tl-slot { cursor: pointer; }
 .tl-borrow-rule { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--t-sub); }
 .tl-borrow-rule i { color: var(--t-warn, #c0602a); font-style: normal; }
 .tl-lend { font-size: 12px; line-height: 1.5; color: var(--t-sub); margin: 2px 0 4px; }
-.tl-detail { flex: 1; min-height: 0; overflow-y: auto; }
 .tl-d-lv { font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
 .tl-d-lv b { font-size: 18px; }
 .tl-desc { font-size: 13px; line-height: 1.6; margin: 4px 0; }
@@ -154,6 +153,16 @@ button.tl-slot { cursor: pointer; }
 .tl-d-btns .hub-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .tl-msg { font-size: 13px; font-weight: 700; color: var(--t-warn, #c0602a); text-align: center; margin-top: -4px; }
 .hub-talent-page .hub-hint { margin-top: 0; }
+
+/* 滑鼠提示小視窗（2026-12-08 使用者：說明改成游標移過去跳出；位置由 talent-page.ts showTip 算，貼節點旁、不出畫面） */
+.tl-tip {
+  position: fixed; left: 0; top: 0; z-index: 60; width: 300px; max-width: calc(100vw - 12px); pointer-events: none;
+  background: var(--t-card); color: var(--t-ink); border: 2px solid var(--t-accent); border-radius: 12px; padding: 10px 12px;
+  box-shadow: 0 8px 24px var(--t-shade); visibility: hidden; opacity: 0; transition: opacity 0.08s;
+}
+.tl-tip.show { visibility: visible; opacity: 1; }
+.tl-tip .hub-box-title { margin-bottom: 2px; }
+.tl-tip-foot { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--t-line); font-size: 12px; color: var(--t-sub); }
 
 /* 觸控長按：浮動說明框 */
 .tl-pop-wrap { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.18); }

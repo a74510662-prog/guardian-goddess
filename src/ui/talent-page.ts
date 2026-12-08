@@ -2,6 +2,7 @@
 // 2026-12-07 使用者改版：自己的路線有點就生效（不用戴）；天賦格 4 格都放副職已精通的技能 1～3／共用路線，
 // 第 2／3／4 格轉生 1／2／3 次解鎖。
 // 2026-12-08：可用點數＝min(90, 場外等級＋5×轉生次數)；轉生讀真實次數。測試用加點、測試用轉生 ±1 保留。
+// 2026-12-08 使用者：天賦說明改成滑鼠移到節點上跳出提示小視窗（tl-tip），拿掉右側固定說明框；觸控仍是長按開浮動說明框。
 // 用語（2026-12-08 使用者）：介面不用「借用格」，一律叫「副職專精天賦（格）」；程式識別名（borrow…）不改。
 // 天賦效果在 core/systems/talent-fx.ts，一棵一棵接進戰鬥中。規格：開發指令七之四「天賦」。
 import { HEROES, PLAYABLE_HEROES } from '../core/data/heroes';
@@ -44,8 +45,12 @@ export class TalentPage {
   readonly el: HTMLDivElement;
   private hero: HeroKind | null = null;
   private route: TalentRouteSlot = 'basic';
-  /** 說明框顯示的節點（滑鼠移上去或點過的） */
+  /** 目前強調的節點（滑鼠移上去或點過的） */
   private focus: string | null = null;
+  /** 滑鼠提示小視窗（每次 render 後重新掛回 this.el，跟著頁面一起顯示／消失） */
+  private readonly tip: HTMLDivElement;
+  /** 滑鼠目前停在哪個節點上（null＝不在節點上，小視窗收起） */
+  private hoverNode: string | null = null;
   private renaming = false;
   private confirmReset = false;
   private msg = '';
@@ -60,14 +65,27 @@ export class TalentPage {
   constructor() {
     this.el = document.createElement('div');
     this.el.className = 'hub-page hub-talent-page';
+    this.tip = document.createElement('div');
+    this.tip.className = 'tl-tip';
+    this.tip.setAttribute('role', 'tooltip');
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('contextmenu', (e) => this.onContext(e));
     this.el.addEventListener('mouseover', (e) => {
       const n = (e.target as HTMLElement).closest<HTMLElement>('[data-node]');
-      if (n && n.dataset.node !== this.focus && this.lastPointer === 'mouse') {
-        this.focus = n.dataset.node!;
-        this.renderDetail();
-      }
+      if (!n || this.lastPointer !== 'mouse') return;
+      if (n.dataset.node === this.hoverNode && this.tip.classList.contains('show')) return;
+      this.hoverNode = n.dataset.node!;
+      this.focus = this.hoverNode;
+      this.markFocus();
+      this.showTip(n);
+    });
+    this.el.addEventListener('mouseout', (e) => {
+      const from = (e.target as HTMLElement).closest<HTMLElement>('[data-node]');
+      if (!from) return;
+      // 移到同一個節點裡的子元素（圖示、名稱）不算離開
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-node]');
+      if (to === from) return;
+      this.hideTip();
     });
     this.el.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     this.el.addEventListener('pointermove', (e) => {
@@ -303,6 +321,7 @@ export class TalentPage {
 
   private onPointerDown(e: PointerEvent): void {
     this.lastPointer = e.pointerType;
+    if (e.pointerType !== 'mouse') this.hideTip();
     // 新的一次按壓：清掉上一次長按留下的「吞掉 click」旗標（長按放開後不一定會有 click）
     this.suppressClick = false;
     if (e.pointerType === 'mouse') return;
@@ -383,13 +402,17 @@ export class TalentPage {
             <div class="hub-box-title">副職專精天賦 <small>放其他職業已精通的路線</small></div>
             ${this.slotsHtml()}
           </div>
-          <div class="hub-box tl-detail"></div>
         </div>
       </div>
       ${this.msg ? `<div class="tl-msg">${esc(this.msg)}</div>` : ''}
-      <div class="hub-hint">自己的路線有點就生效・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）</div>
+      <div class="hub-hint">自己的路線有點就生效・滑鼠移到節點上看說明・左鍵加點・右鍵退一點・觸控：點一下加點、長按看說明（說明框可＋／−）</div>
       ${this.popHtml()}`;
-    this.renderDetail();
+    this.markFocus();
+    // 提示小視窗：重畫後掛回去；滑鼠還停在節點上就跟著更新內容（例如加點後等級變了）
+    this.el.appendChild(this.tip);
+    const n = this.hoverNode && this.lastPointer === 'mouse'
+      ? this.el.querySelector<HTMLElement>(`[data-node="${this.hoverNode}"]`) : null;
+    if (n) this.showTip(n); else this.hideTip();
   }
 
   private routeTabHtml(t: TalentTree, alloc: TalentAlloc): string {
@@ -524,10 +547,11 @@ export class TalentPage {
       ${rows || '<p class="tl-desc muted">目前沒有其他職業的天賦樹。</p>'}</div>`;
   }
 
-  /** 節點說明（右側說明框＋觸控長按的浮動說明框共用） */
-  private detailHtml(id: string | null, withClose = false): string {
+  /** 節點說明（滑鼠提示小視窗 tip＋觸控長按的浮動說明框 pop 共用；tip 沒有按鈕，改寫操作提示） */
+  private detailHtml(id: string | null, mode: 'tip' | 'pop'): string {
     const f = this.findNode(id);
-    if (!f) return `<div class="hub-box-title">天賦說明</div><p class="tl-desc muted">滑鼠移到節點上看說明。</p>`;
+    if (!f) return '';
+    const withClose = mode === 'pop';
     const st = this.state();
     const p = st.presets[st.active];
     const lv = nodeLevel(p.alloc, f.tree, f.node.id);
@@ -542,22 +566,55 @@ export class TalentPage {
       ${pre ? `<div class="tl-d-req">前置：${esc(pre.name)}（要點滿 ${pre.max} 級）</div>` : ''}
       ${f.node.row > 0 ? `<div class="tl-d-req">第 ${f.node.row + 1} 排：上面幾排投入 ${TALENT_ROW_GATES[f.node.row]} 點</div>` : ''}
       ${lock ? `<div class="tl-d-lock">🔒 ${esc(lock)}</div>` : ''}
-      <div class="tl-d-btns">
+      ${mode === 'tip' ? this.tipFootHtml(lv, f.node.max, lock, addWhy, subWhy) : `<div class="tl-d-btns">
         <button type="button" class="hub-btn small" data-minus="${id}"${subWhy ? ` disabled title="${esc(subWhy)}"` : ''}>− 退一點</button>
         <button type="button" class="hub-btn small primary" data-plus="${id}"${addWhy ? ` disabled title="${esc(addWhy)}"` : ''}>＋ 加一點</button>
-      </div>`;
+      </div>`}`;
   }
 
-  private renderDetail(): void {
-    const box = this.el.querySelector('.tl-detail');
-    if (box) box.innerHTML = this.detailHtml(this.focus);
+  /** 提示小視窗底部：能不能加／退點（鎖住的原因上面已寫，不重複） */
+  private tipFootHtml(lv: number, max: number, lock: string | null, addWhy: string | null, subWhy: string | null): string {
+    const add = lv >= max ? '已點滿' : addWhy ? (lock ? '' : `不能加點：${addWhy}`) : '左鍵＋1 點';
+    const sub = lv <= 0 ? '' : subWhy ? `不能退點：${subWhy}` : '右鍵－1 點';
+    const parts = [add, sub].filter(Boolean);
+    return parts.length ? `<div class="tl-tip-foot">${parts.map((x) => esc(x)).join('・')}</div>` : '';
+  }
+
+  /** 節點強調（名稱底色） */
+  private markFocus(): void {
     this.el.querySelectorAll('.tl-node.focus').forEach((n) => n.classList.remove('focus'));
     if (this.focus) this.el.querySelector(`[data-node="${this.focus}"]`)?.classList.add('focus');
   }
 
+  /**
+   * 顯示提示小視窗：貼在節點圖示右邊、上緣對齊；右邊放不下翻到左邊，下面放不下往上推，永遠不超出畫面。
+   */
+  private showTip(nodeEl: HTMLElement): void {
+    const html = this.detailHtml(this.hoverNode, 'tip');
+    if (!html) return this.hideTip();
+    this.tip.innerHTML = html;
+    this.tip.classList.add('show');
+    const anchor = (nodeEl.querySelector('.tl-ic') ?? nodeEl).getBoundingClientRect();
+    const box = this.tip.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight, gap = 10, pad = 6;
+    let x = anchor.right + gap;
+    if (x + box.width > vw - pad) x = anchor.left - gap - box.width;
+    x = Math.max(pad, Math.min(x, vw - pad - box.width));
+    let y = anchor.top;
+    if (y + box.height > vh - pad) y = vh - pad - box.height;
+    y = Math.max(pad, y);
+    this.tip.style.left = `${Math.round(x)}px`;
+    this.tip.style.top = `${Math.round(y)}px`;
+  }
+
+  private hideTip(): void {
+    this.hoverNode = null;
+    this.tip.classList.remove('show');
+  }
+
   private popHtml(): string {
     if (!this.popNode || !this.findNode(this.popNode)) return '';
-    return `<div class="tl-pop-wrap"><div class="tl-pop">${this.detailHtml(this.popNode, true)}</div></div>`;
+    return `<div class="tl-pop-wrap"><div class="tl-pop">${this.detailHtml(this.popNode, 'pop')}</div></div>`;
   }
 }
 
