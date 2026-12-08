@@ -5,6 +5,7 @@ import { fadeWithSetting } from './fx-settings';
 import * as THREE from 'three';
 import type { SpriteKey } from '../assets/manifest';
 import { DT } from '../core/constants';
+import { smoothAnim } from '../core/data/anim-feel';
 import { FIRE_MAGE, KNIGHT_LEON } from '../core/data/heroes';
 import type { Simulation } from '../core/sim';
 import { SHOP_NAMES } from '../core/data/items';
@@ -111,6 +112,64 @@ interface UnitVis {
   screenFace?: number;
   /** 腳下地面高度（小門平台與階梯；平滑過的，只影響畫面） */
   gy?: number;
+  /** 新版動作（2026-12-08 動作流暢度試做，見 core/data/anim-feel.ts）；false＝舊版 */
+  smooth?: boolean;
+  /** 新版：動畫時鐘（頓格時停住；待機循環用它，不直接用 vt） */
+  clock?: number;
+  /** 新版：頓格到這個時間（只凍結自己的動畫，不影響規則層） */
+  freezeUntil?: number;
+  /** 新版：這個動作命中時要頓格（瞬發範圍技在出手格頓；火球在爆炸時頓）；已頓過就是 false */
+  actImpact?: boolean;
+  /** 新版：轉身開始時間與轉身前的朝向（scaleX 先縮再展開） */
+  turnAt?: number;
+  turnFrom?: number;
+  /** 新版：起步／停步的時間（傾身用）與上一幀是否在走 */
+  moveEdgeAt?: number;
+  moveEdgeStart?: boolean;
+  wasWalking?: boolean;
+  /** 新版：連續走了多久／停了多久（避免規則層 moving 抖一下就觸發起停步） */
+  walkFor?: number;
+  stillFor?: number;
+}
+
+/** 新版動作的參數（2026-12-08 動作流暢度試做） */
+const SMOOTH = {
+  /** 走一格動畫的距離（公尺）：基礎移速 6 時約 0.13 秒一格，和舊版一樣；加速時步伐跟著變快，不會滑步 */
+  strideFrame: 0.78,
+  /** 交叉淡化：每格最後多少比例的時間淡到下一格（走路、待機） */
+  walkBlend: 0.4,
+  idleBlend: 0.6,
+  /** 出招節奏：出手格之前（蓄力）佔整段的比例、出手格停留比例，剩下是收招 */
+  windup: 0.28,
+  hold: 0.47,
+  /** 頓格秒數 */
+  hitStop: 0.05,
+  /** 收招進行到多少（0～1）之後可以被移動取消 */
+  cancelAfter: 0.6,
+  /** 轉身：scaleX 縮到最窄再展開的總秒數、最窄比例 */
+  turnSec: 0.08,
+  turnMin: 0.15,
+  /** 起步前傾、停步慣性前傾（弧度）與秒數 */
+  startLean: 0.1,
+  startSec: 0.2,
+  stopLean: 0.08,
+  stopSec: 0.16,
+};
+
+/**
+ * 出招節奏（新版）：把動作進度 t（0～1）換成小數格位置。
+ * 出手格（約在中間）停最久；前面的蓄力格平分 windup、後面的收招格平分剩下的時間。回傳 [格位置, 出手格]
+ */
+function pacedFrame(t: number, n: number): [number, number] {
+  if (n <= 1) return [0, 0];
+  const hit = Math.min(n - 1, Math.max(1, Math.round(n * 0.5)));
+  const w = SMOOTH.windup;
+  const h = SMOOTH.hold;
+  const after = n - 1 - hit;
+  if (t < w) return [(t / w) * hit, hit];
+  if (t < w + h || after === 0) return [hit + Math.min(0.999, (t - w) / h), hit];
+  const k = (t - w - h) / (1 - w - h);
+  return [hit + 1 + Math.min(after - 0.001, k * after), hit];
 }
 
 interface ProjVis {
@@ -668,12 +727,20 @@ export class GameView {
   }
 
   /** 開始一個攻擊／施法動作（正在做的會被打斷重來） */
-  private playAct(v: UnitVis, act: 'attack' | 'cast' | 'roll' | 'ult', dur: number, dx = 0, dz = 0): void {
+  private playAct(v: UnitVis, act: 'attack' | 'cast' | 'roll' | 'ult', dur: number, dx = 0, dz = 0, impact = false): void {
     v.act = act;
+    v.actImpact = impact;
     v.actStart = this.vt;
     v.actDur = dur;
     v.actX = dx;
     v.actZ = dz;
+  }
+
+  /** 頓格（新版動作）：只凍結這個角色的動畫，一個動作最多頓一次 */
+  private hitStop(v: UnitVis): void {
+    if (!v.smooth || !v.actImpact) return;
+    v.actImpact = false;
+    v.freezeUntil = this.vt + SMOOTH.hitStop;
   }
 
   /** 身上的持續狀態特效（燃燒、凍結、祝福、藥水狂熱）：on 時顯示並循環播放 */
@@ -773,10 +840,20 @@ export class GameView {
   private poseUnit(v: UnitVis, facing: number, moving: boolean, dt: number, lie: number): void {
     const u = v.unit;
     u.root.position.copy(v.pos);
+    const smooth = !!v.smooth;
+    // 新版：頓格中整個動畫停住（動作進度往後推、步伐與待機時鐘不走）
+    const frozen = smooth && this.vt < (v.freezeUntil ?? 0);
+    if (frozen && v.act) v.actStart += dt;
+    if (smooth && !frozen) v.clock = (v.clock ?? 0) + dt;
     // 走路：上下彈跳
     let hop = 0;
     const walking = moving && lie === 0;
-    if (walking) {
+    if (walking && smooth) {
+      // 新版：依這一幀實際移動的距離推進步伐（步幅固定）；瞬移（復活、傳送）不算
+      const d = v.lastX !== undefined && v.lastZ !== undefined ? Math.hypot(v.pos.x - v.lastX, v.pos.z - v.lastZ) : 0;
+      if (!frozen && d < 1) v.bob += (d / SMOOTH.strideFrame) * 1.7;
+      hop = Math.abs(Math.sin(v.bob)) * (u.hasSheet('walk') ? 0.05 : 0.2);
+    } else if (walking) {
       v.bob += dt * 13;
       // 有走路動畫的只輕微起伏，沒有的整張圖彈跳
       hop = Math.abs(Math.sin(v.bob)) * (u.hasSheet('walk') ? 0.05 : 0.2);
@@ -821,32 +898,48 @@ export class GameView {
     const useBack = !!v.back && u.hasSheet(walking ? 'walkBack' : 'idleBack');
     let anim: UnitAnim = walking ? (useBack ? 'walkBack' : 'walk') : useBack ? 'idleBack' : 'idle';
     // 走路動畫：每 0.13 秒換一格（v.bob 每秒 +13 → 一格約 1.7 單位）
-    let frame = walking ? Math.floor(v.bob / 1.7) : Math.floor(this.vt / IDLE_FRAME_SEC + v.idlePhase);
+    // 新版用小數格位置（交叉淡化用），待機用自己的動畫時鐘（頓格時會停）
+    let framePos = walking ? v.bob / 1.7 : (smooth ? (v.clock ?? 0) : this.vt) / IDLE_FRAME_SEC + v.idlePhase;
+    let blendWin = smooth ? (walking ? SMOOTH.walkBlend : SMOOTH.idleBlend) : 0;
+    let loopAnim = true;
+    // 新版：收招後半段一走動就取消動作（只取消畫面，規則層的傷害早就算完了）
+    if (smooth && walking && v.act && v.actDur > 0 && (this.vt - v.actStart) / v.actDur >= SMOOTH.cancelAfter) v.act = null;
     if (v.act && lie === 0 && this.vt < v.actStart + v.actDur) {
       const t = (this.vt - v.actStart) / v.actDur;
       const frames = u.sheetFrames(v.act);
       // 有畫好的動作圖時，程式動作只留一點點輔助
       const k = frames > 0 ? 0.35 : 1;
+      // 程式動作的「出手」區間：舊版攻擊 35～55%、施法 40～60%；新版對齊出手格（蓄力快、收招快）
+      const a0 = smooth ? SMOOTH.windup : v.act === 'attack' ? 0.35 : 0.4;
+      const a1 = smooth ? SMOOTH.windup + 0.14 : v.act === 'attack' ? 0.55 : 0.6;
       if (frames > 0) {
         anim = v.act;
-        frame = Math.min(frames - 1, Math.floor(t * frames));
+        if (smooth) {
+          const [pos, hitFrame] = pacedFrame(t, frames);
+          framePos = pos;
+          // 瞬發範圍技：進入出手格的那一刻頓格
+          if (v.actImpact && pos >= hitFrame) this.hitStop(v);
+        } else framePos = Math.min(frames - 1, Math.floor(t * frames));
+        // 攻擊／施法不交叉淡化（姿勢差太多，混起來像殘影）
+        blendWin = 0;
+        loopAnim = false;
         hop = 0;
-      }
+      } else if (smooth && v.actImpact && t >= a0) this.hitStop(v);
       if (v.act === 'attack') {
         // 0～35% 蓄力往後仰；35～55% 揮出前傾＋前衝＋壓扁；之後收回
         let push: number;
         let hit = 0;
-        if (t < 0.35) {
-          const p = t / 0.35;
+        if (t < a0) {
+          const p = t / a0;
           lean = -0.14 * p;
           push = -0.1 * p;
-        } else if (t < 0.55) {
-          const p = (t - 0.35) / 0.2;
+        } else if (t < a1) {
+          const p = (t - a0) / (a1 - a0);
           lean = -0.14 + 0.4 * p;
           push = -0.1 + 0.5 * p;
           hit = p;
         } else {
-          const p = (t - 0.55) / 0.45;
+          const p = (t - a1) / (1 - a1);
           lean = 0.26 * (1 - p);
           push = 0.4 * (1 - p);
           hit = 1 - p;
@@ -859,16 +952,16 @@ export class GameView {
       } else {
         // 施法：0～40% 舉起（拉長、後仰）；40～60% 往前推；之後收回
         let up: number;
-        if (t < 0.4) {
-          const p = t / 0.4;
+        if (t < a0) {
+          const p = t / a0;
           lean = -0.1 * p;
           up = p;
-        } else if (t < 0.6) {
-          const p = (t - 0.4) / 0.2;
+        } else if (t < a1) {
+          const p = (t - a0) / (a1 - a0);
           lean = -0.1 + 0.22 * p;
           up = 1 - 1.6 * p;
         } else {
-          const p = (t - 0.6) / 0.4;
+          const p = (t - a1) / (1 - a1);
           lean = 0.12 * (1 - p);
           up = -0.6 * (1 - p);
         }
@@ -880,7 +973,54 @@ export class GameView {
     } else if (v.act) {
       v.act = null;
     }
-    u.show(anim, frame);
+    let flipFace = v.screenFace!;
+    if (smooth) {
+      // 起步／停步（規則層 moving 要連續一小段才算，避免抖動）
+      if (walking) {
+        v.walkFor = (v.walkFor ?? 0) + dt;
+        if (!v.wasWalking && (v.stillFor ?? 1) > 0.1) {
+          v.moveEdgeAt = this.vt;
+          v.moveEdgeStart = true;
+        }
+        v.stillFor = 0;
+      } else {
+        if (v.wasWalking && (v.walkFor ?? 0) > 0.15) {
+          v.moveEdgeAt = this.vt;
+          v.moveEdgeStart = false;
+        }
+        v.stillFor = (v.stillFor ?? 0) + dt;
+        v.walkFor = 0;
+      }
+      v.wasWalking = walking;
+      // 起步：往前傾一下再回正；停步：身體慣性往前一點＋微微壓扁（背面圖不傾，看起來會像側倒）
+      const e = this.vt - (v.moveEdgeAt ?? -9);
+      if (!v.act && lie === 0 && !useBack) {
+        if (v.moveEdgeStart && e < SMOOTH.startSec) {
+          lean += SMOOTH.startLean * Math.sin(Math.PI * (e / SMOOTH.startSec));
+        } else if (!v.moveEdgeStart && e < SMOOTH.stopSec) {
+          const p = e / SMOOTH.stopSec;
+          lean += SMOOTH.stopLean * Math.sin(Math.PI * p) * (1 - p * 0.3);
+          sy *= 1 - 0.035 * Math.sin(Math.PI * p);
+          sx *= 1 + 0.02 * Math.sin(Math.PI * p);
+        }
+      }
+      // 轉身：先縮成一條再展開（前半段維持舊朝向，過一半才翻面）
+      if (v.turnFrom !== undefined && v.turnFrom !== v.screenFace && v.turnAt === undefined) v.turnAt = this.vt;
+      if (v.turnAt !== undefined) {
+        const p = (this.vt - v.turnAt) / SMOOTH.turnSec;
+        if (p >= 1) {
+          v.turnAt = undefined;
+          v.turnFrom = v.screenFace;
+        } else {
+          const w = SMOOTH.turnMin + (1 - SMOOTH.turnMin) * Math.abs(1 - 2 * p);
+          sx *= w;
+          if (p < 0.5) flipFace = v.turnFrom!;
+          // 轉到一半又轉回來：直接從現在的朝向重新算
+          else if (v.turnFrom === v.screenFace) v.turnAt = undefined;
+        }
+      } else v.turnFrom = v.screenFace;
+      u.showBlend(anim, framePos, blendWin, loopAnim);
+    } else u.show(anim, Math.floor(framePos));
     u.body.position.set(lx, hop, lz);
     u.body.scale.set(sx, sy, 1);
     u.setShadowScale(1 - hop * 0.9);
@@ -890,11 +1030,11 @@ export class GameView {
       u.body.quaternion.multiply(this.tmpQ);
     } else if (lean !== 0) {
       // 前傾：朝右時順時針（頭往右）
-      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (v.screenFace! < 0 ? -1 : 1));
+      this.tmpQ.setFromAxisAngle(this.zAxis, -lean * (flipFace < 0 ? -1 : 1));
       u.body.quaternion.multiply(this.tmpQ);
     }
     const m = u.material.uniforms;
-    m.flip.value = v.screenFace! < 0 ? 1 : 0;
+    m.flip.value = flipFace < 0 ? 1 : 0;
     m.flash.value = this.vt < v.flashUntil ? 1 : 0;
     m.tint.value.copy(v.tint);
   }
@@ -945,6 +1085,9 @@ export class GameView {
         v = this.makeUnit(heroSpriteOverride[h.kind] ?? SPRITE_OF_HERO[h.kind], true);
         const anims = heroAnimOverride[h.kind];
         if (anims) v.unit.setSheets(anims);
+        // 動作流暢度試做（2026-12-08）：先只有火焰法師用新版
+        // 開發版網址加 ?anim=old 可以看舊版（對照用）
+        v.smooth = smoothAnim(h.kind) && !(import.meta.env.DEV && new URLSearchParams(location.search).get('anim') === 'old');
         // 騎士旋風迴旋斬的轉圈動作（批次008）
         if (h.kind === 'knightLeon') v.unit.setSheets({ spinStart: 'knightLeonWwStart', spin: 'knightLeonWwSpin' });
         // 祭司的特效圖先載好（第一次放技能時才載會有一兩幀是空的）
@@ -2136,7 +2279,7 @@ export class GameView {
       }
       case 'fireStormCast': {
         const sv = this.heroVis.get(ev.heroId);
-        if (sv) this.playAct(sv, 'cast', ACT_DUR.cast);
+        if (sv) this.playAct(sv, 'cast', ACT_DUR.cast, 0, 0, true);
         const p = new THREE.Vector3(ev.x, 1, ev.y);
         this.effects.push(new GlowBurst(this.scene, this.tex.glow, 0xff8030, p, 3.2, vt, 0.3));
         this.effects.push(new MagicCircle(this.scene, this.tex.circle, 0xff5018, new THREE.Vector3(ev.x, 0.05, ev.y), 2, vt, 0.5, 0.15));
@@ -2304,6 +2447,14 @@ export class GameView {
       }
       case 'explode': {
         const p = new THREE.Vector3(ev.x, ev.kind === 'axe' ? 0.8 : 1.1, ev.y);
+        // 新版動作：自己的火球打中時，出手者還在出招就頓格
+        if (ev.kind === 'fireball' && ev.ownerId !== undefined) {
+          const ov = this.heroVis.get(ev.ownerId);
+          if (ov?.smooth && ov.act) {
+            ov.actImpact = true;
+            this.hitStop(ov);
+          }
+        }
         if (ev.kind === 'holyBolt' && ev.ownerId !== undefined && this.heroVis.has(ev.ownerId)) {
           // 祭司聖光彈命中（批次017 HUM-S17 第 3 列）
           this.fx('priestBoltHit', p.clone().setZ(p.z + 0.1), 1.6, 0.3);
@@ -2354,7 +2505,8 @@ export class GameView {
       }
       case 'fireNova': {
         const hv = this.heroVis.get(ev.heroId);
-        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast);
+        // 瞬發範圍技：新版動作在出手格頓格
+        if (hv) this.playAct(hv, 'cast', ACT_DUR.cast, 0, 0, true);
         const at = new THREE.Vector3(hv?.pos.x ?? ev.x, 0.05, hv?.pos.z ?? ev.y);
         // 手繪烈焰新星（批次002 HUM-S04），寬度對齊範圍
         this.fx('fireNova', new THREE.Vector3(at.x, 0.7, at.z), ev.radius * 2.3, 0.45);

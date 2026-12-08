@@ -12,6 +12,7 @@ import { recomputeStats } from './trade';
 import { recordHeal, recordHealDone } from './stats';
 import { areaMultFor, countExtraFor, summonExtraFor } from '../data/skill-tags';
 import { atkFor } from '../data/attributes';
+import { INPUT_BUFFER_SEC, smoothAnim } from '../data/anim-feel';
 import { sanctuaryTalent, WIND_TALENT, healWindTalent, isMarked, SMITE_TALENT, smiteTalent, BEAM_TALENT, MERCY_TALENT, echoPrayerChance, holyBeamTalent, holyBoltTalent, lightShardExtra, pioneerSpeedAdd, vanguardAdd, PIONEER_TALENT, deathArrowTalent, ROLL_TALENT, tumbleTalent, brewSpeedAdd, frenzyTalent, archerRangeAdd, durMult, healTakenMult, shieldWallMult, whirlTalent, WHIRL_TALENT, chargeTalent, CHARGE_TALENT, shieldThrowTalent, slashTalent, guardTalent, GUARD_TALENT, FIRE_ARROW_TALENT, FIRE_NOVA_TALENT, fireNovaTalent, phoenixTalent, fireStormTalent, chainBallExtra, fireArrowBurstRadius, fireArrowExtra, fireArrowMeteor, fireArrowScorch, fireArrowSecondVolley, fireArrowShockStun, fireballSplashMult } from './talent-fx';
 
 export function updateHeroes(ctx: Ctx, map: MapDef): void {
@@ -153,6 +154,9 @@ function resolveCastQueue(ctx: Ctx, h: Hero): void {
   const key = h.castQueue;
   if (!key) return;
   const now = ctx.s.time;
+  // 預輸入緩衝（2026-12-08 動作流暢度試做，只對 SMOOTH_ANIM_HEROES）：詠唱中（火焰箭約 0.73 秒，比手動佇列的 0.6 秒長）
+  // 按下的技能不會先逾時，招一結束後還保留 INPUT_BUFFER_SEC 秒，能放就接著放
+  if (h.casting && smoothAnim(h.kind)) h.castQueueUntil = Math.max(h.castQueueUntil, now + INPUT_BUFFER_SEC);
   if ((h.skillReadyAt[key] ?? 0) > now) {
     h.castQueue = null;
   } else if (now >= h.castQueueUntil) {

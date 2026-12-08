@@ -62,12 +62,22 @@ const fragmentShader = /* glsl */ `
   uniform float grey;
   uniform float frames;
   uniform float frame;
+  uniform float frame2;
+  uniform float blend;
   varying vec2 vUv;
   void main() {
     float x = flip > 0.5 ? 1.0 - vUv.x : vUv.x;
     // 橫向多格的動畫圖：只取第 frame 格
-    vec2 uv = vec2((clamp(x, 0.002, 0.998) + frame) / frames, vUv.y);
+    float cx = clamp(x, 0.002, 0.998);
+    vec2 uv = vec2((cx + frame) / frames, vUv.y);
     vec4 c = texture2D(map, uv);
+    // 影格交叉淡化（2026-12-08 動作流暢度試做）：和下一格依 blend 混合；用 alpha 加權混色，透明處的底色不會滲進來
+    if (blend > 0.001) {
+      vec4 c2 = texture2D(map, vec2((cx + frame2) / frames, vUv.y));
+      float a = mix(c.a, c2.a, blend);
+      vec3 rgb = (c.rgb * c.a * (1.0 - blend) + c2.rgb * c2.a * blend) / max(a, 1e-4);
+      c = vec4(rgb, a);
+    }
     if (c.a < 0.03) discard;
     vec3 col = c.rgb * tint;
     float g = dot(col, vec3(0.299, 0.587, 0.114));
@@ -90,6 +100,8 @@ export function createBillboardMaterial(texture: THREE.Texture): THREE.ShaderMat
       grey: { value: 0 },
       frames: { value: 1 },
       frame: { value: 0 },
+      frame2: { value: 0 },
+      blend: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -169,6 +181,33 @@ export class BillboardUnit {
     }
     // 待機圖也可以是多格（呼吸循環）
     m.frame.value = frame % (s.asset.frames ?? 1);
+    m.blend.value = 0;
+  }
+
+  /**
+   * 帶交叉淡化的換格（2026-12-08 動作流暢度試做）：pos 是小數格位置（例如 2.7＝第 2 格走了 70%）。
+   * 只在每格最後 window 比例的時間裡淡到下一格（整段都混會像殘影）；loop＝最後一格接回第 0 格，否則最後一格不混
+   */
+  showBlend(anim: UnitAnim, pos: number, window: number, loop: boolean): void {
+    const n = this.framesOf(anim);
+    const p = Math.max(0, pos);
+    const f = Math.floor(p);
+    this.show(anim, f);
+    if (n <= 1 || window <= 0) return;
+    const cur = f % n;
+    const next = cur + 1 >= n ? (loop ? 0 : -1) : cur + 1;
+    if (next < 0) return;
+    const frac = p - f;
+    const k = Math.max(0, Math.min(1, (frac - (1 - window)) / window));
+    const m = this.material.uniforms;
+    m.frame2.value = next;
+    m.blend.value = k * k * (3 - 2 * k);
+  }
+
+  /** 實際會顯示的那張圖的格數（沒有該動作圖就是待機圖的格數） */
+  private framesOf(anim: UnitAnim): number {
+    const s = anim !== 'idle' && this.sheets[anim] ? this.sheets[anim]! : this.sprite;
+    return s.asset.frames ?? 1;
   }
 
   /** 讓身體面向鏡頭（只轉身體，影子保持貼地） */
