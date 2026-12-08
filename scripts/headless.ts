@@ -53,6 +53,9 @@ let tick = 0;
 const alive = { max: 0, wave: 0, at: 0 };
 const aliveAtWaveStart: string[] = [];
 let lastStarted = 0;
+/** 女神受到的傷害來源（技能代號／敵人種類） */
+const statueBy: Record<string, number> = {};
+const statueLast = { wave: 0, by: {} as Record<string, number> };
 const stats = { dmg: 0, crit: 0, hits: 0, heroDowns: 0, kills: 0 };
 const bySkill: Record<string, number> = {};
 const waveLog: string[] = [];
@@ -247,6 +250,16 @@ while (tick < 20 * 60 * 45) {
       stats.hits++;
       if (ev.crit) stats.crit++;
     }
+    if (ev.type === 'damage' && ev.targetKind === 'statue') {
+      statueBy[ev.skill] = (statueBy[ev.skill] ?? 0) + ev.amount;
+      // 最後一波（失守那波）另外記，含英雄倒地時受的傷害
+      if (lastStarted !== statueLast.wave) {
+        statueLast.wave = lastStarted;
+        statueLast.by = {};
+      }
+      const key = `${ev.skill}${h.alive ? '' : '(英雄倒地中)'}`;
+      statueLast.by[key] = (statueLast.by[key] ?? 0) + ev.amount;
+    }
     if (ev.type === 'heroDown') stats.heroDowns++;
     if (ev.type === 'heroEvade') evades[ev.kind]++;
     if (ev.type === 'hazardHit') { hazard.n++; if (ev.hit.length) hazard.hit++; }
@@ -301,6 +314,8 @@ console.log(waveLog.join('\n'));
 const bossLeft = s.enemies.filter((e) => e.boss && e.hp > 0);
 if (bossLeft.length) console.log(`Boss 剩餘血量=${bossLeft.map((b) => `${Math.round(b.hp)}/${b.maxHp}`).join('、')} 場上敵人=${s.enemies.length}`);
 console.log(`場上存活敵人最多=${alive.max}（第 ${alive.wave} 波 t=${alive.at.toFixed(0)}s） 每波開始時殘留=${aliveAtWaveStart.join(' ')}`);
+console.log('女神受傷來源:', Object.entries(statueBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`).join('  '));
+console.log(`女神受傷來源（第 ${statueLast.wave} 波）:`, Object.entries(statueLast.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`).join('  '));
 // 一行摘要（批次模擬用）：撐到第幾波＝最後開始的那一波；打贏＝全部波數
 console.log(`摘要 hero=${heroKind} seed=${seed} 結果=${s.wave.phase} 波=${s.wave.phase === 'victory' ? s.wave.total : lastStarted}/${s.wave.total} 時間=${(s.time / 60).toFixed(1)}分 最大存活=${alive.max}@W${alive.wave} 等級=${s.heroes[0].level} 神像=${s.statue.hp}`);
 console.log(`結果=${s.wave.phase} 時間=${s.time.toFixed(1)}s 神像=${s.statue.hp}/${s.statue.maxHp}`);
