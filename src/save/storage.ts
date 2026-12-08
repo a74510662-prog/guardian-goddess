@@ -6,6 +6,7 @@ import { sanitizeAffixes } from '../core/data/affixes';
 import { HEROES } from '../core/data/heroes';
 import type { HeroKind, ItemStack } from '../core/types';
 import { defaultHeroTalents, sanitizeHeroTalents, usedPoints, type HeroTalentState } from '../core/systems/talents';
+import { normalizeAutoSkill, type AutoSkillConfig } from '../core/systems/auto-skill';
 import { ATTR_MAX_TOTAL, ATTR_PER_REBIRTH, attrTotal, emptyAttrs, sanitizeAttrs, type Attrs } from '../core/data/attributes';
 import {
   addOuterExp, canRebirth, outerExpGain, rebirthResetsTalents, sanitizeOuter, talentPointsFor, type OuterProgress,
@@ -59,6 +60,11 @@ export interface SaveData {
   rebirths: Partial<Record<HeroKind, number>>;
   /** 各角色的場外等級與經驗（2026-12-08；舊存檔沒有＝1 級 0 經驗） */
   outer: Partial<Record<HeroKind, OuterProgress>>;
+  /**
+   * 各角色的自動配點設定（2026-12-08 使用者：改存進存檔、跟著角色走）。舊版存在 localStorage gg-auto-skill-<英雄>，
+   * 第一次讀取時由 ui/auto-skill-panel.ts 搬進來並刪掉舊鍵。
+   */
+  autoSkill: Partial<Record<HeroKind, AutoSkillConfig>>;
 }
 
 /** 轉生次數上限：規格不設上限，這裡只是防止存檔被改壞（測試按鈕也用這個） */
@@ -87,7 +93,7 @@ export function heroName(save: SaveData, kind: HeroKind): string {
 }
 
 function defaults(): SaveData {
-  return { version: VERSION, clearedChapters: [], bestWave: {}, bestByDiff: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {}, rebirths: {}, outer: {} };
+  return { version: VERSION, clearedChapters: [], bestWave: {}, bestByDiff: {}, plays: 0, gold: 0, loadouts: {}, storage: [], storagePages: STORAGE.startPages, skins: {}, names: {}, hero: 'fireMage', talents: {}, attrs: {}, rebirths: {}, outer: {}, autoSkill: {} };
 }
 
 export function emptyLoadout(): Loadout {
@@ -180,6 +186,7 @@ export function loadSave(): SaveData {
       outer: cleanOuter(data.outer),
       talents: cleanTalents(data.talents, cleanRebirths(data.rebirths), cleanOuter(data.outer)),
       attrs: cleanAttrs(data.attrs),
+      autoSkill: cleanAutoSkill(data.autoSkill),
       hero: data.hero && data.hero in HEROES ? data.hero : 'fireMage',
       version: VERSION,
     };
@@ -187,6 +194,15 @@ export function loadSave(): SaveData {
     console.warn('讀取存檔失敗，使用新存檔', err);
     return defaults();
   }
+}
+
+function cleanAutoSkill(v: unknown): SaveData['autoSkill'] {
+  const out: SaveData['autoSkill'] = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, c] of Object.entries(v as Record<string, unknown>)) {
+    if (k in HEROES) out[k as HeroKind] = normalizeAutoSkill(k as HeroKind, c);
+  }
+  return out;
 }
 
 function cleanTalents(v: unknown, rebirths: SaveData['rebirths'], outer: SaveData['outer']): SaveData['talents'] {

@@ -19,7 +19,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
 /** 存檔匯出／匯入用：存檔本體＋進度相關的 localStorage */
 const SAVE_KEY = 'guardian-goddess-save';
 /** 刪除進度時一起清掉的（設定、音量、配色、測試模式保留） */
-const PROGRESS_KEYS = (k: string) => k === SAVE_KEY || k.startsWith('gg-manual-') || k === 'gg-stage' || k === 'gg-diff' || k === 'gg-auto-hunt';
+const PROGRESS_KEYS = (k: string) => k === SAVE_KEY || k.startsWith('gg-manual-') || k === 'gg-stage' || k === 'gg-diff' || k === 'gg-auto-hunt' || k.startsWith('gg-auto-skill-'); // gg-auto-skill-*：2026-12-08 前的自動配點舊鍵
 
 export interface SettingsPanelCtx {
   sound: Sound;

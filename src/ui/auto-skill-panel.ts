@@ -1,22 +1,35 @@
 // 自動配點設定視窗（2026-12-08 使用者要求）：關卡內（配點按鈕右上角的「自動」小鈕／配點提示）、
-// 關卡外（總覽頁的技能框）都打開同一個視窗。設定依英雄分開存在 localStorage（gg-auto-skill-<英雄>），下一場沿用。
+// 關卡外（總覽頁的技能框）都打開同一個視窗。設定依英雄分開存在存檔 autoSkill（2026-12-08 使用者：跟著角色走；
+// 舊版的 localStorage gg-auto-skill-<英雄> 第一次讀取時搬進存檔），下一場沿用。
 // 挑技能的規則在規則層 core/systems/auto-skill.ts；這裡只負責存取設定與畫面。
 import '../auto-skill.css';
 import { HERO_SKILLS } from '../core/data/heroes';
 import { autoTarget, normalizeAutoSkill, type AutoSkillConfig } from '../core/systems/auto-skill';
 import type { Hero, HeroKind } from '../core/types';
 import { SKILLS } from './hero-skills';
+import { loadSave, writeSave } from '../save/storage';
 
-const storeKey = (kind: HeroKind) => `gg-auto-skill-${kind}`;
+/** 舊版存放位置（2026-12-08 前） */
+const oldKey = (kind: HeroKind) => `gg-auto-skill-${kind}`;
 const cache = new Map<HeroKind, AutoSkillConfig>();
 
 /** 讀某位英雄的自動配點設定（每個 tick 都會查，所以記在記憶體裡） */
 export function loadAutoSkill(kind: HeroKind): AutoSkillConfig {
   let c = cache.get(kind);
   if (!c) {
-    let raw: unknown = null;
-    try { raw = JSON.parse(localStorage.getItem(storeKey(kind)) ?? 'null'); } catch { raw = null; }
-    c = normalizeAutoSkill(kind, raw);
+    const save = loadSave();
+    const saved = save.autoSkill[kind];
+    if (saved) c = normalizeAutoSkill(kind, saved);
+    else {
+      // 舊設定搬家：localStorage → 存檔；寫進存檔成功才刪舊鍵
+      let raw: unknown = null;
+      try { raw = JSON.parse(localStorage.getItem(oldKey(kind)) ?? 'null'); } catch { raw = null; }
+      c = normalizeAutoSkill(kind, raw);
+      if (raw !== null) {
+        save.autoSkill[kind] = c;
+        if (writeSave(save)) try { localStorage.removeItem(oldKey(kind)); } catch { /* 刪不掉就算了 */ }
+      }
+    }
     cache.set(kind, c);
   }
   return c;
@@ -25,7 +38,9 @@ export function loadAutoSkill(kind: HeroKind): AutoSkillConfig {
 export function saveAutoSkill(kind: HeroKind, cfg: AutoSkillConfig): void {
   const c = normalizeAutoSkill(kind, cfg);
   cache.set(kind, c);
-  localStorage.setItem(storeKey(kind), JSON.stringify(c));
+  const save = loadSave();
+  save.autoSkill[kind] = c;
+  if (writeSave(save)) try { localStorage.removeItem(oldKey(kind)); } catch { /* 刪不掉就算了 */ }
 }
 
 const SLOT_NAME = ['技能 1', '技能 2', '技能 3', '絕招'];
