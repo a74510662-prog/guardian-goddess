@@ -678,6 +678,14 @@ html, body {
   overflow: hidden;
 }
 .c-bar-fill { height: 100%; transition: width 0.12s; }
+
+/* 2026-12-08 使用者：操作台 HP 數字太模糊 → 字放大（至少 11px）、條加高，陰影改成不模糊的 1px 描邊 */
+.console .c-bar { height: max(15px, 1.55em); }
+.console .c-bar-text {
+  color: #fff; font-size: max(11px, 1em); line-height: max(13px, 1.45em); letter-spacing: 0.02em;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000 !important;
+}
+
 .c-bar.hp .c-bar-fill { background: linear-gradient(#7af06a, #1e8a2a); }
 .c-bar-text {
   position: absolute;
