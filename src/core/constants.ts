@@ -5,7 +5,8 @@ export const DT = 1 / TICK_RATE;
 /** 戰鬥公式（暫定） */
 export const DAMAGE_RANDOM_MIN = 0.9;
 export const DAMAGE_RANDOM_MAX = 1.1;
-export const CRIT_CHANCE = 0.2;
+/** 基礎暴擊率：英雄與召喚物（鳳凰）共用；2026-12-08 使用者 20% → 10% */
+export const CRIT_CHANCE = 0.1;
 export const CRIT_MULT = 1.5;
 
 /** 英雄倒地後復活秒數（2026-12-06 使用者定）：5＋角色等級秒，最多 15 秒（12-06 原定 30，同日改 15） */

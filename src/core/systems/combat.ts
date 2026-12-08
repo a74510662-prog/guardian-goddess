@@ -19,7 +19,7 @@ export interface Ctx {
   events: GameEvent[];
 }
 
-/** 傷害公式（暫定）：攻擊力 × 倍率 × 0.9～1.1，20% 暴擊 ×1.5 */
+/** 傷害公式（暫定）：攻擊力 × 倍率 × 0.9～1.1，基礎暴擊率 CRIT_CHANCE（10%）×1.5 */
 /** flat：天賦轉換的額外傷害（護甲／生命上限 × 比例），和攻擊力部分一起吃浮動與暴擊 */
 export function rollDamage(ctx: Ctx, atk: number, mult: number, canCrit = true, flat = 0): { amount: number; crit: boolean } {
   const base = (atk * mult + flat) * randRange(ctx.s, DAMAGE_RANDOM_MIN, DAMAGE_RANDOM_MAX);
@@ -67,7 +67,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   const src = findHero(ctx.s, o.sourceHeroId);
   const phys = !!src && elementStoneApplies(src, o.skill);
   if (src) {
-    // 裝備詞條（2026-12-06）：額外暴擊率（基礎 20% 沒暴擊的那 80% 裡再擲一次，合計＝20%＋詞條）
+    // 裝備詞條（2026-12-06）：額外暴擊率（基礎暴擊率沒暴擊的那部分裡再擲一次，合計＝基礎 10%＋詞條）
     // 天賦暴擊率（2026-12-07）也在這裡一起擲
     const critExtra = src.critBonus + talentCritBonus(src, o.skill, e, o.time);
     if (!crit && critExtra > 0 && random(ctx.s) < critExtra / (1 - CRIT_CHANCE)) {
