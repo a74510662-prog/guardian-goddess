@@ -30,7 +30,7 @@ export function newOrcState(now: number): OrcBossState {
     act: null,
     readyAt: { tide: first, link: first + 2, totem: first, revive: 0, curse: first, frenzy: first + 3, retreat: 0, pounce: 0, howl: 0 },
     halfDone: false, linkTaken: 0, linkUntil: 0,
-    wolf: false, beast: 0, beastNextAt: 0, breachUntil: 0, drainUntil: 0, drainPerSec: 0,
+    wolf: false, beast: 0, beastNextAt: 0, breachUntil: 0, drainUntil: 0, drainPerSec: 0, shieldGiven: 0,
   };
 }
 
@@ -149,7 +149,17 @@ function landStrike(ctx: Ctx, k: OrcStrike): void {
         if (m && dist(k.x, k.y, m.x, m.y) <= k.r + FIRE_MAGE.phoenix.radius) damageSummon(ctx, m, rollDamage(ctx, k.atk, k.mult, false).amount, 'bossBasic');
       }
       // 魂盾：普攻命中英雄才疊（打空不給盾）
-      if (k.kind === 'soulFire' && owner && hit.length) owner.shield = Math.min(owner.maxHp * SH.shieldCap, (owner.shield ?? 0) + owner.maxHp * SH.shieldPerHit);
+      // 魂盾總量上限（2026-12-08）：整場疊出的總量用完就不再疊
+      if (k.kind === 'soulFire' && owner && hit.length) {
+        const o = owner.orcState;
+        const left = o ? Math.max(0, owner.maxHp * SH.shieldTotalCap - o.shieldGiven) : Infinity;
+        const cur = owner.shield ?? 0;
+        const next = Math.min(owner.maxHp * SH.shieldCap, cur + Math.min(left, owner.maxHp * SH.shieldPerHit));
+        if (next > cur) {
+          owner.shield = next;
+          if (o) o.shieldGiven += next - cur;
+        }
+      }
       ctx.events.push({ type: 'orcBossFx', time: now, enemyId: k.ownerId, kind: k.kind, x: k.x, y: k.y, r: k.r });
       break;
     }
@@ -427,13 +437,17 @@ export function curseSpeedMult(h: Hero, time: number): number {
   return time < (h.cursedUntil ?? 0) ? 1 - HX.curseSlow : 1;
 }
 
-/** 自動戰鬥普攻優先打血魄圖騰（2026-12-08 使用者）：射程內最近的圖騰 */
-export function totemInRange(s: GameState, x: number, y: number, range: number): Enemy | undefined {
+/** 普攻優先打血魄圖騰：2026-12-08 使用者改成只在圖騰正在吸「這位英雄」的血（英雄在圖騰圈內）時才優先，
+ *  取射程內、圈住這位英雄的最近圖騰 */
+export function totemInRange(s: GameState, h: Pick<Hero, 'x' | 'y' | 'radius'>, range: number): Enemy | undefined {
+  const { x, y } = h;
   let best: Enemy | undefined;
   let bd = Infinity;
   for (const e of s.enemies) {
     if (e.hp <= 0 || e.bossSummon?.kind !== 'totem') continue;
     const d = dist(x, y, e.x, e.y);
+    // 和 updateOrcSummon 的吸血判定一致（hitHeroes：距離－英雄半徑 ≤ 圖騰半徑）
+    if (d - h.radius > SH.totemRadius) continue;
     if (d - e.radius <= range && d < bd) {
       bd = d;
       best = e;
@@ -728,7 +742,7 @@ function fireRevive(ctx: Ctx, e: Enemy): void {
       armor: src.armor, mdef: src.mdef, hp: Math.max(1, Math.round(src.maxHp * SH.reviveHpRatio)), maxHp: src.maxHp,
       atk: src.baseAtk, speed: src.speedBase, radius: src.radius, range: src.range, attackCd: src.attackCd,
       attackReadyAt: now + 0.6, knockResist: src.knockResist, stunResist: src.stunResist,
-      inside: src.inside, lane: src.lane, wp: src.wp, elite: src.elite, facing: src.facing,
+      inside: src.inside, lane: src.lane, wp: src.wp, elite: src.elite, facing: src.facing, revived: true,
     });
     s.enemies.push(m);
     ids.push(m.id);

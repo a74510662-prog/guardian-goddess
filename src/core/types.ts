@@ -497,6 +497,8 @@ export interface Enemy extends Positioned {
   frenzyUntil?: number;
   /** Boss 召喚物（敵方幽魂狼、血魄圖騰）：沒有獎勵、不擋清場；ax/ay＝圖騰插的位置（不會被推走） */
   bossSummon?: { kind: 'wolf' | 'totem'; ownerId: EntityId; until: number; ax: number; ay: number; tickAt: number };
+  /** 祖靈薩滿「魂靈復甦」復活的小兵（2026-12-08 使用者定：再被殺不給金錢、經驗、掉落） */
+  revived?: boolean;
 }
 
 /** 祖靈薩滿／咒幻師 Boss 的出招（2026-12-08）：centered＝以她為中心的預警圈，她站著不動 */
@@ -522,6 +524,8 @@ export interface OrcBossState {
   /** 熱血狂熱的自身扣血：到期時間、每秒扣多少 */
   drainUntil: number;
   drainPerSec: number;
+  /** 祖靈薩滿：整場已疊出的魂盾總量（上限 SHAMAN_BOSS.shieldTotalCap × 最大生命） */
+  shieldGiven: number;
 }
 
 /** Boss 延遲落地的範圍攻擊（普攻落點、爆裂、詛咒、圖騰升起）：at 時在 (x,y) 半徑 r 判定 */

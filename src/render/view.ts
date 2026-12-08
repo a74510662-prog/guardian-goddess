@@ -866,6 +866,15 @@ export class GameView {
   }
 
   private readonly totemZones = new Map<number, WarnZone>();
+  /** 可被控場打斷的蓄力招（魂靈復甦、月嚎）預警圈：被打斷時一起收掉 */
+  private readonly cutWarns = new Map<number, { skill: string; zone: WarnZone }>();
+  private killCutWarn(enemyId: number, skill: string): void {
+    const w = this.cutWarns.get(enemyId);
+    if (!w || w.skill !== skill) return;
+    w.zone.kill(this.vt);
+    this.cutWarns.delete(enemyId);
+    this.orcAnim.delete(enemyId);
+  }
 
   /** 祖靈薩滿／咒幻師出手的畫面（2026-12-08）：全部是程式畫的暫代特效（光暈、法陣、粒子），之後換霓虹出的圖 */
   private orcBossFx(ev: Extract<GameEvent, { type: 'orcBossFx' }>, vt: number): void {
@@ -921,6 +930,7 @@ export class GameView {
         this.shake(0.2);
         break;
       case 'reviveCut':
+        this.killCutWarn(ev.enemyId, 'revive');
         glow(0xffffff, 3, 0.25);
         this.overlay.spawnBanner(ev.enemyId, '打斷！', 'banner-stun', this.vt, 1.2);
         break;
@@ -963,6 +973,8 @@ export class GameView {
         this.shake(0.3);
         break;
       case 'breach':
+        // 月嚎被控場打斷直接進破綻：預警圈收掉（正常放完的月嚎圈早已結束，kill 不影響）
+        this.killCutWarn(ev.enemyId, 'howl');
         if (ve) this.overlay.spawnBanner(ev.enemyId, '破綻！', 'banner-stun', this.vt, Math.max(1, (ev.until ?? ev.time) - ev.time));
         break;
       case 'bolt': {
@@ -3013,8 +3025,10 @@ export class GameView {
         } else if (ev.tx !== undefined && ev.ty !== undefined && ev.width !== undefined) {
           this.effects.push(new WarnLine(this.scene, ev.x, ev.y, ev.tx, ev.ty, ev.width, vt, end, col));
         } else {
-          this.effects.push(new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, end, col,
-            ev.follow && ve ? () => ve.pos : undefined));
+          const z = new WarnZone(this.scene, new THREE.Vector3(ev.x, 0, ev.y), ev.radius, vt, end, col,
+            ev.follow && ve ? () => ve.pos : undefined);
+          this.effects.push(z);
+          if (ev.skill === 'revive' || ev.skill === 'howl') this.cutWarns.set(ev.enemyId, { skill: ev.skill, zone: z });
         }
         const own = ORC_SKILL_ANIM[ev.skill];
         if (ve && own) {

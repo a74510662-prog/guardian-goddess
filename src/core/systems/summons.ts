@@ -144,7 +144,7 @@ function rebirth(ctx: Ctx, m: Summon, owner: Hero | undefined): void {
     const { amount, crit } = rollDamage(ctx, owner ? atkFor(owner, 'phoenix') : 0, P.rebirthMult * levelMult(owner) * tf.blastMult);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: m.ownerId, skill: 'phoenix',
-      knock: { dx: e.x - m.x, dy: e.y - m.y, speed: 5 }, stun: 0.4,
+      knock: { dx: e.x - m.x, dy: e.y - m.y, speed: 5 }, stun: 0.4, cc: true,
     });
   }
 }

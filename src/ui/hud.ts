@@ -1308,7 +1308,7 @@ export class Hud {
       this.waveTimer.style.display = 'none';
     }
     if (fighting && Number.isFinite(nextAt)) {
-      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp).length + w.queue.length}${bosses.length ? '（Boss 在場，倒數暫停）' : ''}`;
+      this.waveSub.textContent = `剩餘敵人 ${s.enemies.filter((e) => !e.camp && !e.bossSummon).length + w.queue.length}${bosses.length ? '（Boss 在場，倒數暫停）' : ''}`;
     }
     if (w.phase === 'prepare' || w.phase === 'break' || (fighting && Number.isFinite(nextAt))) {
       const left = Math.max(0, Math.ceil(nextAt - s.time));
@@ -1330,7 +1330,7 @@ export class Hud {
     if (fighting && !Number.isFinite(nextAt)) {
       // 最後一波：小怪清完才出 Boss（2026-12-08）
       const fb = w.finalBoss;
-      const left = s.enemies.filter((e) => !e.camp).length + w.queue.length;
+      const left = s.enemies.filter((e) => !e.camp && !e.bossSummon).length + w.queue.length;
       this.waveSub.textContent = fb === 'pending' ? `最終決戰 ${Math.max(0, Math.ceil((w.finalBossAt ?? s.time) - s.time))} 秒後開始`
         : fb === 'spawned' ? `最終決戰　剩餘敵人 ${left}`
         : `剩餘敵人 ${left}${fb === 'waiting' ? '（清完後 Boss 出場）' : ''}`;

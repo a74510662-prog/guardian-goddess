@@ -212,7 +212,7 @@ function shieldHit(ctx: Ctx, p: Projectile, owner: Hero, tt: ReturnType<typeof s
   const stacks = isBroken(e, now) ? e.brkStacks : 0;
   const flat = (p.flatDmg ?? 0) + Math.max(0, owner.armor) * (tt.armorRatio + tt.smash * stacks);
   const { amount, crit } = rollDamage(ctx, p.baseAtk, p.damageMult, true, flat);
-  damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow', knock, stun });
+  damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: p.ownerId, skill: 'shieldThrow', knock, stun, cc: true });
 }
 
 /** 飛盾回到手上：鐵壁迴響（護甲加成 4 秒）、彈射（多彈向附近敵人，每隻一次） */
@@ -273,6 +273,8 @@ function updateArrow(ctx: Ctx, p: Projectile): boolean {
   damageEnemy(ctx, target, amount, crit, {
     time: now, sourceHeroId: p.ownerId, skill: death ? 'deathArrow' : p.skill ?? 'arrow',
     knock: { dx: p.vx, dy: p.vy, speed: knock },
+    // 只有翻滾射擊的衝擊箭（天賦震退）算控場；一般箭的小擊退不算
+    cc: !!p.knock,
   });
   p.hitsLeft = (p.hitsLeft ?? 1) - 1;
   p.nextHitAt = now + ARCHER_HIT_GAP;

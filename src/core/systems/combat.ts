@@ -56,6 +56,9 @@ export interface HitOptions {
   /** 擊退方向（會自動正規化）與初速 */
   knock?: { dx: number; dy: number; speed: number };
   stun?: number;
+  /** 這一下算「控場」（2026-12-08 使用者定：只有暈眩＋技能的明顯擊退算，普攻一律不算，含騎士每 3 下重擊）。
+   *  控場命中 Boss 會打斷魂靈復甦、讓獸－狂熱歸零、月嚎直接進破綻 */
+  cc?: boolean;
   /** 已經算好的傷害直接扣（祖靈薩滿「靈魂連結」轉過來的傷害，2026-12-08）：不再算暴擊、增傷、護甲、碎冰 */
   raw?: boolean;
 }
@@ -177,7 +180,7 @@ export function damageEnemy(ctx: Ctx, e: Enemy, amount: number, crit: boolean, o
   }
   if (o.knock || stun > 0) ctx.events.push({ type: 'knock', time: o.time, targetId: e.id, stun });
   // 控場命中 Boss：打斷魂靈復甦、獸－狂熱歸零、月嚎預警直接進破綻
-  if ((o.knock || stun > 0) && e.orcState) orcBossControlled(ctx, e, o.time);
+  if (o.cc && (o.knock || stun > 0) && e.orcState) orcBossControlled(ctx, e, o.time);
   if (e.hp <= 0) {
     const burning = e.mburnStacks > 0 && e.mburnUntil > o.time;
     const broken = isBroken(e, o.time);
@@ -418,8 +421,10 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
   const dd = ctx.s.diff;
   // Boss 波的 Boss（2026-12-08）：每隻照那一波的獎勵（waves.ts BOSS_WAVES_CH1）
   const br = e.bossReward;
-  const baseGold = br ? br.gold : e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
-  const exp = Math.round((br ? br.exp : e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult)) * dd.expMult);
+  // 魂靈復甦復活的小兵（2026-12-08 使用者定）：再被殺不給金錢、經驗、掉落（擊殺數與擊殺觸發的天賦照算）
+  const noReward = !!e.revived;
+  const baseGold = noReward ? 0 : br ? br.gold : e.elite && !e.camp ? ELITE.gold : def.gold * lvMult;
+  const exp = noReward ? 0 : Math.round((br ? br.exp : e.elite && !e.camp ? ELITE.exp : Math.round(def.exp * lvMult)) * dd.expMult);
   const killer = findHero(ctx.s, killerId);
   // 掉落金幣倍率（場外金幣決定）×難度
   const gold = Math.round(baseGold * (killer?.goldMult ?? 1) * dd.goldMult);
@@ -448,7 +453,7 @@ function killEnemy(ctx: Ctx, e: Enemy, killerId: EntityId, time: number): void {
     gold, exp, killerId,
   });
   // 簡易掉寶（2026-12-06）：放在死亡事件之後，畫面先播死亡再噴裝備
-  if (killer) rollLoot(ctx, e, killer, time);
+  if (killer && !noReward) rollLoot(ctx, e, killer, time);
 }
 
 /** 英雄受到的傷害種類（屬性點用，2026-12-07）：

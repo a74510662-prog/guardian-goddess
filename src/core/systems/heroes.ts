@@ -186,9 +186,9 @@ function enemiesInRange(ctx: Ctx, x: number, y: number, range: number): Enemy[] 
   return ctx.s.enemies.filter((e) => e.hp > 0 && e.inside && dist(x, y, e.x, e.y) - e.radius <= range);
 }
 
-/** 普攻目標（2026-12-08 使用者）：射程內有祖靈薩滿的血魄圖騰就優先打圖騰，否則最近的敵人 */
+/** 普攻目標（2026-12-08 使用者）：血魄圖騰正在吸自己的血（自己在圖騰圈內）且在射程內就優先打圖騰，否則最近的敵人 */
 function basicTarget(ctx: Ctx, h: Hero, range: number): Enemy | undefined {
-  const t = totemInRange(ctx.s, h.x, h.y, range);
+  const t = totemInRange(ctx.s, h, range);
   return t ?? nearestEnemy(ctx, h.x, h.y, range);
 }
 
@@ -304,7 +304,7 @@ function fireArrowHit(ctx: Ctx, h: Hero | undefined, a: Extract<Scheduled, { typ
     damageEnemy(ctx, target, amount, crit, {
       time: a.at, sourceHeroId: h.id, skill: 'fireArrow',
       knock: { dx: target.x - h.x, dy: target.y - h.y, speed: fa.knockback },
-      stun: fa.stun,
+      stun: fa.stun, cc: true,
     });
   }
   // 爆裂：落點炸一小圈（該支傷害 30%，主目標不重複吃）；震波：小圈也擊退＋僵直
@@ -315,7 +315,7 @@ function fireArrowHit(ctx: Ctx, h: Hero | undefined, a: Extract<Scheduled, { typ
       const { amount, crit } = rollDamage(ctx, atk, mult * FIRE_ARROW_TALENT.burstRatio);
       damageEnemy(ctx, e, amount, crit, {
         time: a.at, sourceHeroId: h.id, skill: 'fireArrow',
-        ...(stun > 0 ? { knock: { dx: e.x - x, dy: e.y - y, speed: FIRE_ARROW_TALENT.shockKnock }, stun } : {}),
+        ...(stun > 0 ? { knock: { dx: e.x - x, dy: e.y - y, speed: FIRE_ARROW_TALENT.shockKnock }, stun, cc: true } : {}),
       });
     }
   }
@@ -436,7 +436,7 @@ function novaBurst(ctx: Ctx, h: Hero, wave: number, aftershock: boolean): void {
     const dy = e.y - h.y;
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'fireNova',
-      knock: { dx, dy, speed: knock }, ...(aftershock ? {} : { stun: fn.stun }),
+      knock: { dx, dy, speed: knock }, ...(aftershock ? {} : { stun: fn.stun }), cc: true,
     });
     // 天賦「衝擊波」：被擊退的敵人撞到別隻（擊退方向前方一小段內有別隻）時兩隻都受傷
     if (tf.shock > 0) {
@@ -653,7 +653,7 @@ function updateWhirlwind(ctx: Ctx, h: Hero): boolean {
       if (brk) applyArmorBreak(h, e, 1, now, true);
       damageEnemy(ctx, e, amount, crit, {
         time: now, sourceHeroId: h.id, skill: 'whirlwind',
-        knock: ww.knockback > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback } : undefined,
+        knock: ww.knockback > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: ww.knockback } : undefined, cc: true,
       });
     }
   }
@@ -723,7 +723,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     const { amount, crit } = rollDamage(ctx, atkFor(h, 'shieldCharge'), sc.pathMult * lm, true, (c.flat ?? 0) + ct.pathFlat);
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
-      knock: pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: pathKnock } : undefined,
+      knock: pathKnock > 0 ? { dx: -uy * side + ux * 0.6, dy: ux * side + uy * 0.6, speed: pathKnock } : undefined, cc: true,
     });
   }
   if (len - step > 0.05 && now < c.endAt) return;
@@ -739,7 +739,7 @@ function updateCharge(ctx: Ctx, h: Hero): void {
     damageEnemy(ctx, e, amount, crit, {
       time: now, sourceHeroId: h.id, skill: 'shieldCharge',
       knock: sc.impactKnock > 0 ? { dx: e.x - h.x, dy: e.y - h.y, speed: sc.impactKnock } : undefined,
-      stun: stun > 0 ? stun : undefined,
+      stun: stun > 0 ? stun : undefined, cc: true,
     });
   }
   ctx.events.push({ type: 'shieldChargeImpact', time: now, heroId: h.id, x: h.x, y: h.y, radius: impactR });
@@ -1142,14 +1142,20 @@ function castSmite(ctx: Ctx, h: Hero): boolean {
   const st = smiteTalent(h);
   // 神罰範圍：半徑 +8%／級
   const sr = S.radius * areaMultFor(h, 'smite') * st.radiusMult;
+  // 2026-12-08 使用者定：範圍內有 Boss 就以 Boss 為中心落下（多隻取最近的）；沒有 Boss 照舊落在最密集處。手動、自動都一樣
   let best = cands[0];
-  let bestN = -1;
-  for (const c of cands) {
-    let n = 0;
-    for (const e of cands) if (dist(c.x, c.y, e.x, e.y) <= sr) n++;
-    if (n > bestN) {
-      bestN = n;
-      best = c;
+  const bosses = cands.filter((e) => e.boss);
+  if (bosses.length) {
+    best = bosses.reduce((a, b) => (dist(h.x, h.y, b.x, b.y) < dist(h.x, h.y, a.x, a.y) ? b : a));
+  } else {
+    let bestN = -1;
+    for (const c of cands) {
+      let n = 0;
+      for (const e of cands) if (dist(c.x, c.y, e.x, e.y) <= sr) n++;
+      if (n > bestN) {
+        bestN = n;
+        best = c;
+      }
     }
   }
   smiteStrike(ctx, h, best.x, best.y, 1);
@@ -1173,7 +1179,7 @@ function smiteStrike(ctx: Ctx, h: Hero, x: number, y: number, m: number): void {
     if (st.doom) applyHolyMark(h, e, 0, now, true, true);
     const flat = st.burst > 0 && isMarked(e, now) ? atk * st.burst * e.hmStacks * m : 0;
     const { amount, crit } = rollDamage(ctx, atk, mult, true, flat);
-    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: st.stun > 0 ? st.stun : undefined });
+    damageEnemy(ctx, e, amount, crit, { time: now, sourceHeroId: h.id, skill: 'smite', stun: st.stun > 0 ? st.stun : undefined, cc: true });
   }
   ctx.events.push({ type: 'smite', time: now, heroId: h.id, x, y, radius: sr });
 }
